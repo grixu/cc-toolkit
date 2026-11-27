@@ -41,7 +41,16 @@
     "local/tests-lens-ab/run-prepare.sh",
     "local/tests-lens-ab/run-scan.sh",
     "local/tests-lens-ab/with-token.sh",
-    "local/tests-lens-ab/write-tokens.sh"
+    "local/tests-lens-ab/write-tokens.sh",
+    "local/tests-lens-ab/blind-final",
+    "local/tests-lens-ab/judge-final",
+    "local/tests-lens-ab/outm-m1",
+    "local/tests-lens-ab/outm-f2",
+    "local/tests-lens-ab/blind-key-final.json",
+    "local/tests-lens-ab/results-final.json",
+    "local/tests-lens-ab/aggregate2.mjs",
+    "local/tests-lens-ab/blind2.sh",
+    "local/tests-lens-ab/run-merge.sh"
   ],
-  "sha256": "c1f527df897314f513cfca9b9caf1fe73738a48acb27e497cbadfe6c9aa6331c"
+  "sha256": "df4d3f1ff1973f8523c4aaf51e742018d8dddef8b6776fb24ddda9e9178c9c3d"
 }
