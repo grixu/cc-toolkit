@@ -34,7 +34,12 @@ root="$(cd "$1" && pwd -P)"
 shift
 
 # The npm zg is a shim that execs bin/zg.exe, which is the process to match.
-if pgrep -f "zg.exe --index $root( |$)" >/dev/null; then
+# sed, not ${root//…}: `&` in a bash replacement needs bash 5.2, and macOS
+# ships 3.2.
+# shellcheck disable=SC2001,SC2016
+index_proc_pattern="zg.exe --index $(sed 's/[][\.*^$(){}?+|]/\\&/g' <<<"$root")( |$)"
+
+if pgrep -f "$index_proc_pattern" >/dev/null; then
   die "another zg --index is already running for $root"
 fi
 
@@ -83,7 +88,7 @@ stop_build() {
   kill -TERM "$zg_pid" 2>/dev/null || true
   wait "$zg_pid" 2>/dev/null || true
   # The indexer child can outlive its wrapper and keep the workspace lock.
-  pkill -TERM -f "zg.exe --index $root( |$)" 2>/dev/null || true
+  pkill -TERM -f "$index_proc_pattern" 2>/dev/null || true
   zg_pid=""
 }
 trap 'stop_build' EXIT
