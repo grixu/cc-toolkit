@@ -262,3 +262,32 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
 - Cost/latency impact: $23.51 → $23.67; 4268 median time 353 s → 298 s, 4472 195 s → 189 s.
 - Decision: keep. Watch 4472-uac/-null placement in the next full A/B; if hits stay below e3,
   re-run 4472 at k=8 before blaming the clause.
+
+## 2026-11-28 — Decision models (Jev, Gemini Decision) on tests-lens judgement (v1)
+- Change: none in the plugin. `build-cases.mjs` turns the blind-judged tests-lens A/B outputs into two sets;
+  `run.mjs` asks Jev 1.14.0 (TypeSafe) and gemini-decision-1 binary questions; `metrics.mjs` scores them.
+- Hypothesis: a decision model can (A) drop invalid lens findings without losing GT hits, or (B) tell which test
+  files should not exist as written.
+- Eval:
+  - A, filter: 369 findings (capped 3 per PR × path × rule × label from 1004), 85 invalid, 284 valid
+    (56 GT hits). Labels come from the Claude blind judges and GT, not from the owner. Questions:
+    claim_unsupported, unwarranted_ask, reviewer_accepts.
+  - B, direct: 22 test files (10 remove-or-rewrite GT, 12 keep: calibration + existing-rule) + 5 borderline.
+    Questions: should_exist, mirrors_implementation, change_warrants, business_names.
+- Result A, AUC invalid vs valid [cluster-bootstrap 95 % CI]:
+  - Jev: reviewer_accepts 0.71 [0.65, 0.80], unwarranted_ask 0.62, claim_unsupported 0.47.
+  - Gemini: 0.67 [0.58, 0.75], 0.59, 0.59.
+  - Jev's reviewer_accepts with a leave-one-PR-out threshold drops 13/85 invalid and 3 valid, with 0 GT or
+    calibration losses. On the e2/e3 runs (the current lens) it drops only 2/22 invalid, plus 1 valid.
+  - Gemini has no threshold that keeps every GT hit and drops anything out of sample (0/85, with 6 GT lost).
+- Result B: AUC 0.60–0.70 for every question on both models. Both rate 4342-catalog, 4598-mig, 4598-ask and
+  4126-cmc as tests that should exist. What makes those tests wrong lies outside the file: a higher-level test
+  already covers them, the target has no test at the base, or a project rule says so. The input does not carry it.
+- Cost/latency: API only; median 8.1 s (Jev) and 11.6 s (Gemini) per request; 4 concurrent.
+- Decision: do not wire either model into the tests lens or merge. The lens with its git-grep premise check
+  already does better than both. The one lever left is to give B the cross-file facts, but gathering them is the
+  lens's own investigation.
+- Follow-up v2-cross (B only): the input also carries the test files that name the target, at the base and
+  after the change, by `git grep` on the target's file stem. AUC moved 0.60–0.70 → 0.61–0.74, within noise at
+  n = 22. The grep often misses the reach that matters. 4342-catalog finds 0 tests, because the routes
+  integration test reaches the catalog through the route and never names it. Decision unchanged.
