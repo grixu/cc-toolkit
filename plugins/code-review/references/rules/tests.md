@@ -239,7 +239,9 @@ it silently.
   guarantee the type system enforces; a guarantee reached by a test one level up even if no unit
   test names it; a guarantee the framework provides (a validation pipe rejecting what its DTO
   declares, a decorator doing its job) — a test of it is `unwarranted-test` (c); a guarantee no
-  caller in the codebase uses yet. A guarantee that is itself wrong is `correctness` or `security` — `HANDOFF` it,
+  caller in the codebase reaches, new or rewritten — `git grep` for the call first (for a branch
+  on an action or type, a call passing that value), and when one finding would cover live and
+  caller-less branches, ask only for the live ones and name the rest in one `Not flagged` line. A guarantee that is itself wrong is `correctness` or `security` — `HANDOFF` it,
   never ask for a test that pins the bug.
 
 #### `test-fidelity` — the test must actually check what its name claims
