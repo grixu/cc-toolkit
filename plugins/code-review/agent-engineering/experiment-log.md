@@ -291,3 +291,25 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
   after the change, by `git grep` on the target's file stem. AUC moved 0.60–0.70 → 0.61–0.74, within noise at
   n = 22. The grep often misses the reach that matters. 4342-catalog finds 0 tests, because the routes
   integration test reaches the catalog through the route and never names it. Decision unchanged.
+
+## 2026-11-28 — Full A/B of the current tests lens (e4)
+- Change: none; the rules at `6b66bf52` (final + e2 + e3 + e4) measured on all 8 PRs. `judge-brief.md` now
+  names the plugin's own `tests.md` instead of the deleted `variants/candidate` copy.
+- Eval: `baseline` vs `e4`, 8 PRs × k=4, Opus 5.5, blind, one judge per PR (`judge-full-e4/`,
+  `results-full-e4.json`). The `final` row comes from its own blind run (`judge-final/`), so different
+  judges graded it; scored only on the 16 items gt.json still scores.
+- Result (baseline → final → e4):
+  - GT hits + candidates: 11 + 1 → 28 + 16 → 32 + 18 of 64.
+  - Calibration false positives: 0 → 2 → 0.
+  - Extras: valid 78 → 111 → 109; invalid 30 → 13 → 20; unsure 24 → 34 → 16.
+  - Gains: 4342-catalog 1 → 4/4, 4115-redund 0 → 2/4 (`obsolete-test`), 4126-blocks first hit.
+  - Losses: 4598-mig 2 candidates → 0; 4598-ask 4 hits → 2 + 2 candidates; 4472-null 4 → 3.
+- Invalid extras rose on 4115 (1 → 6) and 4126 (1 → 6). On 4126 the judge proved the `blocks.controller.ts:L135`
+  mutant equivalent (`decideBatch` always answers every probe). Two causes are left: unreachable rethrow branches
+  on 4115, and `unwarranted-test` candidates on a service already tested at the base (the excluded 4115-bus).
+  Part of the rise is the new judge's stricter reading, because no rule from e2–e4 touches mutation-gap.
+- Partial reads: 3 of 32 runs (4281 t3/t4 21 of 35, 4268 t3 23 of 99), all in the e4 runs.
+- Cost/latency impact: $69.88 → $75.39 → $72.70 for 32 runs; median wall 149 s → 171.5 s → 163 s.
+- Decision: keep e4 as the lens's state. Two candidates for the next mode:
+  - partial reads (3/32);
+  - `mutation-gap` on an equivalent or unreachable mutant (4126 L135 in 6 of 8 runs, the 4115 L83 rethrow).
