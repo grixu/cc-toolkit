@@ -12,7 +12,7 @@ set -uo pipefail
 #   - the Codex manifest parses and its shared fields equal the Claude manifest's
 #   - its skills root exists, and every adapter's frontmatter name matches its dir
 #   - an adapter is explicit-only exactly when its canonical body is a command or a
-#     user-invocable: false skill
+#     skill with user-invocable: false or disable-model-invocation: true
 #   - every <root>/… path an adapter names exists
 #   - no adapter relies on ${CLAUDE_PLUGIN_ROOT}, which Codex never substitutes
 #
@@ -67,7 +67,8 @@ for codex_manifest in "$REPO_ROOT"/plugins/*/.codex-plugin/plugin.json; do
 
     explicit_expected=false
     if [[ -f "$plugin_dir/commands/$skill.md" ]] \
-      || frontmatter "$plugin_dir/skills/$skill/SKILL.md" 2>/dev/null | grep -q '^user-invocable: false'; then
+      || frontmatter "$plugin_dir/skills/$skill/SKILL.md" 2>/dev/null \
+        | grep -qE '^(user-invocable: false|disable-model-invocation: true)'; then
       explicit_expected=true
     fi
     explicit_actual=false
