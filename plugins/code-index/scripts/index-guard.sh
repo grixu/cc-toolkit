@@ -12,14 +12,16 @@
 # guard kills it on the first fallback warning instead of letting it run.
 #
 # Before the build it appends text files that contain NUL bytes (llama.cpp
-# cannot tokenize them) to <root>/.zgignore, and always passes that file to zg.
+# cannot tokenize them) to <root>/.zgignore, and passes that file to zg
+# whenever it exists.
 #
 # Environment:
 #   ZG_INDEX_LOG      Log file (default: $TMPDIR/zg-index-<dir>-<time>.log)
 #   ZG_INDEX_RETRIES  Restarts after a fallback whose cause is not the input (default: 1)
 #
-# Exit codes: zg's own code when the build ends by itself, 2 for usage or a
-# concurrent build, 3 when the build fell back to the CPU and was stopped.
+# Exit codes: zg's own code when the build ends by itself, 2 for usage, a
+# missing zg or a concurrent build, 3 when the build fell back to the CPU and
+# was stopped.
 
 set -euo pipefail
 
@@ -31,6 +33,7 @@ command -v zg >/dev/null || die "zg is not installed"
 root="$(cd "$1" && pwd -P)"
 shift
 
+# The npm zg is a shim that execs bin/zg.exe, which is the process to match.
 if pgrep -f "zg.exe --index $root( |$)" >/dev/null; then
   die "another zg --index is already running for $root"
 fi
