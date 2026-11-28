@@ -187,3 +187,32 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
   $2.79. Experiment total ≈ $78.
 - Decision: keep. Next, if it recurs: `redundant-test` should not call an integration test
   redundant with a contract package's schema test (4342).
+
+## 2026-11-28 — Ground truth: three borderline items out of recall
+- Change: `gt.json` moves 4342-problem, 4474-pfpn and 4268-mctrl from recall to excluded. The
+  lens's clearing reason holds in the code for each (`problem.unit.test.ts` pins the body
+  literally; the public-network spec is the only wiring proof; `\:` routes are a router concern).
+- Decision: data only, no rule change; recall now counts 11 items.
+
+## 2026-11-28 — redundant-test calibration in the reverse direction (e2)
+- Change: a higher-level test that pins what the lower one cannot see (caller status, route
+  wiring, a guard in front) is layering, not redundancy.
+- Hypothesis: removes the 4342 calibration false positives and the 4472 reader-L109 deletions.
+- Eval: `final` vs `e2` on 4342, 4472, 4115, k=4, Opus 5.5, blind (`judge-e2/`). The first
+  4115/4472 runs read a stale checkout path and were discarded (`out-badpath/`).
+- Result (final → e2): calibration false positives 2 → 0 (4342); reader L109 "redundant"
+  3/4 → 0/4 (4472); GT hits 11 + 2 candidates → 13; invalid extras 7 → 6; 4115-redund 0/4
+  in both.
+- Cost/latency impact: $27.86 → $25.52; median about −10 %.
+- Decision: keep (`94405cc1`).
+
+## 2026-11-28 — untested-behaviour out of scope: framework and caller-less guarantees (e3)
+- Change: e2 + `untested-behaviour` no longer asks for a test of a framework-provided guarantee
+  (validation pipe, decorator) or of a guarantee no caller uses yet.
+- Eval: `final` vs `e3` on 4268, 4472, k=4, blind (`judge-e3/`).
+- Result (final → e3): invalid extras 9 → 1; calibration false positives 1 → 0; GT hits
+  10 + 6 candidates → 13 + 2; valid extras equal (53 → 52). On 4268 e3 judged 89–99 of ~98
+  files in every trial, `final` 50–98.
+- Cost/latency impact: $26.36 → $23.51; median time 4268 322 s → 436 s, 4472 240 s → 210 s.
+- Decision: keep (`7a430425`). The fuller reads on 4268 make experiment 4 (sharding) the test
+  of whether partial reading still happens.
