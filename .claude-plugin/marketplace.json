@@ -265,6 +265,25 @@
         "jev",
         "gemini-decision"
       ]
+    },
+    {
+      "name": "code-index",
+      "source": "./plugins/code-index",
+      "description": "Sets up zvec-grep semantic code search for one repository in Claude Code, Codex or oh-my-pi: proposes what to leave out of the index, turns search on for that project only, and builds the index. The build runs on your GPU and stops if it slips to the CPU, where it would take hours; without a GPU, setup picks a model that builds on the CPU in minutes.",
+      "version": "0.0.0",
+      "author": {
+        "name": "Mateusz Gostański",
+        "email": "mg@grixu.dev"
+      },
+      "category": "productivity",
+      "tags": [
+        "code-search",
+        "semantic-search",
+        "embeddings",
+        "mcp",
+        "zvec-grep",
+        "index"
+      ]
     }
   ]
 }
