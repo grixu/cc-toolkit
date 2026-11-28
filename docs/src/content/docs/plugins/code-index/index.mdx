@@ -57,7 +57,7 @@ A setup goes through these steps:
 | Claude Code | `<repo>/CLAUDE.local.md` | When to use search and the call graph, and the rule that every build goes through the guard |
 | Codex | `<repo>/.codex/config.toml` | The same server under `[mcp_servers.zvec_grep]`, and the rules in `developer_instructions` |
 | oh-my-pi | `<repo>/.omp/mcp.json` | The same server |
-| oh-my-pi | `<repo>/.omp/rules/code-index.md` | The rules, applied in every session |
+| oh-my-pi | `<repo>/.omp/RULES.md` | The rules, applied in every session |
 
 Table 2. Files code-index writes.
 
@@ -135,7 +135,7 @@ On APFS, `cp -c -R` makes a clone that takes no extra disk space until the files
 
 To build an index in a worktree that has none, copy `.zgignore` from the main checkout.
 Then run `index-guard.sh` with the model from the server's `ZVEC_GREP_EMBEDDING`, `--device` from `ZVEC_GREP_DEVICE` and the options from `ZG_INDEX_ARGS`.
-For Codex, copy `.codex/config.toml` as well, and for oh-my-pi `.omp/mcp.json` and `.omp/rules/code-index.md`.
+For Codex, copy `.codex/config.toml` as well, and for oh-my-pi `.omp/mcp.json` and `.omp/RULES.md`.
 For the rules in Claude Code, copy `CLAUDE.local.md`.
 
 ## Next steps

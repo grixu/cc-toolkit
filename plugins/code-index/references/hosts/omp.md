@@ -6,11 +6,14 @@ one. Tell the user that omp sees the setup only when started from a checkout's r
 
 ## State
 
-Read `<checkout>/.omp/mcp.json` (the `zvec_grep` entry under `mcpServers`) and
-`<checkout>/.omp/rules/code-index.md` when they exist.
+Read `<checkout>/.omp/mcp.json` (the `zvec_grep` entry under `mcpServers`) and the zvec-grep
+section of `<checkout>/.omp/RULES.md` when they exist.
 
 Before writing, check whether git tracks either file: `git ls-files --error-unmatch <path>` in
-that checkout. Ask before changing a tracked one, which shows up in the team's diff.
+that checkout. Ask before changing a tracked one, which shows up in the team's diff. For a
+tracked `RULES.md`, offer `.omp/rules/code-index.md` instead, with the frontmatter
+`alwaysApply: true`: it loads only while git does not ignore it, so it stays untracked and
+shows in `git status`.
 
 ## Write
 
@@ -33,25 +36,27 @@ that checkout. Ask before changing a tracked one, which shows up in the team's d
    }
    ```
 
-2. **Rules**: write `<checkout>/.omp/rules/code-index.md`, the section from `references/rules.md`
-   under this frontmatter:
+2. **Rules**: add the section from `references/rules.md` to `<checkout>/.omp/RULES.md`, or
+   replace the existing one. Create the file when it is missing. omp applies `RULES.md` to every
+   request. After the section's first bullet, add:
 
    ```markdown
-   ---
-   description: When to use zvec-grep search and the call graph, and how index builds run
-   alwaysApply: true
-   ---
+   - In omp, run that search before `find`, which scans live files without the index: `await tool.mcp__zvec_grep_search({ root, query })` in `eval`.
    ```
 
-   A rule, not `.omp/AGENTS.md`: omp keeps one context file per directory level, so an
-   `.omp/AGENTS.md` can shadow the repository's own `AGENTS.md` or `CLAUDE.md`. Keep the file
-   name: omp 18.2 dropped the same rule saved as `zvec-grep.md`, a name another source shadows.
+   omp's own prompt sends a search by meaning to `find` first, and it calls MCP tools only from
+   `eval` cells. In tests, omp's default model used `find` or `grep` in all 6 runs without this line, and in 5 of 8
+   with it.
+
+   Not `.omp/AGENTS.md`: omp keeps one context file per directory level, so an `.omp/AGENTS.md`
+   can shadow the repository's own `AGENTS.md` or `CLAUDE.md`. Not `.omp/rules/*.md` either:
+   omp 18.2 skips rule files that git ignores, and this file is kept out of git.
 
 The server loads from the next omp session on, or after `/mcp reload` in a running one.
 
 ## Keep out of git
 
-`.omp/mcp.json` and `.omp/rules/code-index.md`, unless git tracks them.
+`.omp/mcp.json` and `.omp/RULES.md`, unless git tracks them.
 
 ## Worktrees
 

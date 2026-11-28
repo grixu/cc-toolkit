@@ -57,7 +57,7 @@ Konfiguracja przechodzi przez te kroki:
 | Claude Code | `<repo>/CLAUDE.local.md` | Kiedy używać wyszukiwania i grafu wywołań oraz zasada, że każda budowa idzie przez strażnika |
 | Codex | `<repo>/.codex/config.toml` | Ten sam serwer w `[mcp_servers.zvec_grep]` i zasady w `developer_instructions` |
 | oh-my-pi | `<repo>/.omp/mcp.json` | Ten sam serwer |
-| oh-my-pi | `<repo>/.omp/rules/code-index.md` | Zasady, stosowane w każdej sesji |
+| oh-my-pi | `<repo>/.omp/RULES.md` | Zasady, stosowane w każdej sesji |
 
 Tabela 2. Pliki, które zapisuje code-index.
 
@@ -135,7 +135,7 @@ Na APFS `cp -c -R` tworzy klon, który nie zajmuje dodatkowego miejsca, dopóki 
 
 Żeby zbudować indeks w worktree, który go nie ma, skopiuj `.zgignore` z głównego checkoutu.
 Potem uruchom `index-guard.sh` z modelem z `ZVEC_GREP_EMBEDDING` serwera, `--device` z `ZVEC_GREP_DEVICE` i opcjami z `ZG_INDEX_ARGS`.
-Dla Codex skopiuj też `.codex/config.toml`, a dla oh-my-pi `.omp/mcp.json` i `.omp/rules/code-index.md`.
+Dla Codex skopiuj też `.codex/config.toml`, a dla oh-my-pi `.omp/mcp.json` i `.omp/RULES.md`.
 Żeby w Claude Code worktree miał zasady, skopiuj `CLAUDE.local.md`.
 
 ## Następne kroki

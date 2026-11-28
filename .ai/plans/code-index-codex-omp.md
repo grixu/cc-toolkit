@@ -45,8 +45,9 @@ lokalnie.
    `references/omp-runtime.md`. Ten plik mapuje: root pluginu = dwa katalogi nad
    `[Skill directory]`, `$ARGUMENTS` = tekst po `User:`, `AskUserQuestion` → `ask`,
    `run_in_background` → bash `async: true`.
-5. **Reguły dla omp w `.omp/rules/code-index.md`, nie w `.omp/AGENTS.md`.** `.omp/AGENTS.md`
-   mogłoby przesłonić commitowany `AGENTS.md` lub `CLAUDE.md` repozytorium.
+5. **Reguły dla omp jako sekcja w `.omp/RULES.md`, nie w `.omp/AGENTS.md`.** `.omp/AGENTS.md`
+   mogłoby przesłonić commitowany `AGENTS.md` lub `CLAUDE.md` repozytorium. Zmiana po teście
+   ręcznym: pierwotnie `.omp/rules/code-index.md`, ale omp pomija reguły ignorowane przez git.
 6. **Reguły dla Codex: do sprawdzenia próbą (krok 0).** Kandydat to `developer_instructions` w
    projektowym `.codex/config.toml`. `AGENTS.override.md` odpada, bo wypiera `AGENTS.md`
    repozytorium. Jeśli próba wyjdzie źle, Codex dostaje tylko serwer MCP, a setup mówi, że reguł
@@ -76,14 +77,25 @@ lokalnie.
   - [ ] Codex: czy `index-guard.sh` uruchomiony z eskalacją widzi GPU. Nie sprawdzone: wymaga
     interaktywnej zgody na eskalację. Gdyby nie widział, host.md każe oddać komendę
     użytkownikowi.
-  - [x] omp: czy reguła z `alwaysApply: true` się ładuje. Wynik: plik `zvec-grep.md` omp 18.2
-    pomija (inne źródło o tej nazwie go przesłania), ten sam plik jako `code-index.md` trafia do
-    promptu. `.omp/` jest czytane tylko z cwd (kod `builtin.ts`), co opisują docs.
+  - [x] omp: czy reguła z `alwaysApply: true` się ładuje. Wynik poprawiony testem ręcznym: omp
+    18.2 szuka reguł globem z `gitignore: true` (`discovery/helpers.ts`), więc pomija plik
+    reguły wpisany do `.git/info/exclude`; nazwa pliku nie ma znaczenia (wcześniejszy wniosek o
+    przesłanianiu `zvec-grep.md` był błędny). `.omp/RULES.md` ładuje się także ignorowany, więc
+    reguły idą tam. `.omp/` jest czytane tylko z cwd (kod `builtin.ts`), co opisują docs.
   - [x] omp: czy narzędzia MCP działają bez `tools.xdevInlineDevices`. Wynik: tak, `omp -p`
     wywołał wyszukiwanie i zwrócił `src/math.ts`; `.omp/config.yml` niepotrzebny.
-  - [ ] omp: instalacja z marketplace. Nie wykonana, bo zapisuje do `~/.omp`. Z kodu: skille
-    pluginów nie dostają prefiksu, więc komenda to `/skill:setup`; w cc-toolkit żaden inny
-    plugin nie ma skilla `setup`.
+  - [x] omp: instalacja z marketplace. Wynik (izolowany `PI_CONFIG_DIR`): `omp plugin
+    marketplace add <repo>` i `omp plugin install code-index@cc-toolkit` działają, `omp -p`
+    przeszedł setup do końca i zbudował indeks. Uwaga: `PI_CONFIG_DIR` zmienia też nazwę
+    katalogu projektu (`.omp-…/`), więc test wyszukiwania szedł na zwykłej konfiguracji.
+    Domyślny model omp (MiniMax M3.1 Flash) bez dodatkowej linijki w regule wybierał `find`
+    lub `grep` w 6 z 6 prób; z linijką o `find` i wywołaniu z `eval` `zvec_grep_search` szło
+    w 3 z 8. Narzędzia MCP omp woła tylko z komórek `eval`; `tools.xdevInlineDevices` w
+    projektowym `.omp/config.yml` nic nie zmienił.
+  - [x] Codex: adapter `$code-index:setup` (izolowany `CODEX_HOME`, `--trust`). Wynik: setup
+    wczytał `codex/host.md` i `references/hosts/codex.md`, zapisał `.codex/config.toml`,
+    zbudował indeks; nowa sesja w `workspace-write` wczytała projektowy config bez `-c` i
+    wywołała `zvec_grep_search` bez prośby o zgodę.
 - [x] **1. `references/rules.md`**: treść sekcji „Code exploration (zvec-grep)” przeniesiona z
   SKILL.md, z warunkowymi zdaniami (graf, `.vue`/`.svelte`) bez zmian.
 - [x] **2. `references/hosts/claude-code.md`**: obecny krok 4.3–4.4, odczyt stanu
@@ -95,9 +107,9 @@ lokalnie.
   wpisy do exclude, pliki do skopiowania do worktree. Zmiana: trustu nie sprawdzam w
   `~/.codex/config.toml` (globalny plik może mieć sekrety); skill mówi tylko, żeby zaufać
   projektowi. Kolizję z globalnym `developer_instructions` wykrywa `grep -c`.
-- [x] **4. `references/hosts/omp.md`**: `.omp/mcp.json`, `.omp/rules/code-index.md`
-  (frontmatter `alwaysApply: true`, `description`), wpisy do exclude, worktree. Zmiana: bez
-  `.omp/config.yml` (krok 0).
+- [x] **4. `references/hosts/omp.md`**: `.omp/mcp.json`, sekcja reguł w `.omp/RULES.md`, wpisy
+  do exclude, worktree. Zmiana: bez `.omp/config.yml` (krok 0); `RULES.md` zamiast
+  `.omp/rules/code-index.md` (test ręczny).
 - [x] **5. `skills/setup/SKILL.md`**:
   - krok 1: wykrycie hostów i odczyt stanu z ich plików;
   - krok 3: pytanie o hosty dołączone do jednej propozycji;

@@ -52,7 +52,7 @@ The skill always configures the **main checkout**, because Claude Code keys loca
 | Claude Code | `<repo>/CLAUDE.local.md` | when to use search and the call graph, and the rule that builds go through the guard |
 | Codex | `<repo>/.codex/config.toml` | the same server under `[mcp_servers.zvec_grep]`, and the rules in `developer_instructions` |
 | oh-my-pi | `<repo>/.omp/mcp.json` | the same server |
-| oh-my-pi | `<repo>/.omp/rules/code-index.md` | the rules, applied in every session |
+| oh-my-pi | `<repo>/.omp/RULES.md` | the rules, applied in every session |
 
 Nothing goes into global config: no global `CLAUDE.md`, user-scope MCP server or `~/.codex/config.toml`. When a user-scope `zvec_grep` server exists in Claude Code, the skill offers to remove it. When git already tracks one of the host files, the skill asks before changing it.
 
@@ -99,4 +99,4 @@ Exit codes: zg's own when the build ends by itself, `2` for usage or a build alr
 
 ## Worktrees
 
-Each worktree has its own index in `.zvec-grep/`. Copy it from the main checkout (on APFS, `cp -c -R` makes a clone that takes no extra disk space) and the next search only updates what changed. To build one in a worktree that has none, copy `.zgignore` from the main checkout, then run `index-guard.sh` with the model from the server's `ZVEC_GREP_EMBEDDING`, `--device` from `ZVEC_GREP_DEVICE` and the options from `ZG_INDEX_ARGS`. For Codex, copy `.codex/config.toml` as well, for oh-my-pi `.omp/mcp.json` and `.omp/rules/code-index.md`, and for the rules in Claude Code `CLAUDE.local.md`.
+Each worktree has its own index in `.zvec-grep/`. Copy it from the main checkout (on APFS, `cp -c -R` makes a clone that takes no extra disk space) and the next search only updates what changed. To build one in a worktree that has none, copy `.zgignore` from the main checkout, then run `index-guard.sh` with the model from the server's `ZVEC_GREP_EMBEDDING`, `--device` from `ZVEC_GREP_DEVICE` and the options from `ZG_INDEX_ARGS`. For Codex, copy `.codex/config.toml` as well, for oh-my-pi `.omp/mcp.json` and `.omp/RULES.md`, and for the rules in Claude Code `CLAUDE.local.md`.
