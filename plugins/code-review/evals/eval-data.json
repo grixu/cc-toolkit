@@ -50,7 +50,19 @@
     "local/tests-lens-ab/results-final.json",
     "local/tests-lens-ab/aggregate2.mjs",
     "local/tests-lens-ab/blind2.sh",
-    "local/tests-lens-ab/run-merge.sh"
+    "local/tests-lens-ab/run-merge.sh",
+    "local/tests-lens-ab/blind-e2",
+    "local/tests-lens-ab/blind-e3",
+    "local/tests-lens-ab/blind-e3-sh2",
+    "local/tests-lens-ab/judge-e2",
+    "local/tests-lens-ab/judge-e3",
+    "local/tests-lens-ab/judge-e3-sh2",
+    "local/tests-lens-ab/blind-key-e2.json",
+    "local/tests-lens-ab/blind-key-e3.json",
+    "local/tests-lens-ab/blind-key-e3-sh2.json",
+    "local/tests-lens-ab/blind3.sh",
+    "local/tests-lens-ab/run-shard.sh",
+    "local/tests-lens-ab/combine-shards.mjs"
   ],
-  "sha256": "df4d3f1ff1973f8523c4aaf51e742018d8dddef8b6776fb24ddda9e9178c9c3d"
+  "sha256": "27383ba4e7c08cdc662c711da0fffa5f64e1a41f3920ffed3866e2d4e4a1291c"
 }
