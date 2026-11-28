@@ -43,9 +43,11 @@ Nothing goes into the global `CLAUDE.md` or user-scope MCP config. When a user-s
 
 ### Models
 
+The skill recommends zg's own default for new indexes: `ZVEC_GREP_EMBEDDING`, or the model set with `zg --config model set <model> --default`. When zg has none, it recommends no model.
+
 | Model | Runs on | Notes |
 |---|---|---|
-| `local/embeddinggemma-300m` | GPU | default; multilingual; about 1 file/s on an Apple M4 Pro |
+| `local/embeddinggemma-300m` | GPU | multilingual; about 1 file/s on an Apple M4 Pro |
 | `local/qwen3-embedding-0.6b` | GPU | better ranking, about 5 times slower to build |
 | `local/potion-code-16m-v2` | CPU | English code only; minutes to build; weakest ranking |
 
@@ -59,7 +61,7 @@ Both scripts run on their own too.
 
 ### `scripts/scan.sh <root>`
 
-Lists what zvec-grep would scan (`.gitignore` and `.zgignore` applied) and prints totals, the heaviest directories and extensions, the largest files, generated-looking paths, and text files with NUL bytes.
+Lists what zvec-grep would scan (`.gitignore` and `.zgignore` applied) and prints totals, the heaviest directories and extensions, the largest files, generated-looking paths, text files with NUL bytes, and zg's default model for new indexes.
 
 ### `scripts/index-guard.sh <root> [zg --index options...]`
 

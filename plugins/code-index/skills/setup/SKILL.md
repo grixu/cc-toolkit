@@ -21,7 +21,7 @@ Input: `$ARGUMENTS`. `rescan` reruns the scan and proposes changed exclusions; `
 
 ## 2. Scan
 
-Run `${CLAUDE_PLUGIN_ROOT}/scripts/scan.sh <root>`. It lists what zg would scan, with `.gitignore` and any `.zgignore` applied, and prints totals, the heaviest directories and extensions, the largest files, generated-looking paths, and text files with NUL bytes.
+Run `${CLAUDE_PLUGIN_ROOT}/scripts/scan.sh <root>`. It lists what zg would scan, with `.gitignore` and any `.zgignore` applied, and prints totals, the heaviest directories and extensions, the largest files, generated-looking paths, text files with NUL bytes, and the model zg uses for a new index by default.
 
 From it, draft `.zgignore` entries (gitignore syntax, anchored with a leading `/`) for content that costs build time and adds noise to results without answering questions about the code:
 
@@ -39,14 +39,12 @@ Text files with NUL bytes need no entry from you; the guard adds them (step 5).
 Present one proposal and ask with AskUserQuestion. Lead with the numbers: files and size before and after the exclusions, and the expected build time.
 
 - **Exclusions**: the drafted entries, each with its size and reason.
-- **Model**:
-  - `local/embeddinggemma-300m` (default): multilingual, runs on the GPU (Metal), about 1 file per second on an Apple M4 Pro.
+- **Model**: recommend the model the scan reports as zg's default for new indexes, and name where it comes from (`ZVEC_GREP_EMBEDDING` or `zg --config model set <model> --default`). When it is not one of the models below, offer it first, with no speed estimate. When zg has no default, say so, recommend none, and mention that `zg --config model set <model> --default` sets one for every repository.
+  - `local/embeddinggemma-300m`: multilingual, runs on the GPU (Metal), about 1 file per second on an Apple M4 Pro.
   - `local/qwen3-embedding-0.6b`: ranks results better but builds about 5 times slower.
   - `local/potion-code-16m-v2`: English code only, CPU, builds in minutes, weakest ranking.
-
-  Recommend Gemma unless the repository is huge and English-only.
 - **Call graph** (`--graph`): adds `zvec_grep_callers` and `zvec_grep_callees`, costs little. zg 0.3 builds edges for TypeScript, JavaScript, Python, Rust, Go, Java, PHP, C and C++, and none inside `.vue` or `.svelte` files. When the scan shows many of those, say that the graph cannot see that part of the code, and grep has to cover it.
-- **Time**: estimate about one second per file for Gemma on the GPU. The build runs in the background, and a first build that is interrupted keeps nothing.
+- **Time**: estimate from the chosen model's speed above: about one second per file for Gemma on the GPU, about five for Qwen. The build runs in the background, and a first build that is interrupted keeps nothing.
 
 On `rescan`, show only what changes against the current `.zgignore` and say that a changed exclusion set rebuilds the whole index.
 

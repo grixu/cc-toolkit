@@ -8,7 +8,8 @@
 #
 # Lists the files zg would scan (its own ripgrep, .gitignore and .zgignore
 # applied) and prints, as tab-separated sections: totals, top directories,
-# extensions, largest files, generated-looking paths, and files with NUL bytes.
+# extensions, largest files, generated-looking paths, files with NUL bytes, and
+# the model zg uses for a new index by default.
 
 # No pipefail: the `sort | head` reports end on SIGPIPE by design.
 set -eu
@@ -73,6 +74,22 @@ awk -F'\t' '{
 echo
 echo "== files with NUL bytes in mostly-text content (index-guard excludes these)"
 "$script_dir/list-nul-files.sh" "$root"
+
+echo
+echo "== zg default model for new indexes: model, source"
+# zg's own order after an explicit --embedding: environment, then configuration.
+# Only defaults.embedding is read, because the file also holds provider API keys.
+config="$HOME/.zvec-grep/config.json"
+if [[ -n "${ZVEC_GREP_EMBEDDING:-}" ]]; then
+  printf '%s\tenvironment (ZVEC_GREP_EMBEDDING)\n' "$ZVEC_GREP_EMBEDDING"
+elif [[ -f "$config" ]] && default_model="$(perl -MJSON::PP -0777 -ne '
+    my $m = (decode_json($_)->{defaults} // {})->{embedding};
+    print $m if defined $m && !ref $m;
+  ' "$config" 2>/dev/null)" && [[ -n "$default_model" ]]; then
+  printf '%s\tconfiguration (%s)\n' "$default_model" "$config"
+else
+  printf 'none\tzg picks a model by itself\n'
+fi
 
 echo
 echo "== summary: $files files, $(human "$bytes")"
