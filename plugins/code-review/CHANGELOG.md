@@ -55,6 +55,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The merge keeps a `doc-drift` the change caused as a primary finding wherever the stale
   sentence sits, and a doc folded into a code finding keeps its `path:L` in that fix
 
+### Fixed
+
+- A lens reads the change of every file it was given before it writes: on a large change the
+  `tests` lens used to skim pages, DTOs and modules it expected nothing from and judge only part
+  of the change
+
 ## [0.12.0] - 2026-11-25
 
 ### Added

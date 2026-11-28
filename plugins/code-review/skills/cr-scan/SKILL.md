@@ -73,7 +73,10 @@ for your lens, under one header line:
 Lens: <lens> · files judged: <N> of <M>
 ```
 
-A file counts as judged once you have read its change. When a hook or a permission refused a
+A file counts as judged once you have read its change. Read the change of every file in `<files>`
+before you write, even one your rules seem to leave nothing to judge in: a Grep match, a test
+title or the file list is not its change. When `N` is still below `M` at that point, read the
+missing changes first; `N` stays below `M` only for a file whose read failed. When a hook or a permission refused a
 repo-wide search your rules file asks for, and `git grep` too, append `· search blocked: <what>`
 to that line. That file, one per listed lens, is the only thing you write:
 nothing in the checkout, no probe or scratch file anywhere. You dispatch no agent. If something
