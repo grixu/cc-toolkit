@@ -73,7 +73,7 @@ awk -F'\t' '{
 
 echo
 echo "== files with NUL bytes in mostly-text content (index-guard excludes these)"
-"$script_dir/list-nul-files.sh" "$root"
+"$script_dir/list-nul-files.sh" "$root" || true
 
 echo
 echo "== environment: key, value"
