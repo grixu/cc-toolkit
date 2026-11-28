@@ -48,7 +48,7 @@ rc_bad_input=4
 # A source file with a stray NUL byte breaks tokenization. Binaries also hold
 # NULs but zg skips them, so flag only files that are valid UTF-8 without the
 # NULs and where NULs are rare.
-flag_nul_files() {
+exclude_nul_files() {
   local found rg_args=(--files)
   [[ -f "$ignore_file" ]] && rg_args+=(--ignore-file "$ignore_file")
   found="$(cd "$root" && zg --rg "${rg_args[@]}" 2>/dev/null \
@@ -120,7 +120,7 @@ run_once() {
   return "$rc"
 }
 
-flag_nul_files
+exclude_nul_files
 printf 'index-guard: building %s, log: %s\n' "$root" "$log" >&2
 
 attempt=0
