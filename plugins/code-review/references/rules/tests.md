@@ -237,7 +237,9 @@ it silently.
   file the change edited (the review judges the change, not the file's history); behaviour outside
   the four kinds above — a missing test there is one `Not flagged` line, never a finding; a
   guarantee the type system enforces; a guarantee reached by a test one level up even if no unit
-  test names it. A guarantee that is itself wrong is `correctness` or `security` — `HANDOFF` it,
+  test names it; a guarantee the framework provides (a validation pipe rejecting what its DTO
+  declares, a decorator doing its job) — a test of it is `unwarranted-test` (c); a guarantee no
+  caller in the codebase uses yet. A guarantee that is itself wrong is `correctness` or `security` — `HANDOFF` it,
   never ask for a test that pins the bug.
 
 #### `test-fidelity` — the test must actually check what its name claims
