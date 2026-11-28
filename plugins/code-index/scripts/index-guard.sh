@@ -47,24 +47,13 @@ tmp_dir="${TMPDIR:-/tmp}"
 log="${ZG_INDEX_LOG:-${tmp_dir%/}/zg-index-$(basename "$root")-$(date +%Y%m%d-%H%M%S).log}"
 retries="${ZG_INDEX_RETRIES:-1}"
 ignore_file="$root/.zgignore"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rc_cpu_fallback=3
 rc_bad_input=4
 
-# A source file with a stray NUL byte breaks tokenization. Binaries also hold
-# NULs but zg skips them, so flag only files that are valid UTF-8 without the
-# NULs and where NULs are rare.
 exclude_nul_files() {
-  local found rg_args=(--files)
-  [[ -f "$ignore_file" ]] && rg_args+=(--ignore-file "$ignore_file")
-  found="$(cd "$root" && zg --rg "${rg_args[@]}" 2>/dev/null \
-    | perl -ne '
-        chomp; my $f = $_; next unless -f $f;
-        my $size = -s _; next if $size == 0 || $size > 64 * 1024 * 1024;
-        open(my $fh, "<:raw", $f) or next; local $/; my $data = <$fh>; close $fh;
-        my $nul = ($data =~ tr/\0//); next unless $nul;
-        (my $text = $data) =~ tr/\0//d; next unless utf8::decode($text);
-        print "$f\n" if $nul <= 16 || $nul * 100 < $size;
-      ')" || true
+  local found
+  found="$("$script_dir/list-nul-files.sh" "$root" 2>/dev/null)" || true
   [[ -z "$found" ]] && return 0
 
   printf 'index-guard: excluding files with NUL bytes (tokenizer cannot read them):\n' >&2
@@ -94,8 +83,12 @@ stop_build() {
 trap 'stop_build' EXIT
 trap 'stop_build; exit 130' INT TERM
 
+log_lines() {
+  tail -c "+$(( ${1:-0} + 1 ))" "$log" | tr '\r' '\n'
+}
+
 last_files() {
-  tr '\r' '\n' <"$log" | grep -E '^Indexing: ' | tail -3 | sed 's/^/    /' >&2
+  log_lines | grep -E '^Indexing: ' | tail -3 | sed 's/^/    /' >&2
 }
 
 run_once() {
@@ -108,9 +101,9 @@ run_once() {
   zg_pid=$!
 
   while kill -0 "$zg_pid" 2>/dev/null; do
-    if grep -q 'falling back to CPU' < <(tail -c "+$((offset + 1))" "$log"); then
+    if grep -q 'falling back to CPU' < <(log_lines "$offset"); then
       local cause
-      cause="$(tail -c "+$((offset + 1))" "$log" | tr '\r' '\n' | grep -m1 'falling back to CPU')"
+      cause="$(log_lines "$offset" | grep -m1 'falling back to CPU')"
       stop_build
       printf 'index-guard: stopped, zg fell back to the CPU:\n    %s\nlast files before it:\n' "$cause" >&2
       last_files
@@ -137,7 +130,7 @@ while :; do
   run_once "$@" || rc=$?
   case "$rc" in
     0)
-      tr '\r' '\n' <"$log" | grep -E '^files\b' | tail -1 >&2 || true
+      log_lines | grep -E '^files\b' | tail -1 >&2 || true
       exit 0 ;;
     "$rc_bad_input")
       printf 'index-guard: an input file broke tokenization; exclude it in %s and run again\n' "$ignore_file" >&2
