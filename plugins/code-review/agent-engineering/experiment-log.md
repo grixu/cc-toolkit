@@ -406,3 +406,29 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
   fixes, blur that PR. Three 4268 cells were rerun after a 5h rate limit (`out-failed-e6/`).
 - Decision: keep (`135dc011`). Next: the unreachable branch moving to another rule, and a premise
   taken from the diff's prose without reading the callee.
+
+## 2026-11-28 — Full A/B of all fixes since e4 (`all` = e5 + e6 + pr1)
+- Change under test: HEAD of `feat/cr-upgrade` (`tests.md` with e5 mutation-gap producer read and e6
+  untested-behaviour producer read; `cr-scan` pr1 read-every-file) against e4, the last full A/B.
+- Hypothesis: the three fixes measured on 2–3 PRs each add up without regressions: fewer invalid
+  extras, unkillable asks and partial reads, GT recall at e4's level.
+- Eval: `e4` (t1–t4) vs `all` on all 8 PRs, k=4, Opus 5.5, blind and paired: one judge subagent per PR
+  graded both variants (`blind-all/`, key `blind-key-all.json`, `judge-all/`, summary
+  `aggregate-pair.mjs`). 16 scored GT items, 64 run–item pairs per variant.
+- Result (e4 → all):
+  - Partial-read runs 5/32 → 0/32. Unkillable asks 13 → 8 (4126 L135 4 → 0; left: 4472 the
+    caller-less `RequireUserFlag` class-precedence ask 4/4, 4281 millisecond `<=` 2 → 1, 4115 L83).
+  - Extras valid 100 → 102, invalid 19 → 8, unsure 23 → 27.
+  - Calibration false positives 0 → 2 (4472: two `redundant-test` asks to delete a `getForUser`
+    case in `user-flags-admin.service.spec.ts`).
+  - GT 32 hits + 18 candidates + 14 misses → 31 + 10 + 23. Gains: 4472-uac 2 → 4/4 hits, 4472-null
+    3 → 4/4, 4115-redund 2 → 3/4, 4474-ctrl 1 → 2 hits. Losses: 4126-cx and 4126-cmc 4 → 2 and 4 → 1
+    candidates (cleared: "the base's e2e page object already reaches" the component), 4342-cache
+    4 → 2, 4342-catalog 4 → 2 (one miss clears the new budget test as moved code), 4268-alr 4 → 2
+    (cleared by the project's multi-tenant `where` rule, as in pr1), 4598-listener 4 → 2 hits.
+- Cost/latency impact: $72.70 → $80.63 for 32 scans (+11 %, the pr1 reads). Judges: 8 subagents.
+- Decision: keep the fixes; precision and completeness moved as measured. The recall drop (misses
+  14 → 23, concentrated in "should this test exist" items) is not attributed: no single fix's
+  experiment showed it, and the losses sit on PRs those experiments did not run. Next: ablate pr1
+  (e6 rules without the cr-scan change) on 4126 and 4342, where reading more files may supply the
+  clearing premise (e2e reach, moved code).
