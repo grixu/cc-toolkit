@@ -62,7 +62,11 @@
     "local/tests-lens-ab/blind-key-e3-sh2.json",
     "local/tests-lens-ab/blind3.sh",
     "local/tests-lens-ab/run-shard.sh",
-    "local/tests-lens-ab/combine-shards.mjs"
+    "local/tests-lens-ab/combine-shards.mjs",
+    "local/tests-lens-ab/blind-e4",
+    "local/tests-lens-ab/judge-e4",
+    "local/tests-lens-ab/blind-key-e4.json",
+    "local/tests-decision"
   ],
-  "sha256": "27383ba4e7c08cdc662c711da0fffa5f64e1a41f3920ffed3866e2d4e4a1291c"
+  "sha256": "f529f3624f9505e29147414a34748c584797893321c9c35386e1550741d2299a"
 }
