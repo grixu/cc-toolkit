@@ -350,3 +350,31 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
   yet, appear 4× in e4 and 7× in e5 — the e4 caller-less clause still leaks on a decorator.
 - Cost: 8 scans $15.6.
 - Decision: e5 stays; no regression beyond noise on 4472-null.
+
+## 2026-11-28 — Partial reads: every listed file's change is read before writing (pr1)
+- Failure: on #4268 and #4281 the tests lens judged part of its files in 6 of 40 e4 runs (and 4/32
+  final, 2/32 candidate; 0/32 baseline; never on the other six PRs). The runs end normally
+  (`end_turn`, no denials, same turns on 4281, cheaper on 4268): the Scanner chooses to skim.
+  Quotes: "The 14 new page and component `.vue` files … were only grepped for permission and
+  guard decisions, not read in full" (4281 e4-t3); "Not judged (change not read): …
+  `membership.dto.ts`, `membership.mapper.ts`, `membership.module.ts`" (4268 e4-t7). No
+  transcripts (`--no-session-persistence`); localised from the lens outputs.
+- Hypothesis: cr-scan defines "judged" and asks for an honest count but never asks to read every
+  listed file, so a file the rules seem to leave nothing in is skimmed and N < M reads as
+  allowed. Requiring every listed change to be read before writing moves partial runs from ~30 %
+  to ≤ 1/16 on 4268/4281 without fewer GT hits or more invalid extras.
+- Change: `skills/cr-scan/SKILL.md` Output: read the change of every file in `<files>` before
+  writing, even one the rules seem to leave nothing in; a Grep match, a test title or the file list
+  is not its change; `N` stays below `M` only for a file whose read failed.
+- Eval: `e4` vs `pr1` on 4268, 4281, k=8 each (e4 t1–t4 reused, t5–t8 new), Opus 5.5, blind,
+  headless judge per PR (`judge-pr1/`, key `blind-key-pr1.json`).
+- Result (e4 → pr1): partial-read runs 5/16 → 0/16 (4268 3/8 → 0/8, 4281 2/8 → 0/8; Fisher
+  one-sided p ≈ 0.02); GT 17 hits + 7 candidates + 0 misses → 18 + 3 + 3; extras valid/invalid/
+  unsure 82/3/8 → 82/3/11; calibration false positives 0 → 0. The three misses are 4268-alr,
+  cleared by the project's `organizationId` where-clause rule (tests lens history: 1 miss in 16);
+  4281's sort sub-problem covered 4/8 → 7/8.
+- Cost/latency impact: $49.23 → $56.26 for 32 runs (+14 %; 4268 $4.56 → $5.16 per run, about
+  the cost of e4's full reads; 4281 $1.59 → $1.87); median wall 4268 366 s → 346 s, 4281 132 s →
+  151 s. Judges $4.47.
+- Decision: keep (`1dcac9b8`). Watch 4268-alr in the next full A/B; if misses stay ≥ 2/8,
+  re-run at k=8 before touching the conventions clearing.
