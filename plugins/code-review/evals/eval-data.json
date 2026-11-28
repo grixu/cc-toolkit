@@ -82,7 +82,11 @@
     "local/tests-lens-ab/blind-key-pr1.json",
     "local/tests-lens-ab/blind-e6",
     "local/tests-lens-ab/judge-e6",
-    "local/tests-lens-ab/blind-key-e6.json"
+    "local/tests-lens-ab/blind-key-e6.json",
+    "local/tests-lens-ab/blind-all",
+    "local/tests-lens-ab/judge-all",
+    "local/tests-lens-ab/blind-key-all.json",
+    "local/tests-lens-ab/aggregate-pair.mjs"
   ],
-  "sha256": "367d3db0db8ce0dd728e5ef4f3df495b1729a676b4c573baf6dcd09c32a890e3"
+  "sha256": "44d3196b42bce6cea633d6de4a51d9c8adfa84a64f971f726f9792a15d335a6b"
 }
