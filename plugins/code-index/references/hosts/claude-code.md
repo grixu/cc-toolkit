@@ -25,9 +25,10 @@ The rules are the zvec-grep section of `<root>/CLAUDE.local.md`.
    the existing one. Create the file when it is missing.
 
    Before creating it, look for an `AGENTS.md` in `<root>` with no `CLAUDE.md`, `.claude/CLAUDE.md`
-   or `CLAUDE.local.md` in `<root>` or a directory above it. Under the default **Project
-   instructions** value, `claude-md-or-agents-md`, a new `CLAUDE.local.md` makes Claude Code stop
-   reading that `AGENTS.md`. Say so, then ask which to do:
+   or `CLAUDE.local.md` in `<root>` or a directory above it; the user's own `~/.claude/CLAUDE.md`
+   does not count. Under the default **Project instructions** value, `claude-md-or-agents-md`, a
+   new `CLAUDE.local.md` makes Claude Code stop reading that `AGENTS.md`. Say so, then ask which
+   to do:
    - **Write it**, and the user sets **Project instructions** to `claude-md-and-agents-md` in
      `/config`. That setting is user-wide, read only from `~/.claude/settings.json`, so leave the
      change to the user.
