@@ -481,3 +481,33 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
   second reader of the lens's clearings inherits the lens's reading of the rule. Merge-to-merge
   variance on identical lens output is itself visible (4598 t3, 4281 t1/t3), so single-PR deltas
   here are noise.
+
+## 2026-11-29 — Held-out-2 set: `all` vs `e4` on 10 fresh PRs
+- Purpose: a test split no tuning round has seen (plan step 2), to tell whether the dev-set recall
+  drop of `all` (misses 14 → 23) is real, and to measure the two-run union (plan step 4).
+- Set: `prs-h2.tsv`, `gt-h2.json` — 10 PRs (9 console-monorepo, 1 bizwave-ai/mailer) mined from the
+  t0–t5 analysis, 22 scored items (6 recall, 16 existing-rule), 14 excluded, 16 calibration tests;
+  each item verified in its checkout. GT total with the dev set: 38 scored items.
+- Eval: `e4` vs `all`, k=4, Opus 5.5, 80 scans, blind, one judge subagent per PR grading both
+  (`blind-h2/`, key `blind-key-h2.json`, `judge-h2/`, `agg-h2.mjs`). Labels are Claude judges, not
+  validated against the owner yet (`judge-validation/sample.md` pending).
+- Result (e4 → all), 88 run–item pairs each:
+  - GT 30 hits + 14 candidates + 44 misses → 29 + 14 + 45; detected 50.0 % → 48.9 %. The dev-set drop
+    does not replicate: on unseen PRs the two rule sets tie.
+  - Extras valid 123 → 114, invalid 18 → 21, unsure 33 → 33; calibration fp 8 → 7; unkillable asks
+    4 → 1; partial-read runs 2/40 → 0/40.
+  - Capability gap, not reliability: 8 items are never detected by either variant (0/8 runs each):
+    all 7 `test-structure` items (mailer ×5, 4169 cell-key layout, 4570 batch L166; both variants
+    clear them, "the new specs keep setup, action and assertions apart") and 4491-invite (a stub of a
+    guard path production never takes; no run reads `RoleGrantGuard.heldPermissions`). Without them
+    detection is 44/56 → 43/56 (79 % → 77 %).
+  - Two-run union (step 4), from these runs: detection 50.0 % → 57.6 % (e4), 48.9 % → 55.3 % (all),
+    +7 points for ×2 cost — far below the dev-set estimate (+15), because the misses here are 0/k.
+  - Calibration fp concentrate in "delete the wrong one" redundancy calls: 4169 (6/8 runs delete the
+    owner-kept cache-key test instead of fixing its title), 4473 (the kept unit case deleted, the
+    spec that should go kept), 4418 (the kept SLA helper spec).
+- Cost: $158.07 for 80 scans ($79.23 all, $78.84 e4); prepares $8.91; 10 judge subagents.
+- Decision: keep `all` (ties on recall, fewer unkillable asks and partial reads). Do not build the
+  two-run union. Next modes, by size: `test-structure` 0/56 on review-applied items (check whether
+  the moved rule fires less than it did in `readability-tests`: run `baseline` on mailer, 4169, 4570
+  k=2); the redundancy direction (which of two overlapping tests to delete) on calibration tests.
