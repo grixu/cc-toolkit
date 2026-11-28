@@ -1,7 +1,7 @@
 {
   "name": "code-index",
   "version": "0.0.0",
-  "description": "Sets up zvec-grep semantic code search for one repository: proposes what to leave out of the index, turns search on for that project only, and builds the index on your GPU (Metal, CUDA or Vulkan). Stops the build as soon as it falls back to the CPU, where it would run for hours.",
+  "description": "Sets up zvec-grep semantic code search for one repository in Claude Code, Codex or oh-my-pi: proposes what to leave out of the index, turns search on for that project only, and builds the index. The build runs on your GPU and stops if it slips to the CPU, where it would take hours; without a GPU, setup picks a model that builds on the CPU in minutes.",
   "author": {
     "name": "Mateusz Gostański",
     "email": "mg@grixu.dev"
