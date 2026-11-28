@@ -286,6 +286,11 @@ later edit will move the boundary, so their tests have to sit on it.
   - no test feeds the rejecting input of a guard or early return the change adds;
   - no test hits 0, 1 or the exact limit of a bound;
   - no case tells `&&` from `||` (every input makes both operands agree).
+  Before filing, name the input that would kill the mutant and read the code that produces it,
+  one hop (the callee whose result the decision tests, the call inside the `try` whose error it
+  catches). When that code can never yield the input (it returns one entry per argument, it never
+  throws that error), or the mutant leaves what the unit returns or throws unchanged, the mutant is
+  equivalent: one `Not flagged` line. A mock that fakes the input does not make it live.
   Cite the source `path:L`, the mutant that survives, and the test `path:L` with the inputs it
   uses; file the bullet under the **source** path.
 - **Suggested fix**: name the case to add and its expected value — "add cases at `18` (adult) and
