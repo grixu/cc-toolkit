@@ -234,3 +234,31 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
 - Decision: do not adopt. After the checkout-path fix the unsharded lens already reads nearly
   every file, so sharding buys no recall and makes findings noisier at a higher cost. Revisit
   only on a diff well past 100 files where the unsharded header shows a large gap.
+
+## 2026-11-28 — untested-behaviour: caller-less branches inside a live finding (e4)
+- Failure: on #4268 the lens asks for tests of `member-permission.strategy.ts`'s `Update` branch,
+  which no code reaches (no `can(Action.Update, <member>)` at the base or the head); the change
+  rewrote it. 9 of 16 e3/e3-sh2 runs do it, always bundled with the live `Read` half of one
+  finding. Related: 4472 `@RequireUserFlag` (no handler uses it) parked as a candidate 1/8 in
+  e2 and e3; 4115 an `http-errors` cause no caller wraps, parked as a candidate in most e2 runs.
+- Hypothesis: e3's "a guarantee no caller in the codebase uses yet" reads as new, unwired code
+  and gives no check to run, so a rewritten branch with no caller passes, and the clearing never
+  splits a finding with live and dead branches. Naming the `git grep` check (per branch value),
+  covering rewritten code and splitting the finding moves dead-branch asks on 4268 from ~5/8 to
+  ≤1/8 without losing GT hits or the live `Read` ask, and no new invalid extras on 4472.
+- Change: the clearing reads "a guarantee no caller in the codebase reaches, new or rewritten —
+  `git grep` for the call first (for a branch on an action or type, a call passing that value),
+  and when one finding would cover live and caller-less branches, ask only for the live ones and
+  name the rest in one `Not flagged` line".
+- Eval: `e3` vs `e4` on 4268, 4472, k=4, Opus 5.5, blind (`judge-e4/`, headless judge with a
+  per-run `deadBranchAsk` field; the e3 cells are the same runs `judge-e3` graded).
+- Result (e3 → e4): dead-branch asks 4/8 → 1/8 (4268 2/4 → 0/4; three e4 runs send the
+  `Update` branch to `simplicity` · `dead-code` or `Not flagged`); invalid extras 3 → 0; valid
+  extras 50 → 53; calibration false positives 0 → 0. GT 13 hits + 2 candidates + 1 miss → 10 +
+  5 + 1: the drop is all on 4472 (4472-uac twice a candidate, 4472-null missed once with a wrong
+  "fed both sides" clearing). Neither run cites a caller, so neither traces to the change;
+  `final` also parked 4472-uac as a candidate 2/4. 4268 e4-t3 judged 23 of 99 files, a
+  partial-read relapse unrelated to the rule.
+- Cost/latency impact: $23.51 → $23.67; 4268 median time 353 s → 298 s, 4472 195 s → 189 s.
+- Decision: keep. Watch 4472-uac/-null placement in the next full A/B; if hits stay below e3,
+  re-run 4472 at k=8 before blaming the clause.
