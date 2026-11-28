@@ -46,7 +46,8 @@ shows in `git status`.
 
    omp's own prompt sends a search by meaning to `find` first, and it calls MCP tools only from
    `eval` cells. In tests, omp's default model used `find` or `grep` in all 6 runs without this line, and in 5 of 8
-   with it.
+   with it. On a 1,136-file repository with the line, it searched the index first in 2 of 12
+   runs, and GPT-5.3 Codex in 4 of 6.
 
    Not `.omp/AGENTS.md`: omp keeps one context file per directory level, so an `.omp/AGENTS.md`
    can shadow the repository's own `AGENTS.md` or `CLAUDE.md`. Not `.omp/rules/*.md` either:

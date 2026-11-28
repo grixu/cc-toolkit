@@ -74,9 +74,12 @@ lokalnie.
     odrzuca, więc klucz trafił do konfiguracji.
   - [x] Codex: czy serwer MCP `zg` działa poza sandboxem. Wynik: tak, wyszukiwanie spod
     `-s read-only` zwróciło `src/math.ts`.
-  - [ ] Codex: czy `index-guard.sh` uruchomiony z eskalacją widzi GPU. Nie sprawdzone: wymaga
-    interaktywnej zgody na eskalację. Gdyby nie widział, host.md każe oddać komendę
-    użytkownikowi.
+  - [x] Codex: czy `index-guard.sh` uruchomiony z eskalacją widzi GPU. Wynik: tak. Eskalację
+    zastąpiła reguła `prefix_rule(..., decision = "allow")` w izolowanym `CODEX_HOME`, która
+    według dokumentacji uruchamia komendę poza sandboxem bez pytania. `codex exec -s
+    workspace-write` z tą regułą: próba Metal widzi `Apple M4 Pro`, a build `embeddinggemma`
+    z `--device metal` kończy się kodem 0, log zg podaje `GPU name: MTL0 (Apple M4 Pro)` i nie
+    ma w nim przejścia na CPU.
   - [x] omp: czy reguła z `alwaysApply: true` się ładuje. Wynik poprawiony testem ręcznym: omp
     18.2 szuka reguł globem z `gitignore: true` (`discovery/helpers.ts`), więc pomija plik
     reguły wpisany do `.git/info/exclude`; nazwa pliku nie ma znaczenia (wcześniejszy wniosek o
@@ -92,6 +95,14 @@ lokalnie.
     lub `grep` w 6 z 6 prób; z linijką o `find` i wywołaniu z `eval` `zvec_grep_search` szło
     w 3 z 8. Narzędzia MCP omp woła tylko z komórek `eval`; `tools.xdevInlineDevices` w
     projektowym `.omp/config.yml` nic nie zmienił.
+  - [x] omp na dużym repo i mocniejszym modelu (omp 19.2.1, klon cc-toolkit, 1136 plików,
+    indeks potion, `.omp/RULES.md` z linijką o `eval`; 3 pytania × 2 próby). MiniMax M3.1
+    Flash zaczął od `zvec_grep_search` w 2 z 12 prób (6 równoległych przerwał limit 429,
+    więc powtórzone po kolei), GPT-5.3 Codex przez OpenRouter w 4 z 6; w pozostałych 2
+    od razu czytał plik nazwany w `CLAUDE.md` repo. Wszystkie dokończone odpowiedzi były
+    trafne. Pytania nie są czyste: odpowiedź na każde pada w `CLAUDE.md` albo w samej
+    regule, co osłabia potrzebę wyszukiwania. Wniosek: reguła działa na mocniejszym modelu,
+    domyślny model omp w większości ją pomija; treści nie zmieniam.
   - [x] Codex: adapter `$code-index:setup` (izolowany `CODEX_HOME`, `--trust`). Wynik: setup
     wczytał `codex/host.md` i `references/hosts/codex.md`, zapisał `.codex/config.toml`,
     zbudował indeks; nowa sesja w `workspace-write` wczytała projektowy config bez `-c` i

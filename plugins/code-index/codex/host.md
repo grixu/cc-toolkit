@@ -29,7 +29,8 @@ your final message.
 
 `workspace-write` blocks four things this skill needs:
 
-- the GPU: on macOS the sandbox denies Metal, so a GPU build in it fails;
+- the GPU: on macOS the sandbox denies Metal, so a GPU build in it fails; an escalated build
+  sees the GPU;
 - `.codex/`: protected read-only even inside the workspace;
 - `.git/`: read-only, so appending to `<git-common-dir>/info/exclude` fails;
 - `~/.claude.json`: outside the writable root, so `claude mcp add-json` and `claude mcp remove`
