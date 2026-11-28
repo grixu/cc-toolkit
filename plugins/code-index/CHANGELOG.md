@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-28
+
 ### Added
 
 - `setup` skill: scans a repository, agrees exclusions, model, call graph and hosts with the user, wires the zvec-grep MCP server and usage rules into project-local files of each chosen host (Claude Code, Codex, oh-my-pi), and builds the index.

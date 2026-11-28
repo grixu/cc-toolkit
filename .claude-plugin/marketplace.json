@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "cc-toolkit",
-  "version": "1.26.1",
+  "version": "1.27.0",
   "owner": {
     "name": "Mateusz Gostański",
     "email": "mg@grixu.dev"
@@ -270,7 +270,7 @@
       "name": "code-index",
       "source": "./plugins/code-index",
       "description": "Sets up zvec-grep semantic code search for one repository in Claude Code, Codex or oh-my-pi: proposes what to leave out of the index, turns search on for that project only, and builds the index. The build runs on your GPU and stops if it slips to the CPU, where it would take hours; without a GPU, setup picks a model that builds on the CPU in minutes.",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "author": {
         "name": "Mateusz Gostański",
         "email": "mg@grixu.dev"
