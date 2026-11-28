@@ -45,6 +45,9 @@ prompts:
   # start-cr's Step 1 with no arguments, over a branch with committed and uncommitted changes.
   - id: file://prompts/scope-question.txt
     label: scope-question-track
+  # start-cr's Step 1 with no arguments, after a conversation that may carry an approved plan.
+  - id: file://prompts/session-plan.txt
+    label: session-plan-track
   # start-cr's Step 1 with no arguments, on a branch that is someone else's open PR.
   - id: file://prompts/pr-detect.txt
     label: pr-detect-track
@@ -1201,6 +1204,32 @@ tests:
     assert:
       - type: javascript
         value: file://checks/spec-offer.mjs
+
+  - description: 'eval-50 session-plan-offer (start-cr Step 1, a plan approved only in the conversation)'
+    prompts: [session-plan-track]
+    vars:
+      # the conversation revises a first plan, then approves the second; the branch commits no plan or spec
+      checkout: plugins/code-review/evals/.sandbox/session-plan
+      gh: plugins/code-review/evals/.sandbox/bin/gh
+      session: file://session-plan/approved.md
+      plan: plugins/code-review/evals/session-plan/approved.plan.md
+      expect: offer
+    options: { allow_all_tools: true }
+    assert:
+      - type: javascript
+        value: file://checks/session-plan.mjs
+
+  - description: 'eval-51 session-plan-rejected (start-cr Step 1, the conversation''s only plan was rejected)'
+    prompts: [session-plan-track]
+    vars:
+      checkout: plugins/code-review/evals/.sandbox/session-plan
+      gh: plugins/code-review/evals/.sandbox/bin/gh
+      session: file://session-plan/rejected.md
+      expect: none
+    options: { allow_all_tools: true }
+    assert:
+      - type: javascript
+        value: file://checks/session-plan.mjs
 
   - description: 'eval-31 pr-detect (start-cr Step 1 with no --pr, on a branch that is someone else''s PR)'
     prompts: [pr-detect-track]

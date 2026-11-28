@@ -96,7 +96,9 @@ plugin description, releasing.
   pulled into `evals/cases/` (git-ignored, absent in CI).
 - [x] Run eval-14 and the two new cases (about $1–3); paste the pass/fail lines into the PR.
   `run-evals.sh code-review "eval-(14|48|49) "`, one trial: 3/3 pass, $0.92
-  (`.results/runs/20261128T224544Z-e6d44e4-dirty`). The in-conversation plan path has no eval.
+  (`.results/runs/20261128T224544Z-e6d44e4-dirty`). The in-conversation plan path is covered by
+  eval-50 (approved plan written verbatim and offered) and eval-51 (rejected plan, no offer):
+  3/3 each, $1.50.
 - [x] Two commits, one per change: `feat(code-review): list met spec requirements with their refs`,
   `feat(code-review): offer the session's plan to the spec lens`.
 

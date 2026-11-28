@@ -415,4 +415,28 @@ TS
 git -C "$planoffer" add -A
 commit "$planoffer" 'feat: discounted order totals'
 
-echo "code-review sandbox reset: $(pwd)/$repo, $(pwd)/$skipped, $(pwd)/$pr, $(pwd)/$mailer, $(pwd)/$marker, $(pwd)/.sandbox/scope-skip, $(pwd)/.sandbox/scope-mixed, $(pwd)/.sandbox/scope-spec, $(pwd)/$coherence, $(pwd)/$assumptions, $(pwd)/$injection, $(pwd)/$hookify, $(pwd)/$planspec, $(pwd)/$planoffer"
+# eval-50, eval-51: the change the session-plan/ conversations built, with no plan or spec in
+# its diff, on its base or under a plansDirectory, so only the conversation can supply one.
+sessionplan=.sandbox/session-plan
+mkdir -p "$sessionplan/src"
+printf 'export function orderTotal(lines: { price: number; qty: number }[]): number {\n  return lines.reduce((sum, l) => sum + l.price * l.qty, 0);\n}\n' > "$sessionplan/src/order-service.ts"
+git -C "$sessionplan" init -q -b main
+git -C "$sessionplan" add -A
+commit "$sessionplan" 'base'
+git clone -q --bare "$sessionplan" "$sessionplan-origin.git"
+git -C "$sessionplan" remote add origin "$(pwd)/$sessionplan-origin.git"
+git -C "$sessionplan" fetch -q origin
+git -C "$sessionplan" switch -q -c feat/order-discount
+cat >> "$sessionplan/src/order-service.ts" <<'TS'
+
+export const MAX_DISCOUNT_PERCENT = 30;
+
+export function discountedTotal(lines: { price: number; qty: number }[], percent: number): number {
+  if (percent > MAX_DISCOUNT_PERCENT) throw new RangeError('discount above the cap');
+  return orderTotal(lines) * (1 - percent / 100);
+}
+TS
+git -C "$sessionplan" add -A
+commit "$sessionplan" 'feat: discounted order totals'
+
+echo "code-review sandbox reset: $(pwd)/$repo, $(pwd)/$skipped, $(pwd)/$pr, $(pwd)/$mailer, $(pwd)/$marker, $(pwd)/.sandbox/scope-skip, $(pwd)/.sandbox/scope-mixed, $(pwd)/.sandbox/scope-spec, $(pwd)/$coherence, $(pwd)/$assumptions, $(pwd)/$injection, $(pwd)/$hookify, $(pwd)/$planspec, $(pwd)/$planoffer, $(pwd)/$sessionplan"

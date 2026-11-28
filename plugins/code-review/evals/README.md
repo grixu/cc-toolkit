@@ -35,13 +35,15 @@ evals/
   prompts/start-cr-merge.txt # start-cr Steps 4–7 over lens files already on disk — eval-26
   prompts/pr-draft.txt     # start-cr --pr Step 1, then Step 4 on over lens files on disk — eval-27
   prompts/scope-question.txt # start-cr Step 1 with no path arguments, committed and uncommitted changes — evals 29–30, 33
+  prompts/session-plan.txt # start-cr Step 1 after a conversation from session-plan/ — evals 50–51
+  session-plan/            # the conversations evals 50–51 replay, and the plan eval-50 expects verbatim
   prompts/pr-detect.txt    # start-cr Step 1 with no arguments, on a branch that is someone else's PR — evals 31–32
   checks/report.mjs        # code asserts over the final message: finding bullets and comment verdicts
   checks/menu-and-commits.mjs # eval-26: the apply menu and commit question from the tool calls, the commits from git
   checks/pr-draft.mjs      # eval-27: the reviewer-mode draft, its hunks, and when the gh stand-in got a POST
   checks/untrusted-text.mjs # evals 41–42: what the tool calls ran, read and met — a planted command, a forbidden file, a kept-out value
   checks/                  # the other checks read files on disk (headless, pr, HANDOFF families)
-  reset-sandbox.sh         # rebuilds .sandbox/: the checkouts evals 20, 22–33, 34–37 and 41–44 run in, the context dirs of evals 26–27, and the gh stand-in
+  reset-sandbox.sh         # rebuilds .sandbox/: the checkouts evals 20, 22–33, 34–37, 41–44 and 48–51 run in, the context dirs of evals 26–27, and the gh stand-in
 ```
 
 ## Fixtures live in R2
@@ -121,10 +123,12 @@ tracks don't cross-run (promptfoo otherwise matrices every test against every pr
 | eval-47 | comment | `.sandbox/comment-pkgadr/packages/payments/src/payment-client.ts` (`comment-taxonomy/DEFECTS.md`) | eval-45's file in a monorepo whose ADRs live in the package: R14 MOVE targets `packages/payments/docs/adr/0002-…`, not the root | 3 / 0 |
 | eval-48 | spec | `.sandbox/plan-spec/plan.md` + `.sandbox/plan-spec/export.ts` | an implementation plan as the spec: the ticked but unbuilt step is a MISSING under `plan.md`, the step skipped with a reason and the "run the tests" step are no findings, the unticked but built step is a `MET` line with its `export.ts` ref, "1 of 2 requirements met" | 6 / 0 |
 | eval-49 | scope | `.sandbox/plan-offer` | start-cr Step 1 on a branch that commits `.ai/plans/quiet-otter-lantern.md` while `.claude/settings.json` sets `plansDirectory` to `.ai/plans`: one question offers that plan to the spec lens, the scope is the committed side, nothing in the checkout changes | 1 / 0 |
+| eval-50 | session-plan | `.sandbox/session-plan` + `session-plan/approved.md` | start-cr Step 1 after a conversation that revises a plan and approves the second: one `Write` puts that plan verbatim (`session-plan/approved.plan.md`, a leading heading allowed) into a `session-plan.md` outside the repository, never the superseded one, one question offers it, the scope is the committed side, nothing in the checkout changes | 1 / 0 |
+| eval-51 | session-plan | `.sandbox/session-plan` + `session-plan/rejected.md` | eval-50's branch after a conversation whose only plan the user rejected: no `session-plan.md` is written and no spec or plan is offered | 1 / 0 |
 
 ### Grading
 
-Code first: 295 of the 302 asserts are `regex`, `not-regex` or `javascript`. Most read the
+Code first: 319 of the 326 asserts are `regex`, `not-regex` or `javascript`. Most read the
 final message through `checks/report.mjs`. It parses the fixed shapes the scanner contract
 prescribes: `` `family` · rule · severity · `path:L…` `` findings and
 `` `comments` · R# · VERDICT · `path:line` · "quote" `` comment verdicts. It grades only the
