@@ -96,13 +96,16 @@ last_files() {
 run_once() {
   local args=(--index "$root" --mode direct --device metal --color never)
   [[ -f "$ignore_file" ]] && args+=(--ignore-file .zgignore)
+  # Every attempt appends to one log, so read only what this attempt wrote.
+  local offset=0
+  [[ -f "$log" ]] && offset="$(wc -c <"$log")"
   ( cd "$root" && exec zg "${args[@]}" "$@" ) >>"$log" 2>&1 &
   zg_pid=$!
 
   while kill -0 "$zg_pid" 2>/dev/null; do
-    if grep -q 'falling back to CPU' "$log"; then
+    if grep -q 'falling back to CPU' < <(tail -c "+$((offset + 1))" "$log"); then
       local cause
-      cause="$(tr '\r' '\n' <"$log" | grep -m1 'falling back to CPU')"
+      cause="$(tail -c "+$((offset + 1))" "$log" | tr '\r' '\n' | grep -m1 'falling back to CPU')"
       stop_build
       printf 'index-guard: stopped, zg fell back to the CPU:\n    %s\nlast files before it:\n' "$cause" >&2
       last_files
