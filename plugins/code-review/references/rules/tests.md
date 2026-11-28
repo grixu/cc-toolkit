@@ -159,7 +159,9 @@ nothing the first failure did not.
 - **Suggested fix**: keep the test at the level that sees the behaviour best — usually the one
   closest to the boundary a user or caller crosses — and delete the other; name which.
 - **Calibration → not a finding**: a unit test that pins edge cases the higher-level test does not
-  feed (a boundary, an error branch) — that is layering, not redundancy; near-identical cases
+  feed (a boundary, an error branch) — that is layering, not redundancy; the reverse too: a
+  higher-level test that pins what the lower one cannot see (the status a caller gets, a route's
+  wiring, a guard in front of the unit), even when both feed the same input; near-identical cases
   inside one file that a table or `it.each` would fold are `simplicity` · `shallow-duplication`;
   the same behaviour checked through two genuinely different entry points a user can take.
 
