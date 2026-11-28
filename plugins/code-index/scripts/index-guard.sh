@@ -42,6 +42,8 @@ tmp_dir="${TMPDIR:-/tmp}"
 log="${ZG_INDEX_LOG:-${tmp_dir%/}/zg-index-$(basename "$root")-$(date +%Y%m%d-%H%M%S).log}"
 retries="${ZG_INDEX_RETRIES:-1}"
 ignore_file="$root/.zgignore"
+rc_cpu_fallback=3
+rc_bad_input=4
 
 # A source file with a stray NUL byte breaks tokenization. Binaries also hold
 # NULs but zg skips them, so flag only files that are valid UTF-8 without the
@@ -105,9 +107,9 @@ run_once() {
       printf 'index-guard: stopped, zg fell back to the CPU:\n    %s\nlast files before it:\n' "$cause" >&2
       last_files
       if grep -qiE 'tokeni|nul byte' <<<"$cause"; then
-        return 4
+        return "$rc_bad_input"
       fi
-      return 3
+      return "$rc_cpu_fallback"
     fi
     sleep 2
   done
@@ -129,16 +131,16 @@ while :; do
     0)
       tr '\r' '\n' <"$log" | grep -E '^files\b' | tail -1 >&2 || true
       exit 0 ;;
-    4)
+    "$rc_bad_input")
       printf 'index-guard: an input file broke tokenization; exclude it in %s and run again\n' "$ignore_file" >&2
-      exit 3 ;;
-    3)
+      exit "$rc_cpu_fallback" ;;
+    "$rc_cpu_fallback")
       if (( attempt < retries )); then
         attempt=$((attempt + 1))
         printf 'index-guard: restarting from scratch (%d/%d)\n' "$attempt" "$retries" >&2
         continue
       fi
-      exit 3 ;;
+      exit "$rc_cpu_fallback" ;;
     *)
       printf 'index-guard: zg exited with %d, see %s\n' "$rc" "$log" >&2
       exit "$rc" ;;
