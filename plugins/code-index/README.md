@@ -66,7 +66,7 @@ Lists what zvec-grep would scan (`.gitignore` and `.zgignore` applied) and print
 ### `scripts/index-guard.sh <root> [zg --index options...]`
 
 1. Appends text files with NUL bytes to `.zgignore`; llama.cpp cannot tokenize them.
-2. Runs `zg --index <root> --mode direct --ignore-file .zgignore` with your options (the skill passes `--embedding` and `--device`; without `--device`, zg picks its own), logging to `$ZG_INDEX_LOG` or a file in `$TMPDIR`.
+2. Runs `zg --index <root> --mode direct --ignore-file .zgignore` with your options (the skill passes `--embedding` and `--device`; without `--device`, zg uses `ZVEC_GREP_DEVICE`, the device saved in an existing index, then the one configured for the model, and on macOS with none of them it builds llama.cpp models such as Gemma and Qwen on the CPU), logging to `$ZG_INDEX_LOG` or a file in `$TMPDIR`.
 3. Kills the build, including an orphaned indexer process, on the first `falling back to CPU` warning. When the cause is not an input file, it restarts from scratch once (`ZG_INDEX_RETRIES` sets how many times).
 
 Exit codes: zg's own when the build ends by itself, `2` for usage or a build already running for that root, `3` when the build fell back to the CPU and was stopped.

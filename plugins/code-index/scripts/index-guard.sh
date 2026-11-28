@@ -12,8 +12,9 @@
 # guard kills it on the first fallback warning instead of letting it run.
 #
 # The device comes from the options (--device metal, cuda, vulkan or cpu) or,
-# without one, from zg's own environment and configuration. On cpu the
-# fallback watch never fires and the guard just builds.
+# without one, from ZVEC_GREP_DEVICE, the existing index or zg's configuration;
+# on macOS with none of them zg runs llama.cpp models on the CPU, so pass it.
+# On cpu the fallback watch never fires and the guard just builds.
 #
 # Before the build it appends text files that contain NUL bytes (llama.cpp
 # cannot tokenize them) to <root>/.zgignore, and passes that file to zg
