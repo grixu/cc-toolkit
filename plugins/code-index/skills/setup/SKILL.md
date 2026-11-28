@@ -1,23 +1,25 @@
 ---
 name: setup
-description: Sets up zvec-grep semantic code search for the current repository. Scans the repository, agrees exclusions, the embedding model and the call graph with the user, registers the zvec-grep MCP server for this project only, writes usage rules to CLAUDE.local.md, and builds the index, stopping the build if it falls back from the GPU to the CPU. Use when the user asks to set up, configure, rescan or rebuild a code index or semantic search for a project.
+description: Sets up zvec-grep semantic code search for the current repository in Claude Code, Codex and oh-my-pi. Scans the repository, agrees exclusions, the embedding model, the call graph and the hosts with the user, registers the zvec-grep MCP server and usage rules for this project only, and builds the index, stopping the build if it falls back from the GPU to the CPU. Use when the user asks to set up, configure, rescan or rebuild a code index or semantic search for a project.
 argument-hint: "[rescan | rebuild]"
 disable-model-invocation: true
-allowed-tools: Read Write Edit Grep Glob AskUserQuestion Bash(${CLAUDE_PLUGIN_ROOT}/scripts/scan.sh *) Bash(${CLAUDE_PLUGIN_ROOT}/scripts/index-guard.sh *) Bash(zg --version) Bash(zg --status *) Bash(git rev-parse *) Bash(git check-ignore *) Bash(claude mcp get *) Bash(claude mcp add-json *) Bash(claude mcp remove *)
+allowed-tools: Read Write Edit Grep Glob AskUserQuestion Bash(${CLAUDE_PLUGIN_ROOT}/scripts/scan.sh *) Bash(${CLAUDE_PLUGIN_ROOT}/scripts/index-guard.sh *) Bash(zg --version) Bash(zg --status *) Bash(git rev-parse *) Bash(git check-ignore *) Bash(git ls-files *) Bash(command -v *) Bash(grep -c *) Bash(claude mcp get *) Bash(claude mcp add-json *) Bash(claude mcp remove *)
 ---
 
 # code-index setup
 
-Give one repository a zvec-grep index that is worth searching, wired up for this project only: an MCP server at local scope, rules in `CLAUDE.local.md`, exclusions in `.zgignore`, and an index built on the GPU. Nothing is written to global config.
+Give one repository a zvec-grep index that is worth searching, wired up for this project only in each chosen host (Claude Code, Codex, oh-my-pi): an MCP server and usage rules in project-local files, exclusions in `.zgignore`, and an index built on the GPU. Nothing is written to global config.
+
+When `${CLAUDE_PLUGIN_ROOT}` appears unexpanded in this file, you run under oh-my-pi: read `../../references/omp-runtime.md` from this skill's directory first. Paths `references/…` below are relative to the plugin root.
 
 Input: `$ARGUMENTS`. `rescan` reruns the scan and proposes changed exclusions; `rebuild` rebuilds the index with the current configuration. With nothing given, set up from scratch, or, when the project is already configured (step 1), show the current configuration and ask which of the two the user wants.
 
 ## 1. Find the project and its current state
 
 - Check `zg --version`. When zg is missing, stop and give the install command: `pnpm add -g @zvec/zvec-grep --allow-build=@zvec/zvec-grep`.
-- Work in the **main checkout**, even when the session runs in a git worktree: Claude Code keys local-scope MCP servers on the main checkout's path, and worktrees load them from there. Its root is the parent of `git rev-parse --path-format=absolute --git-common-dir`; outside git, use the current directory. Call it `<root>` below and say which path you use.
-- Read the current state: `claude mcp get zvec_grep` run in `<root>` (scope and env), `zg --status <root>`, `<root>/.zgignore`, and the zvec-grep section of `<root>/CLAUDE.local.md`.
-- When `claude mcp get` reports the server at **user** scope, say so: it loads in every project, which this setup replaces. Offer to remove it (`claude mcp remove -s user zvec_grep`) and do so only on a yes.
+- Work in the **main checkout**, even when the session runs in a git worktree. Its root is the parent of `git rev-parse --path-format=absolute --git-common-dir`; outside git, use the current directory. Call it `<root>` below and say which path you use. When the session runs in a worktree, note its root (`git rev-parse --show-toplevel`) too: Codex and oh-my-pi read config from the checkout they run in.
+- Find the hosts: `command -v claude codex omp`, plus the host you run in. Each host has a wiring reference: `references/hosts/claude-code.md`, `references/hosts/codex.md`, `references/hosts/omp.md`. Read the references of the installed hosts.
+- Read the current state: each installed host's state as its reference describes, `zg --status <root>` and `<root>/.zgignore`.
 
 ## 2. Scan
 
@@ -47,6 +49,7 @@ Present one proposal and ask with AskUserQuestion. Lead with the machine in one 
 
   On a `cpu` device, the llama.cpp models (Gemma, Qwen) take hours for a large repository: recommend potion instead of zg's default and say why.
 - **Call graph** (`--graph`): adds `zvec_grep_callers` and `zvec_grep_callees`, costs little. zg 0.3 builds edges for TypeScript, JavaScript, Python, Rust, Go, Java, PHP, C and C++, and none inside `.vue` or `.svelte` files. When the scan shows many of those, say that the graph cannot see that part of the code, and grep has to cover it.
+- **Hosts** (multi-select): Claude Code, Codex, oh-my-pi. Preselect the installed ones and those already wired. All of them share the index and `.zgignore`; each gets its own server entry and rules.
 - **Time**: estimate from the chosen model's speed above: about one second per file for Gemma on the GPU, about five for Qwen. Those speeds were measured on an Apple M4 Pro; on any other machine call the estimate rough. The build runs in the background, and a first build that is interrupted keeps nothing.
 
 On `rescan`, show only what changes against the current `.zgignore` and say that a changed exclusion set rebuilds the whole index.
@@ -54,23 +57,8 @@ On `rescan`, show only what changes against the current `.zgignore` and say that
 ## 4. Write the configuration
 
 1. **`.zgignore`**: write the agreed entries in `<root>/.zgignore`, grouped under a comment line per reason.
-2. **Keep local files out of git**: for each of `.zgignore`, `.zvec-grep/` and `CLAUDE.local.md`, run `git check-ignore -q <path>` in `<root>`. When a path is not ignored, append it to `<git-common-dir>/info/exclude`, so the repository's `.gitignore` stays untouched.
-3. **MCP server**, from `<root>`:
-
-   ```bash
-   claude mcp add-json -s local zvec_grep '{"type":"stdio","command":"zg","args":["--server","--stdio"],"env":{"ZVEC_GREP_EMBEDDING":"<model>","ZVEC_GREP_DEVICE":"<device>","ZG_INDEX_ARGS":"<--graph or empty>"},"alwaysLoad":true}'
-   ```
-
-   `ZVEC_GREP_EMBEDDING` records the model, `ZVEC_GREP_DEVICE` the device, so queries run where the index was built, and `ZG_INDEX_ARGS` the extra build options (`--graph` when the graph is on, otherwise an empty string). Tools that build an index for a new worktree read all three from here. When the server exists already, replace it with `claude mcp remove -s local zvec_grep` first. The server loads from the next session on; say so.
-4. **Rules**: add this section to `<root>/CLAUDE.local.md`, or replace the existing one. Create the file when it is missing. Drop the graph bullet when the graph is off, and the `.vue` / `.svelte` sentence when the repository has neither.
-
-   ```markdown
-   ## Code exploration (zvec-grep)
-
-   - This checkout has a zvec-grep index. For questions whose wording or location is unknown, use `zvec_grep_search` with `root` set to this checkout; for exact names, grep.
-   - For "who calls X" or "what does X call", use `zvec_grep_callers` / `zvec_grep_callees`. Empty results are inconclusive, so confirm with a grep of the name before concluding something is unused. The graph has no edges inside `.vue` and `.svelte` files; grep those.
-   - Building, rebuilding or dropping the index needs my go-ahead. Run builds through the code-index plugin's `index-guard.sh`, never a bare `zg --index`, so a GPU-to-CPU fallback stops the build.
-   ```
+2. **Hosts**: for each chosen host, write what its reference's Write section lists, into the checkouts it names. The server env records the model in `ZVEC_GREP_EMBEDDING`, the device in `ZVEC_GREP_DEVICE`, so queries run where the index was built, and the extra build options in `ZG_INDEX_ARGS` (`--graph` when the graph is on, otherwise an empty string). Tools that build an index for a new worktree read all three from there. The rules are the section in `references/rules.md`. Say from when each host loads the server.
+3. **Keep local files out of git**: for `.zgignore`, `.zvec-grep/` and each path the chosen hosts list under Keep out of git, run `git check-ignore -q <path>` in `<root>`. When a path is not ignored, append it to `<git-common-dir>/info/exclude`, so the repository's `.gitignore` stays untouched. Worktrees share that file.
 
 ## 5. Build
 
@@ -96,4 +84,4 @@ When it ends:
 
 ## Worktrees
 
-An index lives in `<checkout>/.zvec-grep/`, one per worktree. A worktree whose index was copied from the main checkout (on APFS, `cp -c -R` makes a clone that takes no extra disk space) needs only an incremental update. To build one in a worktree that has none, copy `.zgignore` from the main checkout, then run the same guard command with the model from the server's `ZVEC_GREP_EMBEDDING`, `--device` from `ZVEC_GREP_DEVICE` and the options from `ZG_INDEX_ARGS`.
+An index lives in `<checkout>/.zvec-grep/`, one per worktree. A worktree whose index was copied from the main checkout (on APFS, `cp -c -R` makes a clone that takes no extra disk space) needs only an incremental update. To build one in a worktree that has none, copy `.zgignore` from the main checkout, then run the same guard command with the model from the server's `ZVEC_GREP_EMBEDDING`, `--device` from `ZVEC_GREP_DEVICE` and the options from `ZG_INDEX_ARGS`. Each host's reference lists under Worktrees which of its files to copy too.

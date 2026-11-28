@@ -33,30 +33,56 @@ Run the skill in the repository, or in any of its git worktrees:
 
 Table 1. code-index commands.
 
+In Codex the skill is `$code-index:setup`, and in oh-my-pi `/skill:setup`, with the same arguments.
+
 The skill always configures the **main checkout**.
 Claude Code keys local-scope MCP servers on its path and loads them in every worktree of the repository.
+Codex and oh-my-pi read config from the checkout they run in, so a setup started in a worktree wires that worktree too.
 
 A setup goes through these steps:
 
 1. **Scan.** It lists what zvec-grep would read and shows the heaviest directories, the largest files, paths that look generated, and text files with NUL bytes.
-2. **Agree.** It proposes exclusions, an embedding model and whether to build a call graph, and waits for your answer.
-3. **Write.** It saves the exclusions, registers the search server for this project, and adds usage rules for Claude.
+2. **Agree.** It proposes exclusions, an embedding model, whether to build a call graph and which hosts to wire (Claude Code, Codex, oh-my-pi), and waits for your answer.
+3. **Write.** It saves the exclusions, registers the search server for this project in each chosen host, and adds usage rules for the agent.
 4. **Build.** It builds the index in the background through the guard described below.
 
 ## What it writes
 
-| File | Content |
-|---|---|
-| `~/.claude.json`, local scope for this project | The `zvec_grep` MCP server, with the model in `ZVEC_GREP_EMBEDDING` and extra build options such as `--graph` in `ZG_INDEX_ARGS` |
-| `<repo>/.zgignore` | Exclusions, in gitignore syntax |
-| `<repo>/CLAUDE.local.md` | When Claude should use search and the call graph, and the rule that every build goes through the guard |
-| `<repo>/.git/info/exclude` | `.zgignore`, `CLAUDE.local.md` and `.zvec-grep/`, when `.gitignore` does not cover them already |
-| `<repo>/.zvec-grep/` | The index |
+| Host | File | Content |
+|---|---|---|
+| all | `<repo>/.zgignore` | Exclusions, in gitignore syntax |
+| all | `<repo>/.zvec-grep/` | The index |
+| all | `<repo>/.git/info/exclude` | `.zgignore`, `.zvec-grep/` and the host files below, when `.gitignore` does not cover them already |
+| Claude Code | `~/.claude.json`, local scope for this project | The `zvec_grep` MCP server, with the model in `ZVEC_GREP_EMBEDDING` and extra build options such as `--graph` in `ZG_INDEX_ARGS` |
+| Claude Code | `<repo>/CLAUDE.local.md` | When to use search and the call graph, and the rule that every build goes through the guard |
+| Codex | `<repo>/.codex/config.toml` | The same server under `[mcp_servers.zvec_grep]`, and the rules in `developer_instructions` |
+| oh-my-pi | `<repo>/.omp/mcp.json` | The same server |
+| oh-my-pi | `<repo>/.omp/rules/code-index.md` | The rules, applied in every session |
 
 Table 2. Files code-index writes.
 
-Nothing goes into the global `CLAUDE.md` or the user-scope MCP config.
-When a user-scope `zvec_grep` server exists, the skill offers to remove it.
+Nothing goes into global config: no global `CLAUDE.md`, no user-scope MCP server, no `~/.codex/config.toml`.
+When a user-scope `zvec_grep` server exists in Claude Code, the skill offers to remove it.
+When git already tracks one of the host files, the skill asks before changing it.
+
+## Codex and oh-my-pi
+
+Install the plugin in either host from the same marketplace:
+
+```
+codex plugin marketplace add grixu/cc-toolkit
+codex plugin add code-index@cc-toolkit
+
+omp plugin marketplace add grixu/cc-toolkit
+omp plugin install code-index@cc-toolkit
+```
+
+Any host can wire any other, so one setup from Claude Code can prepare the repository for all three.
+
+- **Codex** loads `.codex/config.toml` only in a trusted project. Answer yes when Codex asks whether to trust the repository; trusting the main checkout covers its worktrees.
+- **Codex** blocks Metal in its macOS `workspace-write` sandbox, along with writes to `.codex/` and `.git/`. The skill asks to run those commands outside the sandbox, and Codex shows each as an approval prompt. Codex does not report when the build ends, so the skill waits on it or gives you the command to run in your own terminal.
+- **Codex** has no local rules file. The rules go into `developer_instructions`, which replaces your own global `developer_instructions` in this project; the skill asks first when you have one.
+- **oh-my-pi** reads `.omp/` only from the directory the session starts in, so start it from the checkout's root.
 
 ## Models
 
@@ -74,7 +100,7 @@ With `--graph`, zvec-grep 0.3 adds `zvec_grep_callers` and `zvec_grep_callees` f
 
 :::caution
 The graph has no edges inside `.vue` or `.svelte` files.
-"Who calls this composable" lists only callers in `.ts` files, so the rules in `CLAUDE.local.md` tell Claude to grep the components.
+"Who calls this composable" lists only callers in `.ts` files, so the usage rules tell the agent to grep the components.
 :::
 
 ## Why the build is guarded
@@ -109,6 +135,8 @@ On APFS, `cp -c -R` makes a clone that takes no extra disk space until the files
 
 To build an index in a worktree that has none, copy `.zgignore` from the main checkout.
 Then run `index-guard.sh` with the model from the server's `ZVEC_GREP_EMBEDDING` and the options from `ZG_INDEX_ARGS`.
+For Codex, copy `.codex/config.toml` as well, and for oh-my-pi `.omp/mcp.json` and `.omp/rules/code-index.md`.
+For the rules in Claude Code, copy `CLAUDE.local.md`.
 
 ## Next steps
 

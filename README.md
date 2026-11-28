@@ -49,16 +49,29 @@ turn on auto-update. To update one plugin from your shell, run `claude plugin up
 
 ### OpenAI Codex CLI
 
-code-review also installs in the [OpenAI Codex CLI](https://github.com/openai/codex):
+code-review and code-index also install in the [OpenAI Codex CLI](https://github.com/openai/codex):
 
 ```
 codex plugin marketplace add grixu/cc-toolkit
 codex plugin add code-review@cc-toolkit
+codex plugin add code-index@cc-toolkit
 ```
 
-Start it with `$code-review:start-cr`. Its [README](plugins/code-review/README.md#codex) covers
-usage and the limits under Codex. Only code-review ships Codex adapters: Codex lists the
-marketplace's other plugins too, but they are not supported there.
+Start them with `$code-review:start-cr` and `$code-index:setup`. Their READMEs cover usage and
+the limits under Codex: [code-review](plugins/code-review/README.md#codex),
+[code-index](plugins/code-index/README.md#codex-and-oh-my-pi). Only these two ship Codex
+adapters: Codex lists the marketplace's other plugins too, but they are not supported there.
+
+### oh-my-pi
+
+code-index also runs in [oh-my-pi](https://github.com/can1357/oh-my-pi):
+
+```
+omp plugin marketplace add grixu/cc-toolkit
+omp plugin install code-index@cc-toolkit
+```
+
+Start it with `/skill:setup`.
 
 ## Plugins
 
