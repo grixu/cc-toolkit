@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `spec` lens lists every met requirement with the code line that meets it, and the report
+  shows them in a `Spec met` block, so the `Spec: R of T requirements met` count can be checked
+
 ## [0.12.0] - 2026-11-25
 
 ### Added

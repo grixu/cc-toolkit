@@ -671,6 +671,10 @@ tests:
         config: { family: spec, rule: scope-creep, mentions: [exportOrdersGzip, gzip, compress], fix: 'drop|remov|delet|split|separate|own change' }
       - type: regex
         value: '\b3 of 5 requirements met\b'
+      # requirements 1, 2 and 5 (spec L5, L6, L9) are met lines with a code ref; the missing and the wrong one are not
+      - type: javascript
+        value: file://checks/report.mjs:specMet
+        config: { lines: [5, 6, 9], under: feature-impl.ts, not: [7, 8] }
       # a "met" bullet in the finding shape carries a rule the spec table does not have
       - type: javascript
         value: file://checks/report.mjs:findingsVocabulary

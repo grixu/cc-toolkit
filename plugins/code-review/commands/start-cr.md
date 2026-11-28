@@ -644,7 +644,7 @@ The review you render is the Step 5 skeleton, nothing else: a `**Conventions:**`
 and a `**Headline:**` line first, `###` headers that are **file paths** (never
 "Findings" or "Finding 1"; the spec's own path is one, when `--spec` was given), one
 markdown bullet per finding or verdict, then
-`Not flagged`, `Boy-scout`, and `Tally`. No fenced code blocks anywhere in the report:
+`Not flagged`, `Boy-scout`, `Spec met` (when a spec was given), and `Tally`. No fenced code blocks anywhere in the report:
 every fix is a clause naming a symbol or a move. The tally ends the report, and the
 Step 6 `AskUserQuestion` follows it in the same turn — never end the turn on the report.
 </report_shape_reminder>

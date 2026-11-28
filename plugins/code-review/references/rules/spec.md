@@ -86,10 +86,23 @@ Every rule below carries its **Flag** conditions, a **Suggested fix**, and a
   report files it under a `### <spec path>` header; the other three carry the code
   file they point at and the code's `L<lines>`. The report skeleton is unchanged — every `###` header is
   still a file path.
-- **Requirements met are one prose line, never findings.** Close your output with
-  `N of M requirements met` (M counts the enumerated requirements the spec did not
-  exclude), followed by `(focus: <codes>)` when a focus narrowed them; never list a met
-  requirement in the finding shape.
+- **Requirements met are a `MET` block, never findings.** Close your output with a
+  `MET` header and one line per met requirement, in spec order, so the reader can check
+  each mapping:
+
+  ```
+  MET
+  - L<spec lines> — "<short quote>" → `path:L<lines>`
+  ```
+
+  The short quote is the requirement's first dozen words or so, with `…` when cut: a met
+  line only has to be recognisable, since nothing dedups on it. A requirement met by code
+  the diff did not touch carries that code's `path:L<lines>` and ends `(already there)`.
+  A requirement with a finding, or one the spec excludes or assigns elsewhere, is never a
+  met line. After the block, write `N of M requirements met` (M counts the enumerated
+  requirements the spec did not exclude, N the met lines), followed by
+  `(focus: <codes>)` when a focus narrowed them. With nothing met, the block is the
+  header and `- none`.
 - **Three channels.** A claim about runtime behaviour you cannot settle by reading (a
   timeout fires, a retry happens, an ordering holds under load) is `(verify)`; you
   never run the code. When you cannot tell whether a requirement is partly implemented
