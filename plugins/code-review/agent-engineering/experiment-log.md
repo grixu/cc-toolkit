@@ -432,3 +432,27 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
   experiment showed it, and the losses sit on PRs those experiments did not run. Next: ablate pr1
   (e6 rules without the cr-scan change) on 4126 and 4342, where reading more files may supply the
   clearing premise (e2e reach, moved code).
+
+## 2026-11-28 — Ablation: is pr1 (read every file) behind the recall drop?
+- Hypothesis: reading every listed file hands the Scanner the premise it clears "should this test
+  exist" items with (e2e reach, moved code), so e6 rules without the pr1 `cr-scan` change recover
+  the 4126/4342 losses of the full `all` A/B.
+- Eval: `e6` (HEAD `tests.md`, pre-pr1 `cr-scan`) vs `all` on 4126 and 4342, k=4, Opus 5.5, blind,
+  one judge subagent per PR grading both (`blind-noread/`, key `blind-key-noread.json`,
+  `judge-noread/`, with each miss/candidate's clearing reason and whether its fact is true).
+- Result (e6 → all): no e6 run read fewer files either (40/40, 32/32: these PRs never skimmed).
+  GT detected (hit or candidate) 10/24 → 10/24 (e6 2 hits + 8 candidates, all 5 + 5); invalid
+  extras 1 → 0; calibration fp 1 → 0. Hypothesis refuted: pr1 is not the cause.
+- What the clearings show: of 25 clearing reasons the judges checked, 3 state a false fact (the
+  Compass spec's target "had no tests" though a base e2e reached it; "only renamed" for split tests;
+  a moved budget "still reached" by tests that never import it). The rest are true facts with the
+  rule misapplied: the moved-code exemption used on a test the change adds ("That code was moved,
+  so nothing more is asked of it"), which `untested-behaviour`'s calibration already excludes; a
+  happy-path overlap cleared as layering; `rbac.md`'s "client checks are UX only" read as a reason
+  to keep a component spec. So a merge step that re-checks clearing facts would recover ~3 of 14
+  lost detections; a check of the exemption against the rule would address most of the rest.
+- Cost: $15.10 for 8 scans; judges 2 subagents. 4342 judged by a second judge: `all` 4/8 hits
+  there in both judgings, e4 8/8 in the full A/B, so the 4342 loss sits between e4 and e6 rules.
+- Decision: keep pr1. Next (plan step 3): a merge-side re-check of `Not flagged` clearings of tests
+  the change adds, against the cited rule's own exemption and the facts, measured on the held-out-2
+  set.
