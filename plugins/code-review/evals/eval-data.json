@@ -86,7 +86,23 @@
     "local/tests-lens-ab/blind-all",
     "local/tests-lens-ab/judge-all",
     "local/tests-lens-ab/blind-key-all.json",
-    "local/tests-lens-ab/aggregate-pair.mjs"
+    "local/tests-lens-ab/aggregate-pair.mjs",
+    "local/tests-lens-ab/blind-noread",
+    "local/tests-lens-ab/judge-noread",
+    "local/tests-lens-ab/blind-key-noread.json",
+    "local/tests-lens-ab/outm-rc",
+    "local/tests-lens-ab/blind-rc",
+    "local/tests-lens-ab/judge-rc",
+    "local/tests-lens-ab/blind-key-rc.json",
+    "local/tests-lens-ab/prs-h2.tsv",
+    "local/tests-lens-ab/gt-h2.json",
+    "local/tests-lens-ab/h2-prs.txt",
+    "local/tests-lens-ab/blind-h2",
+    "local/tests-lens-ab/judge-h2",
+    "local/tests-lens-ab/blind-key-h2.json",
+    "local/tests-lens-ab/agg-h2.mjs",
+    "local/tests-lens-ab/judge-validation",
+    "local/tests-lens-ab/logs-prepare-h2.txt"
   ],
-  "sha256": "5c542088c5fd10c0f30bb5851ebf6100f739de2096e51cb24f51d8d745b09f61"
+  "sha256": "2da4d820fb799f1abf606fc89bb87171b9dbe6f98d90c366684358a1d79c265d"
 }
