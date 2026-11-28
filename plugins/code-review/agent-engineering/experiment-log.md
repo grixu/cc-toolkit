@@ -443,13 +443,13 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
 - Result (e6 → all): no e6 run read fewer files either (40/40, 32/32: these PRs never skimmed).
   GT detected (hit or candidate) 10/24 → 10/24 (e6 2 hits + 8 candidates, all 5 + 5); invalid
   extras 1 → 0; calibration fp 1 → 0. Hypothesis refuted: pr1 is not the cause.
-- What the clearings show: of 25 clearing reasons the judges checked, 3 state a false fact (the
+- What the clearings show: of ~25 clearing reasons the judges checked, 4 state a false fact (twice the
   Compass spec's target "had no tests" though a base e2e reached it; "only renamed" for split tests;
   a moved budget "still reached" by tests that never import it). The rest are true facts with the
   rule misapplied: the moved-code exemption used on a test the change adds ("That code was moved,
   so nothing more is asked of it"), which `untested-behaviour`'s calibration already excludes; a
   happy-path overlap cleared as layering; `rbac.md`'s "client checks are UX only" read as a reason
-  to keep a component spec. So a merge step that re-checks clearing facts would recover ~3 of 14
+  to keep a component spec. So a merge step that re-checks clearing facts would recover ~4 of 14
   lost detections; a check of the exemption against the rule would address most of the rest.
 - Cost: $15.10 for 8 scans; judges 2 subagents. 4342 judged by a second judge: `all` 4/8 hits
   there in both judgings, e4 8/8 in the full A/B, so the 4342 loss sits between e4 and e6 rules.
