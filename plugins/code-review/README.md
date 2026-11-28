@@ -96,9 +96,12 @@ version the lockfile pins, its own docs, or the platform's documented behaviour)
 and outcome on the changed path. A pattern alone is not a finding.
 
 When the change itself contains a spec-shaped Markdown file (under `specs/`, `spec/`, `docs/adr/`
-or `tasks/`, or named `*SPEC*.md`, `*ADR*.md`, `*.spec.md` or `*-plan.md`) and you passed no
-`--spec`, the review offers to check the change against it, preferring a spec over an ADR. When the
-change carries none, it looks for a `SPEC.md` already in the repository that matches the branch's
+or `tasks/`, named `*SPEC*.md`, `*ADR*.md`, `*.spec.md` or `*-plan.md`, or under the
+`plansDirectory` your project settings name) and you passed no `--spec`, the review offers to
+check the change against it, preferring a spec over a plan and a plan over an ADR. A plan you
+approved earlier in the same session, in plan mode or as a numbered list, is offered after a spec
+in the change: its file when plan mode wrote one, otherwise its text copied word for word into a
+scratch file. When neither is there, it looks for a `SPEC.md` already in the repository that matches the branch's
 name, then in the main worktree for a `SPEC.split.md` or task file that names the branch, and
 offers the `SPEC.md` beside it. `--spec` takes a local file only. For a URL or a
 ticket id, the review asks for a local path; it never fetches one.

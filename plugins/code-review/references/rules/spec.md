@@ -66,6 +66,15 @@ Every rule below carries its **Flag** conditions, a **Suggested fix**, and a
   context prose ("we need this because…", "today the flow is…") are not requirements
   and never generate findings. A line the spec itself marks out of scope, deferred,
   optional, or phased is enumerated and marked as such, not mapped.
+- **A plan is enumerated by its steps.** When the `<spec>` slot holds an implementation plan
+  (numbered or checkbox steps) rather than a spec, each step that names a deliverable — a
+  behaviour, a file, a flag, a command, a field — is one requirement, with the step's own
+  lines. A step that only checks the work ("run the tests", "verify", "open the PR") is
+  neither a requirement nor evidence, and neither is a tick (`- [x]`) or a progress note: a
+  ticked step is mapped like any other. A step the plan marks skipped or changed with a reason
+  is deferred. A step that names its edit ("in `rows.ts`, add …") is met by that edit wherever
+  the diff makes it, and `scope-creep` against a plan clears what a step needs in order to land:
+  the tests, types and helpers around it.
 - **Map every requirement to the diff**: name the `path:line` that satisfies it, or
   state why nothing does. **Grep the repo before calling one missing** — a requirement
   may be satisfied by code the diff did not need to touch, and a finding against code

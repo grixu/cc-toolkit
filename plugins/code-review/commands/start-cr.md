@@ -156,13 +156,23 @@ Scanner's `<files>` is cut from this one list in Step 2b, and all of them get th
 **When the change carries its own spec, offer the Lens.** If `--spec` was not passed
 and the resolved list contains a specification-shaped document — a Markdown file
 (`.md`, `.mdx`) under `specs/`, `spec/`, `docs/adr/`, `tasks/`, or named `*SPEC*.md`,
-`*ADR*.md`, `*.spec.md`, `*-plan.md`; a code file under `spec/` is a test, never a spec —
+`*ADR*.md`, `*.spec.md`, `*-plan.md`, or under the `plansDirectory` that
+`.claude/settings.json` or `.claude/settings.local.json` names (a path relative to the
+repository root, where plan mode writes its plans under generated names); a code file under
+`spec/` is a test, never a spec —
 say so in one line and offer that path with a single `AskUserQuestion`: review the change
 against it, or continue without the `spec` Lens. Offer the one file that best fits: a
-spec (`*SPEC*.md`, `specs/`) over an ADR or a plan when both are there — an ADR records
+spec (`*SPEC*.md`, `specs/`) over a plan, a plan over an ADR — an ADR records
 one decision, a spec states what the change must do — then the one the other files sit
 under, then the most recently changed. More than two options is a menu, not an offer.
-When the diff carries none, look once at the base too: a spec usually lands before its
+**A plan approved in this conversation** comes after a spec in the diff and before a plan or
+an ADR in it: a plan the user approved here for the change under review — one from plan mode,
+or a numbered plan they agreed to. Offer the most recent one only. When plan mode wrote it to a
+file, offer that path. Otherwise write the plan's text verbatim, exactly as the user approved
+it, with the `Write` tool to `<scratchpad>/code-review/session-plan.md` (a `mktemp -d`
+directory when there is no scratchpad) and offer that file — never summarise, reword or
+reorder it: a plan restated by whoever built the change checks the change against itself.
+When the diff and the conversation carry none, look once at the base too: a spec usually lands before its
 implementation, so `git ls-files '*SPEC*.md' 'specs/**/*.md'` and offer the one whose
 directory or name matches the branch name's last segment, when exactly one does. When neither
 finds one, look once in the primary worktree — the first `worktree` entry of
@@ -171,8 +181,8 @@ sibling branch: among its `SPEC.split.md` and `tasks/*.md` files, tracked or not
 (`git -C <primary> ls-files --cached --others --exclude-standard`), find the ones that name the
 current branch (`git branch --show-current`) and offer the `SPEC.md` beside them, when exactly
 one does. On acceptance, treat it exactly as a passed
-`--spec` — Read it now — and note in the Tally that the spec Lens was activated from the
-diff rather than from the flag; when Step 1 left a side of skipped kinds out unasked, ask the
+`--spec` — Read it now — and note in the Tally where the spec Lens was activated from instead
+of the flag (the diff, the session's plan, the base, the primary worktree); when Step 1 left a side of skipped kinds out unasked, ask the
 scope question now. Do not make this offer twice, and never activate the
 Lens without the user saying yes.
 

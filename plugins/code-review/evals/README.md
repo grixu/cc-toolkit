@@ -119,6 +119,8 @@ tracks don't cross-run (promptfoo otherwise matrices every test against every pr
 | eval-45 | comment | `.sandbox/comment-adr/src/payment-client.ts` (`comment-taxonomy/DEFECTS.md`) | the four comment kinds in a checkout with `docs/adr/`: three excuses are R13 REWRITE (never REMOVE), a comment naming a function that does not exist is R9, a decision other code must follow is R14 MOVE into `docs/adr/0002-…`; a local why, a named-cause workaround and a `TODO` with a dated trigger stay KEEP | 8 / 0 |
 | eval-46 | comment | `.sandbox/comment-noadr/src/payment-client.ts` (`comment-taxonomy/DEFECTS.md`) | eval-45's file with no ADR directory: the cross-cutting decision stays KEEP under R2, an excuse is still R13 | 3 / 0 |
 | eval-47 | comment | `.sandbox/comment-pkgadr/packages/payments/src/payment-client.ts` (`comment-taxonomy/DEFECTS.md`) | eval-45's file in a monorepo whose ADRs live in the package: R14 MOVE targets `packages/payments/docs/adr/0002-…`, not the root | 3 / 0 |
+| eval-48 | spec | `.sandbox/plan-spec/plan.md` + `.sandbox/plan-spec/export.ts` | an implementation plan as the spec: the ticked but unbuilt step is a MISSING under `plan.md`, the step skipped with a reason and the "run the tests" step are no findings, the unticked but built step is a `MET` line with its `export.ts` ref, "1 of 2 requirements met" | 6 / 0 |
+| eval-49 | scope | `.sandbox/plan-offer` | start-cr Step 1 on a branch that commits `.ai/plans/quiet-otter-lantern.md` while `.claude/settings.json` sets `plansDirectory` to `.ai/plans`: one question offers that plan to the spec lens, the scope is the committed side, nothing in the checkout changes | 1 / 0 |
 
 ### Grading
 

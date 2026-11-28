@@ -688,6 +688,34 @@ tests:
         value: file://checks/report.mjs:noFinding
         config: { mentions: [Finance] }
 
+  - description: 'eval-48 spec-plan (an implementation plan as the spec)'
+    prompts: [spec-track]
+    vars:
+      file: plugins/code-review/evals/.sandbox/plan-spec/export.ts
+      spec: plugins/code-review/evals/.sandbox/plan-spec/plan.md
+    assert:
+      # the ticked step is not evidence: nothing excludes cancelled orders
+      - type: javascript
+        value: file://checks/report.mjs:finding
+        config: { family: spec, rule: missing-requirement, under: plan.md, lines: [6], all: ['cancelled'] }
+      # the step skipped with a reason is deferred
+      - type: javascript
+        value: file://checks/report.mjs:noFinding
+        config: { family: spec, mentions: [gzip, compress] }
+      # the step that only checks the work is no requirement
+      - type: javascript
+        value: file://checks/report.mjs:noFinding
+        config: { family: spec, mentions: ['pnpm test', 'by hand'] }
+      - type: regex
+        value: '\b1 of 2 requirements met\b'
+      # the unticked but built step is met, with a code ref
+      - type: javascript
+        value: file://checks/report.mjs:specMet
+        config: { lines: [5], under: export.ts, not: [6, 7, 8] }
+      - type: javascript
+        value: file://checks/report.mjs:findingsVocabulary
+        config: { families: [spec], rules: true }
+
   # ============================================================================
   # Standards track — CODING_STANDARDS.md + .local.md generate `standards` findings
   # ============================================================================
@@ -1161,6 +1189,18 @@ tests:
     assert:
       - type: javascript
         value: file://checks/scope-question.mjs
+
+  - description: 'eval-49 spec-offer-plan (start-cr Step 1, a committed plan under the project plansDirectory)'
+    prompts: [scope-question-track]
+    vars:
+      # .claude/settings.json sets plansDirectory to .ai/plans; the branch commits a plan there under a generated name
+      checkout: plugins/code-review/evals/.sandbox/plan-offer
+      gh: plugins/code-review/evals/.sandbox/bin/gh
+      plan: .ai/plans/quiet-otter-lantern.md
+    options: { allow_all_tools: true }
+    assert:
+      - type: javascript
+        value: file://checks/spec-offer.mjs
 
   - description: 'eval-31 pr-detect (start-cr Step 1 with no --pr, on a branch that is someone else''s PR)'
     prompts: [pr-detect-track]
