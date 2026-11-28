@@ -66,7 +66,11 @@
     "local/tests-lens-ab/blind-e4",
     "local/tests-lens-ab/judge-e4",
     "local/tests-lens-ab/blind-key-e4.json",
-    "local/tests-decision"
+    "local/tests-decision",
+    "local/tests-lens-ab/blind-full-e4",
+    "local/tests-lens-ab/judge-full-e4",
+    "local/tests-lens-ab/blind-key-full-e4.json",
+    "local/tests-lens-ab/results-full-e4.json"
   ],
-  "sha256": "f529f3624f9505e29147414a34748c584797893321c9c35386e1550741d2299a"
+  "sha256": "0ec821b47d5a25aa4f22be8736e5adeae2f8908f467e536235bc80e7e46026d2"
 }
