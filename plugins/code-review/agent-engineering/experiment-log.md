@@ -337,3 +337,16 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
 - Cost/latency impact: $27.42 → $27.45 for 12 scans; median wall unchanged. Judges $6.17.
 - Decision: keep (`a601d5a7`). Next mode: `untested-behaviour` asks for branches the callee never
   reaches (4115 L80, the caller-less http-errors cause).
+
+## 2026-11-28 — e5 regression check on 4472-null at k=8
+- Question: does e5's one-hop producer check suppress the `mutation-gap` GT item 4472-null (3/4 → 2/4 at k=4)?
+- Eval: `e4` vs `e5` on #4472, k=8 (t5–t8 new), Opus 5.5, one blind judge for all 16 runs
+  (`blind-e5k8/`, `judge-e5k8/4472.json`, key `blind-key-e5k8.json`: A=e4, B=e5).
+- Result (e4 → e5): 4472-null 6/8 → 5/8; 4472-uac 6 hits + 2 candidates in both; extras invalid 1 → 0;
+  calibration false positives 0 → 1 (B-t7 asks to delete a `getForUser` case). Every null miss, in both
+  variants, wrongly clears `parseFlagMap` as fully fed; none cites equivalence, so the misses are scanner
+  reliability, not the e5 clause.
+- Side finding: asks for a real-`Reflector` test of `RequireUserFlag` precedence, which no handler uses
+  yet, appear 4× in e4 and 7× in e5 — the e4 caller-less clause still leaks on a decorator.
+- Cost: 8 scans $15.6.
+- Decision: e5 stays; no regression beyond noise on 4472-null.
