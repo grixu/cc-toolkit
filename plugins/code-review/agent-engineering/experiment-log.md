@@ -216,3 +216,21 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
 - Cost/latency impact: $26.36 → $23.51; median time 4268 322 s → 436 s, 4472 240 s → 210 s.
 - Decision: keep (`7a430425`). The fuller reads on 4268 make experiment 4 (sharding) the test
   of whether partial reading still happens.
+
+## 2026-11-28 — Sharding the tests lens on a large diff (experiment 4)
+- Change: harness only, no rule change. `run-shard.sh` splits the lens's sorted file list into 2
+  contiguous slices, runs one Scanner per slice in parallel, joins the outputs and runs one merge.
+- Hypothesis: on #4268 (~98 files) the unsharded lens skips files; slices of ~50 files are read
+  in full and recall rises without more invalid extras.
+- Eval: `e3` vs `e3-sh2` on 4268, k=4, Opus 5.5, blind (`judge-e3-sh2/`).
+- Result (e3 → e3-sh2): files judged 89–99 of 98–99 → 96–99 of 99; GT 5 hits + 2 candidates +
+  1 miss → 5 hits + 3 candidates; valid extras 39 → 70, invalid 0 → 3, unsure 3 → 9;
+  calibration false positives 0 → 0. The extra volume is weak gaps promoted to primary
+  (database-only scoping tests, the user-cleanup path) that e3 keeps as candidates; the three
+  invalid extras are a missed existing test and two `implementation-mirror` flags the rule's
+  calibration clears.
+- Cost/latency impact: $4.23 → $5.96 per trial (+41 %); wall time about equal (321–375 s →
+  291–367 s), because the merge adds 86–125 s after the parallel slices.
+- Decision: do not adopt. After the checkout-path fix the unsharded lens already reads nearly
+  every file, so sharding buys no recall and makes findings noisier at a higher cost. Revisit
+  only on a diff well past 100 files where the unsharded header shows a large gap.
