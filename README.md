@@ -103,6 +103,7 @@ for example when you paste a failed CI link. Each plugin's README covers usage a
 | [stop-sound](plugins/stop-sound/README.md) | Chimes when Claude waits for you: when it finishes a turn and when it asks a question. Silent while subagents work. | Runs on its own once installed |
 | [jev-skill-suggestion](plugins/jev-skill-suggestion/README.md) | Saves context when many skills are installed by showing Claude only the skill that fits each prompt, not every skill's description. Any skill still runs when you type /name. | `/jev-skill-suggestion:setup`, then it runs on its own |
 | [fast-jev-compaction](plugins/fast-jev-compaction/README.md) | Compacts sessions early by removing the tool calls and outputs Claude no longer needs, keeping your messages and Claude's replies word for word. Needs an API key; without one, or when that frees too little space, the usual summary runs. | Runs on its own once installed |
+| [code-index](plugins/code-index/README.md) | Sets up semantic code search for one repository: proposes what to leave out of the index, turns search on for that project only, and builds the index on your Mac's GPU. Stops the build as soon as it falls back to the CPU, where it would run for hours. | `/code-index:setup` |
 
 ## Requirements
 
@@ -123,6 +124,7 @@ Most plugins need only Claude Code. These need more:
 | pr-proof | A web app that runs locally; Node.js 22.18 or later, `pnpm`, `ffmpeg` with libass, `timeout` (coreutils on macOS), `gh` 2.103 or later |
 | jev-skill-suggestion | Claude Code 2.1.278 or later; optional `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY` (without one, Claude Code's small model picks the skill) |
 | fast-jev-compaction | `TYPESAFE_API_KEY`, or `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY` (without one, Claude Code's own summary runs) |
+| code-index | [zvec-grep](https://github.com/zvec-ai/zvec-grep) 0.3 or later; macOS with Metal; Perl 5 (ships with macOS) |
 
 Dynamic workflows are available on paid plans and with Anthropic API access. On Pro, turn them on
 in the Dynamic workflows row of `/config`.
