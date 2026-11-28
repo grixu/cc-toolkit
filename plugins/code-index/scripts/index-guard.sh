@@ -11,6 +11,10 @@
 # first build keeps nothing. A CPU build of a large repo takes hours, so the
 # guard kills it on the first fallback warning instead of letting it run.
 #
+# The device comes from the options (--device metal, cuda, vulkan or cpu) or,
+# without one, from zg's own environment and configuration. On cpu the
+# fallback watch never fires and the guard just builds.
+#
 # Before the build it appends text files that contain NUL bytes (llama.cpp
 # cannot tokenize them) to <root>/.zgignore, and passes that file to zg
 # whenever it exists.
@@ -92,7 +96,7 @@ last_files() {
 }
 
 run_once() {
-  local args=(--index "$root" --mode direct --device metal --color never)
+  local args=(--index "$root" --mode direct --color never)
   [[ -f "$ignore_file" ]] && args+=(--ignore-file .zgignore)
   # Every attempt appends to one log, so read only what this attempt wrote.
   local offset=0

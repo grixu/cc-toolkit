@@ -8,8 +8,8 @@
 #
 # Lists the files zg would scan (its own ripgrep, .gitignore and .zgignore
 # applied) and prints, as tab-separated sections: totals, top directories,
-# extensions, largest files, generated-looking paths, files with NUL bytes, and
-# the model zg uses for a new index by default.
+# extensions, largest files, generated-looking paths, files with NUL bytes, the
+# machine (OS, CPU, memory, GPU device), and zg's model and device defaults.
 
 # No pipefail: the `sort | head` reports end on SIGPIPE by design.
 set -eu
@@ -76,20 +76,69 @@ echo "== files with NUL bytes in mostly-text content (index-guard excludes these
 "$script_dir/list-nul-files.sh" "$root"
 
 echo
-echo "== zg default model for new indexes: model, source"
-# zg's own order after an explicit --embedding: environment, then configuration.
-# Only defaults.embedding is read, because the file also holds provider API keys.
-config="$HOME/.zvec-grep/config.json"
-if [[ -n "${ZVEC_GREP_EMBEDDING:-}" ]]; then
-  printf '%s\tenvironment (ZVEC_GREP_EMBEDDING)\n' "$ZVEC_GREP_EMBEDDING"
-elif [[ -f "$config" ]] && default_model="$(perl -MJSON::PP -0777 -ne '
-    my $m = (decode_json($_)->{defaults} // {})->{embedding};
-    print $m if defined $m && !ref $m;
-  ' "$config" 2>/dev/null)" && [[ -n "$default_model" ]]; then
-  printf '%s\tconfiguration (%s)\n' "$default_model" "$config"
+echo "== environment: key, value"
+os="$(uname -s)"
+arch="$(uname -m)"
+cpu="unknown"; cores="unknown"; mem_bytes=""; device="cpu"; device_why="no supported GPU found"
+case "$os" in
+  Darwin)
+    cpu="$(sysctl -n machdep.cpu.brand_string 2>/dev/null || echo unknown)"
+    cores="$(sysctl -n hw.ncpu 2>/dev/null || echo unknown)"
+    mem_bytes="$(sysctl -n hw.memsize 2>/dev/null || true)"
+    # zg's Metal backend targets Apple Silicon; an Intel Mac builds on the CPU.
+    if [[ "$arch" == arm64 ]]; then device="metal"; device_why="Apple Silicon"; fi ;;
+  Linux)
+    cpu="$(awk -F': *' '/^model name/ { print $2; exit }' /proc/cpuinfo 2>/dev/null)"
+    cpu="${cpu:-unknown}"
+    cores="$(nproc 2>/dev/null || echo unknown)"
+    mem_bytes="$(awk '/^MemTotal:/ { print $2 * 1024; exit }' /proc/meminfo 2>/dev/null)"
+    if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then
+      device="cuda"; device_why="$(nvidia-smi -L 2>/dev/null | head -1)"
+    elif command -v vulkaninfo >/dev/null && vulkaninfo --summary >/dev/null 2>&1; then
+      device="vulkan"; device_why="vulkaninfo found a Vulkan device"
+    fi ;;
+esac
+printf 'os\t%s %s\n' "$os" "$arch"
+printf 'cpu\t%s\n' "$cpu"
+printf 'cores\t%s\n' "$cores"
+if [[ -n "$mem_bytes" ]]; then
+  printf 'memory\t%s\n' "$(awk '{ printf "%.1f GB", $1 / 1073741824 }' <<<"$mem_bytes")"
 else
-  printf 'none\tzg picks a model by itself\n'
+  printf 'memory\tunknown\n'
 fi
+printf 'gpu device\t%s (%s)\n' "$device" "$device_why"
+
+echo
+echo "== zg defaults for new indexes: setting, value, source"
+# zg's own order after an explicit CLI flag: environment, then configuration.
+# Only model and device fields are read, because the file also holds provider API keys.
+config="$HOME/.zvec-grep/config.json"
+config_rows=""
+if [[ -f "$config" ]]; then
+  config_rows="$(perl -MJSON::PP -0777 -ne '
+      my $c = decode_json($_);
+      my $m = ($c->{defaults} // {})->{embedding};
+      print "model\t$m\n" if defined $m && !ref $m;
+      my $models = $c->{models} // {};
+      for my $name (sort keys %$models) {
+        my $d = ref $models->{$name} eq "HASH" ? $models->{$name}{device} : undef;
+        print "device $name\t$d\n" if defined $d && !ref $d;
+      }
+    ' "$config" 2>/dev/null)" || config_rows=""
+fi
+if [[ -n "${ZVEC_GREP_EMBEDDING:-}" ]]; then
+  printf 'model\t%s\tenvironment (ZVEC_GREP_EMBEDDING)\n' "$ZVEC_GREP_EMBEDDING"
+elif grep -q '^model	' <<<"$config_rows"; then
+  printf '%s\tconfiguration (%s)\n' "$(grep '^model	' <<<"$config_rows")" "$config"
+else
+  printf 'model\tnone\tzg picks a model by itself\n'
+fi
+if [[ -n "${ZVEC_GREP_DEVICE:-}" ]]; then
+  printf 'device\t%s\tenvironment (ZVEC_GREP_DEVICE)\n' "$ZVEC_GREP_DEVICE"
+fi
+grep '^device ' <<<"$config_rows" | while IFS= read -r row; do
+  printf '%s\tconfiguration (%s)\n' "$row" "$config"
+done
 
 echo
 echo "== summary: $files files, $(human "$bytes")"
