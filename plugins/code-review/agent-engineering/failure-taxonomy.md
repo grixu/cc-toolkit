@@ -9,7 +9,7 @@ R2 `df4d3f1f…`). Counts are for the `final` variant; "both" means the pre-lens
 | Asks a test for framework behaviour or for a guarantee no route uses yet | `tests.md` · untested-behaviour scope | 3 | precision | 4268 ValidationPipe ×2, 4472 `@RequireUserFlag` |
 | Commented teardown read as an act/assert interleave | `tests.md` · test-structure calibration | 3 | precision | 4281 ×3 |
 | Claims an assertion passes without the behaviour when the fixture rewrites per hop | scanner reasoning | 2 (both) | precision | 4474 page-fetch L64 |
-| Mutation-gap on a mutant the callee's contract makes unreachable | `tests.md` · mutation-gap calibration | 1 (both, more in baseline) | precision | 4126 `decision?.allowed` |
+| Mutation-gap on a mutant the callee's contract makes unreachable | `tests.md` · mutation-gap calibration | 1 (both, more in baseline); e4 5/8 runs on 4126+4115 → e5 0/8 (fixed, `a601d5a7`) | precision | 4126 `decision?.allowed`, 4115 L83 rethrow |
 | Should-this-exist question raised in some trials only | scanner reliability | 4 items | reliability (some/k) | 4126-cmc 2/4, 4126-blocks 1/4, 4598-mig 2/4, 4342-catalog 1/4 |
 | Sees a duplicate, files it under the wrong rule | rule choice | 1 item | capability (0/4) | 4115-redund (filed as test-fidelity) |
 | Mixed phases in a fixture-heavy spec | test-structure | 1 item (both) | capability (0/8) | 4126-ceh |
