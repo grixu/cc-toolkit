@@ -456,3 +456,28 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
 - Decision: keep pr1. Next (plan step 3): a merge-side re-check of `Not flagged` clearings of tests
   the change adds, against the cited rule's own exemption and the facts, measured on the held-out-2
   set.
+
+## 2026-11-28 — Merge re-checks the lens's clearings of added tests (rc) — reverted
+- Hypothesis: most lost "should this test exist" items are cleared in the lens's `Not flagged` on a
+  false fact or a misapplied exemption (moved code on an added test). A merge-contract bullet that
+  checks such a clearing's fact (`git grep` at base, the diff) and its exemption against the rule,
+  and otherwise renders it as a report-only bullet, raises GT items reaching the report without
+  more invalid bullets.
+- Change (in `variants/rc` only, never in the plugin): `merge-contract.md` bullet "A test the change
+  adds is not cleared on an unchecked reason".
+- Eval: merge-only rerun on the 32 `all` scans (same lens output for both arms; control = the
+  original `all` merge), 8 PRs k=4, blind paired report judges (`blind-rc/`, key
+  `blind-key-rc.json`, `judge-rc/`, brief `judge-rc/brief.md`).
+- Result (all → rc), 64 run–item pairs: GT in the report as a finding or a user call 38 → 40
+  (findings 29 → 29, user calls 9 → 11); report-only differences valid 2 → 5, invalid 0 → 3, unsure
+  0 → 5; calibration false positives 0 → 1 (4342: a redundant-test delete of the known-good route
+  case). The targeted failure stayed: on 4342 neither arm re-opened the 250 ms budget test cleared
+  as moved code. rc's gains came from re-reading candidates, not from refuting clearings (4126 t1
+  overrode a true e2e-reach fact on its own reading of rule (a)); its losses are promotions of
+  speculative candidates (4268 cleanup with a cascade it missed, 4342 calibration delete).
+- Cost: $28.83 for 32 merges; 8 judge subagents.
+- Decision: revert (not ported). Two more items reach the report at the price of three invalid
+  bullets and a calibration delete, and the moved-code misreading it targeted is untouched. A
+  second reader of the lens's clearings inherits the lens's reading of the rule. Merge-to-merge
+  variance on identical lens output is itself visible (4598 t3, 4281 t1/t3), so single-PR deltas
+  here are noise.
