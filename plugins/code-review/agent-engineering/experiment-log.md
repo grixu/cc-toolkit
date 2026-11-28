@@ -378,3 +378,31 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
   151 s. Judges $4.47.
 - Decision: keep (`1dcac9b8`). Watch 4268-alr in the next full A/B; if misses stay ≥ 2/8,
   re-run at k=8 before touching the conventions clearing.
+
+## 2026-11-28 — untested-behaviour: branches the producer never yields (e6)
+- Failure: `untested-behaviour` asks for tests of branches no real input reaches because the callee
+  never yields the value or error they test. #4115 the `repository.controller.ts:L80`/`L83` rethrow
+  (`findMany` calls a plain Octokit that never throws a `ConsoleHttpApiError`) and the http-errors
+  `cause` fallback no caller passes (a candidate 2/4 in e5); #4268 the caller-less `Update` branch
+  and other caller-less inputs (4/4 e5 runs). e4's clause covers "no caller", not "the callee never
+  yields that", and a search that found nothing still went to `CANDIDATES`.
+- Hypothesis: extending e5's one-hop producer read to `untested-behaviour` and sending empty searches
+  to `Not flagged` moves unreachable asks from 7/8 runs to ≤3/8 without losing 4268-inv.
+- Change: after the caller-less clause: "likewise a branch on a value or error its producer never
+  yields — read that producer one hop, as `mutation-gap` reads the killing input's. A search that
+  finds no such caller or producer settles it: `Not flagged`, not `CANDIDATES`."
+- Eval: `e5` vs `e6` on 4115, 4268 (regression guard: 4268-inv), k=4, Opus 5.5, blind (`judge-e6/`,
+  one headless judge per PR, per-run `unkillableAsks`). Both variants predate the pr1 cr-scan fix.
+- Result (e5 → e6):
+  - Unreachable-branch asks: 7 (7/8 runs) → 3 (3/8); 4115 3 → 2, 4268 4 → 1 (p ≈ 0.06).
+  - GT 6 hits + 1 candidate + 5 misses → 5 + 1 + 6; 4268-inv 4/4 → 4/4, 4115-redund 1 → 1/4,
+    4268-alr 1 hit → 0 (implementation-mirror, outside the rule; splits within both variants).
+  - Extras: valid 46 → 52, invalid 7 → 5, unsure 6 → 3. Calibration false positives 0 → 0.
+  - Left: 4115 t3 asks for the L82 rethrow on a false "service now throws" premise (never read
+    `findMany`); 4115 t4 files the http-errors cause as a `mutation-gap` candidate; 4268 t4 asks for
+    a no-organization target every caller rules out.
+- Cost/latency impact: $31.35 → $29.04 for 8 scans; median 4115 243 → 229 s, 4268 400 → 307 s.
+  Judges $4.26. Partial reads on 4268 (e5 t3 25/99; e6 t2–t4 88, 49, 56 of ~99), the mode pr1
+  fixes, blur that PR. Three 4268 cells were rerun after a 5h rate limit (`out-failed-e6/`).
+- Decision: keep (`135dc011`). Next: the unreachable branch moving to another rule, and a premise
+  taken from the diff's prose without reading the callee.

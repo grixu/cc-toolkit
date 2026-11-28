@@ -6,7 +6,7 @@ R2 `df4d3f1f…`). Counts are for the `final` variant; "both" means the pre-lens
 | Mode | Component | Count | Kind | Cases |
 |---|---|---|---|---|
 | Calls a test at another level redundant when it pins a boundary the other does not (caller boundary, route wiring) | `tests.md` · redundant-test calibration | 5 (2 on calibration tests) | precision | 4342 routes integration ×2, 4472 reader L109 ×2, 4115 ×1 |
-| Asks a test for framework behaviour or for a guarantee no route uses yet | `tests.md` · untested-behaviour scope | 3 | precision | 4268 ValidationPipe ×2, 4472 `@RequireUserFlag` |
+| Asks a test for framework behaviour, a caller-less guarantee, or a branch on a value its producer never yields | `tests.md` · untested-behaviour scope | 3 final; e3 framework fixed; e4 dead branch 4/8 → 1/8; e6 unreachable asks 7 → 3 (partly fixed, `135dc011`) | precision | 4268 ValidationPipe ×2, 4472 `@RequireUserFlag`, 4268 `Update`, 4115 L82 rethrow (left) |
 | Commented teardown read as an act/assert interleave | `tests.md` · test-structure calibration | 3 | precision | 4281 ×3 |
 | Claims an assertion passes without the behaviour when the fixture rewrites per hop | scanner reasoning | 2 (both) | precision | 4474 page-fetch L64 |
 | Mutation-gap on a mutant the callee's contract makes unreachable | `tests.md` · mutation-gap calibration | 1 (both, more in baseline); e4 5/8 runs on 4126+4115 → e5 0/8 (fixed, `a601d5a7`) | precision | 4126 `decision?.allowed`, 4115 L83 rethrow |
