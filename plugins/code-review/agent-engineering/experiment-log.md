@@ -313,3 +313,27 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
 - Decision: keep e4 as the lens's state. Two candidates for the next mode:
   - partial reads (3/32);
   - `mutation-gap` on an equivalent or unreachable mutant (4126 L135 in 6 of 8 runs, the 4115 L83 rethrow).
+
+## 2026-11-28 — mutation-gap: read the producer of the killing input (e5)
+- Failure: the lens files `mutation-gap` on mutants no test can kill. #4126 `blocks.controller.ts:L135`
+  (`decision?.allowed !== true`; `decideBatch` answers every probe, so `[]` never comes back) in 4/4 e4
+  runs; #4115 the `repository.controller.ts:L83` rethrow (`findMany` calls a plain Octokit that never
+  throws a `ConsoleHttpApiError`) in 2/4, once as mutation-gap, once as untested-behaviour.
+- Hypothesis: the calibration lists "an equivalent mutant" but gives no check, so the lens never reads
+  the code that produces the tested value. Naming the killing input and reading its producer one hop
+  moves unkillable mutation-gap asks from 5/8 runs to ≤1/8 without losing GT hits.
+- Change: before filing, name the input that would kill the mutant and read the code that produces it,
+  one hop; when it can never yield that input, or the mutant leaves what the unit returns or throws
+  unchanged, the mutant is equivalent: one `Not flagged` line. A mock that fakes the input does not
+  make it live.
+- Eval: `e4` vs `e5` on 4126, 4115, 4472 (regression guard: 4472-null is a mutation-gap GT item), k=4,
+  Opus 5.5, blind (`judge-e5/`, one headless judge per PR grading both variants).
+- Result (e4 → e5):
+  - Unkillable mutation-gap asks: 5/8 runs → 0/8 (4126 L135 4/4 → 0/4, all four e5 runs clear it).
+  - Unkillable asks under any rule: 8 → 3, the rest `untested-behaviour`.
+  - Extras: valid 36 → 38, invalid 18 → 8, unsure 7 → 5. Calibration false positives 0 → 0.
+  - GT 8 hits + 10 candidates + 10 misses → 6 + 9 + 13. 4126-blocks 1 → 0/4 and 4115-redund 2 → 1/4
+    are outside the rule; 4472-null 3 → 2/4, both e5 misses never name the site (like e4-t2).
+- Cost/latency impact: $27.42 → $27.45 for 12 scans; median wall unchanged. Judges $6.17.
+- Decision: keep (`a601d5a7`). Next mode: `untested-behaviour` asks for branches the callee never
+  reaches (4115 L80, the caller-less http-errors cause).
