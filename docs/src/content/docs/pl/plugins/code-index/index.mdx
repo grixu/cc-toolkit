@@ -8,7 +8,7 @@ sidebar:
 
 [zvec-grep](https://github.com/zvec-ai/zvec-grep) pozwala Claude'owi przeszukiwać repozytorium po znaczeniu, zarówno kod, jak i dokumentację.
 Włączony globalnie uruchamia serwer wyszukiwania w każdym projekcie, a domyślna budowa indeksuje razem z kodem wygenerowane klienty i wyrenderowane podglądy.
-code-index konfiguruje go dla jednego repozytorium naraz: skanuje repozytorium, uzgadnia z tobą, co zindeksować, włącza wyszukiwanie tylko dla tego projektu i buduje indeks na GPU twojego Maca.
+code-index konfiguruje go dla jednego repozytorium naraz: skanuje repozytorium, uzgadnia z tobą, co zindeksować, włącza wyszukiwanie tylko dla tego projektu i buduje indeks na GPU, które znajdzie.
 
 ## Gdzie działa
 
@@ -18,8 +18,8 @@ To plugin pomocniczy: uruchamiasz go raz na repozytorium, a indeks obsługuje po
 ## Wymagania
 
 - **zvec-grep 0.3 lub nowszy**, zainstalowany przez `pnpm add -g @zvec/zvec-grep --allow-build=@zvec/zvec-grep`.
-- **macOS z Metalem.** Budowa przekazuje `--device metal`.
-- **Perl 5**, dostępny w macOS, do skanu i sprawdzania bajtów NUL.
+- **GPU dla domyślnego modelu**: Apple Silicon (Metal) albo Linux z `nvidia-smi` (CUDA) lub `vulkaninfo` (Vulkan) w `PATH`. Bez GPU skill proponuje `local/potion-code-16m-v2`, który buduje się na CPU w kilka minut. Przetestowany jest tylko Metal.
+- **Perl 5**, dostępny w macOS i większości dystrybucji Linuksa, do skanu i sprawdzania bajtów NUL.
 
 ## Uruchomienie
 
@@ -53,7 +53,7 @@ Konfiguracja przechodzi przez te kroki:
 | wszystkie | `<repo>/.zgignore` | Wykluczenia w składni gitignore |
 | wszystkie | `<repo>/.zvec-grep/` | Indeks |
 | wszystkie | `<repo>/.git/info/exclude` | `.zgignore`, `.zvec-grep/` i pliki hostów niżej, gdy `.gitignore` ich jeszcze nie obejmuje |
-| Claude Code | `~/.claude.json`, local scope tego projektu | Serwer MCP `zvec_grep` z modelem w `ZVEC_GREP_EMBEDDING` i dodatkowymi opcjami budowy, na przykład `--graph`, w `ZG_INDEX_ARGS` |
+| Claude Code | `~/.claude.json`, local scope tego projektu | Serwer MCP `zvec_grep` z modelem w `ZVEC_GREP_EMBEDDING`, urządzeniem w `ZVEC_GREP_DEVICE` i dodatkowymi opcjami budowy, na przykład `--graph`, w `ZG_INDEX_ARGS` |
 | Claude Code | `<repo>/CLAUDE.local.md` | Kiedy używać wyszukiwania i grafu wywołań oraz zasada, że każda budowa idzie przez strażnika |
 | Codex | `<repo>/.codex/config.toml` | Ten sam serwer w `[mcp_servers.zvec_grep]` i zasady w `developer_instructions` |
 | oh-my-pi | `<repo>/.omp/mcp.json` | Ten sam serwer |
@@ -106,13 +106,13 @@ Graf nie ma krawędzi wewnątrz plików `.vue` ani `.svelte`.
 ## Dlaczego budowa ma strażnika
 
 zvec-grep 0.3 po każdym nieudanym embeddingu przenosi model z GPU na CPU do końca działania procesu ([zvec-ai/zvec-grep#463](https://github.com/zvec-ai/zvec-grep/issues/463)).
-Żadna flaga tego nie wyłącza, także `--device metal`.
+Żadna flaga tego nie wyłącza, także `--device`.
 Budowa dużego repozytorium na CPU trwa godziny zamiast minut, a przerwana pierwsza budowa niczego nie zachowuje.
 
 Każdą budowę uruchamia skrypt strażnika, `scripts/index-guard.sh`:
 
 1. Dopisuje do `.zgignore` pliki tekstowe z bajtami NUL, bo llama.cpp nie potrafi podzielić ich na tokeny.
-2. Uruchamia `zg --index` z `--mode direct --device metal --ignore-file .zgignore` i twoimi opcjami, a log zapisuje do `$ZG_INDEX_LOG` albo do pliku w `$TMPDIR`.
+2. Uruchamia `zg --index` z `--mode direct --ignore-file .zgignore`, modelem i urządzeniem wybranymi przez skill oraz twoimi opcjami, a log zapisuje do `$ZG_INDEX_LOG` albo do pliku w `$TMPDIR`.
 3. Przy pierwszym ostrzeżeniu `falling back to CPU` zabija budowę, łącznie z osieroconym procesem indeksera, i pokazuje ostrzeżenie razem z ostatnio czytanymi plikami.
 4. Gdy przyczyną nie jest plik wejściowy, raz uruchamia budowę od zera. Liczbę prób ustawia `ZG_INDEX_RETRIES`.
 
@@ -134,7 +134,7 @@ Skopiuj go z głównego checkoutu, a następne wyszukiwanie zaktualizuje tylko t
 Na APFS `cp -c -R` tworzy klon, który nie zajmuje dodatkowego miejsca, dopóki pliki się nie rozejdą.
 
 Żeby zbudować indeks w worktree, który go nie ma, skopiuj `.zgignore` z głównego checkoutu.
-Potem uruchom `index-guard.sh` z modelem z `ZVEC_GREP_EMBEDDING` serwera i opcjami z `ZG_INDEX_ARGS`.
+Potem uruchom `index-guard.sh` z modelem z `ZVEC_GREP_EMBEDDING` serwera, `--device` z `ZVEC_GREP_DEVICE` i opcjami z `ZG_INDEX_ARGS`.
 Dla Codex skopiuj też `.codex/config.toml`, a dla oh-my-pi `.omp/mcp.json` i `.omp/rules/code-index.md`.
 Żeby w Claude Code worktree miał zasady, skopiuj `CLAUDE.local.md`.
 
