@@ -241,7 +241,10 @@ it silently.
   declares, a decorator doing its job) — a test of it is `unwarranted-test` (c); a guarantee no
   caller in the codebase reaches, new or rewritten — `git grep` for the call first (for a branch
   on an action or type, a call passing that value), and when one finding would cover live and
-  caller-less branches, ask only for the live ones and name the rest in one `Not flagged` line. A guarantee that is itself wrong is `correctness` or `security` — `HANDOFF` it,
+  caller-less branches, ask only for the live ones and name the rest in one `Not flagged` line;
+  likewise a branch on a value or error its producer never yields — read that producer one hop,
+  as `mutation-gap` reads the killing input's. A search that finds no such caller or producer
+  settles it: `Not flagged`, not `CANDIDATES`. A guarantee that is itself wrong is `correctness` or `security` — `HANDOFF` it,
   never ask for a test that pins the bug.
 
 #### `test-fidelity` — the test must actually check what its name claims
