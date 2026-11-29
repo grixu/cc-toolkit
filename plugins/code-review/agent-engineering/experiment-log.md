@@ -511,3 +511,58 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
   two-run union. Next modes, by size: `test-structure` 0/56 on review-applied items (check whether
   the moved rule fires less than it did in `readability-tests`: run `baseline` on mailer, 4169, 4570
   k=2); the redundancy direction (which of two overlapping tests to delete) on calibration tests.
+
+## 2026-11-29 — bk1: book-derived edits to `tests.md` (rejected)
+
+- Change (`variants/bk1.diff`, from Khorikov *Unit Testing* and Smart *BDD in Action*; plan
+  `.ai/plans/tests-lens-book-rules.md`, batch A): A1 `test-structure` treats act → assert → act as a
+  progression only when the next act needs costly-to-rebuild state; A2 `test-fidelity` flags
+  assertions that may not run and tests with none; A3 `implementation-mirror` flags re-derived
+  expected values, private access and test-only exports; A4 the mock clearing covers only boundaries
+  other systems observe, never the app's own database or a read query's filter argument.
+- Eval: `bk1` vs `all` on the 8 old-set PRs, k=4, Opus 5.5, 32 new scans against the existing
+  `all-t1..4`, blind, one judge subagent per PR grading both (`blind-bk1/`, `blind-key-bk1.json`,
+  `judge-bk1/`, `agg-rd.mjs bk1`). Claude judges; the 3-model panel agreed with the judge on 92 % of
+  decided rows of the validation sample.
+- Result (all → bk1), 64 run–item pairs each:
+  - GT 31 hits + 10 candidates → 26 + 14; detected 41 → 40. Hits move to candidates.
+  - Extras invalid 11 → 23, valid 97 → 86; calibration fp 2 → 3; redundancy invalid 4 → 8;
+    unkillable asks 4 → 6. The new invalids spread over every rule (`test-fidelity` 0 → 3,
+    `test-structure` 0 → 2, `mutation-gap` 1 → 3, `redundant-test` 2 → 4, `implementation-mirror`
+    unsure 5 → 10), not over the edited bullets alone.
+  - A4 reaches its target: 4598-mig 0/4 → 2/4, never caught by any earlier variant.
+  - Losses: 4115-redund 3/4 → 0/4, 4126-blocks 2/4 → 0/4, 4342-catalog 2/4 → 0/4.
+  - A1 is unmeasured here: the dev set has no `test-structure` GT item (they are all in held-out-2).
+- Cost: $79.09 for 32 scans; 8 judge subagents.
+- Decision: reject `bk1` as a whole. Four edits at once raise noise across the lens. Next, one edit
+  per variant: A4 alone on the old set, and A1 alone as a diagnostic on mailer (`1`), 4169 and 4570.
+
+## 2026-11-29 — rd / rd2: which of two overlapping tests `redundant-test` deletes
+
+- Target: the calibration false positives where the lens deletes the owner-kept copy of an overlap
+  (#4169, #4418, #4473 on held-out-2). Tuning on the old set, confirmation on held-out-3 (8 fresh
+  PRs, `gt-h3.json`, `prs-h3.tsv`).
+- `rd` (dev, 5 PRs k=4): calibration fp 2 → 6, redundancy invalid 4 → 9: it deletes the caller-side
+  copy the owner keeps (4472 L102, 4342 routes). Rejected, not run on held-out-3.
+- `rd2` (`variants/rd2.diff`): `redundant-test` only between tests of the same unit and entry
+  point; overlap across units is never a finding; "same assertion", not "implied by". Drops the
+  "keep the one closest to the boundary a user crosses" default.
+  - Dev (4 PRs k=4): calibration fp 2 → 0, redundancy invalid 4 → 0, invalid extras 14 → 9,
+    detected 22/32 → 18/32.
+  - Held-out-3 (8 PRs k=3, `all` vs `rd2`, 48 scans, $64.10; judges graded on both rule texts,
+    `judge-rules/rd2/`): detected 13 → 13 (hits 2 → 4, candidates 11 → 9); invalid extras 11 → 5;
+    calibration fp 3 → 0 (all three on 4590); redundancy invalid 8 → 1; unkillable asks 5 → 3; cost
+    $32.32 → $31.78.
+  - Against it: 4654-ratelimited is an owner-deleted caller-vs-helper overlap (commit 7549039ba), so
+    the absolute cross-unit clause would clear a deletion the owner made. No run of either variant
+    caught it, so the numbers do not move.
+- Decision (owner, 2026-11-29): keep `rd2`, now in `references/rules/tests.md`. The noise and
+  calibration gain replicates on unseen PRs and detection ties there; the dev detection drop (−4 of
+  32) did not replicate. 4654-ratelimited stays scored as owner evidence against the cross-unit
+  clause. Still uncovered: fixing a misleading title instead of deleting the owner-kept test (#4169).
+- GT, same day: the judges' rule text and the GT exclusions followed the old rule scope, which
+  biases any variant that edits `tests.md`. Judges now grade against both rule texts under neutral
+  names (`judge-h3-overrides.md`, `judge-rules/<name>/`). Re-grading bk1 that way moved 1 of 117
+  verdicts. 4342-problem is scored (no test pinned the wire codes as literals; `altPaths` added to
+  scoring), and 4598-mig accepts `test-fidelity`, narrowed to the prefix argument and call counts.
+  With 4342-problem, bk1 detection is 42 vs 41 for `all`; the bk1 rejection stands.
