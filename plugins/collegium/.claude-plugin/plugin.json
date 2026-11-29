@@ -1,6 +1,6 @@
 {
   "name": "collegium",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hands a task to another coding agent you have installed, OpenAI Codex or the oh-my-pi CLI, while you keep working, and brings back its answer with the assumptions and open questions it had. Each agent stays off until you enable it in /plugin configure, because a run sends your code to that agent's model provider.",
   "author": {
     "name": "Mateusz Gostański",
