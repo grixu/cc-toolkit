@@ -153,7 +153,9 @@ The decision backend is set by `decision.backend` in the config file:
 | `typesafe`, `gemini` | that backend; its key must be set |
 
 With no key, or when the backend fails or answers outside the list, Collegium asks Claude Haiku.
-When Haiku gives no usable answer either, the agent runs with its own default model and effort.
+When Haiku names no usable model either, Codex runs with its own default model, and omp takes the
+medium-tier model, else the first candidate, so it stays within the configured providers. An effort
+Haiku cannot give is left to the agent's default.
 
 ## Configuration file
 
