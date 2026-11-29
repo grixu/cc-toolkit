@@ -4,7 +4,7 @@ export interface Model {
   id: string // provider/model
   hidden: boolean
   efforts: string[]
-  defaultEffort: string
+  defaultEffort?: string // absent when the harness reports none
 }
 
 export interface Palette {

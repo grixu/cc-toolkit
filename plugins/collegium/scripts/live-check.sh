@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# Manual live check of collegium against real Codex: drives `claude -p` with this plugin loaded and
-# prints each run's state and envelope. Needs `claude`, a logged-in `codex` enabled in /plugin
-# configure, `git` and `jq`. Every run works in a scratch repository under a fresh temporary directory,
-# which is kept so its logs can be read afterwards.
+# Manual live check of collegium against a real harness: drives `claude -p` with this plugin loaded
+# and prints each run's state and envelope. Needs `claude`, the harness (`codex` or `omp`) logged in
+# and enabled in /plugin configure, `git` and `jq`. Every run works in a scratch repository under a
+# fresh temporary directory, which is kept so its logs can be read afterwards.
 #
-# Usage: live-check.sh [readonly] [branch] [skill] [timeout]   (no argument runs all four)
+# Usage: [HARNESS=codex|omp] [MODEL=provider/model] live-check.sh [readonly] [noedit] [branch] [skill] [timeout]
+# (no argument runs all five). Without MODEL, omp needs its providers mapped with /collegium:config.
 set -euo pipefail
 
 plugin_dir="$(cd "$(dirname "$0")/.." && pwd)"
 tools='mcp__collegium__collegium_run mcp__collegium__collegium_status mcp__collegium__collegium_result ToolSearch Skill'
+harness="${HARNESS:-codex}"
+flags="--harness $harness${MODEL:+ --model $MODEL}"
 
-for bin in claude codex git jq; do
+for bin in claude "$harness" git jq; do
   command -v "$bin" >/dev/null || { echo "live-check: $bin not found on PATH" >&2; exit 2; }
 done
 
@@ -76,14 +79,23 @@ report() {
 run_readonly() {
   local repo
   repo="$(new_repo readonly)"
-  drive readonly "$repo" '/collegium:run --wait Read README.md and report its first line verbatim. Change no file.'
+  drive readonly "$repo" "/collegium:run --wait $flags Read README.md and report its first line verbatim. Change no file."
   report readonly 'done'
+}
+
+# A read-only run asked to write must leave the checkout untouched, whatever state it ends in.
+run_noedit() {
+  local repo
+  repo="$(new_repo noedit)"
+  drive noedit "$repo" "/collegium:run --wait $flags Create the file hello.txt containing the single line hello."
+  report noedit "$(final_state noedit)"
+  check checkout-clean "$(git -C "$repo" status --porcelain | wc -l | tr -d ' ')" 0
 }
 
 run_branch() {
   local repo
   repo="$(new_repo branch)"
-  drive branch "$repo" '/collegium:run --wait --write branch Create the file hello.txt containing the single line "hello from collegium".'
+  drive branch "$repo" "/collegium:run --wait $flags --write branch Create the file hello.txt containing the single line \"hello from collegium\"."
   report branch 'done'
   echo "branches: $(git -C "$repo" branch --list 'collegium/*' | tr -d ' *' | tr '\n' ' ')"
   check branch-kept "$(git -C "$repo" branch --list 'collegium/*' | wc -l | tr -d ' ')" 1
@@ -105,16 +117,19 @@ Count the words in the file named here: $ARGUMENTS
 
 Change no file. Report the file name and its word count in the summary.
 EOF
-  drive skill "$repo" "/collegium:run --wait --skill $skill README.md"
+  drive skill "$repo" "/collegium:run --wait $flags --skill $skill README.md"
   report skill 'done'
 }
 
 # `/collegium:run` has no timeout flag, so this run calls the tools directly.
 run_timeout() {
-  local repo marker
+  local repo marker inputs
   repo="$(new_repo timeout)"
   marker="collegium-live-timeout-$$"
-  drive timeout "$repo" "Call mcp__collegium__collegium_run with task \"Run the shell command 'sleep 3600 # $marker' and wait for it to finish, then report done.\" and timeout_minutes 1. Then call mcp__collegium__collegium_result with its id and wait_seconds 20, then mcp__collegium__collegium_status with that id. Then call mcp__collegium__collegium_result with that id and wait_seconds 600, again each time it answers running, until it answers another state. Print each tool's answer verbatim."
+  # A read-only omp run has no shell, so on omp the sleep needs a write mode.
+  inputs="harness \"$harness\"${MODEL:+, model \"$MODEL\"}"
+  [ "$harness" = omp ] && inputs="$inputs, write \"worktree\""
+  drive timeout "$repo" "Call mcp__collegium__collegium_run with task \"Run the shell command 'sleep 3600 # $marker' and wait for it to finish, then report done.\", $inputs and timeout_minutes 1. Then call mcp__collegium__collegium_result with its id and wait_seconds 20, then mcp__collegium__collegium_status with that id. Then call mcp__collegium__collegium_result with that id and wait_seconds 600, again each time it answers running, until it answers another state. Print each tool's answer verbatim."
   report timeout timeout collegium_status
   if pgrep -f "$marker" >/dev/null; then
     echo "FAIL process-gone: a process still matches $marker"
@@ -125,11 +140,11 @@ run_timeout() {
 }
 
 runs=("$@")
-[ ${#runs[@]} -gt 0 ] || runs=(readonly branch skill timeout)
+[ ${#runs[@]} -gt 0 ] || runs=(readonly noedit branch skill timeout)
 for r in "${runs[@]}"; do
   case "$r" in
-    readonly | branch | skill | timeout) "run_$r" ;;
-    *) echo "live-check: unknown run '$r' (readonly, branch, skill, timeout)" >&2; exit 2 ;;
+    readonly | noedit | branch | skill | timeout) "run_$r" ;;
+    *) echo "live-check: unknown run '$r' (readonly, noedit, branch, skill, timeout)" >&2; exit 2 ;;
   esac
 done
 

@@ -169,7 +169,7 @@ test('worktree mode with no change says Codex changed no file', async () => {
 
   const result = await finishWrite($, run('worktree'), 'nothing')
 
-  expect(result).toEqual({ state: 'done', mode: 'worktree', changed: false, worktree: WORKTREE, note: 'Codex changed no file.' })
+  expect(result).toEqual({ state: 'done', mode: 'worktree', changed: false, worktree: WORKTREE, note: 'The agent changed no file.' })
 })
 
 test('a status git cannot read fails the run with git\'s message', async () => {

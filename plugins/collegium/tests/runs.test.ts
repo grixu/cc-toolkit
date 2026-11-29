@@ -111,7 +111,7 @@ test('starting a run writes the run files and state, spawns the shell wrapper in
   expect(f.files[`${runDir}/prompt.md`]).toContain('Review it.')
   expect(f.files[`${runDir}/schema.json`]).toBeDefined()
   expect(f.spawned).toHaveLength(1)
-  expect(argv.slice(0, 7)).toEqual(['sh', '-c', 'echo $$ > pid; exec "$@" >> events.jsonl', 'sh', 'codex', 'exec', '--skip-git-repo-check'])
+  expect(argv.slice(0, 7)).toEqual(['sh', '-c', 'echo $$ > pid; exec "$@" </dev/null >> events.jsonl', 'sh', 'codex', 'exec', '--skip-git-repo-check'])
   expect(argv[argv.length - 1]).toBe(f.files[`${runDir}/prompt.md`])
   expect(cwd).toBe(runDir)
   expect(f.timers.map((t) => t.ms)).toContain(60 * 60_000)
@@ -304,7 +304,7 @@ test('a worktree run that ends blocked keeps its worktree as Codex left it, and 
   const final = await whenSettled(req.id)
 
   expect(final).toMatchObject({ state: 'blocked', worktree: `${runDir}/worktree` })
-  expect(final?.note).toBe('The run ended blocked, so its worktree is kept as Codex left it.')
+  expect(final?.note).toBe('The run ended blocked, so its worktree is kept as codex left it.')
 })
 
 test('a merge run that ends blocked is neither committed nor merged, and says so', async () => {

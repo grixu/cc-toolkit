@@ -1,6 +1,7 @@
 import { catalogue as harnessCatalogue, detect, loginStatus, prepare } from './adapters.ts'
-import { choose } from './choose.ts'
+import { choose, type PaletteChoice } from './choose.ts'
 import { codex } from './codex.ts'
+import { omp } from './omp.ts'
 import { isEnabled, loadConfig, paletteConfig, type Config } from './config.ts'
 import type { HarnessAdapter, Palette } from './harness.ts'
 import { resultSchemaError } from './prompt.ts'
@@ -26,8 +27,8 @@ const RUN = 'collegium_run'
 const STATUS = 'collegium_status'
 const RESULT = 'collegium_result'
 
-const ADAPTERS: Record<string, HarnessAdapter> = { codex }
-const NAMES: Record<string, string> = { codex: 'Codex' }
+const ADAPTERS: Record<string, HarnessAdapter> = { codex, omp }
+const NAMES: Record<string, string> = { codex: 'Codex', omp: 'oh-my-pi (omp)' }
 const MAX_WAIT_SECONDS = 600
 const STATUS_MESSAGE_COUNT = 3
 const STATUS_COMMAND_COUNT = 5
@@ -40,7 +41,7 @@ const WATCH_SCRIPT =
   'until [ -f exit ]; do sleep 1; done; i=0; while grep -q \'"state": "running"\' state.json && [ "$i" -lt 30 ]; do sleep 1; i=$((i+1)); done'
 
 const RUN_DESCRIPTION =
-  'Start a piece of work on another coding agent and model, such as OpenAI Codex, and return at once with a run id. The agent works unattended in the background: read-only on your checkout by default, or in its own git worktree with `write`. Poll with collegium_status, and fetch the result envelope (status, summary, result, assumptions, open_questions) with collegium_result. Without model or effort, a decision model picks them for the task.'
+  'Start a piece of work on another coding agent and model, such as OpenAI Codex or oh-my-pi (omp, which runs MiniMax, GLM, GPT and other providers\' models), and return at once with a run id. The agent works unattended in the background: read-only on your checkout by default, or in its own git worktree with `write`. Poll with collegium_status, and fetch the result envelope (status, summary, result, assumptions, open_questions) with collegium_result. Without model or effort, a decision model picks them for the task.'
 const STATUS_DESCRIPTION =
   "Show how a Collegium run is going: its state, elapsed time and deadline, model and effort, and the agent's last messages and commands."
 const RESULT_DESCRIPTION = `Return the result of a Collegium run once it ended: its state and envelope, plus the branch, diffstat or worktree of a write-mode run. With wait_seconds (at most ${MAX_WAIT_SECONDS}) it waits that long for the run to end; a run still going returns state "running", so call again. A delivered result removes the run directory.`
@@ -51,11 +52,11 @@ const RUN_SCHEMA = {
   properties: {
     task: { type: 'string', description: 'What to do, or the arguments when skill is given.' },
     skill: { type: 'string', description: 'Absolute path of a SKILL.md to read and follow.' },
-    harness: { type: 'string', enum: Object.keys(ADAPTERS) },
-    model: { type: 'string', description: 'provider/model, e.g. openai/gpt-6.1-sol' },
+    harness: { type: 'string', enum: Object.keys(ADAPTERS), description: 'Default: the first enabled harness in the config order.' },
+    model: { type: 'string', description: 'provider/model, e.g. openai/gpt-6.1-sol on codex or zai/glm-5.4 on omp' },
     effort: { type: 'string' },
     write: { type: 'string', enum: WRITE_MODES },
-    cwd: { type: 'string', description: "Absolute directory Codex works in; default the session's git top level." },
+    cwd: { type: 'string', description: "Absolute directory the agent works in; default the session's git top level." },
     result_schema: { type: 'object' },
     timeout_minutes: { type: 'number', minimum: 1 },
   },
@@ -165,15 +166,12 @@ async function runTool($, e, options: Record<string, unknown> | undefined, detec
   } catch (error) {
     return message(error)
   }
-  const provider = e.model ? String(e.model).split('/')[0] : palettes[0]?.provider
-  const palette = palettes.find((p) => p.provider === provider)
-  if (!palette) {
-    return e.model ? `unknown model ${e.model}; ${name} offers models of ${palettes.map((p) => p.provider).join(', ')}` : `${name} lists no models`
-  }
+  const pool = choicePool(palettes, config, harness, name, e.model)
+  if (typeof pool === 'string') return pool
 
   let choice
   try {
-    choice = await choose($, { palette, config: paletteConfig(config, harness, palette.provider), backend: config.backend, model: e.model, effort: e.effort, task: e.task })
+    choice = await choose($, { palettes: pool, backend: config.backend, model: e.model, effort: e.effort, task: e.task })
   } catch (error) {
     return message(error)
   }
@@ -213,6 +211,24 @@ function pickHarness(config: Config, options: Record<string, unknown> | undefine
   const known = Object.keys(ADAPTERS)
   const order = [...config.order.filter((h) => known.includes(h)), ...known.filter((h) => !config.order.includes(h))]
   return order.find((h) => isEnabled(config, h, options)) ?? order[0]
+}
+
+// A harness spanning providers lists hundreds of models, so without `model` only the providers the config names
+// compete; a single-provider harness keeps its whole palette.
+function choicePool(palettes: Palette[], config: Config, harness: string, name: string, model: unknown): PaletteChoice[] | string {
+  const withConfig = (palette: Palette) => ({ palette, config: paletteConfig(config, harness, palette.provider) })
+  if (model) {
+    const palette = palettes.find((p) => p.provider === String(model).split('/')[0])
+    return palette ? [withConfig(palette)] : `unknown model ${model}; ${name} offers models of ${palettes.map((p) => p.provider).join(', ')}`
+  }
+  if (!palettes.length) return `${name} lists no models`
+  if (palettes.length === 1) return [withConfig(palettes[0])]
+  const named = Object.keys(config.palettes[harness] ?? {})
+  const chosen = palettes.filter((p) => named.includes(p.provider))
+  if (!chosen.length) {
+    return `${name} offers models of ${palettes.length} providers and the collegium config names none of them under harnesses.${harness}.palettes. Map its models with /collegium:config, or pass model.`
+  }
+  return chosen.map(withConfig)
 }
 
 // Keyed by the harness version, so an upgrade reads the new catalogue; older versions' entries are dropped.
