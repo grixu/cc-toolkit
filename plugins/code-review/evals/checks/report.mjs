@@ -20,6 +20,7 @@ const SIDE = /^\s*(?:#+\s*|\*\*)?(HANDOFF|CANDIDATES)\b/;
 const NOT_FLAGGED = /^\s*(?:\*\*)?(?:Considered but )?not flagged\b/i;
 const BOY_SCOUT = /^\s*(?:\*\*)?Boy-scout\b/i;
 const LENS_HEADER = /^\s*(?:\*\*)?Lens:/;
+const MET = /^\s*(?:#+\s*)?(?:\*\*)?(?:MET|Spec met:?)(?:\*\*)?\s*:?\s*$/;
 
 const result = (pass, reason) => ({ pass, score: pass ? 1 : 0, reason });
 const re = (p) => (p instanceof RegExp ? p : new RegExp(p, 'i'));
@@ -43,6 +44,7 @@ export function sections(output) {
       file = null;
     } else if (NOT_FLAGGED.test(line)) state = 'notFlagged';
     else if (BOY_SCOUT.test(line)) state = 'boyScout';
+    else if (MET.test(line)) state = 'met';
     else if (/^#{2,3}\s/.test(line)) {
       state = 'main';
       const h = line.match(/^###\s+(.*)$/);
@@ -172,6 +174,28 @@ export function collapsedRepeats(output, { config: c = {} } = {}) {
   for (const f of findings(output).filter((f) => f.rule === c.rule)) perFile[f.file] = (perFile[f.file] ?? 0) + 1;
   const bad = Object.entries(perFile).filter(([, n]) => n > 1);
   return bad.length ? result(false, `${c.rule} raised as ${bad.map(([f, n]) => `${n} bullets in ${f}`).join(', ')}`) : result(true, `${c.rule} sites are collapsed into one bullet per file`);
+}
+
+// The spec lens's MET block: `- L<spec lines> — "<short quote>" → path:L<lines>`. Every spec line in
+// `lines` has a met bullet whose ref names a file ending in `under` with a line number; no spec line in
+// `not` has one.
+export function specMet(output, { config: c = {} } = {}) {
+  const bullets = sections(output)
+    .filter((l) => l.state === 'met' && /^\s*-\s+\S/.test(l.line))
+    .map((l) => {
+      const arrow = l.line.indexOf('→');
+      return { text: l.line, spec: lineNumbers(arrow < 0 ? l.line : l.line.slice(0, arrow)), ref: arrow < 0 ? '' : l.line.slice(arrow + 1) };
+    });
+  if (!bullets.length) return result(false, 'no MET block with met bullets');
+  const refOk = (b) => (!c.under || b.ref.includes(c.under)) && /:L?\d/.test(b.ref);
+  const fails = [];
+  for (const n of list(c.lines)) {
+    const hits = bullets.filter((b) => b.spec.has(n));
+    if (!hits.length) fails.push(`spec L${n} has no met bullet`);
+    else if (!hits.some(refOk)) fails.push(`spec L${n} met bullet lacks a ${c.under ?? 'path'}:L<n> ref: ${hits[0].text.slice(0, 120)}`);
+  }
+  for (const n of list(c.not)) if (bullets.some((b) => b.spec.has(n))) fails.push(`spec L${n} is listed as met`);
+  return fails.length ? result(false, fails.join('; ')) : result(true, `MET lists spec lines ${list(c.lines).join(', ')} with refs`);
 }
 
 export function cleanVerdict(output) {

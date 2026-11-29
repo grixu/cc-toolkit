@@ -84,7 +84,7 @@ from the repository.
 | coherence | always | Two artifacts that describe the same thing differently: docs or a changeset stating what the code does not do, an API contract or migration out of step with the code, a config key the code reads that compose, Helm or a workflow does not set, one of several parallel paths skipping a shared step, a new enum member a sibling listing misses, code breaking a rule an accepted ADR or `CONTEXT.md` states. |
 | assumptions | always | Code that relies on a library, runtime, CI or platform behaving in a way it does not: an option's real scope or default, an API the locked version lacks, a job reading a secret its environment does not grant, a test double the real dependency would not match. |
 | performance | the change includes executable source (not tests, test helpers, `*.config.*`, infrastructure code or `.sh`) | N+1 calls, unbounded fetches, blocking calls on async paths, wasted React renders, queries on unindexed columns. |
-| spec | you name a spec with `--spec`, or accept the one the change carries | Spec lines nothing implements, implemented wrongly or only partly, and behaviour the spec never asked for. |
+| spec | you name a spec with `--spec`, or accept the one the change carries | Spec lines nothing implements, implemented wrongly or only partly, and behaviour the spec never asked for. Each met spec line is listed with the code line that meets it, so you can check the mapping. |
 | hookify | the checkout has hookify rule files (`.claude/hookify.*.local.md` or `.claude/hookify.*.rule.md`) with an enabled `file` or `all` rule | Added lines that the project's hookify rules would have warned about or blocked, had every edit gone through the hooks. |
 
 A security finding names where untrusted data enters and where it lands; a performance finding
@@ -96,9 +96,12 @@ version the lockfile pins, its own docs, or the platform's documented behaviour)
 and outcome on the changed path. A pattern alone is not a finding.
 
 When the change itself contains a spec-shaped Markdown file (under `specs/`, `spec/`, `docs/adr/`
-or `tasks/`, or named `*SPEC*.md`, `*ADR*.md`, `*.spec.md` or `*-plan.md`) and you passed no
-`--spec`, the review offers to check the change against it, preferring a spec over an ADR. When the
-change carries none, it looks for a `SPEC.md` already in the repository that matches the branch's
+or `tasks/`, named `*SPEC*.md`, `*ADR*.md`, `*.spec.md` or `*-plan.md`, or under the
+`plansDirectory` your settings name) and you passed no `--spec`, the review offers to
+check the change against it, preferring a spec over a plan and a plan over an ADR. A plan you
+approved earlier in the same session, in plan mode or as a numbered list, is offered after a spec
+in the change: its file when plan mode wrote one, otherwise its text copied word for word into a
+scratch file. When neither is there, it looks for a `SPEC.md` already in the repository that matches the branch's
 name, then in the main worktree for a `SPEC.split.md` or task file that names the branch, and
 offers the `SPEC.md` beside it. `--spec` takes a local file only. For a URL or a
 ticket id, the review asks for a local path; it never fetches one.
@@ -139,6 +142,12 @@ An example report:
 - `spec` · missing-requirement · high · L14 — "A receipt lists the discount applied per line item" has no implementation in the diff → add the per-line discount to `Receipt`
 
 **Not flagged:** `JSON.parse(raw) as Config` at L7 (boundary narrowing, not `needless-cast`); the exhaustive `default:` throw at L61 (defensive assertion, not `dead-code`).
+
+**Spec met:**
+- docs/checkout-spec.md:L8 — "The total applies the tier discount before tax" → src/checkout/total.ts:L51
+- docs/checkout-spec.md:L10 — "A coupon code is case-insensitive" → src/checkout/total.ts:L68
+- docs/checkout-spec.md:L12 — "The receipt shows the order number and the date …" → src/checkout/receipt.ts:L12
+- docs/checkout-spec.md:L16 — "Prices are rounded to two decimals" → src/money/round.ts:L4 (already there)
 
 **Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 11 of 12 (skipped: hookify — no hookify rule files). Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
 ```

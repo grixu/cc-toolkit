@@ -15,4 +15,5 @@ bullet in exactly this shape:
 A `missing-requirement` sits under a `### {{spec}}` header with the spec's own line
 numbers; every other finding sits under a `### <code file path>` header with the code's
 line numbers. Every finding quotes the spec line verbatim. Requirements that are met are
-never findings — close with one prose line `N of M requirements met`.
+never findings — close with the `MET` block and the `N of M requirements met` line, as the
+rules file says.

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-29
+
+### Changed
+
+- The `spec` lens lists every met requirement with the code line that meets it, and the report
+  shows them in a `Spec met` block, so the `Spec: R of T requirements met` count can be checked
+- `/start-cr` offers a plan you approved earlier in the session to the `spec` lens, copied word for
+  word when plan mode wrote no file, and counts Markdown under the project's `plansDirectory` as a
+  plan; the lens reads a plan step by step, never taking a ticked checkbox as proof of the work
+
 ## [0.12.0] - 2026-11-25
 
 ### Added

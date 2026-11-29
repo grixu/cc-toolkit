@@ -276,6 +276,9 @@ each when one is a real problem with no rule to land on; omit when empty>
 **Boy-scout (untouched code, optional):**
 - `family` · rule · <path>:L<lines> — <one line>
 
+**Spec met:**
+- <spec path>:L<lines> — "<short quote>" → <path>:L<lines>
+
 **Tally:** N quality findings (H high · M medium · K nit) · C comments (X remove · Y rewrite · Z move · V add · W keep) · F files. Lenses: L of A (skipped: <lens> — <reason>; partial: <lens> — <K> of <M> files). External review: codex | skipped: codex — <reason>. Spec: R of T requirements met. Skipped: <files + reason>.
 ```
 
@@ -303,6 +306,12 @@ Reconciliation: 4 handoffs + 2 candidates → 3 merged · 1 own bullet · 0 boy-
 - `spec` · missing-requirement · high · L14 — "A receipt lists the discount applied per line item" has no implementation in the diff → add the per-line discount to `Receipt`
 
 **Not flagged:** `JSON.parse(raw) as Config` at L7 (boundary narrowing, not `needless-cast`); the exhaustive `default:` throw at L61 (defensive assertion, not `dead-code`).
+
+**Spec met:**
+- docs/checkout-spec.md:L8 — "The total applies the tier discount before tax" → src/checkout/total.ts:L51
+- docs/checkout-spec.md:L10 — "A coupon code is case-insensitive" → src/checkout/total.ts:L68
+- docs/checkout-spec.md:L12 — "The receipt shows the order number and the date …" → src/checkout/receipt.ts:L12
+- docs/checkout-spec.md:L16 — "Prices are rounded to two decimals" → src/money/round.ts:L4 (already there)
 
 **Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 11 of 12 (skipped: hookify — no hookify rule files). Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
 </example>
@@ -357,6 +366,14 @@ Rules for filling it in:
   `security-review` line: its caller reads the return, not the report.
 - **`Boy-scout`** holds only findings in code the change did not touch; omit the
   whole block when there are none.
+- **`Spec met`** is the `spec` Scanner's `MET` block, one bullet per line with the spec's
+  path in front of its lines, in spec order; omit it when no spec was given. It lets the
+  reader check the mapping behind the count, so it stays in a collapsed report too. A
+  requirement is a met line or a finding, never both: drop a met line whose requirement a
+  surviving `spec` finding quotes, and when the merge refutes a `spec` finding because code
+  already meets the line, the requirement becomes a met line with that code's ref. `R` in the
+  `Tally` counts the met lines as rendered. With a spec given and nothing met, the block is
+  one `- none` bullet.
 - **Resolved findings only.** The body lists confirmed findings; a refuted one goes in
   `Not flagged` as a Scanner false positive.
 - **The headline may not contradict the combined tally.** If there is any quality
@@ -378,11 +395,11 @@ Rules for filling it in:
   Codex review is in neither `L` nor `A`: when `lenses.active` holds a `codex` entry, add
   `External review: codex` for a delivered `codex.md`, or `External review: skipped: codex —
   <reason>` for a skipped, missing or headerless one; omit the clause otherwise. When a spec was
-  given, add the `spec` Scanner's met-requirements count as `Spec: R of T requirements
+  given, add the count of `Spec met` lines as rendered as `Spec: R of T requirements
   met`; omit that clause otherwise.
 
-Collapse the whole report to the title line plus a one-sentence verdict and the
-tally **only when the change reads cleanly** — the quality tally is empty or
+Collapse the whole report to the title line plus a one-sentence verdict, the
+`Spec met` block when a spec was given, and the tally **only when the change reads cleanly** — the quality tally is empty or
 nits-only and every comment is KEEP, and no `spec` · missing-requirement or
 wrong-implementation stands. Match the report to what you found: neither pad
 a clean one to look thorough, nor collapse one carrying a medium-or-higher finding, a
