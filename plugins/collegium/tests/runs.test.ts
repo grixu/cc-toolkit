@@ -304,7 +304,7 @@ test('a worktree run that ends blocked keeps its worktree as Codex left it, and 
   const final = await whenSettled(req.id)
 
   expect(final).toMatchObject({ state: 'blocked', worktree: `${runDir}/worktree` })
-  expect(final?.note).toBe('The run ended blocked, so its worktree is kept as codex left it.')
+  expect(final?.note).toBe('The run ended blocked, so its worktree is kept as the agent left it.')
 })
 
 test('a merge run that ends blocked is neither committed nor merged, and says so', async () => {
