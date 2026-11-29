@@ -149,4 +149,14 @@ export async function finalMessage($, runDir: string): Promise<string | null> {
   return typeof text === 'string' ? finalText(text) : null
 }
 
-export const omp: HarnessAdapter = { id: 'omp', detect, catalogue, prepare, loginStatus, invocation, parseEvent, finalMessage }
+export const omp: HarnessAdapter = {
+  id: 'omp',
+  spansProviders: true,
+  detect,
+  catalogue,
+  prepare,
+  loginStatus,
+  invocation,
+  parseEvent,
+  finalMessage,
+}

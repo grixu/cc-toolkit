@@ -166,12 +166,19 @@ async function runTool($, e, options: Record<string, unknown> | undefined, detec
   } catch (error) {
     return message(error)
   }
-  const pool = choicePool(palettes, config, harness, name, e.model)
+  const pool = choicePool(palettes, config, adapter, name, e.model)
   if (typeof pool === 'string') return pool
 
   let choice
   try {
-    choice = await choose($, { palettes: pool, backend: config.backend, model: e.model, effort: e.effort, task: e.task })
+    choice = await choose($, {
+      palettes: pool,
+      backend: config.backend,
+      model: e.model,
+      effort: e.effort,
+      task: e.task,
+      requireModel: adapter.spansProviders,
+    })
   } catch (error) {
     return message(error)
   }
@@ -215,14 +222,15 @@ function pickHarness(config: Config, options: Record<string, unknown> | undefine
 
 // A harness spanning providers lists hundreds of models, so without `model` only the providers the config names
 // compete; a single-provider harness keeps its whole palette.
-function choicePool(palettes: Palette[], config: Config, harness: string, name: string, model: unknown): PaletteChoice[] | string {
+function choicePool(palettes: Palette[], config: Config, adapter: HarnessAdapter, name: string, model: unknown): PaletteChoice[] | string {
+  const harness = adapter.id
   const withConfig = (palette: Palette) => ({ palette, config: paletteConfig(config, harness, palette.provider) })
   if (model) {
     const palette = palettes.find((p) => p.provider === String(model).split('/')[0])
     return palette ? [withConfig(palette)] : `unknown model ${model}; ${name} offers models of ${palettes.map((p) => p.provider).join(', ')}`
   }
   if (!palettes.length) return `${name} lists no models`
-  if (palettes.length === 1) return [withConfig(palettes[0])]
+  if (palettes.length === 1 && !adapter.spansProviders) return [withConfig(palettes[0])]
   const named = Object.keys(config.palettes[harness] ?? {})
   const chosen = palettes.filter((p) => named.includes(p.provider))
   if (!chosen.length) {
@@ -233,6 +241,7 @@ function choicePool(palettes: Palette[], config: Config, harness: string, name: 
 
 // Keyed by the harness version, so an upgrade reads the new catalogue; older versions' entries are dropped.
 async function catalogue($, adapter: HarnessAdapter, version: string | undefined): Promise<Palette[]> {
+  if (adapter.spansProviders) return harnessCatalogue($, adapter)
   const key = `${CATALOGUE_PREFIX}${adapter.id}:${version ?? 'unknown'}`
   const cached = await $.store.get(key).catch(() => undefined)
   if (Array.isArray(cached)) return cached as Palette[]

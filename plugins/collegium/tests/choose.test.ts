@@ -141,10 +141,26 @@ test('with no key one Haiku call chooses both from the allowed set', async () =>
 })
 
 test('a Haiku answer outside the allowed set leaves both to the harness defaults', async () => {
-  for (const reply of ['{"model": "openai/reserve", "effort": "low"}', '{"model": "openai/luna", "effort": "ultra"}', 'no idea']) {
+  for (const reply of ['{"model": "openai/reserve", "effort": "low"}', 'no idea']) {
     const { $ } = haikuHost(reply)
     expect(await choose($, request())).toEqual({ chosenBy: 'haiku', source: { model: 'default', effort: 'default' } })
   }
+})
+
+test('a Haiku model with an effort it lacks keeps the model and leaves the effort to the default', async () => {
+  const { $ } = haikuHost('{"model": "openai/luna", "effort": "ultra"}')
+  expect(await choose($, request())).toEqual({
+    model: 'openai/luna',
+    chosenBy: 'haiku',
+    source: { model: 'decision', effort: 'default' },
+  })
+})
+
+test('a harness that must name a model falls back to the medium tier, else the first candidate', async () => {
+  const { $ } = haikuHost('no idea')
+  const tiers = { tiers: { high: 'openai/sol', medium: 'openai/luna' }, exclude: [] }
+  expect(await choose($, request({ config: tiers, requireModel: true }))).toMatchObject({ model: 'openai/luna', source: { model: 'default' } })
+  expect(await choose($, request({ requireModel: true }))).toMatchObject({ model: 'openai/sol', source: { model: 'default' } })
 })
 
 test('a Haiku answer outside the allowed set keeps what the caller gave', async () => {

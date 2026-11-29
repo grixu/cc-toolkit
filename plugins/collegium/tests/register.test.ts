@@ -38,6 +38,7 @@ type Options = {
   files?: Record<string, string>
   installed?: boolean
   loggedIn?: boolean
+  ompModels?: () => string
   submits?: Submit[]
   watcher?: 'timeout' | 'ends'
 }
@@ -91,7 +92,7 @@ function host(on, o: Options = {}) {
     if (argv[0] === 'codex' && args === 'login status') return exit(o.loggedIn === false ? 1 : 0)
     if (argv[0] === 'codex' && args === 'debug models') return ok(MODELS)
     if (argv[0] === 'omp' && args === '--version') return ok('omp/19.3.0\n')
-    if (argv[0] === 'omp' && args === 'models --json') return ok(OMP_MODELS)
+    if (argv[0] === 'omp' && args === 'models --json') return ok(o.ompModels?.() ?? OMP_MODELS)
     if (argv[0] === 'kill' && argv[1] === '-0') return exit(Number(argv[2]) === LIVE_PID ? 0 : 1)
     if (removed(argv)) return ok()
     if (argv[0] === 'sh') {
@@ -399,6 +400,29 @@ test('omp without a model and without a configured provider names /collegium:con
   expect(out.result).toContain('names none of them under harnesses.omp.palettes')
   expect(out.result).toContain('/collegium:config')
   expect(launched(h)).toBe(false)
+})
+
+test('omp with one provider logged in and none configured still names /collegium:config', { options: { omp: true } }, async ($, on) => {
+  const one = JSON.stringify({ models: [JSON.parse(OMP_MODELS).models[2]] })
+  const h = host(on, { ompModels: () => one })
+  const out = await $.tool.call({ tool: RUN, task: 'Review it.', harness: 'omp' })
+
+  expect(out.result).toContain('names none of them under harnesses.omp.palettes')
+  expect(launched(h)).toBe(false)
+})
+
+test('omp reads its catalogue on every run, so a provider logged in since is accepted', { options: { omp: true } }, async ($, on) => {
+  let models = JSON.stringify({ models: [JSON.parse(OMP_MODELS).models[1]] })
+  const h = host(on, { ompModels: () => models })
+  const before = await $.tool.call({ tool: RUN, task: 'Review it.', harness: 'omp', model: 'zai/glm-5.4', effort: 'high' })
+  expect(before.result).toContain('unknown model zai/glm-5.4')
+
+  models = OMP_MODELS
+  const after = await $.tool.call({ tool: RUN, task: 'Review it.', harness: 'omp', model: 'zai/glm-5.4', effort: 'high' })
+  expect(JSON.parse(after.result)).toMatchObject({ model: 'zai/glm-5.4' })
+
+  h.finish()
+  await settle(h, () => h.submitted.length === 1)
 })
 
 test('omp runs a caller model read-only with its thinking level', { options: { omp: true } }, async ($, on) => {

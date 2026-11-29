@@ -5,7 +5,8 @@ import { chooseBackends, createProvider, hasAnyKey, providerKeys } from './provi
 
 const FALLBACK_MODEL = 'haiku'
 
-// `default` means neither was passed, so the harness uses its own configured default.
+// `default` means nobody chose: the harness uses its own default, or for a harness spanning providers the model
+// falls back to the pool's medium tier or first candidate.
 export type Source = 'caller' | 'decision' | 'default'
 
 export type Choice = {
@@ -28,6 +29,8 @@ export type ChoiceRequest = {
   model?: string
   effort?: string
   task: string
+  // The harness's own default model may belong to a provider outside the pool, so a run always names one.
+  requireModel?: boolean
 }
 
 // One option the model question offers: a tier name with a mapping, otherwise the model id itself.
@@ -139,7 +142,7 @@ function sources(req: ChoiceRequest, missing: Source): Choice['source'] {
 const HAIKU_SYSTEM =
   'You choose the model and reasoning effort for a coding agent run. Reply with only a JSON object {"model": "<id>", "effort": "<effort>"} using an id and an effort from the list given.'
 
-// One call for both values; an answer outside the allowed set leaves what was missing to the harness's defaults.
+// One call for both values; a usable model is kept even when its effort is not, which is left to the default.
 async function askHaiku($, req: ChoiceRequest, given: Model | undefined, candidates: Candidate[]): Promise<Choice> {
   const allowed = given ? [given] : candidates.map((c) => c.model)
   const lines = given ? [`- ${describe(given)}`] : candidates.map((c) => `- ${describeCandidate(c, c.key !== c.tier)}`)
@@ -154,10 +157,11 @@ async function askHaiku($, req: ChoiceRequest, given: Model | undefined, candida
   const answer = await haikuAnswer($, prompt)
   const model = given ?? allowed.find((m) => m.id === answer?.model)
   const effort = req.effort ?? (model?.efforts.includes(answer?.effort as string) ? (answer!.effort as string) : undefined)
-  if (model && !effort && !model.efforts.length) return withEffort(model.id, undefined, FALLBACK_MODEL, req)
-  if (!model || !effort) {
+  if (model && !effort) return withEffort(model.id, undefined, FALLBACK_MODEL, req)
+  if (!model) {
+    const fallback = req.requireModel ? (candidates.find((c) => c.tier === 'medium') ?? candidates[0])?.model : undefined
     return {
-      ...(given ? { model: given.id } : {}),
+      ...(fallback ? { model: fallback.id } : {}),
       ...(req.effort ? { effort: req.effort } : {}),
       chosenBy: FALLBACK_MODEL,
       source: sources(req, 'default'),
