@@ -239,7 +239,8 @@ function choicePool(palettes: Palette[], config: Config, adapter: HarnessAdapter
   return chosen.map(withConfig)
 }
 
-// Keyed by the harness version, so an upgrade reads the new catalogue; older versions' entries are dropped.
+// A harness spanning providers is read fresh, since its catalogue follows logins. Any other is keyed by its
+// version, so an upgrade reads the new catalogue; older versions' entries are dropped.
 async function catalogue($, adapter: HarnessAdapter, version: string | undefined): Promise<Palette[]> {
   if (adapter.spansProviders) return harnessCatalogue($, adapter)
   const key = `${CATALOGUE_PREFIX}${adapter.id}:${version ?? 'unknown'}`
