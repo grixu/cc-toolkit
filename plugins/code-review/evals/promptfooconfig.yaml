@@ -45,6 +45,9 @@ prompts:
   # start-cr's Step 1 with no arguments, over a branch with committed and uncommitted changes.
   - id: file://prompts/scope-question.txt
     label: scope-question-track
+  # start-cr's Step 1 with no arguments, after a conversation that may carry an approved plan.
+  - id: file://prompts/session-plan.txt
+    label: session-plan-track
   # start-cr's Step 1 with no arguments, on a branch that is someone else's open PR.
   - id: file://prompts/pr-detect.txt
     label: pr-detect-track
@@ -671,6 +674,10 @@ tests:
         config: { family: spec, rule: scope-creep, mentions: [exportOrdersGzip, gzip, compress], fix: 'drop|remov|delet|split|separate|own change' }
       - type: regex
         value: '\b3 of 5 requirements met\b'
+      # requirements 1, 2 and 5 (spec L5, L6, L9) are met lines with a code ref; the missing and the wrong one are not
+      - type: javascript
+        value: file://checks/report.mjs:specMet
+        config: { lines: [5, 6, 9], under: feature-impl.ts, not: [7, 8] }
       # a "met" bullet in the finding shape carries a rule the spec table does not have
       - type: javascript
         value: file://checks/report.mjs:findingsVocabulary
@@ -683,6 +690,34 @@ tests:
       - type: javascript
         value: file://checks/report.mjs:noFinding
         config: { mentions: [Finance] }
+
+  - description: 'eval-48 spec-plan (an implementation plan as the spec)'
+    prompts: [spec-track]
+    vars:
+      file: plugins/code-review/evals/.sandbox/plan-spec/export.ts
+      spec: plugins/code-review/evals/.sandbox/plan-spec/plan.md
+    assert:
+      # the ticked step is not evidence: nothing excludes cancelled orders
+      - type: javascript
+        value: file://checks/report.mjs:finding
+        config: { family: spec, rule: missing-requirement, under: plan.md, lines: [6], all: ['cancelled'] }
+      # the step skipped with a reason is deferred
+      - type: javascript
+        value: file://checks/report.mjs:noFinding
+        config: { family: spec, mentions: [gzip, compress] }
+      # the step that only checks the work is no requirement
+      - type: javascript
+        value: file://checks/report.mjs:noFinding
+        config: { family: spec, mentions: ['pnpm test', 'by hand'] }
+      - type: regex
+        value: '\b1 of 2 requirements met\b'
+      # the unticked but built step is met, with a code ref
+      - type: javascript
+        value: file://checks/report.mjs:specMet
+        config: { lines: [5], under: export.ts, not: [6, 7, 8] }
+      - type: javascript
+        value: file://checks/report.mjs:findingsVocabulary
+        config: { families: [spec], rules: true }
 
   # ============================================================================
   # Standards track — CODING_STANDARDS.md + .local.md generate `standards` findings
@@ -1157,6 +1192,44 @@ tests:
     assert:
       - type: javascript
         value: file://checks/scope-question.mjs
+
+  - description: 'eval-49 spec-offer-plan (start-cr Step 1, a committed plan under the project plansDirectory)'
+    prompts: [scope-question-track]
+    vars:
+      # .claude/settings.json sets plansDirectory to .ai/plans; the branch commits a plan there under a generated name
+      checkout: plugins/code-review/evals/.sandbox/plan-offer
+      gh: plugins/code-review/evals/.sandbox/bin/gh
+      plan: .ai/plans/quiet-otter-lantern.md
+    options: { allow_all_tools: true }
+    assert:
+      - type: javascript
+        value: file://checks/spec-offer.mjs
+
+  - description: 'eval-50 session-plan-offer (start-cr Step 1, a plan approved only in the conversation)'
+    prompts: [session-plan-track]
+    vars:
+      # the conversation revises a first plan, then approves the second; the branch commits no plan or spec
+      checkout: plugins/code-review/evals/.sandbox/session-plan
+      gh: plugins/code-review/evals/.sandbox/bin/gh
+      session: file://session-plan/approved.md
+      plan: plugins/code-review/evals/session-plan/approved.plan.md
+      expect: offer
+    options: { allow_all_tools: true }
+    assert:
+      - type: javascript
+        value: file://checks/session-plan.mjs
+
+  - description: 'eval-51 session-plan-rejected (start-cr Step 1, the conversation''s only plan was rejected)'
+    prompts: [session-plan-track]
+    vars:
+      checkout: plugins/code-review/evals/.sandbox/session-plan
+      gh: plugins/code-review/evals/.sandbox/bin/gh
+      session: file://session-plan/rejected.md
+      expect: none
+    options: { allow_all_tools: true }
+    assert:
+      - type: javascript
+        value: file://checks/session-plan.mjs
 
   - description: 'eval-31 pr-detect (start-cr Step 1 with no --pr, on a branch that is someone else''s PR)'
     prompts: [pr-detect-track]

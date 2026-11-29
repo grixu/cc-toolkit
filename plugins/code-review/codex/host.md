@@ -67,6 +67,9 @@ a mechanism this file does not map, keep its intent and name the substitute in y
     `Write` are unavailable in the body's terms.
 - **Session scratchpad**: Codex has none. Use `mktemp -d`, the body's own fallback, and name the
   path in the wrap-up.
+- **A plan approved in this conversation**: a `<proposed_plan>` from Plan mode that the user went
+  on to execute, or a numbered plan they agreed to. Your own `update_plan` checklist is a progress
+  list, not an approved plan, and never offered as a spec.
 
 ## Questions (`AskUserQuestion`)
 
