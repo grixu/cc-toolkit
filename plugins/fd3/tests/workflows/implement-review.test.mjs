@@ -245,3 +245,52 @@ test('a Codex scanner that throws still reaches cr-merge without a dead-lens ver
   assert.ok(r.has('cr-merge:app:feat-x:review'))
   assert.ok(!r.result.hil.some((h) => /did not report/.test(h.reason)))
 })
+
+const runExternal = (args, rules = []) =>
+  runWorkflow('implement-run.js', implementArgs(args), [...rules, ...implementDefaults()])
+
+test('ompReview adds --omp to the first prepare prompt only, never to the delta review', async () => {
+  const r = await runExternal({ ompReview: true }, [['cr-merge:app:feat-x:review', crMerged([F.plain])]])
+  assert.match(r.call('cr-prep:app:feat-x:review').prompt, /--spec \S+ --omp`/)
+  assert.doesNotMatch(r.call('cr-prep:app:feat-x:review').prompt, /--codex/)
+  assert.doesNotMatch(r.call('cr-prep:app:feat-x:delta').prompt, /--omp/)
+})
+
+test('both external reviews add both flags and get one scanner each', async () => {
+  const r = await runExternal({ codexReview: true, ompReview: true }, [
+    ['cr-prep:app:feat-x:review', prepReady(['simplicity', 'security', 'codex', 'omp'], 2)],
+  ])
+  assert.match(r.call('cr-prep:app:feat-x:review').prompt, /--codex --omp`/)
+  assert.deepEqual(r.callsMatching(/^cr:app:feat-x:review:/).map((c) => c.label).sort(), [
+    'cr:app:feat-x:review:all',
+    'cr:app:feat-x:review:codex',
+    'cr:app:feat-x:review:omp',
+  ])
+  assert.match(r.call('cr:app:feat-x:review:all').prompt, /--lens simplicity,security --context/)
+  assert.match(r.call('cr:app:feat-x:review:omp').prompt, /--lens omp --context/)
+  assert.deepEqual(status(r), ['done', 'done'])
+})
+
+test('ompReview is ignored when review is off', async () => {
+  const r = await runExternal({ review: false, ompReview: true })
+  assert.ok(!r.has('cr-prep:app:feat-x:review'))
+})
+
+test('an omp scanner that throws or answers nothing still reaches cr-merge without a dead-lens verdict', async () => {
+  const replies = [
+    null,
+    () => {
+      throw new Error('omp scanner crashed')
+    },
+  ]
+  for (const reply of replies) {
+    const r = await runExternal({ ompReview: true }, [
+      ['cr-prep:app:feat-x:review', prepReady(['simplicity', 'security', 'omp'])],
+      ['cr:app:feat-x:review:omp', reply],
+    ])
+    assert.equal(r.callsMatching('cr:app:feat-x:review:omp').length, 1)
+    assert.ok(r.has('cr-merge:app:feat-x:review'))
+    assert.ok(!r.result.hil.some((h) => /did not report|the review did not run/.test(h.reason)))
+    assert.deepEqual(status(r), ['done', 'done'])
+  }
+})

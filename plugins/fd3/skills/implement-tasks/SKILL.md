@@ -152,6 +152,15 @@ One batch, following `${CLAUDE_SKILL_DIR}/../../references/question-batching.md`
   review whose skill is missing comes back as no verdict, never as a clean pass. Take
   no other skill in its place: a skill that asks questions or fans out into agents of its own
   cannot run inside a workflow agent;
+- which external reviews to add to each branch's first review, asked only when the review answer
+  can be `yes` or `gated` and one `ToolSearch` for
+  `select:mcp__collegium__collegium_run,mcp__collegium__collegium_result` finds the collegium
+  plugin's tools. Two exist, independent of each other: the Codex review sends the branch's change
+  to OpenAI, and the omp review to the providers the Collegium config maps for omp (such as
+  MiniMax, Z.ai or OpenAI). Each runs beside the lenses and adds up to 60 minutes to that branch's
+  review; one that fails or times out is a skip, never a lost review. Offer `none`, `Codex`, `omp`
+  and `both`, and recommend `none`: each sends the code outside the machine. A `no` review answer
+  makes this one `none`;
 - the spec path, when the `spec:` pointers did not resolve to an existing file in step 1;
 - any unresolved repository paths, `branch-base:` disagreements and stale `in-progress` calls
   from step 1;
@@ -216,6 +225,8 @@ Workflow({
              diffBase: "origin/<default>",
              parkedBranch: "<only when a target branch is the repository's current checkout>" }, ... },
     review: <true, "gated" or false — the step-2 answer>,
+    codexReview: <true when the step-2 external-review answer is Codex or both>,
+    ompReview: <true when it is omp or both>,
     decisions: [<on a relaunch: every decision earlier report rounds settled, verbatim>],
     knownBases: ["<repository path>:<branch>", ...],
     maxFixRounds: 3,

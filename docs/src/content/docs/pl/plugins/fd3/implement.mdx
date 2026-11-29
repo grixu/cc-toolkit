@@ -53,6 +53,7 @@ Zadziała też ścieżka do katalogu, który zawiera podkatalog `tasks/`.
 Zanim cokolwiek ruszy, Claude zadaje jedną paczkę pytań:
 
 - **Czy robić review każdego brancha.** `yes` nakłada każdą poprawkę, którą da się nałożyć, a resztę wymienia w raporcie końcowym, nie wstrzymując brancha. `gated` zostawia dla ciebie poprawki bezpieczeństwa, znaleziska w kodzie, którego branch nie dotknął, i wszystko, czego nie poprawiono, a branch zostaje w `merged`, dopóki ich nie rozstrzygniesz. `no` pomija review.
+- **Które recenzje zewnętrzne dodać**, gdy plugin [collegium](https://github.com/grixu/cc-toolkit/tree/main/plugins/collegium) jest zainstalowany, a review włączone: `none`, `Codex`, `omp` albo `both`. Recenzja Codexa wysyła zmianę do OpenAI, recenzja omp do dostawców, których Collegium przypisało do omp. Każda wydłuża pierwsze review brancha o maksymalnie 60 minut, a nieudana zostaje pominięta i review idzie dalej.
 - **Od jakiej bazy zacząć**, gdy checkout stoi na branchu innym niż domyślny.
 - **Czy podciągnąć bazę merge'em z `origin`**, gdy jest w tyle.
 - **Potwierdzenia, o które prosi zadanie**, na przykład zgoda na edycję chronionej ścieżki. Zgoda trafia do pliku zadania, więc jego agent nie zatrzymuje się na tej prośbie.
