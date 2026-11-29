@@ -60,6 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A lens reads the change of every file it was given before it writes: on a large change the
   `tests` lens used to skim pages, DTOs and modules it expected nothing from and judge only part
   of the change
+- A lens's `files judged: N of M` header counts M from `scope.json`; it used to report 96, 98 or
+  100 for a 99-file change
 
 ## [0.12.0] - 2026-11-25
 

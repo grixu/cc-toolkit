@@ -73,6 +73,7 @@ for your lens, under one header line:
 Lens: <lens> · files judged: <N> of <M>
 ```
 
+`M` is the number of paths in `<files>` as `scope.json` lists them, counted, never estimated.
 A file counts as judged once you have read its change. Read the change of every file in `<files>`
 before you write, even one your rules seem to leave nothing to judge in: a Grep match, a test
 title or the file list is not its change. When `N` is still below `M` at that point, read the
