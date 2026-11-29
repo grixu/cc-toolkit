@@ -157,8 +157,9 @@ Scanner's `<files>` is cut from this one list in Step 2b, and all of them get th
 and the resolved list contains a specification-shaped document — a Markdown file
 (`.md`, `.mdx`) under `specs/`, `spec/`, `docs/adr/`, `tasks/`, or named `*SPEC*.md`,
 `*ADR*.md`, `*.spec.md`, `*-plan.md`, or under the `plansDirectory` that
-`.claude/settings.json` or `.claude/settings.local.json` names (a path relative to the
-repository root, where plan mode writes its plans under generated names); a code file under
+`.claude/settings.local.json`, `.claude/settings.json` or `~/.claude/settings.json` names, the
+first of them that sets it (a path relative to the repository root, where plan mode writes its
+plans under generated names); a code file under
 `spec/` is a test, never a spec —
 say so in one line and offer that path with a single `AskUserQuestion`: review the change
 against it, or continue without the `spec` Lens. Offer the one file that best fits: a

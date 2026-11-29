@@ -97,7 +97,7 @@ and outcome on the changed path. A pattern alone is not a finding.
 
 When the change itself contains a spec-shaped Markdown file (under `specs/`, `spec/`, `docs/adr/`
 or `tasks/`, named `*SPEC*.md`, `*ADR*.md`, `*.spec.md` or `*-plan.md`, or under the
-`plansDirectory` your project settings name) and you passed no `--spec`, the review offers to
+`plansDirectory` your settings name) and you passed no `--spec`, the review offers to
 check the change against it, preferring a spec over a plan and a plan over an ADR. A plan you
 approved earlier in the same session, in plan mode or as a numbered list, is offered after a spec
 in the change: its file when plan mode wrote one, otherwise its text copied word for word into a
