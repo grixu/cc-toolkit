@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "fd4 lens output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "findings", "trace"],
+  "properties": {
+    "verdict": { "enum": ["ready", "not-ready"] },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "where", "issue", "consequence", "resolvesIf", "blocking", "evidence"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^F[0-9]+$" },
+          "where": { "type": "string" },
+          "issue": { "type": "string" },
+          "consequence": { "type": "string" },
+          "resolvesIf": { "type": "string" },
+          "blocking": { "type": "boolean" },
+          "evidence": { "type": "string" }
+        }
+      }
+    },
+    "trace": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["item", "checked", "status"],
+        "properties": {
+          "item": { "type": "string" },
+          "checked": { "type": "string" },
+          "status": { "enum": ["settled", "not-run"] }
+        }
+      }
+    }
+  }
+}
