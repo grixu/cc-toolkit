@@ -151,13 +151,17 @@ asserting a behaviour the product no longer has, which reads as a guarantee nobo
 Two tests that pin the same behaviour double the maintenance and fail together, telling the reader
 nothing the first failure did not.
 
-- **Flag** when a test the change adds or extends asserts the same input → outcome as:
-  - another test in the change, in a different file or at a different level;
-  - an existing test of the same unit, or a test one level up whose inputs drive the same path and
-    whose assertions check the same outcome.
-  Cite both `path:L`.
-- **Suggested fix**: keep the test at the level that sees the behaviour best — usually the one
-  closest to the boundary a user or caller crosses — and delete the other; name which.
+- **Flag** when a test the change adds or extends drives the same unit through the same entry point
+  as another test of that unit — in the change or at the base, usually in the same file — and both
+  assert the same outcome for the same input. "The same outcome" means the other test asserts it
+  too, not that the other test would also fail if it broke: a test that pins a key, a count or a
+  payload another test only depends on is not redundant. Cite both `path:L`.
+- **Suggested fix**: delete the one that adds nothing the other asserts; name which.
+- **Tests of different units never make a `redundant-test` finding**, even when they feed the same
+  input and check the same value: a caller's test re-feeding a helper's case, a unit test and the
+  integration or e2e test above it. Each unit's spec is where its own contract is read, and the
+  owner keeps both. When a whole new integration or e2e test adds no scenario, that is
+  `unwarranted-test` (b), not this rule.
 - **Calibration → not a finding**: a unit test that pins edge cases the higher-level test does not
   feed (a boundary, an error branch) — that is layering, not redundancy; the reverse too: a
   higher-level test that pins what the lower one cannot see (the status a caller gets, a route's
