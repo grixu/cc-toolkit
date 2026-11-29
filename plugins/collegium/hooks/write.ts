@@ -54,7 +54,7 @@ function gitError(args: string[], r: ProcessResult): string {
   return `git ${args[0]} failed${detail ? `: ${detail}` : ''}`
 }
 
-/** Adds the run's worktree before Codex starts; Codex then runs with `-C` set to the returned path. */
+/** Adds the run's worktree before the harness starts; the harness then works in the returned path. */
 export async function prepareWrite($, run: WriteRun): Promise<{ worktree: string; branch?: string }> {
   const worktree = worktreePath(run.runDir)
   const branch = run.mode === 'worktree' ? undefined : branchName(run.id)
@@ -71,7 +71,7 @@ async function worktreeHasChanges($, worktree: string): Promise<boolean> {
   return r.stdout.trim() !== ''
 }
 
-/** Runs after Codex exits; only `worktree` mode leaves the change uncommitted. */
+/** Runs after the harness exits; only `worktree` mode leaves the change uncommitted. */
 export async function finishWrite($, run: WriteRun, summary: string): Promise<WriteResult> {
   const worktree = worktreePath(run.runDir)
   const fail = (error: string, extra: Partial<WriteResult> = {}): WriteResult => ({ state: 'failed', mode: run.mode, changed: false, worktree, error, ...extra })
@@ -84,7 +84,7 @@ export async function finishWrite($, run: WriteRun, summary: string): Promise<Wr
   }
 
   if (WRITE_POLICY[run.mode].keepsWorktree) {
-    return { state: 'done', mode: run.mode, changed, worktree, ...(changed ? {} : { note: 'Codex changed no file.' }) }
+    return { state: 'done', mode: run.mode, changed, worktree, ...(changed ? {} : { note: 'The agent changed no file.' }) }
   }
 
   const branch = branchName(run.id)
@@ -101,7 +101,7 @@ export async function finishWrite($, run: WriteRun, summary: string): Promise<Wr
 
   const removeArgs = ['worktree', 'remove', worktree]
   const remove = await git($, run.cwd, removeArgs)
-  const committedPart: Partial<WriteResult> = changed ? { committed: true, diffstat } : { committed: false, note: 'Codex changed no file; nothing was committed.' }
+  const committedPart: Partial<WriteResult> = changed ? { committed: true, diffstat } : { committed: false, note: 'The agent changed no file; nothing was committed.' }
   if (remove.exitCode !== 0) return fail(gitError(removeArgs, remove), { changed, branch, ...committedPart })
 
   const done: WriteResult = { state: 'done', mode: run.mode, changed, branch, ...committedPart }

@@ -4,7 +4,7 @@ export interface Model {
   id: string // provider/model
   hidden: boolean
   efforts: string[]
-  defaultEffort: string
+  defaultEffort?: string // absent when the harness reports none
 }
 
 export interface Palette {
@@ -38,6 +38,9 @@ export interface RunSpec {
 
 export interface HarnessAdapter {
   id: string
+  // Its catalogue lists the providers logged in right now, so it is read on every run and a run without `model`
+  // chooses only among the providers the config names.
+  spansProviders?: boolean
   detect($): Promise<{ installed: boolean; version?: string; path?: string }>
   catalogue($): Promise<Palette[]>
   prepare($, runId: string): Promise<Record<string, string>>

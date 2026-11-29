@@ -230,7 +230,7 @@ function spawnHarness($, run: Supervisor): Child {
     env: req.env,
   })
   // spawn exposes no pid, so the shell records its own, which `exec` hands to the harness; the mod has no append, so the shell writes the events.
-  const child = $.process.spawn({ argv: ['sh', '-c', 'echo $$ > pid; exec "$@" >> events.jsonl', 'sh', ...argv], cwd, env })
+  const child = $.process.spawn({ argv: ['sh', '-c', 'echo $$ > pid; exec "$@" </dev/null >> events.jsonl', 'sh', ...argv], cwd, env })
   $.clock.after(PID_READ_DELAY_MS, () => {
     void readPid($, runDir).then((pid) => (pid !== null && state.pid === null ? run.save({ pid }) : undefined))
   })
@@ -336,7 +336,7 @@ async function afterWrite($, run: WriteRun, outcome: Partial<RunState>): Promise
 // Half-done work must not reach the caller's checkout, so a run that did not end done is neither committed nor merged.
 function leftUnmerged(run: Supervisor, ended: RunStateName | undefined): Partial<RunState> {
   if (keepsWorktree(run.state.mode)) {
-    return { worktree: worktreePath(run.runDir), note: `The run ended ${ended}, so its worktree is kept as Codex left it.` }
+    return { worktree: worktreePath(run.runDir), note: `The run ended ${ended}, so its worktree is kept as the agent left it.` }
   }
   return { note: `The run ended ${ended}, so nothing was committed or merged; ${run.state.branch} stays as it started.` }
 }

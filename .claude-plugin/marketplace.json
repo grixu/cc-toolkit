@@ -214,7 +214,7 @@
     {
       "name": "collegium",
       "source": "./plugins/collegium",
-      "description": "Hands a task to another coding agent, such as OpenAI Codex, while you keep working, and brings back its answer with the assumptions and open questions it had. Codex is off until you turn it on, because each run sends your code to OpenAI.",
+      "description": "Hands a task to another coding agent you have installed, OpenAI Codex or the oh-my-pi CLI, while you keep working, and brings back its answer with the assumptions and open questions it had. Each agent stays off until you enable it in /plugin configure, because a run sends your code to that agent's model provider.",
       "version": "0.1.0",
       "author": {
         "name": "Mateusz Gostański",
@@ -224,6 +224,10 @@
       "tags": [
         "codex",
         "openai",
+        "omp",
+        "oh-my-pi",
+        "minimax",
+        "glm",
         "delegation",
         "second-opinion",
         "multi-model"

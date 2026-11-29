@@ -14,6 +14,23 @@ const MODELS = JSON.stringify({
     { slug: 'gpt-6-luna', visibility: 'list', default_reasoning_level: 'low', supported_reasoning_levels: [{ effort: 'low' }] },
   ],
 })
+const OMP_MODELS = JSON.stringify({
+  models: [
+    { provider: 'zai', id: 'glm-5.4', selector: 'zai/glm-5.4', thinking: ['low', 'high', 'max'] },
+    { provider: 'minimax-code', id: 'MiniMax-M3.1-Flash', selector: 'minimax-code/MiniMax-M3.1-Flash', thinking: ['low', 'high'] },
+    { provider: 'openrouter', id: 'z-ai/glm-5', selector: 'openrouter/z-ai/glm-5', thinking: null },
+  ],
+})
+const OMP_CONFIG = JSON.stringify({
+  harnesses: {
+    omp: {
+      palettes: {
+        zai: { tiers: { medium: 'zai/glm-5.4' } },
+        'minimax-code': { tiers: { low: 'minimax-code/MiniMax-M3.1-Flash' } },
+      },
+    },
+  },
+})
 const TERMINAL_TURN = { answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' } as const
 
 type Submit = 'accept' | 'drop'
@@ -21,6 +38,7 @@ type Options = {
   files?: Record<string, string>
   installed?: boolean
   loggedIn?: boolean
+  ompModels?: () => string
   submits?: Submit[]
   watcher?: 'timeout' | 'ends'
 }
@@ -73,6 +91,8 @@ function host(on, o: Options = {}) {
     if (argv[0] === 'codex' && args === '--version') return o.installed === false ? { deny: 'spawn codex ENOENT' } : ok('codex-cli 0.130.0\n')
     if (argv[0] === 'codex' && args === 'login status') return exit(o.loggedIn === false ? 1 : 0)
     if (argv[0] === 'codex' && args === 'debug models') return ok(MODELS)
+    if (argv[0] === 'omp' && args === '--version') return ok('omp/19.3.0\n')
+    if (argv[0] === 'omp' && args === 'models --json') return ok(o.ompModels?.() ?? OMP_MODELS)
     if (argv[0] === 'kill' && argv[1] === '-0') return exit(Number(argv[2]) === LIVE_PID ? 0 : 1)
     if (removed(argv)) return ok()
     if (argv[0] === 'sh') {
@@ -363,4 +383,76 @@ test('a run whose process is gone without an exit file reads as failed', async (
 
   expect(out.state).toBe('failed')
   expect(out.reason).toBe('the process ended after the session that started it closed')
+})
+
+test('a detected omp that is not enabled is refused with the enable instruction', async ($, on) => {
+  const h = host(on)
+  const out = await $.tool.call({ tool: RUN, task: 'Review it.', harness: 'omp' })
+
+  expect(out.result).toBe('oh-my-pi (omp) detected, enable it in /plugin configure.')
+  expect(launched(h)).toBe(false)
+})
+
+test('omp without a model and without a configured provider names /collegium:config', { options: { omp: true } }, async ($, on) => {
+  const h = host(on)
+  const out = await $.tool.call({ tool: RUN, task: 'Review it.', harness: 'omp' })
+
+  expect(out.result).toContain('names none of them under harnesses.omp.palettes')
+  expect(out.result).toContain('/collegium:config')
+  expect(launched(h)).toBe(false)
+})
+
+test('omp with one provider logged in and none configured still names /collegium:config', { options: { omp: true } }, async ($, on) => {
+  const one = JSON.stringify({ models: [JSON.parse(OMP_MODELS).models[2]] })
+  const h = host(on, { ompModels: () => one })
+  const out = await $.tool.call({ tool: RUN, task: 'Review it.', harness: 'omp' })
+
+  expect(out.result).toContain('names none of them under harnesses.omp.palettes')
+  expect(launched(h)).toBe(false)
+})
+
+test('omp reads its catalogue on every run, so a provider logged in since is accepted', { options: { omp: true } }, async ($, on) => {
+  let models = JSON.stringify({ models: [JSON.parse(OMP_MODELS).models[1]] })
+  const h = host(on, { ompModels: () => models })
+  const before = await $.tool.call({ tool: RUN, task: 'Review it.', harness: 'omp', model: 'zai/glm-5.4', effort: 'high' })
+  expect(before.result).toContain('unknown model zai/glm-5.4')
+
+  models = OMP_MODELS
+  const after = await $.tool.call({ tool: RUN, task: 'Review it.', harness: 'omp', model: 'zai/glm-5.4', effort: 'high' })
+  expect(JSON.parse(after.result)).toMatchObject({ model: 'zai/glm-5.4' })
+
+  h.finish()
+  await settle(h, () => h.submitted.length === 1)
+})
+
+test('omp runs a caller model read-only with its thinking level', { options: { omp: true } }, async ($, on) => {
+  const h = host(on)
+  const out = await $.tool.call({ tool: RUN, task: 'Review it.', harness: 'omp', model: 'zai/glm-5.4', effort: 'high' })
+  const started = JSON.parse(out.result)
+  const argv: string[] = h.spawned[0].argv
+
+  expect(started).toMatchObject({ harness: 'omp', model: 'zai/glm-5.4', effort: 'high', chosenBy: 'caller', mode: 'read-only' })
+  expect(argv.slice(argv.indexOf('omp'), argv.indexOf('omp') + 2)).toEqual(['omp', '-p'])
+  expect(argv).toContain('always-ask')
+  expect(argv.slice(argv.indexOf('--model'), argv.indexOf('--model') + 4)).toEqual(['--model', 'zai/glm-5.4', '--thinking', 'high'])
+
+  h.finish()
+  await settle(h, () => h.submitted.length === 1)
+})
+
+test('omp without a model chooses only among the configured providers', { options: { omp: true } }, async ($, on) => {
+  const h = host(on, { files: { [`${CALLER}/.claude/collegium.json`]: OMP_CONFIG } })
+  const prompts: string[] = []
+  on('model.complete', ($, e) => {
+    prompts.push(String(e.prompt))
+    return { value: { isAnswered: true, text: '{"model": "minimax-code/MiniMax-M3.1-Flash", "effort": "low"}' } }
+  })
+  const out = await $.tool.call({ tool: RUN, task: 'Review it.', harness: 'omp' })
+
+  expect(JSON.parse(out.result)).toMatchObject({ model: 'minimax-code/MiniMax-M3.1-Flash', effort: 'low', chosenBy: 'haiku' })
+  expect(prompts[0]).toContain('tier medium: zai/glm-5.4')
+  expect(prompts[0]).not.toContain('openrouter')
+
+  h.finish()
+  await settle(h, () => h.submitted.length === 1)
 })
