@@ -16,13 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Read-only runs get only read tools and are told so, ending `blocked` when the task needs a
   change; write runs have no sandbox.
 - Without `--model`, an omp run chooses among the providers named under `harnesses.omp.palettes`,
-  their tier-mapped models competing together.
+  their tier-mapped models competing together. When no decision gives a usable model, omp takes the
+  medium-tier model, else the first candidate, instead of its own default.
 - `/collegium:config` configures omp: picks providers, then tiers and exclusions across them.
 
 ### Changed
 
 - Every harness now starts with an empty stdin.
 - Notes and messages name the agent instead of always saying Codex.
+- When Claude Haiku picks a valid model with an effort it lacks, the model is kept and only the
+  effort is left to the harness's default, on Codex too; before, both were left to the default.
 
 ## [0.1.0] - 2026-11-20
 
