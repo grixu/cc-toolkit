@@ -65,6 +65,17 @@
         "ask"
       ],
       "default": "ask"
+    },
+    "omp_run": {
+      "type": "string",
+      "title": "omp review through Collegium",
+      "description": "Add an omp review to every code review when the collegium plugin is installed with omp enabled: always, never, or ask each time. Sends the change to the providers the Collegium config maps for omp.",
+      "options": [
+        "always",
+        "never",
+        "ask"
+      ],
+      "default": "ask"
     }
   }
 }
