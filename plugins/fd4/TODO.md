@@ -31,11 +31,26 @@ Kolejność prac nad drogą do zadań z [`GOAL.md`](GOAL.md). Każdy etap dostaj
     $86. Soczewki zostają na Opusie z domyślnym effortem.
   - Panel odrzuca część realnych ucieczek (2–4 na wariant Interface), więc każde zawężenie
     sprawdzamy też na ucieczkach, które traci, nie tylko na precyzji panelu.
-- [ ] **Podnieść recall do ≥ 50%.** Następny krok: rozbić ucieczki, których żadna soczewka nie
-      łapie, na kategorie i ustalić, czy brakuje zakresu soczewki, czy modelu. Zawężenia pisane po
-      lekturze tych samych wyników (held-in), więc na nowych przypadkach liczby będą niższe.
-- [ ] **Napisać prompty soczewek** do przeglądu przez właściciela (skill `writing-for-agents`,
-      potem `agent-prompting`), na bazie `lenses-v5.json` i `prompt.md` z replayu.
+- [x] **Napisać prompty soczewek** (skill `writing-for-agents`, potem `agent-prompting`). — zrobione
+      28–29.11.2026: `references/lens-contract.md`, `references/lenses/<code>.md`,
+      `references/lens-output.schema.json`; replay składa prompt z tych plików (`replay.mjs --plugin`).
+  - Pomiar z MCP (context7, firecrawl): recall 44/122 (36%), precyzja 80% z dopasowanymi
+    ucieczkami (75% według panelu), $89. MCP podłączone w każdym przebiegu, użyte rzadko (firecrawl
+    16 razy w 7 przebiegach, context7 ani razu).
+  - Schemat podany jako `--json-schema` obcina recall (Ambiguity 9,5 → 2,5, Implied 9 → 4), więc
+    soczewka oddaje JSON tekstem, a orkiestrator sprawdza go schematem w kodzie.
+  - Szum między przebiegami soczewki jest duży: ten sam prompt v5 puszczony drugi raz traci 2–3,5
+    ucieczki na soczewkę. Zapisane 40% dla v5 jest zawyżone, bo v3→v5 wybierały wariant najlepszy
+    w jednym przebiegu. Odtąd każdą wersję soczewki puszczamy co najmniej dwa razy.
+- [ ] **Podnieść recall do ≥ 50%** (teraz 36%). Następne kroki:
+  - drugi przebieg całego zestawu (ok. $89), żeby rozstrzygnąć, czy spadki względem v5 w Assume
+    (7 → 3), Repo (10 → 7,5) i Interface (6,5 → 4) są realne, czy to szum;
+  - rozbić ucieczki, których żadna soczewka nie łapie, na kategorie i ustalić, czy brakuje zakresu
+    soczewki, czy modelu. Zawężenia pisane po lekturze tych samych wyników (held-in), więc na nowych
+    przypadkach liczby będą niższe.
+  - Precyzja Test Architect jest najniższa w zestawie: 19 z 34 uwag (56%).
+- [ ] **Zdefiniować `blocking`** w kontrakcie soczewki: według progu zgłaszania każda uwaga wychodzi
+      blokująca. Decyzja właściciela.
 
 ## 3. Odsiew pytań: kluczowe czy delegowalne
 
