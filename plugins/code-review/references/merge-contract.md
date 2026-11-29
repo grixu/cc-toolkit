@@ -395,7 +395,7 @@ Rules for filling it in:
   Codex review is in neither `L` nor `A`: when `lenses.active` holds a `codex` entry, add
   `External review: codex` for a delivered `codex.md`, or `External review: skipped: codex —
   <reason>` for a skipped, missing or headerless one; omit the clause otherwise. When a spec was
-  given, add the `spec` Scanner's met-requirements count as `Spec: R of T requirements
+  given, add the count of `Spec met` lines as rendered as `Spec: R of T requirements
   met`; omit that clause otherwise.
 
 Collapse the whole report to the title line plus a one-sentence verdict, the
