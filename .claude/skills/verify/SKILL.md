@@ -12,8 +12,17 @@ same checks on every pull request.
 node scripts/verify-plugins.mjs
 claude plugin validate .claude-plugin/marketplace.json --strict
 for d in plugins/*/; do claude plugin validate "$d"; done
-for d in plugins/*/; do [ -d "$d/tests" ] && [ -f "$d/hooks/hooks.json" ] && claude plugin test "$d"; done
+for d in plugins/*/; do
+  [ -d "$d/tests" ] && [ -f "$d/hooks/hooks.json" ] || continue
+  p=$(basename "$d"); t=$(mktemp -d)
+  rsync -a --exclude evals/local --exclude evals/cases "$d" "$t/$p/" && claude plugin test "$t/$p"
+done
 ```
+
+`claude plugin test` runs every `*.test.ts` under the folder it gets and has no exclude option,
+so the mod tests run on a copy of each plugin without its git-ignored `evals/local/` and
+`evals/cases/`: eval fixtures there are other repositories' tests, and past 1000 files the
+command refuses to run. CI never has those folders, so it tests the plugin folder directly.
 
 Plugins are validated without `--strict`: it fails on the mods' TypeScript warnings, many of
 them TS5097 on the `.ts` import paths the mod loader requires. Read the warnings only when
