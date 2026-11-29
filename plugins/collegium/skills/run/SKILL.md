@@ -21,7 +21,8 @@ task, verbatim.
 | `--skill <path>` | `skill`, made absolute against the current working directory |
 | `--wait` | none: it changes step 3 |
 
-Leave out every input the user did not give: without `model` or `effort`, Collegium chooses them.With an empty task, say what the usage is (the argument hint above) and stop.
+Leave out every input the user did not give: without `model` or `effort`, Collegium chooses them.
+With an empty task, say what the usage is (the argument hint above) and stop.
 
 ## 2. Launch
 
