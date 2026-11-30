@@ -134,7 +134,16 @@
     "local/tests-lens-ab/variants/rd2.diff",
     "local/tests-lens-ab/variants/bk1.diff",
     "local/tests-lens-ab/variants/a1.diff",
-    "local/tests-lens-ab/variants/a4.diff"
+    "local/tests-lens-ab/variants/a4.diff",
+    "local/tests-lens-ab/blind-a1",
+    "local/tests-lens-ab/judge-a1",
+    "local/tests-lens-ab/blind-key-a1.json",
+    "local/tests-lens-ab/judge-rules-key-a1.json",
+    "local/tests-lens-ab/blind-a4",
+    "local/tests-lens-ab/judge-a4",
+    "local/tests-lens-ab/blind-key-a4.json",
+    "local/tests-lens-ab/judge-rules-key-a4.json",
+    "local/tests-lens-ab/out-failed-a4"
   ],
-  "sha256": "dc271f74e40d367d771f1b1513e7f72f8223257f236ca342f7d9b04cf4cae709"
+  "sha256": "a65395c341feff5cc5056c28efdcd2cf27b9155c8269f2c769a61e08efd16863"
 }
