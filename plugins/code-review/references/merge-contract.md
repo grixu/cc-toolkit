@@ -396,8 +396,8 @@ Rules for filling it in:
   (`partial: security — 3 of 5 files`); drop the parenthesis when every Lens ran in full. The
   external reviews are in neither `L` nor `A`: when `lenses.active` holds a `codex` or an `omp`
   entry, add one `External review:` clause naming each delivered one, `codex` before `omp`, then
-  `skipped: <id> — <reason>` for each skipped, missing or headerless one, joined by `; ` after a
-  ` · ` (`External review: omp · skipped: codex — timed out after 60 minutes`; with none delivered,
+  `skipped:` once (after a ` · ` when one was delivered), followed by one `<id> — <reason>` item
+  for each skipped, missing or headerless one, joined by `; ` (`External review: omp · skipped: codex — timed out after 60 minutes`; with none delivered,
   `External review: skipped: codex — …; omp — …`); omit the clause when neither has an entry. When a spec was
   given, add the count of `Spec met` lines as rendered as `Spec: R of T requirements
   met`; omit that clause otherwise.
