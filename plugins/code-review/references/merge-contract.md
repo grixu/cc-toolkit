@@ -21,7 +21,8 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
 - **The external reviews, `codex` and `omp`, are not lenses.** For each of them that
   `scope.json`'s `lenses.active` holds an entry for, read `<id>.md` from the context directory as
   `external-review.md`'s **Rendering** wrote it, whatever its scanner's `<result>` said. A header
-  `Lens: <id> · skipped: <reason>` is `skipped: <id> — <reason>`; an `<id>.md` that is missing or
+  `Lens: <id> · skipped: <reason>` is `skipped: <id> — <reason>`, with `<reason>` copied verbatim
+  from the header, never summarised; an `<id>.md` that is missing or
   has no `Lens:` header — its scanner died — is `skipped: <id> — no output`. Neither is a lens that
   did not deliver, and neither stops the merge. A header `Lens: <id> · files judged: <M> of <M>`
   is a delivered external review: merge its `FINDINGS` and `CANDIDATES` like any lens's. An
