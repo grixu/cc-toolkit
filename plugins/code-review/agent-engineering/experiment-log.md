@@ -566,3 +566,29 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
   verdicts. 4342-problem is scored (no test pinned the wire codes as literals; `altPaths` added to
   scoring), and 4598-mig accepts `test-fidelity`, narrowed to the prefix argument and call counts.
   With 4342-problem, bk1 detection is 42 vs 41 for `all`; the bk1 rejection stands.
+
+## 2026-11-30 — a4 / a1: book changes A4 and A1 measured alone
+
+Both against the existing `all` scans, blind, judged on both rule texts (`judge-rules/a4/`,
+`judge-rules/a1/`) and the 2026-11-29 GT.
+
+- `a4` (`variants/a4.diff`): the mock clearing covers only boundaries other systems observe
+  (third-party writes, queues, mail); never the app's own DB/ORM or a read filter whose rows can
+  be asserted; third-party reads stay cleared when their count or batching is the only evidence.
+  Old set, 8 PRs k=4 (24 of the 32 scans re-run after a 5-hour limit), $81.52 vs $80.63.
+  - Detected 41 → 51 of 68 (hits 31 → 31, candidates 10 → 20); invalid extras 14 → 18 (+3 on
+    4115, untested-behaviour claims A4 does not touch); calibration fp 2 → 1; redundancy invalid
+    4 → 3; unkillable asks 2 → 0.
+  - The gain is all candidates: 4598 (+5: mig as a candidate in 4 of 4 runs, `all` clears it as a
+    boundary call in 4 of 4; listener 4/4 vs 2/4), 4126 (+3), 4268 (+1 on alr). 4342-problem
+    stays missed by every run of both.
+- `a1` (`variants/a1.diff`): a multi-step test is a legitimate progression only when the next act
+  needs the state just reached and that state is expensive to rebuild. Held-out-2 (spent; mailer
+  `1`, #4169, #4570) k=4, $28.83 vs $29.14.
+  - Detected 9 → 9 of 44 (hits 8 → 8); invalid extras 10 → 12; calibration fp 4 → 4.
+  - 1-tokensview 0/4 → 3/4, but the four DB-backed structure items (1-adminapi, 1-confirm,
+    1-ses, 1-queues) stay 0/8: A1's own "expensive to rebuild" clause clears them, and the owner
+    fixed them anyway. 4570-batch and 4169-cellkey-structure stay 0/8.
+- Decision (owner, 2026-11-30): a1 rejected as written; a next try drops the cost condition and
+  keeps only "the next act needs the state just asserted". a4 goes to a held-out-3 confirmation
+  (8 PRs k=3 against the existing `all` h3 scans) before it moves into `tests.md`.
