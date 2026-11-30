@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An omp review through Collegium, beside and independent of the Codex review: its own
+  `omp_run` option (`always`, `never`, `ask`), `cr-prepare --omp`, `cr-scan --lens omp` and
+  `omp.md`. It sends the change to the providers the Collegium config maps for omp. A finding
+  both external reviews report counts as independent convergence.
+
+### Changed
+
+- The external-review contract is `references/external-review.md` (was `codex-review.md`) and
+  covers both reviews. Each scanner writes the change to `<context>/<id>.diff` and the task tells
+  the harness to read it, since omp's read-only run has no shell; Codex reads the same file.
+- The Tally's `External review` clause names every delivered external review and every skipped
+  one with its reason.
+
 ## [0.13.0] - 2026-11-29
 
 ### Changed

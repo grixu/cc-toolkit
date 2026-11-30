@@ -33,10 +33,10 @@ presents itself as an amendment or a partial list is a lens that has **not** rep
 around it. Return `status: incomplete` with those lenses named and write no report — the caller
 runs them again. A review missing a lens is never passed off as whole.
 
-A `codex` entry is the exception: the Codex review is an external review, not a lens. A `codex.md`
-that is missing, has no header, or reads `Lens: codex · skipped: <reason>` is `skipped: codex —
+A `codex` or `omp` entry is the exception: each is an external review, not a lens. An `<id>.md`
+that is missing, has no header, or reads `Lens: <id> · skipped: <reason>` is `skipped: <id> —
 <reason>` (`no output` for the first two), never `incomplete`; the merge goes on without it, as
-the contract's Codex clause says.
+the contract's external-review clause says.
 
 ## 2. Merge and render
 
@@ -46,7 +46,7 @@ the **Report** half's skeleton. Pre-read the change the way `/start-cr` does whi
 run — `git -C <checkout> diff <diff_args> -- <path>` per file in `scope.json` — so `(verify)`
 resolution and the fix checks read the code, not the lens's account of it; the file-growth check
 runs here too. Its `Conventions` line comes from `conventions.md`, the `Tally`'s lens count and
-skipped reasons from `scope.json`, and its `External review` clause from `codex.md`.
+skipped reasons from `scope.json`, and its `External review` clause from `codex.md` and `omp.md`.
 
 Write the rendered report, `Reconciliation` line first, to `<context>/cr-report.md` with the
 `Write` tool. That and nothing else is what you write. A write that fails leaves the merge standing:
@@ -69,7 +69,7 @@ unowned:
 security-review: <the Skipped line's /security-review pointer clause verbatim, naming the files>
 ```
 
-`codex` never appears on the `lenses` line, skipped or not; the report's `Tally` carries it.
+`codex` and `omp` never appear on the `lenses` line, skipped or not; the report's `Tally` carries them.
 
 A `spec` · missing-requirement anchors to the spec's own path and lines. A boy-scout finding says
 `boy-scout` after its class. With nothing to report, write `findings: none` — the report still

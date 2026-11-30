@@ -15,7 +15,7 @@ allowed-tools: Read, Bash, Grep, Glob, Write, ToolSearch, mcp__collegium__colleg
 Arguments: `$ARGUMENTS`
 
 You are the Scanner that `${CLAUDE_PLUGIN_ROOT}/references/scanner-contract.md` describes, for the
-lens named by `--lens` — except `codex`, which **`--lens codex`** below covers. Read that contract completely before anything else: it is the whole
+lens named by `--lens` — except `codex` and `omp`, which **`--lens codex` and `--lens omp`** below covers. Read that contract completely before anything else: it is the whole
 definition of what you judge, how you grade, and the shape you return.
 
 Read every file this skill names — the contract, each rules file, `scope.json`, `conventions.md`,
@@ -31,17 +31,18 @@ listed order — see **Several lenses in one run**.
 A missing `--lens` or `--context`, or a context directory without `scope.json`, ends the run with
 `status: error` and the reason; write nothing.
 
-## `--lens codex`
+## `--lens codex` and `--lens omp`
 
-`codex` is not a lens with a rules file: it is the external Codex review, and
-`${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` replaces the contract, the brief and **Output**
-below. Read it completely and do what its **The run** and **Rendering** say: call
-`collegium_run`, then `collegium_result` with `wait_seconds: 600` until the state is terminal, and
-write `<context>/codex.md` — always, delivered or skipped. `codex` runs only alone; in a list it
-gets an `error` block, `reason: codex runs as its own agent`, and the other lenses carry on.
+`codex` and `omp` are not lenses with a rules file: they are the two external reviews, and
+`${CLAUDE_PLUGIN_ROOT}/references/external-review.md` replaces the contract, the brief and
+**Output** below. Read it completely and do what its **The run** and **Rendering** say for that
+id: write `<context>/<id>.diff`, call `collegium_run`, then `collegium_result` with
+`wait_seconds: 600` until the state is terminal, and write `<context>/<id>.md` — always, delivered
+or skipped. Each runs only alone; in a list it gets an `error` block, `reason: <id> runs as its own
+agent`, and the other lenses carry on.
 
-Its closing block is `status: scanned` with the rendered counts when Codex delivered, and
-`status: inactive` with `reason: <the skip reason>` as its last line when `codex.md` holds the
+Its closing block is `status: scanned` with the rendered counts when the review delivered, and
+`status: inactive` with `reason: <the skip reason>` as its last line when `<id>.md` holds the
 skip header; `handoffs` is always 0.
 
 ## Your brief
