@@ -4,7 +4,8 @@ description: >-
   readability, naming & module, objects & patterns, simplicity & types, tests,
   correctness, security, coherence, assumptions, performance, spec, hookify) in parallel over a change and merges them
   into one per-file report. Lenses are gated by the input, never by the user:
-  tests, correctness, security, coherence and assumptions are always on, performance runs only when executable source files are in scope,
+  correctness, security, coherence and assumptions are always on, tests unless the change has no test or source file,
+  performance only when executable source files are in scope,
   spec only when a spec file is named — by `--spec <path>`, or by the user accepting
   the one the diff itself carries — and hookify only when the project keeps hookify rule
   files in its `.claude/`. Manual only — never auto-triggered. It resolves
