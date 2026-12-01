@@ -37,8 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The `readability & tests` lens is now `readability` (`references/rules/readability.md`) and no
   longer carries the `tests` family
-- `tests` · test-structure no longer recommends `// given / when / then` labels where a
-  convention or hookify rule forbids them
+- `tests` · test-structure never recommends `// given / when / then` labels; existing labels stay
+  unless a convention or hookify rule forbids them
 - `coherence` · doc-drift checks counts and exclusive claims ("eleven controllers", "the one
   route", "never fetches") against the whole registry or every call site, and checks the
   outcome a sentence states, not only its condition
