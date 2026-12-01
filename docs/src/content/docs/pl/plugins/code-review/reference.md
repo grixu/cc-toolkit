@@ -143,6 +143,8 @@ Narzędzie `apply_decision` rejestruje się na starcie sesji, więc zmiana dzia�
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Bazowy URL API TypeSafe. |
 | `typesafe_model` | `jev-1.14.0` | Nazwa albo alias modelu. Progi zmierzono na `jev-1.14.0`. |
 | `gemini_api_key` | puste, czyta `GEMINI_DECISIONS_API_KEY`, potem `GEMINI_API_KEY` | Klucz Gemini Developer API z dostępem do `gemini-decision-1`. |
+| `collegium_run` | `ask` | Dodaje obok soczewek recenzję OpenAI Codex przez plugin [collegium](https://github.com/grixu/cc-toolkit/tree/main/plugins/collegium): `always`, `never` albo `ask` raz na review. Wysyła zmianę do OpenAI. |
+| `omp_run` | `ask` | Dodaje w ten sam sposób, niezależnie, recenzję przez omp. Wysyła zmianę do dostawców, których config Collegium przypisał do omp, np. MiniMax, Z.ai albo OpenAI. |
 
 Tabela 8. Opcje pluginu
 

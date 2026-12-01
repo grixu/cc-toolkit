@@ -1,6 +1,6 @@
 ---
 name: run
-description: Hand a piece of work to another coding agent and model, such as OpenAI Codex, through Collegium, and show its result envelope when it ends. Use when the user runs /collegium:run or asks to have Codex (or another Collegium harness) do, review or answer something.
+description: Hand a piece of work to another coding agent and model, such as OpenAI Codex or oh-my-pi (omp, running MiniMax, GLM or GPT models), through Collegium, and show its result envelope when it ends. Use when the user runs /collegium:run or asks to have Codex, omp or one of those models do, review or answer something.
 argument-hint: "[--harness h] [--model provider/model] [--effort e] [--write worktree|branch|merge] [--skill <path>] [--wait] <task>"
 allowed-tools: ToolSearch mcp__collegium__collegium_run mcp__collegium__collegium_status mcp__collegium__collegium_result
 ---
@@ -14,7 +14,7 @@ task, verbatim.
 
 | Flag | `collegium_run` input |
 |---|---|
-| `--harness h` | `harness` |
+| `--harness codex\|omp` | `harness` |
 | `--model provider/model` | `model` |
 | `--effort e` | `effort` |
 | `--write worktree\|branch\|merge` | `write` |
@@ -32,12 +32,15 @@ When they are not found, say Collegium is not loaded (it needs Claude Code 2.1.3
 
 Call `mcp__collegium__collegium_run` once. A string that is not JSON is an error from before launch
 (harness not installed, not enabled, logged out, invalid input, config error): show it as it is and
-stop. It already names the fix, such as `/plugin configure` or `! codex login`. Never retry with
+stop. It already names the fix, such as `/plugin configure`, `/collegium:config`, `! codex login`
+or `! omp login`. Never retry with
 other inputs on your own.
 
 On success print one line:
 
 `Collegium run <id> started on <harness>: <model>, effort <effort> (chosen by <chosenBy>), <mode>.`
+
+A `null` model or effort means the harness's own default: write `default model` or `default effort`.
 
 ## 3. Wait
 

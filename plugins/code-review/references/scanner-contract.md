@@ -153,7 +153,9 @@ files a deleted identifier still appears in (`rules/tests.md`). No other Scanner
    verbatim.** A `wrong-implementation`, `partial-requirement`, or `scope-creep` sits
    under the code file it points at; a `missing-requirement` has no code site, so it
    carries the **spec's own path and `L<lines>`**. The
-   requirements met come back as **one prose count line**, never as findings.
+   requirements met come back as a **`MET` block** — one line per met requirement with its
+   short quote and the `path:L<lines>` that meets it — and the count line after it, never as
+   findings.
    `scope_split` is **N/A** for this Lens — a spec finding is neither primary nor
    boy-scout, so it returns one list. Runtime claims are `(verify)`; a PARTIAL-vs-WRONG
    doubt is a candidate; a craft problem noticed on the way is a `HANDOFF`.

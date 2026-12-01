@@ -1,0 +1,144 @@
+---
+title: code-index
+description: Konfiguruje wyszukiwanie semantyczne zvec-grep dla jednego repozytorium, proponuje, co pominąć w indeksie, i zatrzymuje budowę, gdy tylko przejdzie ona na CPU.
+group: start
+sidebar:
+  order: 1
+---
+
+[zvec-grep](https://github.com/zvec-ai/zvec-grep) pozwala Claude'owi przeszukiwać repozytorium po znaczeniu, zarówno kod, jak i dokumentację.
+Włączony globalnie uruchamia serwer wyszukiwania w każdym projekcie, a domyślna budowa indeksuje razem z kodem wygenerowane klienty i wyrenderowane podglądy.
+code-index konfiguruje go dla jednego repozytorium naraz: skanuje repozytorium, uzgadnia z tobą, co zindeksować, włącza wyszukiwanie tylko dla tego projektu i buduje indeks na GPU, które znajdzie.
+
+## Gdzie działa
+
+code-index nie należy do żadnego etapu [cyklu pracy](/pl/lifecycle/).
+To plugin pomocniczy: uruchamiasz go raz na repozytorium, a indeks obsługuje potem każdą sesję w tym repozytorium i jego worktree.
+
+## Wymagania
+
+- **zvec-grep 0.3 lub nowszy**, zainstalowany przez `pnpm add -g @zvec/zvec-grep --allow-build=@zvec/zvec-grep`.
+- **GPU dla domyślnego modelu**: Apple Silicon (Metal) albo Linux z `nvidia-smi` (CUDA) lub `vulkaninfo` (Vulkan) w `PATH`. Bez GPU skill proponuje `local/potion-code-16m-v2`, który buduje się na CPU w kilka minut. Przetestowany jest tylko Metal.
+- **Perl 5**, dostępny w macOS i większości dystrybucji Linuksa, do skanu i sprawdzania bajtów NUL.
+
+## Uruchomienie
+
+Uruchom skill w repozytorium albo w dowolnym z jego worktree:
+
+| Komenda | Co robi |
+|---|---|
+| `/code-index:setup` | Konfiguruje repozytorium albo pokazuje obecną konfigurację |
+| `/code-index:setup rescan` | Skanuje ponownie i proponuje zmienione wykluczenia |
+| `/code-index:setup rebuild` | Przebudowuje indeks z obecną konfiguracją |
+
+Tabela 1. Komendy code-index.
+
+W Codex skill nazywa się `$code-index:setup`, a w oh-my-pi `/skill:setup`; argumenty są te same.
+
+Skill zawsze konfiguruje **główny checkout**.
+Claude Code przypisuje serwery MCP z local scope do jego ścieżki i ładuje je w każdym worktree repozytorium.
+Codex i oh-my-pi czytają konfigurację z checkoutu, w którym działają, więc konfiguracja uruchomiona w worktree podłącza też ten worktree.
+
+Konfiguracja przechodzi przez te kroki:
+
+1. **Skan.** Wypisuje, co przeczyta zvec-grep, i pokazuje najcięższe katalogi, największe pliki, ścieżki wyglądające na wygenerowane oraz pliki tekstowe z bajtami NUL.
+2. **Uzgodnienie.** Proponuje wykluczenia, model embeddingów, to, czy budować graf wywołań, i które hosty podłączyć (Claude Code, Codex, oh-my-pi), a potem czeka na twoją odpowiedź.
+3. **Zapis.** Zapisuje wykluczenia, rejestruje serwer wyszukiwania dla tego projektu w każdym wybranym hoście i dodaje zasady korzystania dla agenta.
+4. **Budowa.** Buduje indeks w tle przez strażnika opisanego niżej.
+
+## Co zapisuje
+
+| Host | Plik | Zawartość |
+|---|---|---|
+| wszystkie | `<repo>/.zgignore` | Wykluczenia w składni gitignore |
+| wszystkie | `<repo>/.zvec-grep/` | Indeks |
+| wszystkie | `<repo>/.git/info/exclude` | `.zgignore`, `.zvec-grep/` i pliki hostów niżej, gdy `.gitignore` ich jeszcze nie obejmuje |
+| Claude Code | `~/.claude.json`, local scope tego projektu | Serwer MCP `zvec_grep` z modelem w `ZVEC_GREP_EMBEDDING`, urządzeniem w `ZVEC_GREP_DEVICE` i dodatkowymi opcjami budowy, na przykład `--graph`, w `ZG_INDEX_ARGS` |
+| Claude Code | `<repo>/CLAUDE.local.md` | Kiedy używać wyszukiwania i grafu wywołań oraz zasada, że każda budowa idzie przez strażnika |
+| Codex | `<repo>/.codex/config.toml` | Ten sam serwer w `[mcp_servers.zvec_grep]` i zasady w `developer_instructions` |
+| oh-my-pi | `<repo>/.omp/mcp.json` | Ten sam serwer |
+| oh-my-pi | `<repo>/.omp/RULES.md` | Zasady, stosowane w każdej sesji |
+
+Tabela 2. Pliki, które zapisuje code-index.
+
+Nic nie trafia do globalnej konfiguracji: ani do globalnego `CLAUDE.md`, ani do serwerów MCP w user scope, ani do `~/.codex/config.toml`.
+Gdy w Claude Code istnieje serwer `zvec_grep` w user scope, skill proponuje jego usunięcie.
+Gdy git już śledzi któryś z plików hostów, skill pyta przed jego zmianą.
+
+## Codex i oh-my-pi
+
+Plugin instaluje się w obu hostach z tego samego marketplace:
+
+```
+codex plugin marketplace add grixu/cc-toolkit
+codex plugin add code-index@cc-toolkit
+
+omp plugin marketplace add grixu/cc-toolkit
+omp plugin install code-index@cc-toolkit
+```
+
+Każdy host może podłączyć każdy inny, więc jedna konfiguracja z Claude Code może przygotować repozytorium dla wszystkich trzech.
+
+- **Codex** wczytuje `.codex/config.toml` tylko w zaufanym projekcie. Odpowiedz „tak”, gdy Codex zapyta, czy ufać repozytorium; zaufanie do głównego checkoutu obejmuje jego worktree.
+- **Codex** w sandboksie `workspace-write` na macOS blokuje Metal oraz zapis do `.codex/` i `.git/`. Skill prosi o uruchomienie tych komend poza sandboksem, a Codex pokazuje każdą z nich jako prośbę o zgodę. Codex nie informuje o końcu budowy, więc skill na nią czeka albo daje ci komendę do uruchomienia we własnym terminalu.
+- **Codex** nie ma lokalnego pliku zasad. Zasady trafiają do `developer_instructions`, które w tym projekcie zastępuje twoje globalne `developer_instructions`; jeśli je masz, skill najpierw pyta.
+- **oh-my-pi** czyta `.omp/` tylko z katalogu, w którym startuje sesja, więc uruchamiaj go z katalogu głównego checkoutu.
+
+## Modele
+
+| Model | Liczy na | Uwagi |
+|---|---|---|
+| `local/embeddinggemma-300m` | GPU | Domyślny. Wielojęzyczny, około 1 plik na sekundę na Apple M4 Pro |
+| `local/qwen3-embedding-0.6b` | GPU | Lepiej szereguje wyniki, buduje się około 5 razy wolniej |
+| `local/potion-code-16m-v2` | CPU | Tylko kod po angielsku. Buduje się w minuty, szereguje najsłabiej |
+
+Tabela 3. Modele embeddingów, które proponuje skill.
+
+## Graf wywołań
+
+Z `--graph` zvec-grep 0.3 dodaje `zvec_grep_callers` i `zvec_grep_callees` dla TypeScriptu, JavaScriptu, Pythona, Rusta, Go, Javy, PHP, C i C++.
+
+:::caution
+Graf nie ma krawędzi wewnątrz plików `.vue` ani `.svelte`.
+„Kto wywołuje ten composable” zwraca tylko wywołania z plików `.ts`, dlatego zasady korzystania każą agentowi przeszukać komponenty grepem.
+:::
+
+## Dlaczego budowa ma strażnika
+
+zvec-grep 0.3 po każdym nieudanym embeddingu przenosi model z GPU na CPU do końca działania procesu ([zvec-ai/zvec-grep#463](https://github.com/zvec-ai/zvec-grep/issues/463)).
+Żadna flaga tego nie wyłącza, także `--device`.
+Budowa dużego repozytorium na CPU trwa godziny zamiast minut, a przerwana pierwsza budowa niczego nie zachowuje.
+
+Każdą budowę uruchamia skrypt strażnika, `scripts/index-guard.sh`:
+
+1. Dopisuje do `.zgignore` pliki tekstowe z bajtami NUL, bo llama.cpp nie potrafi podzielić ich na tokeny.
+2. Uruchamia `zg --index` z `--mode direct --ignore-file .zgignore`, modelem i urządzeniem wybranymi przez skill oraz twoimi opcjami, a log zapisuje do `$ZG_INDEX_LOG` albo do pliku w `$TMPDIR`.
+3. Przy pierwszym ostrzeżeniu `falling back to CPU` zabija budowę, łącznie z osieroconym procesem indeksera, i pokazuje ostrzeżenie razem z ostatnio czytanymi plikami.
+4. Gdy przyczyną nie jest plik wejściowy, raz uruchamia budowę od zera. Liczbę prób ustawia `ZG_INDEX_RETRIES`.
+
+| Kod wyjścia | Znaczy |
+|---|---|
+| kod zg | Budowa zakończyła się sama |
+| `2` | Złe użycie albo dla tego katalogu trwa już budowa |
+| `3` | Budowa przeszła na CPU i została zatrzymana |
+
+Tabela 4. Kody wyjścia strażnika.
+
+Oba skrypty działają też samodzielnie.
+`scripts/scan.sh <root>` wypisuje skan z kroku 1 konfiguracji.
+
+## Worktree
+
+Każdy worktree ma własny indeks w `.zvec-grep/`.
+Skopiuj go z głównego checkoutu, a następne wyszukiwanie zaktualizuje tylko to, co się zmieniło.
+Na APFS `cp -c -R` tworzy klon, który nie zajmuje dodatkowego miejsca, dopóki pliki się nie rozejdą.
+
+Żeby zbudować indeks w worktree, który go nie ma, skopiuj `.zgignore` z głównego checkoutu.
+Potem uruchom `index-guard.sh` z modelem z `ZVEC_GREP_EMBEDDING` serwera, `--device` z `ZVEC_GREP_DEVICE` i opcjami z `ZG_INDEX_ARGS`.
+Dla Codex skopiuj też `.codex/config.toml`, a dla oh-my-pi `.omp/mcp.json` i `.omp/RULES.md`.
+Żeby w Claude Code worktree miał zasady, skopiuj `CLAUDE.local.md`.
+
+## Następne kroki
+
+- [Pluginy](/pl/plugins/): pozostałe pluginy w marketplace.
+- [zvec-grep](https://github.com/zvec-ai/zvec-grep): narzędzie wyszukiwania, które konfiguruje code-index.

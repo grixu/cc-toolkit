@@ -32,9 +32,9 @@ user choice: the five craft Lenses, `tests`, `correctness`, `security`, `coheren
 `assumptions` always run (`objects & patterns` except over infrastructure code alone, `tests`
 except when the change has no test or source file), `performance` runs
 when executable source is in scope, `spec` when a spec file is named, `hookify` when the
-checkout carries hookify rule files. The **Codex review** is not a Lens: it is an external review
-that rides the lens-file channel, gated by the user's `collegium_run` setting and by whether the
-Collegium tools are present (Step 2b), and it stays outside the Lens count.
+checkout carries hookify rule files. The two **external reviews**, `codex` and `omp`, are not
+Lenses: each rides the lens-file channel, gated by its own setting (`collegium_run`, `omp_run`) and
+by whether the Collegium tools are present (Step 2b), and stays outside the Lens count.
 
 Arguments: `$ARGUMENTS`
 
@@ -158,13 +158,24 @@ Scanner's `<files>` is cut from this one list in Step 2b, and all of them get th
 **When the change carries its own spec, offer the Lens.** If `--spec` was not passed
 and the resolved list contains a specification-shaped document — a Markdown file
 (`.md`, `.mdx`) under `specs/`, `spec/`, `docs/adr/`, `tasks/`, or named `*SPEC*.md`,
-`*ADR*.md`, `*.spec.md`, `*-plan.md`; a code file under `spec/` is a test, never a spec —
+`*ADR*.md`, `*.spec.md`, `*-plan.md`, or under the `plansDirectory` that
+`.claude/settings.local.json`, `.claude/settings.json` or `~/.claude/settings.json` names, the
+first of them that sets it (a path relative to the repository root, where plan mode writes its
+plans under generated names); a code file under
+`spec/` is a test, never a spec —
 say so in one line and offer that path with a single `AskUserQuestion`: review the change
 against it, or continue without the `spec` Lens. Offer the one file that best fits: a
-spec (`*SPEC*.md`, `specs/`) over an ADR or a plan when both are there — an ADR records
+spec (`*SPEC*.md`, `specs/`) over a plan, a plan over an ADR — an ADR records
 one decision, a spec states what the change must do — then the one the other files sit
 under, then the most recently changed. More than two options is a menu, not an offer.
-When the diff carries none, look once at the base too: a spec usually lands before its
+**A plan approved in this conversation** comes after a spec in the diff and before a plan or
+an ADR in it: a plan the user approved here for the change under review — one from plan mode,
+or a numbered plan they agreed to. Offer the most recent one only. When plan mode wrote it to a
+file, offer that path. Otherwise write the plan's text verbatim, exactly as the user approved
+it, with the `Write` tool to `<scratchpad>/code-review/session-plan.md` (a `mktemp -d`
+directory when there is no scratchpad) and offer that file — never summarise, reword or
+reorder it: a plan restated by whoever built the change checks the change against itself.
+When the diff and the conversation carry none, look once at the base too: a spec usually lands before its
 implementation, so `git ls-files '*SPEC*.md' 'specs/**/*.md'` and offer the one whose
 directory or name matches the branch name's last segment, when exactly one does. When neither
 finds one, look once in the primary worktree — the first `worktree` entry of
@@ -173,8 +184,8 @@ sibling branch: among its `SPEC.split.md` and `tasks/*.md` files, tracked or not
 (`git -C <primary> ls-files --cached --others --exclude-standard`), find the ones that name the
 current branch (`git branch --show-current`) and offer the `SPEC.md` beside them, when exactly
 one does. On acceptance, treat it exactly as a passed
-`--spec` — Read it now — and note in the Tally that the spec Lens was activated from the
-diff rather than from the flag; when Step 1 left a side of skipped kinds out unasked, ask the
+`--spec` — Read it now — and note in the Tally where the spec Lens was activated from instead
+of the flag (the diff, the session's plan, the base, the primary worktree); when Step 1 left a side of skipped kinds out unasked, ask the
 scope question now. Do not make this offer twice, and never activate the
 Lens without the user saying yes.
 
@@ -201,15 +212,16 @@ Decide the set once, from the input and never from a preference, by the second h
 `${CLAUDE_PLUGIN_ROOT}/references/review-setup.md`. Record **N**, each active Lens's own
 `<files>`, and every inactive Lens with its reason.
 
-**Decide the Codex review.** Read the **When it runs** section of
-`${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` and apply it: the setting is
-`${user_config.collegium_run}` — that literal text, unexpanded, means the user never saved it and
-reads as `ask`, as does any value other than `always`, `never` and `ask`; the tool check is one
-`ToolSearch` for `select:mcp__collegium__collegium_run,mcp__collegium__collegium_result`; under
-`ask` with the tools found, ask that file's question once. When the review runs, add
-`{ "lens": "codex", "files": <the files security gets> }` to `lenses.active` below; when it does
-not, write no `codex` entry at all, active or inactive, and say nothing of it in the Tally. Either
-way the decision leaves **N** alone.
+**Decide the external reviews.** Read the **When it runs** section of
+`${CLAUDE_PLUGIN_ROOT}/references/external-review.md` and apply it to each of the two, on its own:
+`codex`'s setting is `${user_config.collegium_run}` and `omp`'s is `${user_config.omp_run}` — a
+literal text like that, unexpanded, means the user never saved it and reads as `ask`, as does any
+value other than `always`, `never` and `ask`. The tool check is one `ToolSearch` for
+`select:mcp__collegium__collegium_run,mcp__collegium__collegium_result`, shared by both. Every
+review on `ask` with the tools found gets its question, all of them in one `AskUserQuestion` call.
+For each review that runs, add `{ "lens": "<id>", "files": <the files security gets> }` to
+`lenses.active` below; for one that does not, write no entry for it at all, active or inactive, and
+say nothing of it in the Tally. Either way the decision leaves **N** alone.
 
 **Write the context directory.** The Scanners read the review's setup from files, never from a
 brief you compose: eight retyped briefs paraphrased the contract, dropped its clauses, and took
@@ -223,8 +235,8 @@ directory**, in exactly that shape:
   `--pr`), `base` and `diff_args` from the script, `files` with each judged file's `status`, `kind` and
   `untracked`, `skipped` with its reasons, `spec` the absolute spec path or `null`, `spec_focus`
   `null`, `hookify` the rule files the lens set recorded or `null`, and `lenses` with every Lens once — active with its own `files`, inactive with its
-  reason — named by its rules file's basename (`naming-module`, `objects-patterns`, …), plus the
-  `codex` entry when Step 2b decided the Codex review runs.
+  reason — named by its rules file's basename (`naming-module`, `objects-patterns`, …), plus a
+  `codex` and an `omp` entry for each external review Step 2b decided runs.
 
 A review of named paths has no diff: write `diff_args` as `null` and `base` as `null`, and each
 file's `status` as `A`. Read nothing back; the Scanners and Step 4 do.
@@ -240,14 +252,14 @@ Invoke the `code-review:cr-scan` skill with `--lens <lens> --context <the contex
 Return its closing block verbatim, and nothing else.
 ```
 
-**The Codex review is one more Scanner call in that same message** when `lenses.active` holds a
-`codex` entry: the same prompt with `--lens codex`, the same unnamed `code-review:scanner`, started
-with the Lens Scanners. It calls Collegium and waits for the run itself, up to 60 minutes, and
-always writes `<context>/codex.md`, delivered or skipped. Under the Codex host there is no such
-call. Collegium also posts its own `Collegium run <id> finished` notice to this conversation when
-the run ends: that notice is not a Scanner result. Never call `collegium_result` for it — the codex
-Scanner owns the result, and a second caller would consume it first — and keep waiting for the codex
-Scanner's own `<task-notification>`.
+**Each external review is one more Scanner call in that same message** when `lenses.active` holds
+its entry: the same prompt with `--lens codex` or `--lens omp`, the same unnamed
+`code-review:scanner`, started with the Lens Scanners. It calls Collegium and waits for the run
+itself, up to 60 minutes, and always writes `<context>/<id>.md`, delivered or skipped. Under the
+Codex host there is no such call. Collegium also posts its own `Collegium run <id> finished` notice
+to this conversation when a run ends: that notice is not a Scanner result. Never call
+`collegium_result` for it — the external review's Scanner owns the result, and a second caller would
+consume it first — and keep waiting for that Scanner's own `<task-notification>`.
 
 The `scanner` agent has only the tools a Scanner needs and loads no `CLAUDE.md`, so the
 conventions note is the one house style it judges by. Pass no `model`: every Lens runs on the
@@ -309,14 +321,14 @@ notification carries its `cr-scan` closing block inside `<result>`, and its find
    degradation**, never the silent default — that silent fallback is exactly how a single
    perspective's false positive reaches the report unchecked.
 
-   **The `codex` Scanner is exempt from this rule.** It never enters the re-dispatch or the
-   proceed-or-abort menu: a missing or `status: error` closing block, or a `codex.md` that is
-   missing or has no `Lens:` header, reads as `External review: skipped: codex — no output`, and a
-   skip header reads as `External review: skipped: codex — <reason>`, both in the Tally by
-   `merge-contract.md`. A Codex run
-   that failed is an optional reader that did not answer, never a degraded review.
-3. **Merge only once all N have delivered** — and the `codex` Scanner too, when there is one: the
-   merge waits for its notification, however long the Codex run takes. Merging early loses
+   **The external reviews' Scanners (`codex`, `omp`) are exempt from this rule.** Neither enters
+   the re-dispatch or the proceed-or-abort menu: a missing or `status: error` closing block, or an
+   `<id>.md` that is missing or has no `Lens:` header, reads as `skipped: <id> — no output`, and a
+   skip header reads as `skipped: <id> — <reason>`, both in the Tally's `External review` clause by
+   `merge-contract.md`. An external run that failed is an optional reader that did not answer,
+   never a degraded review.
+3. **Merge only once all N have delivered** — and each external review's Scanner too, when there
+   is one: the merge waits for its notification, however long its run takes. Merging early loses
    findings.
 
 While the Scanners run, do work that doesn't depend on them — **pre-read the diff and the
@@ -646,7 +658,7 @@ The review you render is the Step 5 skeleton, nothing else: a `**Conventions:**`
 and a `**Headline:**` line first, `###` headers that are **file paths** (never
 "Findings" or "Finding 1"; the spec's own path is one, when `--spec` was given), one
 markdown bullet per finding or verdict, then
-`Not flagged`, `Boy-scout`, and `Tally`. No fenced code blocks anywhere in the report:
+`Not flagged`, `Boy-scout`, `Spec met` (when a spec was given), and `Tally`. No fenced code blocks anywhere in the report:
 every fix is a clause naming a symbol or a move. The tally ends the report, and the
 Step 6 `AskUserQuestion` follows it in the same turn — never end the turn on the report.
 </report_shape_reminder>

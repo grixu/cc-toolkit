@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A thirteenth lens, `tests`, that asks whether a test should exist (ADR 0007). It runs when the
+- A thirteenth lens, `tests`, that asks whether a test should exist (ADR 0008). It runs when the
   change carries test or source files and owns the whole `tests` family: the moved
   `test-structure`, `test-fidelity` and `mutation-gap`, plus `unwarranted-test` (a new unit,
   integration or e2e test that guards nothing another test or level does not),
@@ -62,6 +62,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the change
 - A lens's `files judged: N of M` header counts M from `scope.json`; it used to report 96, 98 or
   100 for a 99-file change
+
+## [0.14.0] - 2026-11-30
+
+### Added
+
+- An omp review through Collegium, beside and independent of the Codex review: its own
+  `omp_run` option (`always`, `never`, `ask`), `cr-prepare --omp`, `cr-scan --lens omp` and
+  `omp.md`. It sends the change to the providers the Collegium config maps for omp. A finding
+  both external reviews report counts as independent convergence.
+
+### Changed
+
+- The external-review contract is `references/external-review.md` (was `codex-review.md`) and
+  covers both reviews. Each scanner writes the change to `<context>/<id>.diff` and the task tells
+  the harness to read it, since omp's read-only run has no shell; Codex reads the same file.
+- The Tally's `External review` clause names every delivered external review and every skipped
+  one with its reason.
+
+## [0.13.0] - 2026-11-29
+
+### Changed
+
+- The `spec` lens lists every met requirement with the code line that meets it, and the report
+  shows them in a `Spec met` block, so the `Spec: R of T requirements met` count can be checked
+- `/start-cr` offers a plan you approved earlier in the session to the `spec` lens, copied word for
+  word when plan mode wrote no file, and counts Markdown under the project's `plansDirectory` as a
+  plan; the lens reads a plan step by step, never taking a ticked checkbox as proof of the work
 
 ## [0.12.0] - 2026-11-25
 

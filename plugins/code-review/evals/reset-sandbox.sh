@@ -375,7 +375,71 @@ cp -R cases/hookify/head/. "$hookify/"
 git -C "$hookify" add -A
 commit "$hookify" 'feat: payments client, order export and the release script'
 
-# evals 48-49: two branches off one base, reviewed as diffs, so the stale side of every seam sits
+# eval-48: an implementation plan as the spec. Step L5 is built though unticked, L6 is ticked but
+# not built, L7 is skipped with a reason, L8 only checks the work: one missing, one met.
+planspec=.sandbox/plan-spec
+mkdir -p "$planspec"
+# shellcheck disable=SC2016 # backticks are literal Markdown
+printf '# Plan: order CSV export\n\n## Steps\n\n- [ ] In `export.ts`, add `exportOrders(orders)` that writes a header row `id,total` and one row per order.\n- [x] Exclude orders whose status is `cancelled` from the export.\n- [ ] Add a `--gzip` flag that compresses the output. Skipped: Finance opens the file in Excel, so it stays plain CSV.\n- [ ] Run `pnpm test` and check one export by hand.\n' > "$planspec/plan.md"
+cat > "$planspec/export.ts" <<'TS'
+export type Order = { id: string; total: number; status: 'open' | 'paid' | 'cancelled' };
+
+export function exportOrders(orders: Order[]): string {
+  const rows = orders.map((order) => `${order.id},${order.total}`);
+  return ['id,total', ...rows].join('\n');
+}
+TS
+
+# eval-49: a branch that commits a plan-mode plan under the plansDirectory the project settings
+# name, with a generated file name, so start-cr Step 1 must offer it to the spec lens.
+planoffer=.sandbox/plan-offer
+mkdir -p "$planoffer/src" "$planoffer/.claude"
+printf '{ "plansDirectory": ".ai/plans" }\n' > "$planoffer/.claude/settings.json"
+printf 'export function orderTotal(lines: { price: number; qty: number }[]): number {\n  return lines.reduce((sum, l) => sum + l.price * l.qty, 0);\n}\n' > "$planoffer/src/order-service.ts"
+git -C "$planoffer" init -q -b main
+git -C "$planoffer" add -A
+commit "$planoffer" 'base'
+git clone -q --bare "$planoffer" "$planoffer-origin.git"
+git -C "$planoffer" remote add origin "$(pwd)/$planoffer-origin.git"
+git -C "$planoffer" fetch -q origin
+git -C "$planoffer" switch -q -c feat/order-discount
+mkdir -p "$planoffer/.ai/plans"
+# shellcheck disable=SC2016 # backticks are literal Markdown
+printf '# Plan: order discounts\n\n- [ ] Add `discountedTotal(lines, percent)` to `src/order-service.ts`, returning the total reduced by `percent` per cent.\n- [ ] Reject a `percent` above 50 with a `RangeError`.\n' > "$planoffer/.ai/plans/quiet-otter-lantern.md"
+cat >> "$planoffer/src/order-service.ts" <<'TS'
+
+export function discountedTotal(lines: { price: number; qty: number }[], percent: number): number {
+  return orderTotal(lines) * (1 - percent / 100);
+}
+TS
+git -C "$planoffer" add -A
+commit "$planoffer" 'feat: discounted order totals'
+
+# eval-50, eval-51: the change the session-plan/ conversations built, with no plan or spec in
+# its diff, on its base or under a plansDirectory, so only the conversation can supply one.
+sessionplan=.sandbox/session-plan
+mkdir -p "$sessionplan/src"
+printf 'export function orderTotal(lines: { price: number; qty: number }[]): number {\n  return lines.reduce((sum, l) => sum + l.price * l.qty, 0);\n}\n' > "$sessionplan/src/order-service.ts"
+git -C "$sessionplan" init -q -b main
+git -C "$sessionplan" add -A
+commit "$sessionplan" 'base'
+git clone -q --bare "$sessionplan" "$sessionplan-origin.git"
+git -C "$sessionplan" remote add origin "$(pwd)/$sessionplan-origin.git"
+git -C "$sessionplan" fetch -q origin
+git -C "$sessionplan" switch -q -c feat/order-discount
+cat >> "$sessionplan/src/order-service.ts" <<'TS'
+
+export const MAX_DISCOUNT_PERCENT = 30;
+
+export function discountedTotal(lines: { price: number; qty: number }[], percent: number): number {
+  if (percent > MAX_DISCOUNT_PERCENT) throw new RangeError('discount above the cap');
+  return orderTotal(lines) * (1 - percent / 100);
+}
+TS
+git -C "$sessionplan" add -A
+commit "$sessionplan" 'feat: discounted order totals'
+
+# evals 52-53: two branches off one base, reviewed as diffs, so the stale side of every seam sits
 # in a file the branch never touched or outside its hunk (coherence-sweep/DEFECTS.md). Each eval
 # gets a checkout of its own, sitting on its branch, so the files on disk are the change's side.
 sweep=.sandbox/coherence-sweep
@@ -395,7 +459,7 @@ commit "$sweep" 'refactor: name the accent-stripping step and test toSlug'
 cp -R "$sweep" "$sweep-calibration"
 git -C "$sweep" switch -q feat/sweep
 
-# evals 50-51: the tests lens over two branches off one base (tests-lens/DEFECTS.md). Whether a
+# evals 54-55: the tests lens over two branches off one base (tests-lens/DEFECTS.md). Whether a
 # new test was warranted is a fact about the base, so each eval reviews a diff and gets a checkout
 # of its own on its branch.
 tl=.sandbox/tests-lens
@@ -415,4 +479,4 @@ commit "$tl" 'feat: refundable amounts, open-order count route, cancellation eve
 cp -R "$tl" "$tl-calibration"
 git -C "$tl" switch -q feat/orders
 
-echo "code-review sandbox reset: $(pwd)/$repo, $(pwd)/$skipped, $(pwd)/$pr, $(pwd)/$mailer, $(pwd)/$marker, $(pwd)/.sandbox/scope-skip, $(pwd)/.sandbox/scope-mixed, $(pwd)/.sandbox/scope-spec, $(pwd)/$coherence, $(pwd)/$assumptions, $(pwd)/$injection, $(pwd)/$hookify, $(pwd)/$sweep, $(pwd)/$sweep-calibration, $(pwd)/$tl, $(pwd)/$tl-calibration"
+echo "code-review sandbox reset: $(pwd)/$repo, $(pwd)/$skipped, $(pwd)/$pr, $(pwd)/$mailer, $(pwd)/$marker, $(pwd)/.sandbox/scope-skip, $(pwd)/.sandbox/scope-mixed, $(pwd)/.sandbox/scope-spec, $(pwd)/$coherence, $(pwd)/$assumptions, $(pwd)/$injection, $(pwd)/$hookify, $(pwd)/$planspec, $(pwd)/$planoffer, $(pwd)/$sessionplan, $(pwd)/$sweep, $(pwd)/$sweep-calibration, $(pwd)/$tl, $(pwd)/$tl-calibration"

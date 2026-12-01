@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { choose, type ChoiceRequest } from '../hooks/choose.ts'
+import { choose, type ChoiceRequest, type PaletteChoice } from '../hooks/choose.ts'
 import { failure, stubEnv, stubbedHost } from './host.ts'
 
 const PALETTE = {
@@ -12,8 +12,10 @@ const PALETTE = {
   ],
 }
 
-function request(over: Partial<ChoiceRequest> = {}): ChoiceRequest {
-  return { palette: PALETTE, config: { tiers: {}, exclude: [] }, backend: 'auto', task: 'Fix the bug.', ...over }
+type Over = Partial<Omit<ChoiceRequest, 'palettes'>> & Partial<PaletteChoice>
+
+function request({ palette = PALETTE, config = { tiers: {}, exclude: [] }, ...over }: Over = {}): ChoiceRequest {
+  return { palettes: [{ palette, config }], backend: 'auto', task: 'Fix the bug.', ...over }
 }
 
 type Asked = { url: string; options: Record<string, string>; state: Record<string, unknown> }
@@ -139,10 +141,26 @@ test('with no key one Haiku call chooses both from the allowed set', async () =>
 })
 
 test('a Haiku answer outside the allowed set leaves both to the harness defaults', async () => {
-  for (const reply of ['{"model": "openai/reserve", "effort": "low"}', '{"model": "openai/luna", "effort": "ultra"}', 'no idea']) {
+  for (const reply of ['{"model": "openai/reserve", "effort": "low"}', 'no idea']) {
     const { $ } = haikuHost(reply)
     expect(await choose($, request())).toEqual({ chosenBy: 'haiku', source: { model: 'default', effort: 'default' } })
   }
+})
+
+test('a Haiku model with an effort it lacks keeps the model and leaves the effort to the default', async () => {
+  const { $ } = haikuHost('{"model": "openai/luna", "effort": "ultra"}')
+  expect(await choose($, request())).toEqual({
+    model: 'openai/luna',
+    chosenBy: 'haiku',
+    source: { model: 'decision', effort: 'default' },
+  })
+})
+
+test('a harness that must name a model falls back to the medium tier, else the first candidate', async () => {
+  const { $ } = haikuHost('no idea')
+  const tiers = { tiers: { high: 'openai/sol', medium: 'openai/luna' }, exclude: [] }
+  expect(await choose($, request({ config: tiers, requireModel: true }))).toMatchObject({ model: 'openai/luna', source: { model: 'default' } })
+  expect(await choose($, request({ requireModel: true }))).toMatchObject({ model: 'openai/sol', source: { model: 'default' } })
 })
 
 test('a Haiku answer outside the allowed set keeps what the caller gave', async () => {
@@ -186,4 +204,53 @@ test('an effort no palette model supports is an error', async () => {
   const { $ } = stubbedHost()
   const config = { tiers: { low: 'openai/luna' }, exclude: [] }
   expect(await failure(() => choose($, request({ config, effort: 'ultra' })))).toBe('no model in the openai palette supports effort ultra')
+})
+
+const ZAI = { provider: 'zai', models: [{ id: 'zai/glm-5.4', hidden: false, efforts: ['low', 'high', 'max'] }, { id: 'zai/glm-4', hidden: false, efforts: [] }] }
+const MINIMAX = { provider: 'minimax-code', models: [{ id: 'minimax-code/MiniMax-M3.1-Flash', hidden: false, efforts: ['low', 'medium', 'high'] }] }
+
+test('across several palettes the options are model ids labelled with their tier, and the effort follows the pick', async () => {
+  const { $, asked } = backendHost({ TYPESAFE_API_KEY: 'k' }, ['zai/glm-5.4', 'max'])
+  const palettes = [
+    { palette: PALETTE, config: { tiers: { high: 'openai/sol' }, exclude: [] } },
+    { palette: ZAI, config: { tiers: { medium: 'zai/glm-5.4' }, exclude: [] } },
+    { palette: MINIMAX, config: { tiers: { low: 'minimax-code/MiniMax-M3.1-Flash' }, exclude: [] } },
+  ]
+  expect(await choose($, { palettes, backend: 'auto', task: 'Fix the bug.' })).toEqual({
+    model: 'zai/glm-5.4',
+    effort: 'max',
+    chosenBy: 'typesafe',
+    source: { model: 'decision', effort: 'decision' },
+  })
+  expect(asked[0].options).toEqual({
+    'openai/sol': 'tier high: openai/sol; efforts low, medium, high, ultra; default effort high',
+    'zai/glm-5.4': 'tier medium: zai/glm-5.4; efforts low, high, max',
+    'minimax-code/MiniMax-M3.1-Flash': 'tier low: minimax-code/MiniMax-M3.1-Flash; efforts low, medium, high',
+  })
+  expect(Object.keys(asked[1].options)).toEqual(['low', 'high', 'max'])
+})
+
+test('a palette without tiers adds its effective models, and one without efforts is picked with no effort', async () => {
+  const { $, asked } = backendHost({ TYPESAFE_API_KEY: 'k' }, ['zai/glm-4'])
+  const palettes = [
+    { palette: ZAI, config: { tiers: {}, exclude: [] } },
+    { palette: MINIMAX, config: { tiers: { low: 'minimax-code/MiniMax-M3.1-Flash' }, exclude: [] } },
+  ]
+  expect(await choose($, { palettes, backend: 'auto', task: 'Fix the bug.' })).toEqual({
+    model: 'zai/glm-4',
+    chosenBy: 'typesafe',
+    source: { model: 'decision', effort: 'default' },
+  })
+  expect(Object.keys(asked[0].options)).toEqual(['zai/glm-5.4', 'zai/glm-4', 'minimax-code/MiniMax-M3.1-Flash'])
+  expect(asked[0].options['zai/glm-4']).toBe('zai/glm-4; no reasoning effort')
+  expect(asked).toHaveLength(1)
+})
+
+test('a caller model without efforts asks no one', async () => {
+  const { $ } = stubbedHost()
+  expect(await choose($, { palettes: [{ palette: ZAI, config: { tiers: {}, exclude: [] } }], backend: 'auto', model: 'zai/glm-4', task: 't' })).toEqual({
+    model: 'zai/glm-4',
+    chosenBy: 'caller',
+    source: { model: 'caller', effort: 'default' },
+  })
 })

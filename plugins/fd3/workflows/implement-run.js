@@ -28,6 +28,7 @@ export const meta = {
 //                 Under repair, only the repair's own delta of a branch with instructions is reviewed
 //   codexReview   (optional) true to add code-review's Codex review to each branch's first review;
 //                 ignored when review is false. The delta and repair reviews never run it
+//   ompReview     (optional) the same for code-review's omp review, independent of codexReview
 //   decisions     (optional) [string] — the user's standing decisions on this task graph from earlier
 //                 report rounds, verbatim; review and fix agents treat a finding against one as
 //                 reserved, and under repair each repair's own instructions count as decisions too
@@ -66,6 +67,7 @@ const specArg = specPath || '<spec>'
 const review = input.review === true || input.review === 'gated'
 const gated = input.review === 'gated'
 const codexReview = review && input.codexReview === true
+const ompReview = review && input.ompReview === true
 // Undefined would make every `fixRounds < maxFixRounds` false and silently skip the fix rounds
 // the run exists to perform, reporting failures it was built to repair.
 const maxFixRounds = input.maxFixRounds ?? 3
@@ -1203,7 +1205,7 @@ const prepPrompt = (unit, base, dir, only) => {
     ``,
     `Remove ${dir} if it exists — lens files left there by an earlier run would be read as this`,
     `run's. Then invoke the \`code-review:cr-prepare\` skill through the Skill tool with:`,
-    `\`--base ${base} --out ${dir} -C ${tree}${specPath ? ` --spec ${specPath}` : ''}${codexReview && !only ? ' --codex' : ''}\``,
+    `\`--base ${base} --out ${dir} -C ${tree}${specPath ? ` --spec ${specPath}` : ''}${codexReview && !only ? ' --codex' : ''}${ompReview && !only ? ' --omp' : ''}\``,
     ...specFocusRule(taskFilesOf(unit)),
     ``,
     `Return what its closing block says: status, judged and skipped file counts, active and inactive`,
@@ -1242,22 +1244,22 @@ const lensDead = (r) => !r || !r.invoked || r.status === 'error' || (r.status ==
 // A lens that read some of its files still reported, but its silence on the rest is not a verdict.
 const lensPartial = (r) => r.status === 'scanned' && r.filesJudged > 0 && r.filesJudged < r.filesTotal
 
-// The Codex review is optional: its scanner writes codex.md even when the run fails, and cr-merge
+// An external review is optional: its scanner writes <id>.md even when the run fails, and cr-merge
 // reads a missing one as skipped, so it never holds a branch as dead or partial.
-const CODEX_LENS = 'codex'
+const EXTERNAL_LENSES = ['codex', 'omp']
 
 // Returns the lenses that did not report — a lens the single scanner left out of its list is one —
 // and those that judged only part of their files.
-const scanLenses = async (lenses, withCodex, dir, files, tag, pass) => {
-  // One attempt only: a retry would restart a Codex run of up to an hour, and its failure is a skip.
-  const codexScan = withCodex
-    ? [() => agent(STEP_GUARD + scanPrompt(CODEX_LENS, dir), { agentType: SCANNER, label: `cr:${tag}:${pass}:${CODEX_LENS}`, phase: 'Validate', schema: SCAN_RESULT }).catch(() => null)]
-    : []
+const scanLenses = async (lenses, externals, dir, files, tag, pass) => {
+  // One attempt only: a retry would restart an external run of up to an hour, and its failure is a skip.
+  const externalScans = externals.map((ext) => () =>
+    agent(STEP_GUARD + scanPrompt(ext, dir), { agentType: SCANNER, label: `cr:${tag}:${pass}:${ext}`, phase: 'Validate', schema: SCAN_RESULT }).catch(() => null),
+  )
   let results
   if (lenses.length > 1 && files <= SINGLE_SCAN_MAX_FILES) {
     const scanAll = () =>
       tryTwice(scanAllPrompt(lenses, dir), { agentType: SCANNER, label: `cr:${tag}:${pass}:all`, phase: 'Validate', schema: SCAN_ALL_RESULT })
-    const [r] = await parallel([scanAll, ...codexScan])
+    const [r] = await parallel([scanAll, ...externalScans])
     const reported = new Map((r && r.invoked ? r.lenses || [] : []).map((e) => [norm(e.lens), { ...e, invoked: true }]))
     results = lenses.map((l) => reported.get(l))
   } else {
@@ -1265,7 +1267,7 @@ const scanLenses = async (lenses, withCodex, dir, files, tag, pass) => {
       ...lenses.map((lens) => () =>
         tryTwice(scanPrompt(lens, dir), { agentType: SCANNER, label: `cr:${tag}:${pass}:${lens}`, phase: 'Validate', schema: SCAN_RESULT }),
       ),
-      ...codexScan,
+      ...externalScans,
     ])
   }
   const dead = lenses.filter((_, i) => lensDead(results[i]))
@@ -1333,8 +1335,8 @@ const runReview = async (unit, base, pass, tag, only) => {
   // A lens outside the narrowed set that is still active fails at cr-merge as missing, which is the
   // honest outcome: its scope.json was not narrowed.
   const selected = only ? all.filter((l) => only.includes(l)) : all
-  // Codex sits outside the lens count, so these checks weigh the Claude lenses alone.
-  const lenses = selected.filter((l) => l !== CODEX_LENS)
+  // External reviews sit outside the lens count, so these checks weigh the Claude lenses alone.
+  const lenses = selected.filter((l) => !EXTERNAL_LENSES.includes(l))
   // None of the narrowed lenses applies — an all-skipped change the spec lens alone would read — so
   // the caller's own checks are the review.
   if (only && lenses.length === 0) return { dir, files: prep.files || 0, lenses: 0, findings: [], notices: [] }
@@ -1346,7 +1348,7 @@ const runReview = async (unit, base, pass, tag, only) => {
   if (lenses.length === 0 || (!(prep.files > 0) && !specOnly)) {
     return { dir, dead: `cr-prepare reported ready with ${prep.files > 0 ? 'no active lens' : 'no judged file'}` }
   }
-  const scan = await scanLenses(lenses, selected.includes(CODEX_LENS), dir, prep.files || 0, tag, pass)
+  const scan = await scanLenses(lenses, EXTERNAL_LENSES.filter((l) => selected.includes(l)), dir, prep.files || 0, tag, pass)
   if (scan.dead.length > 0) return { dir, dead: `lens ${scan.dead.join(', ')} did not report` }
   const merged = await tryTwice(crMergePrompt(dir, unit), { label: `cr-merge:${tag}:${pass}`, phase: 'Validate', schema: CR_MERGE_RESULT })
   if (!merged || !merged.invoked || merged.status !== 'merged') {

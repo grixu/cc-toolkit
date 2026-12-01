@@ -169,7 +169,10 @@ in the background.
   repair's. Decisions you took on an earlier
   report are passed to every reviewer and fixer, so a finding that would undo one is set aside. Answer `gated` instead of `yes` to have security fixes and findings
   in untouched code held for you, with the branch kept at `merged` until you settle them. `nit`
-  findings, the lowest severity, are reported and never applied.
+  findings, the lowest severity, are reported and never applied. With the `collegium` plugin
+  installed, the run also asks which external reviews to add to each branch's first review: the
+  Codex review (sends the change to OpenAI), the omp review (sends it to the providers Collegium
+  maps for omp), both or none. Each adds up to 60 minutes, and one that fails is a skip.
 
 When the run ends you get its report: task statuses, check and review results per branch, notes the
 agents flagged, and the list of human-in-the-loop (HIL) items, meaning everything only a person can

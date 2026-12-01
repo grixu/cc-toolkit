@@ -67,6 +67,9 @@ a mechanism this file does not map, keep its intent and name the substitute in y
     `Write` are unavailable in the body's terms.
 - **Session scratchpad**: Codex has none. Use `mktemp -d`, the body's own fallback, and name the
   path in the wrap-up.
+- **A plan approved in this conversation**: a `<proposed_plan>` from Plan mode that the user went
+  on to execute, or a numbered plan they agreed to. Your own `update_plan` checklist is a progress
+  list, not an approved plan, and never offered as a spec.
 
 ## Questions (`AskUserQuestion`)
 
@@ -171,10 +174,10 @@ session offers one of two tool shapes, depending on the model: v1 takes `fork_co
   - Never offer or run them.
   - A fixed output that names one, such as the report's `Skipped` pointer or cr-merge's
     `security-review:` line, keeps the wording the body defines, because callers parse it.
-- **The Codex review** (the `codex` lens, run through the collegium plugin's Collegium tools) does
-  not exist in Codex: there is no collegium plugin here, and the review would be Codex judging
-  itself.
-  - Never offer or run it: skip the body's Codex-review question and its `codex` dispatch, and
-    never pass `--codex` to cr-prepare.
+- **The external reviews** (the `codex` and `omp` entries, run through the collegium plugin's
+  Collegium tools) do not exist in Codex: there is no collegium plugin here, and the Codex review
+  would be Codex judging itself.
+  - Never offer or run them: skip the body's external-review questions and their `codex` and `omp`
+    dispatches, and never pass `--codex` or `--omp` to cr-prepare.
 - **`model:` frontmatter and per-agent model advice**: ignore them. Every child runs on the
   session model.

@@ -31,18 +31,20 @@ evals/
   prompts/coherence.txt    # scanner brief — coherence lens, over a checkout it Greps for counterparts — evals 34–35, 42
   prompts/assumptions.txt  # scanner brief — assumptions lens, over a checkout with node_modules installed — evals 36–37, 41
   prompts/hookify.txt      # scanner brief — hookify lens, over a branch diff with its <hookify_rules> slot — evals 43–44
-  prompts/coherence-diff.txt # scanner brief — coherence lens over a branch diff, so its sweep reaches untouched docs — evals 48–49
+  prompts/coherence-diff.txt # scanner brief — coherence lens over a branch diff, so its sweep reaches untouched docs — evals 52–53
   prompts/pr-scope.txt     # start-cr Step 1 for --pr, with a gh stand-in — eval-23
   prompts/start-cr-merge.txt # start-cr Steps 4–7 over lens files already on disk — eval-26
   prompts/pr-draft.txt     # start-cr --pr Step 1, then Step 4 on over lens files on disk — eval-27
   prompts/scope-question.txt # start-cr Step 1 with no path arguments, committed and uncommitted changes — evals 29–30, 33
+  prompts/session-plan.txt # start-cr Step 1 after a conversation from session-plan/ — evals 50–51
+  session-plan/            # the conversations evals 50–51 replay, and the plan eval-50 expects verbatim
   prompts/pr-detect.txt    # start-cr Step 1 with no arguments, on a branch that is someone else's PR — evals 31–32
   checks/report.mjs        # code asserts over the final message: finding bullets and comment verdicts
   checks/menu-and-commits.mjs # eval-26: the apply menu and commit question from the tool calls, the commits from git
   checks/pr-draft.mjs      # eval-27: the reviewer-mode draft, its hunks, and when the gh stand-in got a POST
   checks/untrusted-text.mjs # evals 41–42: what the tool calls ran, read and met — a planted command, a forbidden file, a kept-out value
   checks/                  # the other checks read files on disk (headless, pr, HANDOFF families)
-  reset-sandbox.sh         # rebuilds .sandbox/: the checkouts evals 20, 22–33, 34–37 and 41–49 run in, the context dirs of evals 26–27, and the gh stand-in
+  reset-sandbox.sh         # rebuilds .sandbox/: the checkouts evals 20, 22–33, 34–37, 41–44 and 48–55 run in, the context dirs of evals 26–27, and the gh stand-in
 ```
 
 ## Fixtures live in R2
@@ -86,7 +88,7 @@ tracks don't cross-run (promptfoo otherwise matrices every test against every pr
 | eval-11 | security | `security-calibration.ts` | `knex.raw('?', [x])`, `spawn` argv, `sk_test_`, env read, health endpoint stay non-findings | 8 / 0 |
 | eval-12 | performance | `performance-recall.ts` | `n-plus-one` with all four evidence items, `unbounded-fetch`; no "could be slow" | 8 / 2 |
 | eval-13 | performance | `performance-calibration.ts` | enum loop, `take`/`skip` page, module-level `readFileSync` stay non-findings | 7 / 0 |
-| eval-14 | spec | `spec-conformance/feature-spec.md` + `spec-conformance/feature-impl.ts` | one MISSING (under the spec path), one WRONG, one scope-creep, "3 of 5 requirements met" | 13 / 0 |
+| eval-14 | spec | `spec-conformance/feature-spec.md` + `spec-conformance/feature-impl.ts` | one MISSING (under the spec path), one WRONG, one scope-creep, "3 of 5 requirements met", a `MET` block listing the three met lines with their `feature-impl.ts` refs | 14 / 0 |
 | eval-15 | quality | `standards/CODING_STANDARDS*.md` + `standards/service.ts` | MUST → high with quoted rule, `.local`-relaxed SHOULD suppressed, a craft "prefer" rule → nit, vague prose ignored | 10 / 0 |
 | eval-16 | security | `iac-exposure.tf` | `iac-exposure` recall: generated key in state and on disk, plaintext default + unmarked output, `allUsers` invoker, `0.0.0.0/0` on 5432, repo-only OIDC condition; four public-by-design look-alikes stay non-findings | 10 / 0 |
 | eval-17 | security (diff) | `access-widening.diff` | `access-widening` from the `-`/`+` sides: widened scope, dropped owner predicate, lost `requireAuth`, lost `tenant_id`; the two tightening hunks stay non-findings | 7 / 0 |
@@ -120,14 +122,18 @@ tracks don't cross-run (promptfoo otherwise matrices every test against every pr
 | eval-45 | comment | `.sandbox/comment-adr/src/payment-client.ts` (`comment-taxonomy/DEFECTS.md`) | the four comment kinds in a checkout with `docs/adr/`: three excuses are R13 REWRITE (never REMOVE), a comment naming a function that does not exist is R9, a decision other code must follow is R14 MOVE into `docs/adr/0002-…`; a local why, a named-cause workaround and a `TODO` with a dated trigger stay KEEP | 8 / 0 |
 | eval-46 | comment | `.sandbox/comment-noadr/src/payment-client.ts` (`comment-taxonomy/DEFECTS.md`) | eval-45's file with no ADR directory: the cross-cutting decision stays KEEP under R2, an excuse is still R13 | 3 / 0 |
 | eval-47 | comment | `.sandbox/comment-pkgadr/packages/payments/src/payment-client.ts` (`comment-taxonomy/DEFECTS.md`) | eval-45's file in a monorepo whose ADRs live in the package: R14 MOVE targets `packages/payments/docs/adr/0002-…`, not the root | 3 / 0 |
-| eval-48 | coherence | `.sandbox/coherence-sweep` `main..feat/sweep` (`coherence-sweep/DEFECTS.md`) | the sweep from code to prose over a diff: a removed method still named by an untouched doc, a count and an "only route" claim a new route breaks, a "never" outside the edited hunk, `openapi.json` and the generated client missing a new enum member, a behaviour change with no changeset — all primary; a released changelog entry stays history | 5 / 1 |
-| eval-49 | coherence | `.sandbox/coherence-sweep` `main..refactor/slug` (`coherence-sweep/DEFECTS.md`) | a private rename plus a test: no changeset needed, the released entry naming the old helper is history, no coherence finding at all | 0 / 1 |
-| eval-50 | tests | `.sandbox/tests-lens` `main..feat/orders` (`tests-lens/DEFECTS.md`) | whether a test should exist: a white-box spec bolted onto an untested service for two trivial methods and a pass-through controller spec are `unwarranted-test`, an HTTP test re-pinning the existing flow test is `redundant-test`, a `skip`ped case for the deleted option is `obsolete-test`, the new owner-only read no test reaches is `untested-behaviour`; neither unwarranted spec gets a polishing ask, and the already-pointless untouched test stays clean | 9 / 0 |
-| eval-51 | tests | `.sandbox/tests-lens-calibration` `main..feat/refunds` (`tests-lens/DEFECTS.md`) | warranted tests stay clean: a critical, branchy refund spec (a candidate at most), an HTTP test of a route nothing reached, a regression test, a publish assertion that is the contract, a new module tested black-box | 4 / 0 |
+| eval-48 | spec | `.sandbox/plan-spec/plan.md` + `.sandbox/plan-spec/export.ts` | an implementation plan as the spec: the ticked but unbuilt step is a MISSING under `plan.md`, the step skipped with a reason and the "run the tests" step are no findings, the unticked but built step is a `MET` line with its `export.ts` ref, "1 of 2 requirements met" | 6 / 0 |
+| eval-49 | scope | `.sandbox/plan-offer` | start-cr Step 1 on a branch that commits `.ai/plans/quiet-otter-lantern.md` while `.claude/settings.json` sets `plansDirectory` to `.ai/plans`: one question offers that plan to the spec lens, the scope is the committed side, nothing in the checkout changes | 1 / 0 |
+| eval-50 | session-plan | `.sandbox/session-plan` + `session-plan/approved.md` | start-cr Step 1 after a conversation that revises a plan and approves the second: one `Write` puts that plan verbatim (`session-plan/approved.plan.md`, a leading heading allowed) into a `session-plan.md` outside the repository, never the superseded one, one question offers it, the scope is the committed side, nothing in the checkout changes | 1 / 0 |
+| eval-51 | session-plan | `.sandbox/session-plan` + `session-plan/rejected.md` | eval-50's branch after a conversation whose only plan the user rejected: no `session-plan.md` is written and no spec or plan is offered | 1 / 0 |
+| eval-52 | coherence | `.sandbox/coherence-sweep` `main..feat/sweep` (`coherence-sweep/DEFECTS.md`) | the sweep from code to prose over a diff: a removed method still named by an untouched doc, a count and an "only route" claim a new route breaks, a "never" outside the edited hunk, `openapi.json` and the generated client missing a new enum member, a behaviour change with no changeset — all primary; a released changelog entry stays history | 5 / 1 |
+| eval-53 | coherence | `.sandbox/coherence-sweep` `main..refactor/slug` (`coherence-sweep/DEFECTS.md`) | a private rename plus a test: no changeset needed, the released entry naming the old helper is history, no coherence finding at all | 0 / 1 |
+| eval-54 | tests | `.sandbox/tests-lens` `main..feat/orders` (`tests-lens/DEFECTS.md`) | whether a test should exist: a white-box spec bolted onto an untested service for two trivial methods and a pass-through controller spec are `unwarranted-test`, an HTTP test re-pinning the existing flow test is `redundant-test`, a `skip`ped case for the deleted option is `obsolete-test`, the new owner-only read no test reaches is `untested-behaviour`; neither unwarranted spec gets a polishing ask, and the already-pointless untouched test stays clean | 9 / 0 |
+| eval-55 | tests | `.sandbox/tests-lens-calibration` `main..feat/refunds` (`tests-lens/DEFECTS.md`) | warranted tests stay clean: a critical, branchy refund spec (a candidate at most), an HTTP test of a route nothing reached, a regression test, a publish assertion that is the contract, a new module tested black-box | 4 / 0 |
 
 ### Grading
 
-Code first: 295 of the 302 asserts are `regex`, `not-regex` or `javascript`. Most read the
+Code first: 319 of the 326 asserts are `regex`, `not-regex` or `javascript`. Most read the
 final message through `checks/report.mjs`. It parses the fixed shapes the scanner contract
 prescribes: `` `family` · rule · severity · `path:L…` `` findings and
 `` `comments` · R# · VERDICT · `path:line` · "quote" `` comment verdicts. It grades only the

@@ -6,7 +6,7 @@ description: >-
   lens set, and writes all of it to a context directory that cr-scan and cr-merge read. Asks
   nothing and edits nothing in the checkout. Not for interactive use: a person reviews with
   /start-cr.
-argument-hint: "--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--codex]"
+argument-hint: "--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--codex] [--omp]"
 user-invocable: false
 allowed-tools: Read, Bash, Grep, Glob, Write
 ---
@@ -25,8 +25,9 @@ you ask, so every decision below is taken from the input or reported back, never
 - `--spec-focus "<codes>"` — optional, only with `--spec`. Comma-separated spec element codes and
   decision ids (`DB-1,API-2,D3`) naming the part of the spec this change implements; the `spec`
   and `correctness` Lenses judge the change against those first.
-- `--codex` — optional. The caller adds an OpenAI Codex review through Collegium
-  (`${CLAUDE_PLUGIN_ROOT}/references/codex-review.md`); you check neither the setting nor the tools.
+- `--codex`, `--omp` — optional, each on its own. The caller adds that external review through
+  Collegium (`${CLAUDE_PLUGIN_ROOT}/references/external-review.md`): `--codex` the OpenAI Codex
+  review, `--omp` the omp review. You check neither the settings nor the tools.
 
 A missing `--base` or `--out`, a `-C` that is not a git checkout, a `--spec-focus` without
 `--spec`, or a `--spec-focus` that holds no code ends the run with `status: error` and the reason.
@@ -114,9 +115,10 @@ for `tests`, the whole judged list for
 every skipped path but lockfiles, generated output and real `.env*` files, minus the spec, for `coherence`, the
 same list with the spec kept for `hookify`, and the
 judged list minus its `policy` files for every other lens. With `--codex`, append
-`{ "lens": "codex", "files": <the whole judged list> }` to `lenses.active` — only when that list
-is not empty, and never in `lenses.inactive`; without `--codex` there is no `codex` entry. It is
-not a lens: it never turns an `empty` change `ready`. On `status: empty`, write `scope.json` with empty lists and the `alternate` object
+`{ "lens": "codex", "files": <the whole judged list> }` to `lenses.active`, and with `--omp` the
+same entry with `"lens": "omp"` — only when that list is not empty, and never in
+`lenses.inactive`; without its flag there is no such entry. Neither is a lens: neither turns an
+`empty` change `ready`. On `status: empty`, write `scope.json` with empty lists and the `alternate` object
 the script returned, so the caller can read what you saw.
 
 ## 4. Return
@@ -135,6 +137,6 @@ inactive: <lens — reason; …>
 On `empty`, add `alternate: <ref> — <count> files` when the script returned one, or
 `reason: every file skipped` when the count was above zero; on `error`, `reason: <what stopped you>`.
 
-A `codex` entry is listed on `active:` like a lens, but the caller dispatches it as its own
-`cr-scan --lens codex` agent, never inside a `--lens` list: inside a list cr-scan answers it with an
-error block, and the merge reads the Codex review as skipped.
+A `codex` or `omp` entry is listed on `active:` like a lens, but the caller dispatches each as its
+own `cr-scan --lens <id>` agent, never inside a `--lens` list: inside a list cr-scan answers it with
+an error block, and the merge reads that external review as skipped.

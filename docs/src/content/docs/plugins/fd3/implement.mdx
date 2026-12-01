@@ -53,6 +53,7 @@ A path that holds a `tasks/` subdirectory works too.
 Before anything runs, Claude asks one batch of questions:
 
 - **Whether to review each branch.** `yes` applies every fixable finding and lists the rest in the final report without holding the branch. `gated` holds security fixes, findings in code the branch didn't touch, and anything left unfixed for you, and keeps the branch at `merged` until you settle them. `no` skips the review.
+- **Which external reviews to add**, when the [collegium](https://github.com/grixu/cc-toolkit/tree/main/plugins/collegium) plugin is installed and the review is on: `none`, `Codex`, `omp` or `both`. The Codex review sends the change to OpenAI, the omp review to the providers Collegium maps for omp. Each adds up to 60 minutes to a branch's first review, and one that fails is skipped while the review goes on.
 - **Which base to start from**, when a checkout sits on a branch other than the default.
 - **Whether to merge a base up** when it is behind `origin`.
 - **Confirmations a task asks for**, such as consent to edit a protected path. A yes is written into that task file, so its agent doesn't stop on the ask.

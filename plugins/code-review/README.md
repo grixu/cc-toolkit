@@ -85,7 +85,7 @@ from the repository.
 | coherence | always | Two artifacts that describe the same thing differently: docs or a changeset stating what the code does not do (including docs the change never touched that still name what it removed or renamed), an API contract, a committed generated client or a migration out of step with the code, a behaviour change with no changeset in a repo that uses Changesets, a config key the code reads that compose, Helm or a workflow does not set, one of several parallel paths skipping a shared step, a new enum member a sibling listing misses, code breaking a rule an accepted ADR or `CONTEXT.md` states. |
 | assumptions | always | Code that relies on a library, runtime, CI or platform behaving in a way it does not: an option's real scope or default, an API the locked version lacks, a job reading a secret its environment does not grant, a test double the real dependency would not match. |
 | performance | the change includes executable source (not tests, test helpers, `*.config.*`, infrastructure code or `.sh`) | N+1 calls, unbounded fetches, blocking calls on async paths, wasted React renders, queries on unindexed columns. |
-| spec | you name a spec with `--spec`, or accept the one the change carries | Spec lines nothing implements, implemented wrongly or only partly, behaviour the spec never asked for, and spec lines still describing what an approved departure replaced. |
+| spec | you name a spec with `--spec`, or accept the one the change carries | Spec lines nothing implements, implemented wrongly or only partly, behaviour the spec never asked for, and spec lines still describing what an approved departure replaced. Each met spec line is listed with the code line that meets it, so you can check the mapping. |
 | hookify | the checkout has hookify rule files (`.claude/hookify.*.local.md` or `.claude/hookify.*.rule.md`) with an enabled `file` or `all` rule | Added lines that the project's hookify rules would have warned about or blocked, had every edit gone through the hooks. |
 
 A security finding names where untrusted data enters and where it lands; a performance finding
@@ -97,9 +97,12 @@ version the lockfile pins, its own docs, or the platform's documented behaviour)
 and outcome on the changed path. A pattern alone is not a finding.
 
 When the change itself contains a spec-shaped Markdown file (under `specs/`, `spec/`, `docs/adr/`
-or `tasks/`, or named `*SPEC*.md`, `*ADR*.md`, `*.spec.md` or `*-plan.md`) and you passed no
-`--spec`, the review offers to check the change against it, preferring a spec over an ADR. When the
-change carries none, it looks for a `SPEC.md` already in the repository that matches the branch's
+or `tasks/`, named `*SPEC*.md`, `*ADR*.md`, `*.spec.md` or `*-plan.md`, or under the
+`plansDirectory` your settings name) and you passed no `--spec`, the review offers to
+check the change against it, preferring a spec over a plan and a plan over an ADR. A plan you
+approved earlier in the same session, in plan mode or as a numbered list, is offered after a spec
+in the change: its file when plan mode wrote one, otherwise its text copied word for word into a
+scratch file. When neither is there, it looks for a `SPEC.md` already in the repository that matches the branch's
 name, then in the main worktree for a `SPEC.split.md` or task file that names the branch, and
 offers the `SPEC.md` beside it. `--spec` takes a local file only. For a URL or a
 ticket id, the review asks for a local path; it never fetches one.
@@ -140,6 +143,12 @@ An example report:
 - `spec` · missing-requirement · high · L14 — "A receipt lists the discount applied per line item" has no implementation in the diff → add the per-line discount to `Receipt`
 
 **Not flagged:** `JSON.parse(raw) as Config` at L7 (boundary narrowing, not `needless-cast`); the exhaustive `default:` throw at L61 (defensive assertion, not `dead-code`).
+
+**Spec met:**
+- docs/checkout-spec.md:L8 — "The total applies the tier discount before tax" → src/checkout/total.ts:L51
+- docs/checkout-spec.md:L10 — "A coupon code is case-insensitive" → src/checkout/total.ts:L68
+- docs/checkout-spec.md:L12 — "The receipt shows the order number and the date …" → src/checkout/receipt.ts:L12
+- docs/checkout-spec.md:L16 — "Prices are rounded to two decimals" → src/money/round.ts:L4 (already there)
 
 **Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 12 of 13 (skipped: hookify — no hookify rule files). Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
 ```
@@ -241,33 +250,40 @@ The thresholds come from 209 recorded walk decisions. Gemini settled about a thi
 without applying a fix its owner had declined; Jev settled a similar share but applied two
 declined fixes. The eval that measures this is in `evals/apply-decision/`.
 
-## Codex review (external)
+## External reviews through Collegium
 
-With the [collegium](../collegium/README.md) plugin installed and Codex enabled in it, a review
-can add a second, outside reader: OpenAI Codex reviews the same change beside the Claude lenses.
-It sends the change to OpenAI. Set the plugin option **Codex review through Collegium**
-(`/plugin` → code-review → configure):
+With the [collegium](../collegium/README.md) plugin installed, a review can add up to two outside
+readers that judge the same change beside the Claude lenses:
+
+| Review | Needs in Collegium | Sends the change to | Plugin option |
+|---|---|---|---|
+| Codex | Codex enabled | OpenAI | **Codex review through Collegium** (`collegium_run`) |
+| omp | omp enabled, with its providers mapped by `/collegium:config` | the providers mapped for omp, such as MiniMax, Z.ai or OpenAI | **omp review through Collegium** (`omp_run`) |
+
+Each option takes the same values (`/plugin` → code-review → configure), and each review is decided
+on its own:
 
 | Value | What happens |
 |---|---|
-| `ask` (default, also when never saved) | When the Collegium tools are present, `/start-cr` asks once per review whether to add the Codex review. Without them it asks nothing and runs no Codex review. |
-| `always` | Every review adds the Codex review without asking. When the Collegium tools are missing, the report says why it did not run. |
-| `never` | No Codex review, no question. |
+| `ask` (default, also when never saved) | When the Collegium tools are present, `/start-cr` asks once per review whether to add it; with both on `ask`, both questions come together. Without the tools it asks nothing and runs neither. |
+| `always` | Every review adds it without asking. When the Collegium tools are missing, the report says why it did not run. |
+| `never` | Not run, no question. |
 
-The Codex review starts together with the lens scanners, runs read-only in the checkout under
+Each external review starts together with the lens scanners, runs read-only in the checkout under
 review (the pull request's worktree with `--pr`), and the merge waits for it, up to 60 minutes.
-Codex gets the same scope, conventions and standards as the lenses and the plugin's family and
-rule table, and answers in a fixed schema. A Codex finding that names a row of that table is
-merged and re-graded like any lens finding, and one that lands on the same code as a Claude lens
-counts as independent agreement; anything else is a candidate the merge decides.
+Collegium chooses its model. It gets the same scope, conventions and standards as the lenses, the
+change as a diff file, and the plugin's family and rule table, and answers in a fixed schema. A
+finding that names a row of that table is merged and re-graded like any lens finding, and one that
+lands on the same code as a Claude lens or as the other external review counts as independent
+agreement; anything else is a candidate the merge decides.
 
-It is an external review, not a lens: it is not counted in `Lenses: L of A`. A delivered run adds
-`External review: codex` to the report's tally. A run that fails, times out or cannot start reads
-`External review: skipped: codex — <reason>` there, and the review goes on without it: it never
-triggers the menu a missing lens does.
+Neither is a lens: neither is counted in `Lenses: L of A`. The report's tally names each that
+delivered, and each that failed, timed out or could not start with its reason, such as
+`External review: codex · skipped: omp — <reason>`. The review goes on without a skipped one: it
+never triggers the menu a missing lens does.
 
-Automated workflows turn it on with `cr-prepare --codex`. Under the Codex CLI the Codex review
-does not exist and is never offered.
+Automated workflows turn them on with `cr-prepare --codex` and `--omp`. Under the Codex CLI
+neither exists and neither is offered.
 
 ## What it reviews and what it skips
 
@@ -315,8 +331,8 @@ uses `cr-scan` too: it writes the same context directory itself and runs each le
 
 | Skill | Arguments | Writes |
 |---|---|---|
-| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--codex]` | `scope.json`, `conventions.md`, `standards.md` |
-| `code-review:cr-scan` | `--lens <lens>[,<lens>…] --context <dir>`: one agent per active lens, or one agent judging a comma-separated list in turn; `--lens codex` runs the Codex review in an agent of its own, never inside a list, even though `cr-prepare` lists `codex` on its `active:` line | `<lens>.md` per lens, `codex.md` for the Codex review |
+| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--codex] [--omp]` | `scope.json`, `conventions.md`, `standards.md` |
+| `code-review:cr-scan` | `--lens <lens>[,<lens>…] --context <dir>`: one agent per active lens, or one agent judging a comma-separated list in turn; `--lens codex` and `--lens omp` each run an external review in an agent of its own, never inside a list, even though `cr-prepare` lists them on its `active:` line | `<lens>.md` per lens, `codex.md` and `omp.md` for the external reviews |
 | `code-review:cr-merge` | `--context <dir>` | `cr-report.md`, and returns each finding with its fix risk: `safe`, `structural` or `report-only`, plus the real problems no rule names and the files left to `/security-review` |
 
 `--spec-focus "DB-1,D3"` names, by element code or decision id, the part of the spec a change

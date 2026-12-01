@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-30
+
+### Added
+
+- `/fd3:implement` asks which external reviews to add to each branch's first review when the
+  collegium plugin is installed: Codex, omp, both or none. The Codex review was wired into the
+  workflow before but never offered, so it could not run.
+- The workflow's `ompReview` input passes `cr-prepare --omp` and runs the omp review in its own
+  scanner, beside the Codex one.
+
 ## [0.6.0] - 2026-11-24
 
 ### Added
