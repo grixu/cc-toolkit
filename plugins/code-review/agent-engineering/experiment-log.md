@@ -592,3 +592,65 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
 - Decision (owner, 2026-11-30): a1 rejected as written; a next try drops the cost condition and
   keeps only "the next act needs the state just asserted". a4 goes to a held-out-3 confirmation
   (8 PRs k=3 against the existing `all` h3 scans) before it moves into `tests.md`.
+- a4 on held-out-3 (24 scans, $33.15 vs $32.32; judged blind on both rule texts, `judge-a4-h3/`):
+  detected 13 → 17 of 36 (hits 2 → 6, candidates 11 → 11); invalid extras 10 → 22; calibration fp
+  3 → 4; redundancy invalid 6 → 7; unkillable asks 2 → 1. The detection gain replicates (4590 +3,
+  4444, 4624, 4626, 4289), and so does the noise, now caused by A4 itself: 10 of the 12 extra
+  invalid extras are `implementation-mirror` call-shape asks the old clearing used to stop, on
+  4242 (polishing specs the owner deleted) and 4590 (the owner-kept tests). Decision (owner,
+  2026-11-30): narrow and re-measure (a4n).
+
+## 2026-11-30 — a4n: A4 narrowed to the cases that carried its gain
+
+- Localisation (a4 judge files, both sets). Gains attributable to A4: 4598-mig (a third-party
+  read's prefix argument is the only assertion of a test titled "lists only COMPASS teams") and
+  4268-alr (only the Prisma `where` of a stubbed `findMany` is asserted). Noise: a4 invalid
+  `implementation-mirror` extras 5 → 12 on held-out-3. 4242: call-shape fixes on specs the
+  owner deleted, a mode `all` has too (5 there), amplified. 4590: call-shape asks on a
+  third-party query builder the owner kept, which A4 had stopped clearing.
+- Change (`variants/a4n.diff`, on `all`): the old third-party/network clearance stays whole.
+  Two cases are no longer cleared, and only when the call's arguments are the test's only
+  assertion: a call to the app's own DB client or ORM, and a third-party read's filter or prefix
+  argument whose test title claims the filtered result. Also a calibration line: no
+  `implementation-mirror` on a test the lens flags, or sends to candidates, as
+  `unwarranted-test` / `redundant-test`.
+- Hypothesis: a4n keeps a4's dev detection (51 of 68, vs 41 for `all`) within ±3 and brings
+  invalid extras back to `all`'s level (14, a4 had 18), with invalid `implementation-mirror` at
+  or below `all`'s.
+- Measure: dev set, 8 PRs k=4, against the existing `all` scans, judged blind on both rule texts
+  (`judge-rules/a4n/`). Held-out-3 has seen A4, so a confirmation needs a fresh batch.
+- Result (32/32 scans, $79.74; 22 rerun after a 5-hour limit; `judge-a4n/`, `agg-rd.mjs a4n`).
+  Same judge round, `all` vs `a4n`: detected 37 → 49 of 68 (hits 28 → 32, candidates 9 → 17),
+  invalid extras 15 → 15, invalid `implementation-mirror` 1 → 1, calibration fp 2 → 1,
+  redundancy invalid 6 → 4, unkillable asks 6 → 5, cost $80.63 → $79.74. Gains: 4598 (+6, mig
+  hit 4/4 where `all` clears it 4/4), 4126 (+4), 4268 (+1); 4472 −2 hits (became candidates).
+- Judge variance: the same `all` scans scored 41 detected / 14 invalid in the a4 round and
+  37 / 15 here, so compare only within a round; ±4 detected is judge noise.
+- Verdict: the hypothesis holds on dev (detection within ±3 of a4's 51, noise at `all`'s
+  level). Dev showed little of a4's noise (18 vs 14), which came from held-out-3 (4242, 4590),
+  so the noise fix is not yet shown where it mattered. One 4342 judge misreported the two rule
+  texts as identical (they differ from L198); its grades may rest on one text. Decision: owner;
+  confirmation needs a fresh batch of PRs.
+
+### a4nh on held-out-4 (2026-12-01)
+
+- Change: `head` (HEAD faf03e04 rules, rd2 promoted) vs `a4nh` (`head` + `variants/a4n.diff`).
+- Hypothesis: a4n's dev gain carries to unseen PRs: detection at or above `head`, invalid
+  `implementation-mirror` (extras + calibration fp) at or below `head`'s.
+- Measure: held-out-4, 8 fresh console PRs (4245 4248 4669 4277 4607 4512 4182 4339), GT
+  `gt-h4.json` frozen before any scan (17 scored items: 11 recall, 6 existing-rule; 20
+  calibration), k=3, blind judges on both rule texts (`judge-rules/a4nh/`).
+- Result (48/48 scans, $65.05 + $7.85 prepares; 10 t3 cells rerun after quota; `judge-a4nh-h4/`,
+  `agg-rd.mjs a4nh-h4`). `head` vs `a4nh`: detected 32 → 30 of 51 (hits 18 → 20, candidates
+  14 → 10), invalid extras 12 → 11, calibration fp 2 → 4, redundancy invalid 3 → 0, unkillable
+  asks 1 → 0, cost $32.97 → $32.08. Invalid `implementation-mirror` (extras + calibration fp)
+  1 → 6: 4669 (3 of 3 runs, asserting only the `prisma.organization.update` data on a test
+  whose owner kept that assertion and asked for more like it; the "app's own DB client or ORM"
+  clause), 4512 (2 of 3, a stubbed split on a kept case), 4248 (1).
+- Verdict: the hypothesis fails. No detection gain on unseen PRs, and the noise a4n was meant
+  to remove came back through its own ORM clause: on 4669 the owner treats the persisted write
+  as the outcome. The 4598/4268 gains on dev rest on the same clause, so it does not separate
+  the two. Judges on 4248 and 4277 misread the rule-text difference (one called them identical);
+  the 4669 calibration fps are on text only `a4nh` carries, so they stand.
+- Decision: do not promote a4n; `tests.md` stays at rd2. A4 is closed unless a new case shows
+  call-argument-only tests the owner removed that the current clearance protects.
