@@ -32,8 +32,6 @@ const load = (dir) => ({
 const LENS_OF_FAMILY = {
   simplicity: 'simplicity-types',
   types: 'simplicity-types',
-  readability: 'readability-tests',
-  tests: 'readability-tests',
   naming: 'naming-module',
   module: 'naming-module',
   objects: 'objects-patterns',
@@ -67,7 +65,11 @@ const sections = (s) => {
     new Map([...groupBy(rows, key)].map(([k, rs]) => [k, { n: rs.length, share: (100 * usd(rs)) / total, perRun: usd(rs) / nRuns }]));
 
   const scans = s.agents.filter((a) => a.cat === 'cr-scan');
-  const findingsByLens = groupBy(s.findings, (f) => lensOf(f.family));
+  // Runs from before the tests lens ran one readability-tests scan for both families.
+  const readabilityTestsRuns = new Set(scans.filter((a) => a.lens === 'readability-tests').map((a) => a.run));
+  const findingsByLens = groupBy(s.findings, (f) =>
+    readabilityTestsRuns.has(f.run) && (f.family === 'readability' || f.family === 'tests') ? 'readability-tests' : lensOf(f.family),
+  );
   const lensYield = new Map(
     [...groupBy(scans, (a) => a.lens)].map(([lens, rs]) => {
       const found = (findingsByLens.get(lens) || []).length;

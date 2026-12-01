@@ -21,6 +21,12 @@ Severity is exactly one of `high`, `medium`, or `nit`. There is no `low`, no
 | `tests`       | test-structure      | arrange/act/assert (given/when/then) interleaved or out of order | medium |
 | `tests`       | test-fidelity       | a test's name or fixture claims a boundary its assertions don't actually check | medium |
 | `tests`       | mutation-gap        | a decision the change adds or modifies that the unit's tests exercise but would still pass if inverted, shifted by one, or deleted | medium |
+| `tests`       | unwarranted-test    | a test the change adds, at any level, that guards nothing worth its cost: a unit test for a small change to a target left untested by choice, an integration/e2e test adding no scenario, a test of framework configuration, a test outside the project's test scope | medium |
+| `tests`       | obsolete-test       | an existing test this change made pointless — it exercises deleted code through a mock, was edited only to stay green, or is a helper nothing uses — left in place | medium |
+| `tests`       | redundant-test      | a test whose input → outcome another test of the same unit, through the same entry point, already pins | medium |
+| `tests`       | implementation-mirror | a test asserting calls, arguments or query shapes of repo-owned code instead of the outcome, mocking the function the change modified, or stubbing a state the real collaborator cannot produce | medium |
+| `tests`       | mechanism-name      | a scenario title narrating calls or their order instead of the behaviour it guards | nit |
+| `tests`       | untested-behaviour  | a security or contract guarantee, rollback/data-loss path, or spec criterion the change adds or changes that no test reaches, directly or one level up | high |
 | `naming`      | intent-name         | a name after mechanism/algorithm, not intent | medium |
 | `naming`      | role-name           | a name carrying the type instead of the role | nit |
 | `naming`      | command-query       | a query that mutates, or a command relied on only for its return | high |
@@ -68,12 +74,13 @@ Severity is exactly one of `high`, `medium`, or `nit`. There is no `low`, no
 | `spec`        | wrong-implementation | a requirement implemented, but the implementation contradicts the spec line | high |
 | `spec`        | partial-requirement | a requirement only partly implemented | medium |
 | `spec`        | scope-creep         | behaviour in the diff no spec line asked for | medium |
+| `spec`        | stale-spec          | a spec line still states the behaviour an approved departure replaced (approval in an ADR or the brief, not in the spec) | medium |
 | `coherence` | doc-drift              | a prose artifact (README, ADR, CONTEXT.md, changeset, `docs/`, `.env.example`, OpenAPI `description:`) states a behaviour, value, default, name or command the code does not have | medium |
 | `coherence` | contract-drift         | two declarations of one boundary that the type checker does not connect disagree on a field, optionality, type, enum member, status or error shape (OpenAPI/proto/SDL vs handler; contracts-package schema vs hand-written client type; producer vs consumer; stale generated client) | high |
 | `coherence` | schema-drift           | a migration and the ORM model / schema types / factories / seeds disagree on column, type, nullability, default or enum; a `down` that does not invert `up` | high |
 | `coherence` | config-drift           | a key, port, path, script name or flag that code or CI reads is missing or named differently in the artifact that should provide it (compose, Helm values, workflow `env:`, Dockerfile, package.json scripts/exports) | high |
 | `coherence` | sibling-asymmetry      | among ≥3 parallel paths where every other sibling, or a clear majority of ≥3 siblings, shares a step (validation, transaction, audit log, cleanup, error mapping, cache invalidation), one skips it | high |
-| `coherence` | missing-counterpart    | one half of an inherent pair is missing: create/destroy, setup/teardown, subscribe/unsubscribe, migration up without down where the repo writes downs | medium |
+| `coherence` | missing-counterpart    | one half of an inherent pair is missing: create/destroy, setup/teardown, subscribe/unsubscribe, migration up without down where the repo writes downs, a behaviour change with no changeset in a repo that versions with Changesets | medium |
 | `coherence` | incomplete-propagation | the change adds an enum member, error/log code, event name, permission, or renames something, and a runtime listing of its siblings misses it (exhaustive map, switch in another module, i18n catalog, DB check constraint, OpenAPI enum) | high |
 | `coherence` | invariant-breach       | code in the diff breaks an invariant an accepted ADR, CONTEXT.md, or a decision document in the diff states as a rule (single writer, writes through outbox, money as integer cents) | high |
 | `assumptions` | dependency-semantics | code relies on a library/framework/runtime behaviour its installed source contradicts: option scope, defaults, redirect/header handling, what a timeout covers, in-place mutation, ordering, retry | high |
@@ -103,12 +110,15 @@ Severity is exactly one of `high`, `medium`, or `nit`. There is no `low`, no
   wire format, a deploy, persistence or dispatch (`contract-drift`, `schema-drift`,
   `config-drift`, `sibling-asymmetry`, `incomplete-propagation`, `invariant-breach`), and
   code that rests on a false belief about a library, the platform or the locked version
-  (`dependency-semantics`, `platform-semantics`, `version-skew`). These cost the most to
+  (`dependency-semantics`, `platform-semantics`, `version-skew`), and a guarantee no test
+  would notice losing (`untested-behaviour`). These cost the most to
   live with.
 - **medium** — readability friction a reader feels every time, or a latent gap that
   matters: `ordering`, `test-structure` interleaving, a `test-fidelity` name/fixture
   that claims more than its assertions check, a decision its tests would not notice
-  changing (`mutation-gap`), `guard-clause` nesting, an unexplained
+  changing (`mutation-gap`), a test that should not exist or no longer should
+  (`unwarranted-test`, `obsolete-test`, `redundant-test`), a test that restates the code
+  (`implementation-mirror`), `guard-clause` nesting, an unexplained
   `magic-literal`, a mechanism `intent-name`, eager `lazy-init`, copies with no logic to
   drift (`shallow-duplication`), surface nothing consumes (`dead-code-surface`), an exposed
   data layout (`exposed-representation`), pointless
@@ -127,7 +137,8 @@ Severity is exactly one of `high`, `medium`, or `nit`. There is no `low`, no
   (`missing-counterpart`), and a test double that keeps the suite green on behaviour the
   real dependency lacks (`mock-divergence`).
 - **nit** — local `openness` / spacing, an inline `explaining-variable`, a
-  type-in-the-name `role-name`, a `verbose` site a shorter form would say plainly. Real, but cheap; cluster them so the report does not
+  type-in-the-name `role-name`, a test title that narrates the code (`mechanism-name`), a
+  `verbose` site a shorter form would say plainly. Real, but cheap; cluster them so the report does not
   drown in nits.
 
 A `security`, `correctness`, `spec`, `coherence`, `assumptions` or `hookify` finding is never `nit`: those families grade `high`

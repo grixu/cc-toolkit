@@ -51,7 +51,7 @@ The contract's brief arrives as files, not as a message. Assemble it slot by slo
 
 | Slot | Where it is |
 |---|---|
-| `<lens>` | the lens you are judging, one name from `--lens` — the rules file's basename (`readability-tests` is the contract's `readability & tests`) |
+| `<lens>` | the lens you are judging, one name from `--lens` — the rules file's basename (`naming-module` is the contract's `naming & module`) |
 | `<rules_file>` | `${CLAUDE_PLUGIN_ROOT}/references/rules/<lens>.md` — read it completely |
 | `<files>` | this lens's `files` under `lenses.active` in `scope.json` |
 | `<diff_args>` | `diff_args` in `scope.json`; `null` there is the contract's `none` |
@@ -74,7 +74,13 @@ for your lens, under one header line:
 Lens: <lens> · files judged: <N> of <M>
 ```
 
-A file counts as judged once you have read its change. That file, one per listed lens, is the only thing you write:
+`M` is the number of paths in `<files>` as `scope.json` lists them, counted, never estimated.
+A file counts as judged once you have read its change. Read the change of every file in `<files>`
+before you write, even one your rules seem to leave nothing to judge in: a Grep match, a test
+title or the file list is not its change. When `N` is still below `M` at that point, read the
+missing changes first; `N` stays below `M` only for a file whose read failed. When a hook or a permission refused a
+repo-wide search your rules file asks for, and `git grep` too, append `· search blocked: <what>`
+to that line. That file, one per listed lens, is the only thing you write:
 nothing in the checkout, no probe or scratch file anywhere. You dispatch no agent. If something
 changes after you have written it, rewrite the whole file — the merge reads that file, never this
 conversation.
@@ -87,8 +93,9 @@ few files that bootstrap is most of the bill. One agent judging a list pays it o
 lens after the first reads the change with what the earlier ones saw still in its context, and
 the lenses run one after another instead of side by side. The caller decides which way to go —
 a list suits a small change, separate agents a large one — and this skill sets no size threshold.
-One limit is the caller's to keep: `coherence` and `assumptions` read well beyond their own
-files — a counterpart for every claim, the installed source behind every belief — so on a change
+One limit is the caller's to keep: `coherence`, `assumptions` and `tests` read well beyond their
+own files — a counterpart for every claim, the installed source behind every belief, the base's
+and the callers' tests behind every test — so on a change
 too large for one shared reader each runs as its own agent, never inside a list.
 
 With a list, judge each lens as if it were the only one:

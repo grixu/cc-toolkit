@@ -17,7 +17,10 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   anything: it is a lens that did not deliver, however clean its findings list looks. One that
   reads `files judged: <K> of <M>` with `K` below `M` delivered in part: merge it, and name the
   lens with its `K of M` in the `Tally`'s lens clause, so a lens that skipped files never reads
-  as one that judged them all.
+  as one that judged them all. A header that ends `· search blocked: <what>` delivered too, but
+  its repo-wide sweep did not run: name the lens and what it could not search in the same
+  clause, so a review that never looked beyond the diff does not read as one that found the
+  repo clean.
 - **The external reviews, `codex` and `omp`, are not lenses.** For each of them that
   `scope.json`'s `lenses.active` holds an entry for, read `<id>.md` from the context directory as
   `external-review.md`'s **Rendering** wrote it, whatever its scanner's `<result>` said. A header
@@ -54,6 +57,17 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   when an ADR states it. A wider grant, an exposed secret or a missing authorization step is
   `security`, never `coherence` · config-drift or sibling-asymmetry. When two lenses report
   the same seam, keep the owner's bullet and fold the other into it.
+- **A doc folded into a code finding stays in its fix.** When a `doc-drift` or a doc
+  `CANDIDATE` shares a root cause with a finding on the code side and is folded into it, the
+  surviving bullet's fix names the document's `path:L` and the sentence that must change with
+  the code. A fix that names only the code ships the code change and leaves the document
+  false: one run folded a doc candidate into a correctness fix, the author applied the fix,
+  and the paragraph it had made stale came back from a bot.
+- **A doc the change made false is primary.** A `doc-drift` whose code side is in the diff
+  stays a primary finding when its stale sentence sits outside every hunk, or in a file the
+  change never touched; never demote it to `Boy-scout` or `Not flagged` for where the sentence
+  sits. A report, ADR or plan the change itself adds or edits is never "history": clear its
+  claims only by the calibration of the rule they fall under.
 - **A false belief and a missing branch have different owners.** Missing handling for a
   declared or universal outcome is `correctness`; a false belief about a library, the
   runtime or the platform, backed by the installed source or its docs, is `assumptions`. A
@@ -63,6 +77,25 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   same unit or the same test file merge into one bullet listing each case to add — a
   boundary-blind unit is one report line, not five. A `tests` · test-fidelity and a `tests` ·
   mutation-gap finding that cite the same test line are one finding, filed as test-fidelity.
+- **A test that should not exist is never polished.** When a `tests` · unwarranted-test,
+  obsolete-test or redundant-test finding — or a candidate for one you keep — names a test, every
+  other finding that asks to extend, restructure or tighten that same test (`mutation-gap`,
+  `test-structure`, `test-fidelity`, `implementation-mirror`, a craft rule on the test file) drops
+  to `Not flagged` with that reason: applying both deletes the test and then edits it, or keeps it
+  because the review just invested in it.
+- **A test-value candidate is the user's call, so it reaches the report as a bullet.** An
+  `unwarranted-test` or `implementation-mirror` candidate becomes its own bullet under its test
+  file (counted as `own bullet`), severity from the table, its fix clause `keep or delete —
+  <what to weigh>`, and it is report-only. Clear it in `Not flagged` only on a fact the Scanner
+  did not have: the target already had tests at the base, or a named test already reaches the
+  same cases. A reason for keeping the test — what it guards, that the change touches the
+  behaviour it pins, that the code is critical — is the weighing the candidate hands the user,
+  not a settlement. Before rendering an `unwarranted-test` bullet that rests on "the target had
+  no tests at the base", check it: `git grep -l` the target's exported class or function names
+  (not its file name) in test-kind files at `scope.json`'s `base`. A unit or integration test
+  there that imports the target and builds or calls it refutes the premise: clear the bullet in
+  `Not flagged`, naming that file. An e2e test that reaches the target only through a page or
+  route does not: keep the bullet and name that test in its fix clause as coverage to weigh.
 - **Count the lenses that converged.** Independent Scanners landing on the same code
   is the strongest signal this review produces — they read the file separately and had
   no way to coordinate. Treat a finding several lenses reached (directly or via
@@ -177,7 +210,10 @@ the fix* is `report-only` too, with its one-line reason.
   `patterns` refactors (`composition`, `polymorphism`, `execute-around`), `over-complex`
   and `shallow-duplication` unifications, `test-structure` restructuring, every `test-fidelity`
   fix — deleting, merging or rewriting a test changes what the suite covers — the test cases a
-  `mutation-gap` adds (they land in a test file, not the source path the bullet sits under), `dead-code-surface`
+  `mutation-gap` adds (they land in a test file, not the source path the bullet sits under), every
+  other `tests` fix — deleting an `unwarranted-test`, `obsolete-test` or `redundant-test`, rewriting
+  an `implementation-mirror` assertion, retitling a `mechanism-name`, adding an
+  `untested-behaviour` scenario — `dead-code-surface`
   that removes an export or a return field, a `magic-literal` name a second module
   imports (where it lives decides an import edge), and `dead-code` removal of a branch that
   looks reachable; the cross-file `module` and `objects` rules (`dependency-direction`,
@@ -244,6 +280,9 @@ report-only: which half to add, or whether to amend the decision instead, is the
 lives outside the repo (a provider console, an organisation secret), is report-only; so is any
 `assumptions` finding still marked `(verify)`. `mock-divergence` walks structurally.
 
+**A test-value candidate rendered as a bullet is report-only**: whether the test stays is the
+user's call, so it never enters a bucket.
+
 **`spec` findings are report-only.** A missing or partial requirement is work to do,
 not an edit to apply, and never enters a bucket. The one exception is a
 `wrong-implementation` the review **verified** in the merge whose fix is a **single edit**:
@@ -281,7 +320,7 @@ each when one is a real problem with no rule to land on; omit when empty>
 **Spec met:**
 - <spec path>:L<lines> — "<short quote>" → <path>:L<lines>
 
-**Tally:** N quality findings (H high · M medium · K nit) · C comments (X remove · Y rewrite · Z move · V add · W keep) · F files. Lenses: L of A (skipped: <lens> — <reason>; partial: <lens> — <K> of <M> files). External review: <id>, … · skipped: <id> — <reason>; …. Spec: R of T requirements met. Skipped: <files + reason>.
+**Tally:** N quality findings (H high · M medium · K nit) · C comments (X remove · Y rewrite · Z move · V add · W keep) · F files. Lenses: L of A (skipped: <lens> — <reason>; partial: <lens> — <K> of <M> files; search blocked: <lens> — <what>). External review: <id>, … · skipped: <id> — <reason>; …. Spec: R of T requirements met. Skipped: <files + reason>.
 ```
 
 A filled-in report reads like this:
@@ -315,7 +354,7 @@ Reconciliation: 4 handoffs + 2 candidates → 3 merged · 1 own bullet · 0 boy-
 - docs/checkout-spec.md:L12 — "The receipt shows the order number and the date …" → src/checkout/receipt.ts:L12
 - docs/checkout-spec.md:L16 — "Prices are rounded to two decimals" → src/money/round.ts:L4 (already there)
 
-**Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 11 of 12 (skipped: hookify — no hookify rule files). Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
+**Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 12 of 13 (skipped: hookify — no hookify rule files). Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
 </example>
 
 **The skeleton is the whole report.** It has no other sections: no `### Findings`

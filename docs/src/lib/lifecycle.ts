@@ -154,8 +154,8 @@ const raw: Omit<Plugin, 'version' | 'cmd'>[] = [
   { name: 'code-review', core: true,
     promise: { en: 'The agent reviews itself', pl: 'Agent przegląda sam siebie' },
     desc: {
-      en: 'Reviews a change through up to twelve lenses at once and merges them into one graded report, before anyone else reads it.',
-      pl: 'Przegląda zmianę maksymalnie dwunastoma soczewkami naraz i scala je w jeden raport z ocenami, zanim przeczyta ją ktoś inny.',
+      en: 'Reviews a change through up to thirteen lenses at once and merges them into one graded report, before anyone else reads it.',
+      pl: 'Przegląda zmianę maksymalnie trzynastoma soczewkami naraz i scala je w jeden raport z ocenami, zanim przeczyta ją ktoś inny.',
     } },
   { name: 'tester', core: true,
     promise: { en: 'Does it work when it runs?', pl: 'Czy działa po uruchomieniu?' },
