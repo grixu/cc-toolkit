@@ -65,10 +65,10 @@ const sections = (s) => {
     new Map([...groupBy(rows, key)].map(([k, rs]) => [k, { n: rs.length, share: (100 * usd(rs)) / total, perRun: usd(rs) / nRuns }]));
 
   const scans = s.agents.filter((a) => a.cat === 'cr-scan');
-  // Snapshots from before the tests lens ran one readability-tests scan for both families.
-  const oneReadabilityTestsLens = scans.some((a) => a.lens === 'readability-tests');
+  // Runs from before the tests lens ran one readability-tests scan for both families.
+  const readabilityTestsRuns = new Set(scans.filter((a) => a.lens === 'readability-tests').map((a) => a.run));
   const findingsByLens = groupBy(s.findings, (f) =>
-    oneReadabilityTestsLens && (f.family === 'readability' || f.family === 'tests') ? 'readability-tests' : lensOf(f.family),
+    readabilityTestsRuns.has(f.run) && (f.family === 'readability' || f.family === 'tests') ? 'readability-tests' : lensOf(f.family),
   );
   const lensYield = new Map(
     [...groupBy(scans, (a) => a.lens)].map(([lens, rs]) => {
