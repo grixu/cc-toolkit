@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `walkthrough-video`: with no stack up, the validator checks the story, captions, coverage and pacing without sweeping the code, and leaves executability (selectors, routes, toast texts) to the recorder's dry run against the live app. A run on a small PR had spent 40% of its tokens on that static re-check
 - `walkthrough-video`: one author subagent writes the requirements and, resumed after the confirmation gate, the scenario, so the code both read is read once; the scenario gives each route and selector its `file:line`. The relay is now four legs, five on a repository's first walkthrough
 - `walkthrough-video`: the tool check and the repo profile run on Haiku, and run once more on Sonnet only when they report something they could not settle; the other legs keep the caller's model
+- Walkthrough legs read a file whole, or one large range, in a single call instead of many small slices
+- `walkthrough-video`'s tool check names `brew install ffmpeg-full` on macOS when ffmpeg is missing or lacks libass, and the recorder puts its bin dir first on `PATH`
 
 ## [0.5.0] - 2026-11-17
 

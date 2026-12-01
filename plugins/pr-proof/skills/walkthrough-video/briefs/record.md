@@ -37,7 +37,7 @@ When the built UI deviates from the scenario, adapt minimally and record the dev
 
 ## 4. Dry run, record, render
 
-All commands run from the work dir, with `FRONTEND_URL` and `API_URL` exported, and with `SPEED` and `CAPTION_DENSITY` exported as your dispatch names them (`render.mts` applies both; `<slug>.walk.ts` holds denser captions longer). The take always runs at the calm pace: the speed exists only in the render.
+All commands run from the work dir, with `FRONTEND_URL` and `API_URL` exported, the ffmpeg bin dir `recast-notes.md` names (if any) first on `PATH`, and with `SPEED` and `CAPTION_DENSITY` exported as your dispatch names them (`render.mts` applies both; `<slug>.walk.ts` holds denser captions longer). The take always runs at the calm pace: the speed exists only in the render.
 
 1. Dry run until the test passes; fix selectors and timing there: `RECAST_FAST=1 timeout 600 recast/pw.sh --project=walkthrough`. When the Validation log defers check 4 (executability) to you, the dry run is that check: every scene's selectors, routes and toast texts must resolve against the live app, starting with those the log doubts. Fix `scenario.md` minimally where they do not, and list each change as a deviation (step 3).
 2. Record a real take: `TAKE=<take> timeout 1200 recast/pw.sh --project=walkthrough`.
