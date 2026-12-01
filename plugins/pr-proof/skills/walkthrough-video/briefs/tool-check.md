@@ -10,4 +10,4 @@ Produce `recast-notes.md`: the playwright-recast reference the scenario writer a
 
 ## Finish line
 
-The notes' header names the version pair to use with evidence (URL or file plus a short excerpt), every CHANGELOG entry since the tested version has a verdict, and the machine check is recorded. Return at most 8 lines: the version pair, the deltas that matter, and anything missing on the machine.
+The notes' header names the version pair to use with evidence (URL or file plus a short excerpt), every CHANGELOG entry since the tested version has a verdict, and the machine check is recorded. Return at most 8 lines: the version pair, the deltas that matter, and anything missing on the machine. End with `Escalate: none`, or with `Escalate: <what needs deeper work>` when a release since the tested one has CHANGELOG entries you could not judge, or you could not back the version pair with evidence. A tool missing on the machine is no reason to escalate: the orchestrator installs it.
