@@ -87,7 +87,7 @@ convention or hookify rule on phase labels.
       calibration (an integration test of a flow nothing reached yet, a regression test for a
       fixed bug, a queue-publish assertion, a critical-but-small change that must land in
       `CANDIDATES`, an already-pointless test unrelated to the change).
-      Done as eval-50 (recall) and eval-51 (calibration); 38, 39, 50, 51 pass 2/2.
+      Done as eval-54 (recall) and eval-55 (calibration), numbered 50 and 51 before main took them; 38, 39, 50, 51 passed 2/2.
 - [x] 6. Real-PR A/B with the coherence harness: dev set #4126, #4598, #4281, #4474; held-out
       #4342, #4115, #4472, #4268 (GT from human deletions and comments first, analyst verdicts
       marked as such). Old rules vs new, Opus, k=4, blind judge; report recall, precision,
@@ -103,7 +103,7 @@ convention or hookify rule on phase labels.
       Done (c863bb09): moved-code exemption leaked into mutation-gap; 4342-cache 0/4 → 4/4.
 - [x] 10. Narrow the `implementation-mirror` observable-effect exception to calls that leave the
       repo.
-      Skipped: 4281-notify asserts the mapped message (an outcome), the same shape as eval-51's
+      Skipped: 4281-notify asserts the mapped message (an outcome), the same shape as eval-55's
       known-good publish test, so the narrowing would flag good tests.
 
 ## Out of scope (follow-ups)

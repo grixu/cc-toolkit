@@ -154,7 +154,7 @@ unbounded), eval-18 (the tests never exercise the boundary they name).
 under-reports; eval-7 fails when it compensates by flagging look-alikes. A prompt
 change that moves one number must be checked against the other. eval-8/eval-9 are the
 same pair for the folded `module`/`objects` rules; eval-10/11 and eval-12/13 for the
-security and performance lenses, eval-34/35, eval-36/37, eval-43/44, eval-38/39 and eval-50/51 for the `coherence`,
+security and performance lenses, eval-34/35, eval-36/37, eval-43/44, eval-38/39 and eval-54/55 for the `coherence`,
 `assumptions` and `hookify` lenses, the `mutation-gap` rule and the `tests` lens.
 
 ### Scanner track

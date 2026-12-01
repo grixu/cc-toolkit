@@ -157,7 +157,7 @@ PRs 4472, 4598, 4183, 4276, 4427, 4511 of console-monorepo, read while the rules
 - Change considered: count a call as the observable effect only when the double sits on a
   third-party client or transport, not on a repo-owned wrapper (notifier, mailer service).
 - Why dropped before measuring: 4281-notify asserts the message an error code maps to, which
-  is the outcome, through the repo's `useNotification`; it has the same shape as eval-51's
+  is the outcome, through the repo's `useNotification`; it has the same shape as eval-55's
   known-good `publishCancelled` test on a repo-defined `Publisher` port, and the project had no
   test-scope rule against it at that SHA. The narrowing would flag good tests; the owner's
   deletion is a judgment the code does not carry. 4281-notify should move from recall to a
