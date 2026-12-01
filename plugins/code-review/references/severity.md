@@ -23,7 +23,7 @@ Severity is exactly one of `high`, `medium`, or `nit`. There is no `low`, no
 | `tests`       | mutation-gap        | a decision the change adds or modifies that the unit's tests exercise but would still pass if inverted, shifted by one, or deleted | medium |
 | `tests`       | unwarranted-test    | a test the change adds, at any level, that guards nothing worth its cost: a unit test for a small change to a target left untested by choice, an integration/e2e test adding no scenario, a test of framework configuration, a test outside the project's test scope | medium |
 | `tests`       | obsolete-test       | an existing test this change made pointless — it exercises deleted code through a mock, was edited only to stay green, or is a helper nothing uses — left in place | medium |
-| `tests`       | redundant-test      | a test whose input → outcome another test, in the change or one level up, already pins | medium |
+| `tests`       | redundant-test      | a test whose input → outcome another test of the same unit, through the same entry point, already pins | medium |
 | `tests`       | implementation-mirror | a test asserting calls, arguments or query shapes of repo-owned code instead of the outcome, mocking the function the change modified, or stubbing a state the real collaborator cannot produce | medium |
 | `tests`       | mechanism-name      | a scenario title narrating calls or their order instead of the behaviour it guards | nit |
 | `tests`       | untested-behaviour  | a security or contract guarantee, rollback/data-loss path, or spec criterion the change adds or changes that no test reaches, directly or one level up | high |
