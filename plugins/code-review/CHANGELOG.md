@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-01
+
 ### Added
 
 - A thirteenth lens, `tests`, that asks whether a test should exist (ADR 0008). It runs when the
