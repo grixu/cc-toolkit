@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `walkthrough-video`: with no stack up, the validator checks the story, captions, coverage and pacing without sweeping the code, and leaves executability (selectors, routes, toast texts) to the recorder's dry run against the live app. A run on a small PR had spent 40% of its tokens on that static re-check
+- `walkthrough-video`: one author subagent writes the requirements and, resumed after the confirmation gate, the scenario, so the code both read is read once; the scenario gives each route and selector its `file:line`. The relay is now four legs, five on a repository's first walkthrough
 
 ## [0.5.0] - 2026-11-17
 
