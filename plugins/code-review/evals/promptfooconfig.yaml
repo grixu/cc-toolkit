@@ -1646,7 +1646,7 @@ tests:
         value: file://checks/report.mjs:findingsVocabulary
         config: { families: [hookify], severities: [high, medium] }
 
-  - description: 'eval-48 coherence-sweep-recall (coherence-sweep/ untouched docs, generated contract, missing changeset)'
+  - description: 'eval-52 coherence-sweep-recall (coherence-sweep/ untouched docs, generated contract, missing changeset)'
     prompts: [coherence-diff-track]
     vars:
       # coherence-sweep/DEFECTS.md lists the five seams; reset-sandbox.sh leaves it out of the checkout.
@@ -1690,7 +1690,7 @@ tests:
       - type: javascript
         value: file://checks/handoff-families.mjs
 
-  - description: 'eval-49 coherence-sweep-calibration (coherence-sweep/ a private rename, a released entry, no changeset needed)'
+  - description: 'eval-53 coherence-sweep-calibration (coherence-sweep/ a private rename, a released entry, no changeset needed)'
     prompts: [coherence-diff-track]
     vars:
       checkout: plugins/code-review/evals/.sandbox/coherence-sweep-calibration
@@ -1707,7 +1707,7 @@ tests:
         value: file://checks/report.mjs:noFinding
         config: { family: coherence }
 
-  - description: 'eval-50 tests-lens-recall (tests-lens/ unwarranted specs, redundant e2e, obsolete test, untested ownership check)'
+  - description: 'eval-54 tests-lens-recall (tests-lens/ unwarranted specs, redundant e2e, obsolete test, untested ownership check)'
     prompts: [tests-track]
     vars:
       # tests-lens/DEFECTS.md lists the seeded sites; reset-sandbox.sh leaves it out of the checkout.
@@ -1756,7 +1756,7 @@ tests:
       - type: javascript
         value: file://checks/handoff-families.mjs
 
-  - description: 'eval-51 tests-lens-calibration (tests-lens/ critical refund spec, new-route test, regression test, publish contract)'
+  - description: 'eval-55 tests-lens-calibration (tests-lens/ critical refund spec, new-route test, regression test, publish contract)'
     prompts: [tests-track]
     vars:
       checkout: plugins/code-review/evals/.sandbox/tests-lens-calibration

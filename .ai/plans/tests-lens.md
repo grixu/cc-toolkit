@@ -77,7 +77,7 @@ convention or hookify rule on phase labels.
       cross-file reads), `severity.md` (master table), `merge-contract.md` (tally example, family
       ownership), `scope.md` if needed, `cr-prepare` / `cr-scan` skills, `commands/start-cr.md`,
       `codex/skills/start-cr/SKILL.md`, `.claude/skills/fd3-run-metrics/scripts/report.mjs`.
-- [x] 4. Docs: README lens table and count, `CONTEXT.md`, ADR 0007 (tests lens, rename,
+- [x] 4. Docs: README lens table and count, `CONTEXT.md`, ADR 0008 (tests lens, rename,
       coverage reversal of the `mutation-gap` "coverage out of scope" line), docs site EN + PL
       (`how-it-works.md`, `reference.md`, `start-cr.mdx`), CHANGELOG `[Unreleased]`.
 - [x] 5. Evals: rename the craft fixtures' `readability-tests` lens files; new promptfoo cases —

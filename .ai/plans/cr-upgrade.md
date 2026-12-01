@@ -14,7 +14,7 @@ Sub-plans:
 ## Done
 
 - [x] `coherence` sweeps from code to prose on every change, with recall and calibration evals.
-- [x] `tests` lens (ADR 0007): the whole `tests` family moved out of `readability`, plus
+- [x] `tests` lens (ADR 0008): the whole `tests` family moved out of `readability`, plus
   `unwarranted-test`, `obsolete-test`, `implementation-mirror`, `mechanism-name`,
   `redundant-test` and `untested-behaviour`, with evals.
 - [x] Tests-lens fixes, each measured blind (e2–e6, pr1, the moved-code exemption, merge keeping
