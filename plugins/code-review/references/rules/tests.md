@@ -38,7 +38,7 @@ it or that sit in `CANDIDATES` for it.
 |------|-----------------|----------|
 | unwarranted-test      | a test the change adds, at any level, that guards nothing worth its cost | medium |
 | obsolete-test         | an existing test this change made pointless, left in place | medium |
-| redundant-test        | a test whose behaviour another test, at the same or a higher level, already pins | medium |
+| redundant-test        | a test whose outcome another test of the same unit, through the same entry point, already pins | medium |
 | implementation-mirror | a test that asserts how the code works instead of what it does, so it passes broken code and fails refactors | medium |
 | mechanism-name        | a scenario title that narrates calls or their order instead of the behaviour it guards | nit |
 | untested-behaviour    | a security or contract guarantee, rollback/data-loss path, or spec criterion the change adds or changes that no test reaches | high |
@@ -304,8 +304,8 @@ later edit will move the boundary, so their tests have to sit on it.
   `17` (minor)".
 - **Calibration → not a finding**: a unit with no tests at all — whether it needs one is
   `untested-behaviour`'s question, so here one `Not flagged` line; a test this lens flags as
-  `unwarranted-test` or `obsolete-test`, or sends to `CANDIDATES` for it — never ask to extend a
-  test that may not belong; a test of framework configuration (validation decorators, DI wiring);
+  `unwarranted-test` or `obsolete-test` — never ask to extend a test that should not exist (one it
+  sends to `CANDIDATES` for it still gets the ask; the merge drops it if the candidate is kept); a test of framework configuration (validation decorators, DI wiring);
   an equivalent mutant (an integer domain where the boundary value cannot occur, a later clamp that
   hides the shift); a site already pinned by property, fuzz or snapshot tests whose output depends
   on it; exhaustiveness assertions, logging or telemetry conditions, and conditions inside test
