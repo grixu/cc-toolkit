@@ -143,7 +143,29 @@
     "local/tests-lens-ab/judge-a4",
     "local/tests-lens-ab/blind-key-a4.json",
     "local/tests-lens-ab/judge-rules-key-a4.json",
-    "local/tests-lens-ab/out-failed-a4"
+    "local/tests-lens-ab/out-failed-a4",
+    "local/tests-lens-ab/blind-a4-h3",
+    "local/tests-lens-ab/judge-a4-h3",
+    "local/tests-lens-ab/blind-key-a4-h3.json",
+    "local/tests-lens-ab/variants/a4n.diff",
+    "local/tests-lens-ab/blind-a4n",
+    "local/tests-lens-ab/judge-a4n",
+    "local/tests-lens-ab/blind-key-a4n.json",
+    "local/tests-lens-ab/judge-rules-key-a4n.json",
+    "local/tests-lens-ab/out-failed-a4n",
+    "local/tests-lens-ab/gt-h4.json",
+    "local/tests-lens-ab/gt-h4.json.sha1",
+    "local/tests-lens-ab/gt-h4",
+    "local/tests-lens-ab/gt-h4-brief.md",
+    "local/tests-lens-ab/prs-h4.tsv",
+    "local/tests-lens-ab/logs-prepare-h4.txt",
+    "local/tests-lens-ab/guard-h4.sh",
+    "local/tests-lens-ab/variants/a4nh.diff",
+    "local/tests-lens-ab/blind-a4nh-h4",
+    "local/tests-lens-ab/judge-a4nh-h4",
+    "local/tests-lens-ab/blind-key-a4nh-h4.json",
+    "local/tests-lens-ab/judge-rules-key-a4nh.json",
+    "local/tests-lens-ab/out-failed-a4nh-h4"
   ],
-  "sha256": "a65395c341feff5cc5056c28efdcd2cf27b9155c8269f2c769a61e08efd16863"
+  "sha256": "9a2e27f9b42d869a2833d9405ced1225952b978479b9eaee4b3e99a4c88c9bb5"
 }
