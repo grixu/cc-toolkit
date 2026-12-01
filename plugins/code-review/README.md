@@ -223,6 +223,8 @@ of them documents a style, the review stops flagging it. When two project files 
 specific one wins, and the report names the conflict on its `Conventions` line. One exception: a
 `CLAUDE.md` or `AGENTS.md` sentence about how the code beside it behaves at runtime, such as "fails
 open", that the change breaks reaches the merge as a candidate, never as a graded finding on its own.
+A second exception: an explicit rule in one of these files about what the project tests, such as "no
+unit specs for components", may raise `tests` · unwarranted-test against a new test it rules out.
 
 ## Fewer questions in the structural walk
 
