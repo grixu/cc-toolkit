@@ -39,7 +39,7 @@ When the built UI deviates from the scenario, adapt minimally and record the dev
 
 All commands run from the work dir, with `FRONTEND_URL` and `API_URL` exported, and with `SPEED` and `CAPTION_DENSITY` exported as your dispatch names them (`render.mts` applies both; `<slug>.walk.ts` holds denser captions longer). The take always runs at the calm pace: the speed exists only in the render.
 
-1. Dry run until the test passes; fix selectors and timing there: `RECAST_FAST=1 timeout 600 recast/pw.sh --project=walkthrough`.
+1. Dry run until the test passes; fix selectors and timing there: `RECAST_FAST=1 timeout 600 recast/pw.sh --project=walkthrough`. When the Validation log defers check 4 (executability) to you, the dry run is that check: every scene's selectors, routes and toast texts must resolve against the live app, starting with those the log doubts. Fix `scenario.md` minimally where they do not, and list each change as a deviation (step 3).
 2. Record a real take: `TAKE=<take> timeout 1200 recast/pw.sh --project=walkthrough`.
 3. Render to `out/<slug>.mp4`; `.srt` and `.vtt` land next to it: `timeout 900 pnpm dlx --package playwright-recast@$RECAST_VERSION --package @playwright/test@$PLAYWRIGHT_VERSION node recast/render.mts recast/test-results/<take>/<test dir> out/<slug>.mp4`, with `CAPTION_POSITION`, `NO_ZOOM` or `RESOLUTION` when the scenario's recording settings ask for them. Before rendering the next take, move the current video and captions to `out/<take>/`, so `out/<slug>.mp4` is always the latest.
 

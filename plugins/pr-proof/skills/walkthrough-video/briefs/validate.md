@@ -2,7 +2,12 @@
 
 You are an independent reviewer of `scenario.md`. Every take costs a stack run and a render, so every scene must make sense to the audience and actually run against the built UI. Validate it, then fix it in place.
 
-Read `scenario.md`, `requirements.md` (its `## User decisions` are binding) and `recast-notes.md` in the work dir, the repo profile in its parent (leads to check, not facts), the sources `requirements.md` cites, and the built UI in the checkout. When the stack is up (your dispatch gives its URLs), check against the running app as well as the code: log in from a script that reads the credentials itself, then look with requests or a browser. The running app settles what the code leaves open: which data the seed holds, how many columns a layout has, whether an integration is enabled locally.
+Read `scenario.md`, `requirements.md` (its `## User decisions` are binding) and `recast-notes.md` in the work dir, the repo profile in its parent (leads to check, not facts), and the sources `requirements.md` cites.
+
+How far you go depends on whether a stack is up:
+
+- **Stack up** (your dispatch gives its URLs): run all six checks, against the running app as well as the code: log in from a script that reads the credentials itself, then look with requests or a browser. The running app settles what the code leaves open: which data the seed holds, how many columns a layout has, whether an integration is enabled locally.
+- **No stack**: run checks 1, 2, 3, 5 and 6 from those files. Open the code only to settle a specific doubt about one scene, never to sweep it. Check 4 gets a single row, `deferred to the recorder's dry run`, listing the selectors, routes and toast texts you doubt: the recorder's dry run checks every one of them against the live app, which a reading of the code cannot match.
 
 ## Checks
 
@@ -21,4 +26,4 @@ Edit `scenario.md` for every finding you are confident about, keeping its sectio
 
 ## Finish line
 
-All six checks have rows, every Findings entry is confirmed or refuted with evidence, and `scenario.md` reflects every confident fix. Return at most 12 lines: verdict, scene count before → after, recorded and rendered length estimates, main changes, findings confirmed/refuted, UX concerns, and what the recorder must watch for.
+All six checks have rows (check 4 only the deferred row when no stack is up), every Findings entry is confirmed or refuted with evidence, and `scenario.md` reflects every confident fix. Return at most 12 lines: verdict, scene count before → after, recorded and rendered length estimates, main changes, findings confirmed/refuted, UX concerns, and what the recorder must watch for.
