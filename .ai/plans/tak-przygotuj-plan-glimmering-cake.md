@@ -100,3 +100,57 @@ One commit per step, so each change can be measured and reverted on its own. Eac
   baseline: 19.2M cache read and 17.5 min without reaching a validated scenario. Success: a validated scenario
   in under half the baseline tokens, and tool-check and profile on Haiku unless they escalated. The user or
   colleague runs it, since it needs the target app's stack.
+
+---
+
+# Follow-up: screenshot-proof shoots through a Sonnet subagent
+
+## Context
+
+On 2026-12-01 a `prepare-proof` run on `fix/admin-instances-permission-gated-queries` (console-monorepo) planned
+screenshots only. It worked for ~9.5 minutes, made 48 Opus 5.5 calls and read 6.15M tokens from cache. Context
+grew from ~100k to 158k. `screenshot-proof` runs inside the caller's loop, so all of the following happened in
+the main context: the shooting script, its trial runs and fixes (a wrong selector, scrolling the table at 375 and
+768 px), and seven full-size PNGs read back with `Read`. Each image and log then rode along in every later turn.
+
+This fits the article's subagent criteria: a self-contained loop with noisy output (logs, images) that hands
+back a compact result (paths and one line per shot). Moving it to a fresh context keeps all of that out of the
+main loop. Approval stays with the user, through the main loop.
+
+## Steps
+
+One commit, `perf(pr-proof): …`, plus its CHANGELOG line under `[Unreleased]`.
+
+- [x] New brief `skills/screenshot-proof/briefs/shoot.md`, which takes over today's steps 3–4:
+  - Its inputs come from the dispatch: the screens with their URL paths, the widths, the URLs, the credentials'
+    path, the work dir, and `before` with the base URL.
+  - It picks the tool, logs in, stages states, and shoots one PNG per screen and width into
+    `<work dir>/screenshots/`.
+  - It opens every shot itself and checks that the change is in frame. It fixes and retakes when the changed
+    element is off-screen, hidden by an overlay or still loading, or when a selector misses.
+  - It returns at most one line per shot: path, what it shows, and anything staged in the browser. It also
+    returns the tool used and every shot it could not get, with the reason.
+  - It reads `references/rules.md` (secrets, ephemeral tooling, deleting, whole-file reads). It deletes its own
+    probe scripts.
+- [x] `skills/screenshot-proof/SKILL.md`:
+  - Steps 3–4 become one dispatch of that brief, in the foreground, with `model: "sonnet"` and no `name`.
+    Keep its `agentId`.
+  - Step 5: show the user the returned lines and paths, not the images. The orchestrator never `Read`s a PNG
+    unless the user asks for its opinion of a shot.
+  - A retake is a `SendMessage` to the shooter, naming the shot and the change. When the shooter is gone,
+    dispatch a fresh one with the brief.
+  - Steps 1–2 (screens, widths) and 6–7 (entry, report) stay in the main loop.
+- [x] `README.md` § screenshot-proof: one sentence saying a subagent on Sonnet takes and checks the shots, and
+  that you approve them from the returned list and the files.
+
+Model choice: Sonnet, not Haiku. Checking that a screenshot really shows the change means reading images and
+judging layout, and a wrong "looks fine" costs a retake round trip with the user.
+
+## Verification
+
+- [x] `node scripts/verify-plugins.mjs`, `claude plugin validate plugins/pr-proof`,
+  `claude plugin test plugins/pr-proof`.
+- [ ] Re-run `prepare-proof` (or `screenshot-proof`) with `--plugin-dir` on the same branch. Compare main-loop
+  calls, cache read and peak context with this run (48 calls, 6.15M, 158k), and the shooter's own usage. Success:
+  the main loop reads no PNG and its peak context stays near its starting size. The user runs it, since it needs
+  the console-monorepo stack.

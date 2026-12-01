@@ -86,7 +86,7 @@ Use it on a feature branch before opening its pull request:
 /pr-proof:screenshot-proof
 ```
 
-It screenshots the screens the branch changed from the URL of an app that is already running, at the widths the Options section describes. You approve each shot; a rejected shot is left out and the skill offers a retake. With `before` and the URL of a stack at the base, it also takes "before" shots, each its own image. It uses `agent-browser` when installed, otherwise Playwright, and says which. Shots go to `~/.cache/pr-proof/<repo>/<branch>/screenshots/`. It never starts, seeds or stops a stack.
+It screenshots the screens the branch changed from the URL of an app that is already running, at the widths the Options section describes. You approve each shot; a rejected shot is left out and the skill offers a retake. With `before` and the URL of a stack at the base, it also takes "before" shots, each its own image. A subagent on Sonnet takes the shots and checks each one shows the change, so the scripts and images stay out of your session; you approve them from its one-line descriptions and the files. It uses `agent-browser` when installed, otherwise Playwright, and says which. Shots go to `~/.cache/pr-proof/<repo>/<branch>/screenshots/`. It never starts, seeds or stops a stack.
 
 ### terminal-proof: a transcript of the change running
 
