@@ -154,3 +154,36 @@ judging layout, and a wrong "looks fine" costs a retake round trip with the user
   calls, cache read and peak context with this run (48 calls, 6.15M, 158k), and the shooter's own usage. Success:
   the main loop reads no PNG and its peak context stays near its starting size. The user runs it, since it needs
   the console-monorepo stack.
+
+---
+
+# Follow-up: terminal-proof review rounds
+
+## Context
+
+On 2026-12-02 two `prepare-proof` runs in console-monorepo produced terminal proofs only. A `terraform plan` run
+took 18 main-loop calls and 1.74M cache read, with one review. A PSI audit run took 59 calls and 8.04M:
+
+- 26 calls (3.59M) went to capture.
+- 16 calls (2.57M) went to three review rounds. The orchestrator's own review prompt asked for "any doubt". Each
+  reviewer raised a nitpick, so the orchestrator rebuilt the transcript and dispatched another review, then asked
+  the user, against the skill's "any doubt drops the entry".
+- Every review ran in the background, which cost an extra waiting turn.
+- Both runs picked Sonnet for the reviewer on their own; the skill named no model.
+
+## Steps
+
+One commit, `perf(pr-proof): …`, plus its CHANGELOG line.
+
+- [x] `terminal-proof/SKILL.md` step 4: foreground dispatch, `model: "sonnet"`, no `name`. The reviewer answers
+  YES or NO to two questions, each with the transcript lines behind it. A claim `NO` must name a gap. A possible
+  secret drops the entry. A claim `NO` gets one re-capture and one fresh review, then drops the entry. No question
+  to the user in between. Step 7 reports the reviewer's line.
+- [x] README § terminal-proof: say who reviews and the drop rules.
+- [ ] (deferred until another run like the PSI one) Move capture (steps 1–3) into a Sonnet subagent, as
+  screenshot-proof's shooter does.
+
+## Verification
+
+- [x] `node scripts/verify-plugins.mjs`, `claude plugin validate plugins/pr-proof`, `claude plugin test plugins/pr-proof`.
+- [ ] Next terminal or API proof run: at most two reviews, none in the background.

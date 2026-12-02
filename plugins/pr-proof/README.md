@@ -95,7 +95,7 @@ It screenshots the screens the branch changed from the URL of an app that is alr
 /pr-proof:terminal-proof api
 ```
 
-`terminal` captures a CLI command, script, migration or job and what it prints; `api` captures HTTP requests against the running app and their responses. Both are kept only when they show the changed behaviour, so test-runner output does not count. The transcript, `~/.cache/pr-proof/<repo>/<branch>/<kind>.txt`, is masked for secrets and then reviewed. When in doubt, the skill drops it and says so. It never starts, seeds or stops a stack.
+`terminal` captures a CLI command, script, migration or job and what it prints; `api` captures HTTP requests against the running app and their responses. Both are kept only when they show the changed behaviour, so test-runner output does not count. The transcript, `~/.cache/pr-proof/<repo>/<branch>/<kind>.txt`, is masked for secrets and then reviewed by a subagent on Sonnet. A possible secret drops it. When the transcript does not show the claim, the skill captures once more to fill the gap the reviewer named, and drops it if the second review still finds one. It says why it dropped a transcript. It never starts, seeds or stops a stack.
 
 Run by hand, `screenshot-proof` and `terminal-proof` ask for the URLs and where the credentials live (a path, never a value) when you do not pass them, and pick the files their proof covers themselves.
 
