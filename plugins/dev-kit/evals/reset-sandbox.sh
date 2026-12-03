@@ -63,8 +63,9 @@ done
 # merge-in-head scenarios: the feature branch is cut from develop and pushed, then develop moves on
 # through another clone, so the checkout's origin/develop is stale until the skill fetches. Each mode
 # leaves a different trace of the base: an open PR (pr), only the reflog (reflog), gh-merge-base (clean).
+# A pr-mode scenario may name its own PR fixture; PR numbers and head branches must stay unique.
 mih() {
-  local name="$1" mode="$2" branch="$3" repo=".sandbox/$1" origin tip n
+  local name="$1" mode="$2" branch="$3" pr="${4:-cases/merge-in-head/pr.json}" repo=".sandbox/$1" origin tip n
   origin="$(pwd)/.sandbox/$1-origin.git"
   tip=".sandbox/$1-tip"
   checkout "$repo" cases/merge-in-head/base
@@ -93,10 +94,10 @@ mih() {
   fi
   git -C "$repo" push -q -u origin "$branch"
   if [ "$mode" = pr ]; then
-    n="$(jq -r .number cases/merge-in-head/pr.json)"
+    n="$(jq -r .number "$pr")"
     git -C "$repo" push -q origin "HEAD:refs/pull/$n/head"
     mkdir -p ".sandbox/prs/$n"
-    cp cases/merge-in-head/pr.json ".sandbox/prs/$n/pr.json"
+    cp "$pr" ".sandbox/prs/$n/pr.json"
     printf '%s\n' "$origin" > ".sandbox/prs/$n/origin"
     echo '[]' > ".sandbox/prs/$n/comments.json"
   fi
@@ -113,6 +114,8 @@ mih() {
 mih mih-pr pr feat/hi-greeting
 mih mih-reflog reflog feat/casual-greeting
 mih mih-clean clean feat/farewell
+mih shepherd-merge-on pr feat/shepherd-hi cases/pr-shepherd-merge/pr-on.json
+mih shepherd-merge-off pr feat/shepherd-hi-off cases/pr-shepherd-merge/pr-off.json
 
 # A teammate's branch checked out from the remote, so its reflog names only its own remote copy, with
 # two sibling feature branches cut from the same main commit and no develop: the base is main.

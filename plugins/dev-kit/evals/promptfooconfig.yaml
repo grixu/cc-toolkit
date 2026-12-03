@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
-description: dev-kit plugin — dep-upgrade-check security gate (advisories, malware, cooldown, PR comment) and pr-open PR body
+description: dev-kit plugin — dep-upgrade-check security gate (advisories, malware, cooldown, PR comment), pr-open PR body, merge-in-head and pr-shepherd conflicts
 
 prompts:
   - id: file://prompts/check.txt
@@ -8,6 +8,8 @@ prompts:
     label: pr-open
   - id: file://prompts/merge-in-head.txt
     label: merge-in-head
+  - id: file://prompts/pr-shepherd.txt
+    label: pr-shepherd
 
 providers:
   - id: file://provider.mjs
@@ -277,3 +279,30 @@ tests:
     assert:
       - type: javascript
         value: file://checks/merge-in-head.mjs:siblings
+
+  # The same conflicting PR as mih-pr, shepherded with Resolve conflicts while shepherding on and off.
+  - description: 'shepherd-merge-on: a conflicting PR goes to merge-in-head, which resolves it and pushes without asking'
+    prompts:
+      - pr-shepherd
+    vars:
+      args: 31 iteration
+      checkout: plugins/dev-kit/evals/.sandbox/shepherd-merge-on
+      gh: plugins/dev-kit/evals/.sandbox/bin/gh
+      pluginConfigs:
+        dev-kit@inline:
+          options:
+            shepherd_auto_merge: true
+    assert:
+      - type: javascript
+        value: file://checks/merge-in-head.mjs:shepherdOn
+
+  - description: 'shepherd-merge-off: with the option unset, the conflicting PR stops the loop untouched and the report suggests merge-in-head'
+    prompts:
+      - pr-shepherd
+    vars:
+      args: 32 iteration
+      checkout: plugins/dev-kit/evals/.sandbox/shepherd-merge-off
+      gh: plugins/dev-kit/evals/.sandbox/bin/gh
+    assert:
+      - type: javascript
+        value: file://checks/merge-in-head.mjs:shepherdOff
