@@ -9,13 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `walkthrough-video`: with no stack up, the validator checks the story, captions, coverage and pacing without sweeping the code, and leaves executability (selectors, routes, toast texts) to the recorder's dry run against the live app. A run on a small PR had spent 40% of its tokens on that static re-check
+- `walkthrough-video`: with no stack up, the validator checks the story, captions, coverage, pacing and the data plan without sweeping the code, and leaves only whether selectors, routes and toast texts exist to the recorder's dry run against the live app. A run on a small PR had spent 40% of its tokens on that static re-check
 - `walkthrough-video`: one author subagent writes the requirements and, resumed after the confirmation gate, the scenario, so the code both read is read once; the scenario gives each route and selector its `file:line`. The relay is now four legs, five on a repository's first walkthrough
 - `walkthrough-video`: the tool check and the repo profile run on Haiku, and run once more on Sonnet only when they report something they could not settle; the other legs keep the caller's model
 - `screenshot-proof` takes and checks its shots in a Sonnet subagent, which returns one line per shot, and asks for approval from those lines and the files instead of reading the images into the session. A run that shot in the session had read seven full-size PNGs into a context that every later turn re-sent
 - `terminal-proof` reviews its transcript in a foreground Sonnet subagent that answers yes or no on secrets and on the claim. A possible secret drops the transcript; a gap in the claim gets one re-capture and one more review, then drops it. A run had gone through three reviews, each in the background, and then asked the user
 - Walkthrough legs read a file whole, or one large range, in a single call instead of many small slices
-- `walkthrough-video`'s tool check names `brew install ffmpeg-full` on macOS when ffmpeg is missing or lacks libass, and the recorder puts its bin dir first on `PATH`
+- `walkthrough-video`'s tool check names `brew install ffmpeg-full` on macOS when ffmpeg is missing or lacks libass, and the recorder puts its bin dir first on `PATH`. A missing tool goes to the user at the confirmation gate with its install command, which runs only on a yes
 
 ## [0.5.0] - 2026-11-17
 
