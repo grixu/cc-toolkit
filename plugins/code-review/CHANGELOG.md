@@ -21,6 +21,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The `decision_backend` option is now titled **Decision backend** and also drives change types.
 
+## [0.15.0] - 2026-12-01
+
+### Added
+
+- A thirteenth lens, `tests`, that asks whether a test should exist (ADR 0008). It runs when the
+  change carries test or source files and owns the whole `tests` family: the moved
+  `test-structure`, `test-fidelity` and `mutation-gap`, plus `unwarranted-test` (a new unit,
+  integration or e2e test that guards nothing another test or level does not),
+  `obsolete-test` (an existing test the change made pointless), `implementation-mirror`,
+  `mechanism-name`, `redundant-test` and `untested-behaviour` (a security or contract
+  guarantee, a rollback path or a spec criterion no test reaches). Critical, complex or
+  doubtful cases go to the user as candidates
+- An explicit test-scope rule in a conventions file (`CLAUDE.md`, `AGENTS.md`,
+  `CONTRIBUTING.md`, `.claude/rules`) may raise `tests` · unwarranted-test; every other
+  convention still only suppresses
+- `coherence` sweeps from the code to the prose on every change: it Greps the repo's docs,
+  ADRs, changesets, contracts and committed generated clients for every identifier the change
+  adds, removes, renames or reformats, so a doc the change never touched that still names a
+  removed method or path is reported
+- `coherence` · missing-counterpart covers a behaviour change with no changeset in a repo that
+  versions with Changesets
+- `spec` · stale-spec: a spec line that still states what an approved departure (an ADR or the
+  brief) replaced is reported, with the fix to update the spec
+- A behavioural invariant a `CLAUDE.md` or `AGENTS.md` states about the code beside it, broken
+  by the change, reaches the merge as a `coherence` candidate (ADR 0003 amended)
+- A lens whose repo-wide search a hook refused says so in its header (`search blocked:`) and the
+  Tally names it
+
+### Changed
+
+- The `readability & tests` lens is now `readability` (`references/rules/readability.md`) and no
+  longer carries the `tests` family
+- `tests` · test-structure never recommends `// given / when / then` labels; existing labels stay
+  unless a convention or hookify rule forbids them
+- `coherence` · doc-drift checks counts and exclusive claims ("eleven controllers", "the one
+  route", "never fetches") against the whole registry or every call site, and checks the
+  outcome a sentence states, not only its condition
+- A coherence clearance cites the code line that makes the claim true; without one the claim
+  becomes a candidate
+- `coherence` never skips a sentence as "pre-existing prose" when it describes a unit the
+  change touched: the sentence is traced to the code after the change
+- A count or exclusive claim about the running system is no longer broken by a dev-only
+  seeder, a test, a fixture or a one-off script
+- `coherence` · contract-drift requires Grepping a committed `openapi.json`, generated
+  `schema.ts` or SDK whenever the change touches what feeds it
+- An acknowledgement clears drift only when it names the document to update; a report, ADR or
+  plan the change adds is never history; a decision never makes a published contract true
+- The merge keeps a `doc-drift` the change caused as a primary finding wherever the stale
+  sentence sits, and a doc folded into a code finding keeps its `path:L` in that fix
+
+### Fixed
+
+- A lens reads the change of every file it was given before it writes: on a large change the
+  `tests` lens used to skim pages, DTOs and modules it expected nothing from and judge only part
+  of the change
+- A lens's `files judged: N of M` header counts M from `scope.json`; it used to report 96, 98 or
+  100 for a 99-file change
+
 ## [0.14.0] - 2026-11-30
 
 ### Added
