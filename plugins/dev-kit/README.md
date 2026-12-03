@@ -57,7 +57,7 @@ Use it when your branch has an open pull request and you want CI fixed and revie
 /dev-kit:pr-shepherd 101 102 103
 ```
 
-Running it authorizes commits and pushes to the pull request's branch, and counts as the per-branch push consent a repository rule reserving `git push` for humans asks for. Outside the stack merges below, it never merges or rebases the base into the branch, resolves conflicts, force-pushes, or closes, reopens or edits the pull request unless a later message of yours names that action. It starts a self-paced `/loop`, and each round does the following:
+Running it authorizes commits and pushes to the pull request's branch, and counts as the per-branch push consent a repository rule reserving `git push` for humans asks for. Outside the stack merges below and the conflict option, it never merges or rebases the base into the branch, resolves conflicts, force-pushes, or closes, reopens or edits the pull request unless a later message of yours names that action. It starts a self-paced `/loop`, and each round does the following:
 
 - It hands every red check to `ci-fix`, which may push without asking; it never fixes or reruns CI itself. A red check that is not required gets one `ci-fix` run; if it stays red, the report lists it for you instead of holding the loop.
 - It judges each open review comment on its merits. For a comment it agrees with, it makes the change, commits and pushes it, replies `Fixed in <sha>`, and resolves the thread.
@@ -70,7 +70,7 @@ Apart from those decisions, it never asks you anything mid-run; while a decision
 
 - Every required check is green and no review thread is open (success).
 - The branch has no open pull request, uncommitted changes to tracked files or unpushed commits, or has diverged from the remote.
-- GitHub reports the pull request as conflicting. It still handles the review threads and pushes, then stops and names the conflicting files; it never resolves the conflict, and running it again before you do stops the same way. The report suggests [`merge-in-head`](#merge-in-head-merge-the-base-into-your-branch) to resolve it.
+- GitHub reports the pull request as conflicting. It still handles the review threads and pushes, then stops and names the conflicting files; running it again before you resolve the conflict stops the same way. The report suggests [`merge-in-head`](#merge-in-head-merge-the-base-into-your-branch) to resolve it. With the **Resolve conflicts while shepherding** option on (`/plugin configure dev-kit@cc-toolkit`), it runs `merge-in-head` itself, pushes the merge and keeps going; it stops only when that merge fails, when the same pull request conflicts again after two merges, or when the conflict sits on a branch it does not shepherd.
 - `ci-fix` reports a failure it cannot fix, or the same check is red again after two fix or rerun cycles, whichever step made them.
 - Every required check is green and every remaining thread waits on a human who has not replied for 24 hours, already holds two of its rebuttals, is a decision you kept for yourself, or cannot be replied to.
 - It has run 48 rounds.
@@ -302,7 +302,7 @@ Each skill pre-approves only some of the commands it runs. Anything else asks fo
 | Skill | Pre-approved | Still asks |
 |---|---|---|
 | `ci-fix` | File edits; `git status`, `fetch`, `switch`, `log`, `diff`, `show`, `add`, `commit`, `push`; `gh run view`, `list`, `rerun`; `gh pr checks`, `checkout` | `gh api` (checks from third-party apps); your test, lint and build commands |
-| `pr-shepherd` | File edits; `git status`, `fetch`, `rev-list`, `pull --ff-only`, `log`, `diff`, `merge-tree`, `merge`, `worktree`, `add`, `commit`, `push`; `gh pr view`, `checks`, `comment`; `gh api graphql`; `ci-fix` | Your test and lint commands |
+| `pr-shepherd` | File edits; `git status`, `fetch`, `rev-list`, `pull --ff-only`, `log`, `diff`, `merge-tree`, `merge`, `worktree`, `add`, `commit`, `push`; `gh pr view`, `checks`, `comment`; `gh api graphql`; `ci-fix`; `merge-in-head` | Your test and lint commands |
 | `dep-upgrade-check` | Writing files (the advisory query and the comment bodies); `printenv GITHUB_ACTIONS`; `git fetch`, `show`; `gh repo view`; `gh pr view`, `diff`, `checks`; `gh run view`; `gh api`, writes included (changelog files, commit ranges, advisories, the comments' lookup, creation and update); `gh release list`, `view`; `pnpm view`, `why`, `list`; `npm diff`; `curl -s` to api.osv.dev and api.deps.dev; WebFetch; firecrawl search and scrape; context7 | Lookups for npm, yarn, Python, Go, PHP, Rust, container images and GitHub Actions; the optional worktree build |
 | `pr-open` | Nothing | Every `git` and `gh` command |
 | `merge-in-head` | File edits; `git status`, `branch`, `config --get`, `reflog`, `remote`, `symbolic-ref`, `for-each-ref`, `rev-parse`, `rev-list`, `merge-base`, `fetch`, `merge`, `log`, `diff`, `show`, `blame`, `ls-files`, `add`, `commit`, `push`; `gh pr view`, `list`; `gh issue view` | Your typecheck, test and format commands |
@@ -312,6 +312,7 @@ An unattended `pr-shepherd` loop pauses at the first permission prompt. Before y
 ## Advanced
 
 - `ci-fix` accepts the extra argument `push-authorized`. It then pushes without asking and ends with status `blocked` wherever it would otherwise ask you. `pr-shepherd` calls it this way.
+- `merge-in-head` accepts the extra arguments `push-authorized` (push without asking, and end with status `blocked` wherever it would otherwise ask you) and `checkout=<dir>` (work in that worktree). `pr-shepherd` calls it this way.
 - `dep-upgrade-check` accepts the extra argument `unattended`, and `GITHUB_ACTIONS=true` has the same effect. It then asks nothing, ends with status `stopped` wherever it would otherwise ask you, and posts its full report on a pull request. See [Unattended, in CI](#unattended-in-ci).
 - `pr-shepherd` accepts an `iteration` argument after any pull request numbers. The loop passes it; you do not need to.
 - `skills/dep-upgrade-check/bot-prs.md`, `ecosystems.md` and `security.md` are reference files the skill reads, not commands.

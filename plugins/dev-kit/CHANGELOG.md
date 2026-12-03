@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `pr-shepherd` can resolve a conflict with the base itself. With the **Resolve conflicts while shepherding** option (`shepherd_auto_merge`, off by default), a pull request that GitHub reports as conflicting goes to `merge-in-head`, which merges the base in, resolves the conflicts and pushes, and the loop goes on. It stops after two such merges on the same pull request, and when the conflict sits on a branch it does not shepherd.
+- `merge-in-head` accepts `push-authorized`, to push without asking and stop with `blocked` wherever it would ask, and `checkout=<dir>`, to work in a worktree. `pr-shepherd` calls it this way.
+
 ## [0.13.1] - 2026-11-26
 
 ### Changed
