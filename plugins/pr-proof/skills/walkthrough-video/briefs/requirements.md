@@ -1,4 +1,4 @@
-# Leg 1a: requirements
+# Leg 1a: author, requirements
 
 Produce `requirements.md`: the functional requirements (FR) and acceptance criteria (AC) a scenario writer can build a walkthrough on without reading anything else. A wrong or missing requirement here becomes a wrong or missing scene in the recording, so this file must be **complete within its scope** and honest about where each line came from.
 

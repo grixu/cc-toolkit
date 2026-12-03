@@ -1,10 +1,12 @@
-# Leg 2: scenario
+# Leg 2: author, scenario
 
 Write `scenario.md`: the walkthrough a recorder will turn, beat for beat, into one playwright-recast test and record against the local stack. It must be faithful to `requirements.md` (its `## User decisions` are binding), grounded in the UI as actually built, and paced so a viewer calmly sees what happens, what is clicked and what is typed.
 
 When your dispatch hands you a scenario or step list from the caller, write it in this file's format, keep its story, and still fill every section below; list every place it disagrees with `requirements.md` under Findings.
 
 ## Read
+
+When you wrote `requirements.md` yourself and were resumed for this leg, what you read then stays valid: read only what the scenario needs beyond it, and reread a file only when you need lines you did not keep.
 
 - `requirements.md` and `recast-notes.md` in the work dir (its Helpers and Tested settings sections are what the recorder will write with).
 - The built UI in the checkout: real routes, components, dialogs, buttons, `data-testid`s, labels, validation messages, toasts and confirmation texts for every FR you show. Existing e2e page objects and tests are a selector source; say which ones the recorder can mirror.
@@ -40,7 +42,7 @@ Never create, change or delete data on a shared or external service any other wa
 
 - id, title, and the FR/AC it demonstrates (scene 0 demonstrates none: it carries the kicker, the headline and the why);
 - precondition;
-- exact steps: route, element (the real `data-testid`, or role and accessible name), exact text typed;
+- exact steps: route, element (the real `data-testid`, or role and accessible name), exact text typed; give each route and selector the `file:line` where you found it, so the validator and the recorder check it without searching;
 - captions: short English sentences describing user value (never an API, a service, a policy id). Each caption is **at most 60 × caption density characters** and at most 12 × density words (normal 60 and 12, 2x 120 and 24, 4x 240 and 48): the renderer splits anything longer into a second cue that starts mid-sentence in lowercase. Count the characters. At a higher density, write fewer, fuller captions that say what several short ones would, rather than the same short ones;
 - pacing: pauses, which element to zoom or highlight, typing speed;
 - the visible outcome to wait for (toast text, row, dialog closing).

@@ -35,4 +35,4 @@ For each job without a skill, read the checkout's `CLAUDE.md` files, its README 
 
 ## Finish line
 
-Every section holds an answer with its source, or `none found` with where you looked, and every job names a project skill or the method you found. Return at most 10 lines: the project skills found and the jobs they cover, how the stack starts, what was confirmed live, and what stays unconfirmed.
+Every section holds an answer with its source, or `none found` with where you looked, and every job names a project skill or the method you found. Return at most 10 lines: the project skills found and the jobs they cover, how the stack starts, what was confirmed live, and what stays unconfirmed. End with `Escalate: none`, or with `Escalate: <what needs deeper work>` when a job has neither a project skill nor a method you found, or two sources disagree on how to do it.

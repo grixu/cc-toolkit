@@ -86,7 +86,7 @@ Use it on a feature branch before opening its pull request:
 /pr-proof:screenshot-proof
 ```
 
-It screenshots the screens the branch changed from the URL of an app that is already running, at the widths the Options section describes. You approve each shot; a rejected shot is left out and the skill offers a retake. With `before` and the URL of a stack at the base, it also takes "before" shots, each its own image. It uses `agent-browser` when installed, otherwise Playwright, and says which. Shots go to `~/.cache/pr-proof/<repo>/<branch>/screenshots/`. It never starts, seeds or stops a stack.
+It screenshots the screens the branch changed from the URL of an app that is already running, at the widths the Options section describes. You approve each shot; a rejected shot is left out and the skill offers a retake. With `before` and the URL of a stack at the base, it also takes "before" shots, each its own image. A subagent on Sonnet takes the shots and checks each one shows the change, so the scripts and images stay out of your session; you approve them from its one-line descriptions and the files. It uses `agent-browser` when installed, otherwise Playwright, and says which. Shots go to `~/.cache/pr-proof/<repo>/<branch>/screenshots/`. It never starts, seeds or stops a stack.
 
 ### terminal-proof: a transcript of the change running
 
@@ -95,7 +95,7 @@ It screenshots the screens the branch changed from the URL of an app that is alr
 /pr-proof:terminal-proof api
 ```
 
-`terminal` captures a CLI command, script, migration or job and what it prints; `api` captures HTTP requests against the running app and their responses. Both are kept only when they show the changed behaviour, so test-runner output does not count. The transcript, `~/.cache/pr-proof/<repo>/<branch>/<kind>.txt`, is masked for secrets and then reviewed. When in doubt, the skill drops it and says so. It never starts, seeds or stops a stack.
+`terminal` captures a CLI command, script, migration or job and what it prints; `api` captures HTTP requests against the running app and their responses. Both are kept only when they show the changed behaviour, so test-runner output does not count. The transcript, `~/.cache/pr-proof/<repo>/<branch>/<kind>.txt`, is masked for secrets and then reviewed by a subagent on Sonnet. A possible secret drops it. When the transcript does not show the claim, the skill captures once more to fill the gap the reviewer named, and drops it if the second review still finds one. It says why it dropped a transcript. It never starts, seeds or stops a stack.
 
 Run by hand, `screenshot-proof` and `terminal-proof` ask for the URLs and where the credentials live (a path, never a value) when you do not pass them, and pick the files their proof covers themselves.
 
@@ -108,11 +108,11 @@ Use it when a reviewer should see a feature work, or to re-record the video afte
 /pr-proof:walkthrough-video docs/specs/invites.md "product owner, the invite flow end to end"
 ```
 
-With a pull request or branch, the video shows what that change made different for a user; without one, the whole feature. A relay of five subagents does the work, six on a repository's first walkthrough, each from its own brief, handing over through files only:
+With a pull request or branch, the video shows what that change made different for a user; without one, the whole feature. A relay of four subagents does the work, five on a repository's first walkthrough, each from its own briefs. One **author** writes the requirements and then the scenario, so it reads the code once; the others start fresh and hand over through files only:
 
-1. **Requirements**: one requirement with acceptance criteria per user-visible change, from the spec, the ticket or the code, each marked `stated` or `derived`. In parallel, a **tool check** picks the playwright-recast and Playwright versions to run and checks the machine, and on the repository's first walkthrough a **repo profile** records how the app starts, logs in and shows success and errors (see below).
-2. **Scenario**: the video's scenes, each mapped to a requirement. Scene 0 is a title card with the pull request's number and the change in plain words, so the video's poster names the change; the next captions say who the change helps before showing how.
-3. **Validation**: a separate subagent checks the scenario against the requirements and the code, and fixes it.
+1. **Requirements** (author): one requirement with acceptance criteria per user-visible change, from the spec, the ticket or the code, each marked `stated` or `derived`. In parallel, a **tool check** picks the playwright-recast and Playwright versions to run and checks the machine, and on the repository's first walkthrough a **repo profile** records how the app starts, logs in and shows success and errors (see below).
+2. **Scenario** (author, resumed once you have confirmed the requirements): the video's scenes, each mapped to a requirement. Scene 0 is a title card with the pull request's number and the change in plain words, so the video's poster names the change; the next captions say who the change helps before showing how.
+3. **Validation**: a separate subagent checks the scenario against the requirements, and against the running app when one is up, and fixes it. With no app running, whether each selector and route exists is checked in the recording's dry run instead.
 4. **Recording**: starts the stack when nobody else has, records the Playwright test, renders an MP4 with burned-in captions at the `video_speed` and `caption_density` options, and reviews its own frames for readable captions, calm pacing in the take and no error toasts. It retakes up to two times.
 5. **Report**: the video, then the UX defects and bugs seen on camera, first, and the scenes as a numbered list with their times. Give feedback by scene number, by the time in your player or by a caption's words; "too fast" for the whole video is only a re-render at another speed.
 
