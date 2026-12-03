@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-03
+
 ### Changed
 
 - `walkthrough-video`: with no stack up, the validator checks the story, captions, coverage, pacing and the data plan without sweeping the code, and leaves only whether selectors, routes and toast texts exist to the recorder's dry run against the live app. A run on a small PR had spent 40% of its tokens on that static re-check
