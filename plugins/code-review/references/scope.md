@@ -123,6 +123,13 @@ These consumers depend on this list:
   exactly the `test` kind above, so "is this a test file?" is answered by the list, not
   by how the file reads.
 
+### Change types
+
+When a decision backend is set, the `change_types` tool types each `source` file further
+(`frontend`, `backend`, `database`, `tooling`, `migration`, `presentation-only`), and
+`review-setup.md` narrows some Lenses' lists by those types. Kinds above stay the path's to
+decide; the model never re-kinds a file, and a file it could not type stays where its kind puts it.
+
 ## Language applicability
 
 The rule families are written against imperative, object-oriented code (mostly JS/TS).

@@ -320,7 +320,7 @@ each when one is a real problem with no rule to land on; omit when empty>
 **Spec met:**
 - <spec path>:L<lines> — "<short quote>" → <path>:L<lines>
 
-**Tally:** N quality findings (H high · M medium · K nit) · C comments (X remove · Y rewrite · Z move · V add · W keep) · F files. Lenses: L of A (skipped: <lens> — <reason>; partial: <lens> — <K> of <M> files; search blocked: <lens> — <what>). External review: <id>, … · skipped: <id> — <reason>; …. Spec: R of T requirements met. Skipped: <files + reason>.
+**Tally:** N quality findings (H high · M medium · K nit) · C comments (X remove · Y rewrite · Z move · V add · W keep) · F files. Lenses: L of A (skipped: <lens> — <reason>; partial: <lens> — <K> of <M> files; search blocked: <lens> — <what>). External review: <id>, … · skipped: <id> — <reason>; …. Spec: R of T requirements met. Change types: <backend> — <typed> of <of> source files typed. Skipped: <files + reason>.
 ```
 
 A filled-in report reads like this:
@@ -439,7 +439,9 @@ Rules for filling it in:
   for each skipped, missing or headerless one, joined by `; ` (`External review: omp · skipped: codex — timed out after 60 minutes`; with none delivered,
   `External review: skipped: codex — …; omp — …`); omit the clause when neither has an entry. When a spec was
   given, add the count of `Spec met` lines as rendered as `Spec: R of T requirements
-  met`; omit that clause otherwise.
+  met`; omit that clause otherwise. When `scope.json`'s `change_types` is not `null`, add
+  `Change types: <backend> — <typed> of <of> source files typed`, or `Change types: unavailable —
+  <reason>`; the Lenses it emptied are already in the `skipped:` parenthesis with their reasons.
 
 Collapse the whole report to the title line plus a one-sentence verdict, the
 `Spec met` block when a spec was given, and the tally **only when the change reads cleanly** — the quality tally is empty or

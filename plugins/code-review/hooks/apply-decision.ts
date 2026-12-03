@@ -54,7 +54,7 @@ export function cut(text: string, max: number): string {
 
 const filled = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 
-function listWithin(paths: string[], max: number): string[] {
+export function listWithin(paths: string[], max: number): string[] {
   const kept: string[] = []
   let used = 0
   for (const p of paths) {

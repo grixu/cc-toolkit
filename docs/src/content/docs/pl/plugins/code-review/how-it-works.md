@@ -70,6 +70,25 @@ Tabela 1. Trzynaście soczewek i kiedy każda rusza
 - **Soczewka bez własnych plików jest wyłączona.** Zmiana samych polityk dostępu uruchamia tylko security, assumptions i coherence. Zmiana samych dokumentów, changesetów albo danych konfiguracyjnych uruchamia tylko coherence, która czyta z repozytorium kod opisywany przez każde twierdzenie.
 
 Gdy spec jest aktywny, każda z tych soczewek rusza razem ze spec.
+
+### Jak typy zmian je zawężają
+
+Gdy ustawisz [opcję](/pl/plugins/code-review/reference/#opcje-pluginu) `decision_backend`, model decyzyjny nadaje typ każdemu zmienionemu plikowi źródłowemu, zanim ruszą soczewki.
+Czyta ścieżkę pliku, jego diff i pierwsze 60 linii.
+Potem soczewka pomija pliki źródłowe, których typu jej reguły nie potrafią ocenić:
+
+| Soczewka | Pomija pliki źródłowe typu |
+|---|---|
+| correctness, security, assumptions | presentation-only: diff samego markupu, stylów albo tekstów, który nie dodaje wypisywania surowego HTML |
+| performance | tooling (konfiguracja buildu, lintera i testów, skrypty deweloperskie, codegen), presentation-only |
+| objects & patterns | migracje |
+
+Tabela 2. Która soczewka pomija który typ zmiany
+
+Plik jest pomijany tylko przy pewnej odpowiedzi.
+Plik, co do którego model nie jest pewny albo na który nie odpowiedział, trafia do każdej soczewki jak dotąd.
+Typy UI, serwer i baza danych nigdy nie pomijają pliku.
+Soczewka bez plików jest wyłączona, a podsumowanie podaje typy, które ją opróżniły.
 Tally w raporcie liczy soczewki, które ruszyły (`Lenses: L of 13`), i wymienia każdą, która nie ruszyła, z powodem.
 
 ### Co czyta każda soczewka
@@ -150,7 +169,7 @@ Przed pierwszą edycją raport i twój wybór trafiają do pliku w katalogu robo
 | `<repo>.worktrees/cr-pr-<number>` | Przy `--pr`, gdy checkout nie stoi na headzie pull requesta. Usuń go przez `git worktree remove`. |
 | plik szkicu review | W trybie reviewera treść żądania do review na GitHubie, zostawiona, gdy wybierzesz brak publikacji. |
 
-Tabela 2. Co zostawia po sobie review
+Tabela 3. Co zostawia po sobie review
 
 Nic więcej nie jest zapisywane i nic nie jest commitowane, jeśli nie wybierzesz trybu commitów.
 
