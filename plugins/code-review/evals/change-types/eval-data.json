@@ -1,0 +1,9 @@
+{
+  "prefix": "code-review/change-types",
+  "root": "local",
+  "paths": [
+    "replay",
+    "full"
+  ],
+  "sha256": "9abc04365ba6618875ff3b87901e5f8be55022415e89237193ecf4eb84342b9a"
+}
