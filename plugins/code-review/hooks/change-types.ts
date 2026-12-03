@@ -71,8 +71,17 @@ export function changeTypesInput(file: FileInput): Record<string, unknown> {
   return input
 }
 
+// presentation_only and raw_html_output judge the whole diff, so they are asked only when the model sees all of it: a
+// review of named paths and an untracked file have no diff, and a cut one hides its later hunks.
+export function wholeDiff(diff: string | null | undefined): boolean {
+  const d = diff?.trim() ?? ''
+  return d.length > 0 && d.length <= FIELD_BUDGET.diff
+}
+
 export function changeTypesRequest(file: FileInput): DecisionRequest {
-  return { input: changeTypesInput(file), questions: CHANGE_QUESTIONS }
+  if (wholeDiff(file.diff)) return { input: changeTypesInput(file), questions: CHANGE_QUESTIONS }
+  const { presentation_only: _p, raw_html_output: _r, ...questions } = CHANGE_QUESTIONS
+  return { input: changeTypesInput(file), questions }
 }
 
 export function headOf(text: string): string {

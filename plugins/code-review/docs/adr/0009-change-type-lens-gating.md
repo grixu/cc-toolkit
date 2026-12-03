@@ -19,7 +19,8 @@ diff and first 60 lines and answers binary questions; `typesOf` turns them into 
 **Fail-open.** The only error that costs findings is a wrong exclusion, so a narrowing type needs a
 confident yes on itself and a confident no on what would make the file matter to the lens it
 leaves: `tooling` needs no on frontend, backend and migration; `presentation-only` needs no on raw
-HTML output. A missing answer, a failed request or an unavailable tool narrows nothing.
+HTML output, and both are asked only when the model sees the file's whole diff (none for named
+paths or an untracked file, none past the diff budget). A missing answer, a failed request or an unavailable tool narrows nothing.
 
 **Area types exclude nothing.** Every lens has rules for both UI and server code (`performance` has
 `wasted-render` and `n-plus-one`), so `frontend`, `backend` and `database` are recorded in

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import type { Answers } from '../hooks/decision.ts'
-import { CHANGE_QUESTIONS, CONFIDENT, FIELD_BUDGET, HEAD_LINES, changeTypesInput, typesOf } from '../hooks/change-types.ts'
+import { CHANGE_QUESTIONS, CONFIDENT, FIELD_BUDGET, HEAD_LINES, changeTypesInput, changeTypesRequest, typesOf } from '../hooks/change-types.ts'
 import { classifyChange } from '../hooks/register.ts'
 
 const yes = 0.95
@@ -46,6 +46,15 @@ test('every key the questions name is one the input can carry', () => {
 test('blank fields are left out and long ones cut', () => {
   expect(Object.keys(changeTypesInput({ path: 'a.ts', diff: ' ', head: null }))).toEqual(['path'])
   expect((changeTypesInput({ path: 'a.ts', diff: 'x'.repeat(50_000) }).diff as string).length).toBe(FIELD_BUDGET.diff)
+})
+
+test('the diff questions are asked only over a whole diff', () => {
+  const asked = (diff?: string | null) => Object.keys(changeTypesRequest({ path: 'a.vue', diff }).questions)
+  expect(asked('@@ -1 +1 @@\n+x')).toContain('presentation_only')
+  for (const diff of [null, '', 'x'.repeat(FIELD_BUDGET.diff + 1)]) {
+    expect(asked(diff)).not.toContain('presentation_only')
+    expect(asked(diff)).not.toContain('raw_html_output')
+  }
 })
 
 const FILE = Array.from({ length: 200 }, (_, i) => `line ${i + 1}`).join('\n')
@@ -101,9 +110,10 @@ test('each source file is classified from its diff and head, inside the checkout
 })
 
 test('a review of named paths sends no diff', async () => {
-  const { $, sent, runs } = fake({ TYPESAFE_API_KEY: 'k' }, () => ALL_NO)
-  await classifyChange($, { checkout: '/work', files: ['src/a.ts'] }, OPTIONS)
+  const { $, sent, runs } = fake({ TYPESAFE_API_KEY: 'k' }, () => ({ ...ALL_NO, frontend: yes, presentation_only: yes }))
+  const result = await classifyChange($, { checkout: '/work', files: ['src/a.ts'] }, OPTIONS)
   expect(sent[0].state.diff).toBeUndefined()
+  expect(result.files[0].types).toEqual(['frontend'])
   expect(runs.some((r) => r.argv[0] === 'git')).toBe(false)
 })
 
