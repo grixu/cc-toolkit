@@ -87,6 +87,9 @@ from the repository.
 | spec | you name a spec with `--spec`, or accept the one the change carries | Spec lines nothing implements, implemented wrongly or only partly, and behaviour the spec never asked for. Each met spec line is listed with the code line that meets it, so you can check the mapping. |
 | hookify | the checkout has hookify rule files (`.claude/hookify.*.local.md` or `.claude/hookify.*.rule.md`) with an enabled `file` or `all` rule | Added lines that the project's hookify rules would have warned about or blocked, had every edit gone through the hooks. |
 
+With a decision backend set (see [Skipping files a lens cannot judge](#skipping-files-a-lens-cannot-judge)),
+some lenses also skip source files typed as tooling, migrations or presentation-only edits.
+
 A security finding names where untrusted data enters and where it lands; a performance finding
 names the loop, the call inside it, and the batch or limit API that exists; a correctness finding
 names the input that takes the wrong path and what happens to it. A coherence finding quotes both
@@ -221,15 +224,36 @@ down to the reviewed file), `CONTRIBUTING.md`, `.cursor/rules`, and `.claude/rul
 of them documents a style, the review stops flagging it. When two project files disagree, the more
 specific one wins, and the report names the conflict on its `Conventions` line.
 
+## Skipping files a lens cannot judge
+
+With the **Decision backend** option set (see the table in the next section), a decision model
+types each changed source file before the lenses start. It is sent the file's path, its diff and
+its first 60 lines, and answers whether the file is UI, server or database code, developer
+tooling, a migration, and whether its diff changes only markup, styling or text. A lens then
+skips the source files whose type its rules cannot fire on:
+
+| Lens | Skips source files typed |
+|---|---|
+| correctness, security, assumptions | presentation-only (a diff of markup, styling or text that adds no raw-HTML output) |
+| performance | tooling (build, lint and test config, dev scripts, codegen), presentation-only |
+| objects & patterns | migrations |
+
+A lens left with no files does not run, and the tally says why (`security — presentation-only
+files only`). A file is skipped only on a confident answer: a file the model is unsure about, or
+could not answer for, goes to every lens as before. UI, server and database types never skip a
+file; they are recorded for later tuning. Tests, infrastructure code, pipelines, documents and
+config data keep their path rules. The eval behind the threshold is in `evals/change-types/`.
+
 ## Fewer questions in the structural walk
 
 When you pick **Walk the structural ones**, `/start-cr` asks about each fix before it applies it.
 A decision model can answer the questions you would only wave through. Set the plugin option
-**Walk decision backend** (`/plugin` → code-review → configure):
+**Decision backend** (`/plugin` → code-review → configure); the same setting types files for the
+lenses, as the previous section describes:
 
 | Value | What happens |
 |---|---|
-| `off` (default) | Every fix gets its own question. Nothing is sent anywhere. |
+| `off` (default) | Every lens reads every file and every fix gets its own question. Nothing is sent anywhere. |
 | `typesafe` | TypeSafe Jev decides. Needs `TYPESAFE_API_KEY` or the plugin's key option. |
 | `gemini` | Gemini Decision decides. Needs `GEMINI_DECISIONS_API_KEY`, `GEMINI_API_KEY` or the plugin's key option. |
 | `auto` | Uses whichever key is set, and asks you to pick Jev or Gemini when both are. |
@@ -404,8 +428,8 @@ Limits under Codex:
   `agents/scanner.md`'s, so a Scanner editing nothing rests on its prompt alone. This is an
   accepted difference.
 - Claude Code's `/security-review` and `/code-review` do not exist in Codex and are never offered.
-- The Walk decision backend is a Claude Code mod setting, so under Codex every structural fix in the
-  walk is asked one at a time.
+- The Decision backend is a Claude Code mod setting, so under Codex no file is skipped by type and
+  every structural fix in the walk is asked one at a time.
 - Cost, as an indicative figure from one measurement (2026-10): a full review of a one-file change
   with ten lenses took 3.5–4 minutes, about 5M input tokens (about 95% cached) and 20k output
   tokens.

@@ -1,9 +1,12 @@
 import { ask, limiter } from './decision.ts'
 import { CHOICE_NEEDED, chooseBackends, createProvider, hasAnyKey, providerKeys } from './providers/index.ts'
 import { INERT_CONVENTIONS, THRESHOLDS, applyDecisionRequest, excerptAround, hunksAround, linesOf, walkDecision, type Finding } from './apply-decision.ts'
+import { CHANGE_TYPES, CONFIDENT, changeTypesRequest, headOf, typesOf } from './change-types.ts'
 
 const TOOL = 'apply_decision'
 export const TOOL_ID = 'mcp__code-review__apply_decision'
+const TYPES_TOOL = 'change_types'
+export const TYPES_TOOL_ID = 'mcp__code-review__change_types'
 const CONCURRENCY = 4
 const BACKENDS = ['typesafe', 'gemini'] as const
 // The recorded walks held too few of these to measure: security and spec fixes, and boy-scout fixes, which the owner
@@ -12,6 +15,9 @@ const ALWAYS_ASK_FAMILIES = new Set(['security', 'spec'])
 
 const DESCRIPTION =
   "Decide, for each fix in a code review's structural walk, whether it can be applied without asking its owner. A decision model (TypeSafe Jev or Gemini Decision, as the user configured) judges whether the fix needs a fact the review cannot know and whether another remedy would behave differently; the tool reads each finding's code and diff hunk from the review's checkout itself. Returns JSON with `apply` or `ask` per finding id and the reasons. Security, spec and boy-scout findings always return `ask`. Call it once, before the first walk question."
+
+const TYPES_DESCRIPTION =
+  `Classify each changed source file of a code review into change types (${CHANGE_TYPES.join(', ')}), so the review can stop sending a lens the files its rules cannot fire on. A decision model (TypeSafe Jev or Gemini Decision, as the user configured) reads each file's diff and first lines; the tool reads them from the checkout itself. Returns JSON with the types per file; a file with no confident answer gets none and stays with every lens. Call it once, after the file kinds are settled, with the \`source\` files only.`
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 
@@ -66,6 +72,33 @@ export function register(on, options) {
       } catch {
         // A refused registration leaves the session without the tool, and start-cr then walks every fix.
       }
+      try {
+        await $.tool.register({
+          name: TYPES_TOOL,
+          description: TYPES_DESCRIPTION,
+          inputSchema: {
+            type: 'object',
+            properties: {
+              checkout: { type: 'string', description: 'The absolute path of the checkout under review.' },
+              diff_args: {
+                type: 'array',
+                items: { type: 'string' },
+                description: "Optional. The review's git diff arguments, such as [\"origin/main...HEAD\"]; omit for a review of named paths.",
+              },
+              files: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'The `source` files to classify, relative to the checkout.' },
+              changed_files: { type: 'array', items: { type: 'string' }, description: 'Optional. Every path the change touches, judged or skipped.' },
+              backend: {
+                type: 'string',
+                enum: [...BACKENDS],
+                description: 'Optional. The backend the user chose. Pass it only with the user\'s answer after a "Backend choice needed" result.',
+              },
+            },
+            required: ['checkout', 'files'],
+          },
+        })
+      } catch {
+        // Without the tool every lens reads every file, as when decision_backend is off.
+      }
     }
     return next(e)
   })
@@ -78,10 +111,19 @@ export function register(on, options) {
       return unavailable(error instanceof Error ? error.message : String(error))
     }
   }).catch(($, e, next) => unavailable(`the hook failed (${next.error.kind}): ${next.error.message}`))
+
+  on('tool.call', { tool: TYPES_TOOL_ID }, async ($, e) => {
+    try {
+      const result = await classifyChange($, e, options)
+      return { result: typeof result === 'string' ? result : JSON.stringify(result, null, 2) }
+    } catch (error) {
+      return unavailable(error instanceof Error ? error.message : String(error), 'Change types')
+    }
+  }).catch(($, e, next) => unavailable(`the hook failed (${next.error.kind}): ${next.error.message}`, 'Change types'))
 }
 
-function unavailable(reason: string) {
-  return { result: 'Apply decision unavailable: ' + reason }
+function unavailable(reason: string, label = 'Apply decision') {
+  return { result: `${label} unavailable: ${reason}` }
 }
 
 type WalkFinding = { id: string; severity?: string; family?: string; rule?: string; path: string; lines?: string; boy_scout?: boolean; problem: string; fix?: string }
@@ -165,14 +207,57 @@ async function readScope($, context: string): Promise<Scope> {
 // The same excerpt and hunk the eval recovered from git: the file around the finding's lines and the change's hunks
 // that overlap them.
 async function codeFor($, scope: Scope, f: WalkFinding): Promise<Pick<Finding, 'excerpt' | 'hunk'>> {
-  const path = text(f.path).replace(/^\.\//, '')
-  if (!path || path.startsWith('/') || path.split('/').includes('..')) throw new Error(`\`path\` must be relative to the checkout: ${f.path}`)
+  const path = relative(f.path)
   const range = linesOf(f.lines)
   const file = await run($, ['cat', '--', path], scope.checkout)
   const diff = scope.diffArgs
     ? await run($, ['git', 'diff', '--no-relative', '-U3', '--no-color', '--no-ext-diff', ...scope.diffArgs, '--', `:(top,literal)${path}`], scope.checkout)
     : ''
   return { excerpt: excerptAround(file, range), hunk: hunksAround(diff, range) }
+}
+
+function relative(value: unknown): string {
+  const path = text(value).replace(/^\.\//, '')
+  if (!path || path.startsWith('/') || path.split('/').includes('..')) throw new Error(`\`path\` must be relative to the checkout: ${value}`)
+  return path
+}
+
+export async function classifyChange($, input, options) {
+  const checkout = text(input?.checkout)
+  if (!checkout.startsWith('/')) throw new Error('`checkout` must be the absolute path of the checkout under review')
+  const files: string[] = Array.isArray(input?.files) ? input.files.map(text).filter(Boolean) : []
+  if (!files.length) throw new Error('`files` is empty')
+  if (input.backend !== undefined && !(BACKENDS as readonly unknown[]).includes(input.backend))
+    throw new Error('`backend` must be typesafe or gemini')
+  const diffArgs: string[] | null = Array.isArray(input?.diff_args) ? input.diff_args.map(String) : null
+  const changedFiles: string[] = Array.isArray(input?.changed_files) ? input.changed_files.map(text).filter(Boolean) : files
+
+  const keys = await providerKeys($, options)
+  const chosen = chooseBackends(options, input.backend, keys, 'code-review')
+  if (chosen === 'choose')
+    return `${CHOICE_NEEDED} both a TypeSafe and a Gemini key are set and decision_backend is auto. Ask the user whether to use typesafe (Jev) or gemini, then call ${TYPES_TOOL_ID} again with \`backend\` set to the answer.`
+  const name = chosen[0]
+  const provider = createProvider(name, keys, options)
+  const confident = CONFIDENT[name]
+  const limit = limiter(CONCURRENCY)
+
+  const classified = await Promise.all(
+    files.map(async (raw) => {
+      try {
+        const path = relative(raw)
+        const head = headOf(await run($, ['cat', '--', path], checkout))
+        const diff = diffArgs
+          ? await run($, ['git', 'diff', '--no-relative', '-U3', '--no-color', '--no-ext-diff', ...diffArgs, '--', `:(top,literal)${path}`], checkout)
+          : null
+        const { answers } = await ask($, provider, changeTypesRequest({ path, diff, head, changedFiles }), limit)
+        const p = Object.fromEntries(Object.entries(answers).map(([k, a]) => [k, a.type === 'binary' ? Math.round(a.p * 100) / 100 : null]))
+        return { path, types: typesOf(answers, confident), p }
+      } catch (error) {
+        return { path: raw, types: [], reason: `no answer: ${error instanceof Error ? error.message : String(error)}` }
+      }
+    }),
+  )
+  return { backend: name, model: provider.model, confident, files: classified }
 }
 
 async function run($, argv: string[], cwd?: string): Promise<string> {

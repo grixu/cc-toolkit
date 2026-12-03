@@ -179,5 +179,8 @@ session offers one of two tool shapes, depending on the model: v1 takes `fork_co
   would be Codex judging itself.
   - Never offer or run them: skip the body's external-review questions and their `codex` and `omp`
     dispatches, and never pass `--codex` or `--omp` to cr-prepare.
+- **`mcp__code-review__change_types` and `mcp__code-review__apply_decision`** come from the
+  plugin's Claude Code mod and do not exist in Codex. Take the body's no-tool branch: nothing is
+  narrowed by change type, `change_types` in `scope.json` is `null`, and the walk asks about every fix.
 - **`model:` frontmatter and per-agent model advice**: ignore them. Every child runs on the
   session model.

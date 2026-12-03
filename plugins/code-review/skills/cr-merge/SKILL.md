@@ -46,7 +46,7 @@ the **Report** half's skeleton. Pre-read the change the way `/start-cr` does whi
 run — `git -C <checkout> diff <diff_args> -- <path>` per file in `scope.json` — so `(verify)`
 resolution and the fix checks read the code, not the lens's account of it; the file-growth check
 runs here too. Its `Conventions` line comes from `conventions.md`, the `Tally`'s lens count and
-skipped reasons from `scope.json`, and its `External review` clause from `codex.md` and `omp.md`.
+skipped reasons and `Change types` clause from `scope.json`, and its `External review` clause from `codex.md` and `omp.md`.
 
 Write the rendered report, `Reconciliation` line first, to `<context>/cr-report.md` with the
 `Write` tool. That and nothing else is what you write. A write that fails leaves the merge standing:

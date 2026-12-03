@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Change types: with a decision backend set, a decision model types each changed source file
+  (frontend, backend, database, tooling, migration, presentation-only) through the new
+  `change_types` tool, and `correctness`, `security`, `assumptions`, `performance` and
+  `objects-patterns` skip the tooling, migration or presentation-only files their rules cannot
+  judge. A lens left with no files does not run. Uncertain or failed answers skip nothing.
+  `scope.json` records each file's `types` and a `change_types` summary, and the Tally a
+  `Change types` clause. The eval behind the threshold is in `evals/change-types/`.
+
+### Changed
+
+- The `decision_backend` option is now titled **Decision backend** and also drives change types.
+
 ## [0.14.0] - 2026-11-30
 
 ### Added

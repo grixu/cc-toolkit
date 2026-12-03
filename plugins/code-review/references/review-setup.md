@@ -73,6 +73,24 @@ never from a preference:
   same name, so the lens needs it too. Which rules then apply is the lens's to settle
   (`rules/hookify.md`); the gate reads two frontmatter lines and no further.
 
+**Change types** narrow those lists further when the `change_types` tool classified the
+`source` files (`/start-cr` Step 1, `cr-prepare` §1). A `source` file leaves a Lens's `<files>`
+when it carries one of that Lens's excluded types; every other file, a file with no types and
+every non-`source` file stays exactly where the rules above put it:
+
+| Lens | Leaves out `source` files typed |
+|---|---|
+| `correctness`, `security`, `assumptions` | `presentation-only` |
+| `performance` | `tooling`, `presentation-only` |
+| `objects-patterns` | `migration` |
+| every other Lens and external review | nothing |
+
+`frontend`, `backend` and `database` exclude nothing: every Lens has rules for both sides. A Lens
+this leaves with no files is inactive with the reason `<types> files only`, naming the types that
+emptied it (`security — presentation-only files only`, `objects-patterns — migration
+files only`). Without the tool, or when it answered `Change types unavailable:`, nothing is
+narrowed and the review runs as above.
+
 Record **N**, the number of active Lenses, and for each one its own `<files>`:
 `performance` gets the source subset it was gated on; `security` and `assumptions` get the
 full resolved list; `spec` gets the full resolved list plus every skipped file except real env

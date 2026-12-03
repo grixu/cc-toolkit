@@ -63,7 +63,7 @@ Reguły soczewek mają więc jedno źródło, a poprawka reguły trafia do obu �
 | `--pr` | Potrzebuje sieci dla `gh` i `git fetch`, zapisywalnego `.git` oraz zapisywalnego katalogu obok repozytorium na worktree pull requesta. `workspace-write` nie daje żadnej z tych rzeczy, a ta ścieżka nie była testowana w Codeksie. |
 | Narzędzia scannera | Codex nie ma listy narzędzi per agent, więc scanner dostaje pełny zestaw narzędzi Codeksa. To, że niczego nie edytuje, zależy wyłącznie od jego promptu. |
 | `/security-review`, `/code-review` | Wbudowane komendy Claude Code nie istnieją w Codeksie i nigdy nie są proponowane. |
-| Walk decision backend | To opcja pluginu w Claude Code, więc w Codeksie każda poprawka strukturalna idzie do pytania osobno. |
+| Decision backend | To opcja pluginu w Claude Code, więc w Codeksie żaden plik nie jest pomijany według typu zmiany, a każda poprawka strukturalna idzie do pytania osobno. |
 
 Tabela 1. Co działa inaczej w Codeksie
 

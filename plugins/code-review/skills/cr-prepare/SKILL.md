@@ -8,7 +8,7 @@ description: >-
   /start-cr.
 argument-hint: "--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--codex] [--omp]"
 user-invocable: false
-allowed-tools: Read, Bash, Grep, Glob, Write
+allowed-tools: Read, Bash, Grep, Glob, Write, ToolSearch, mcp__code-review__change_types
 ---
 
 # cr-prepare — settle what the review covers, once
@@ -55,6 +55,13 @@ Apply `${CLAUDE_PLUGIN_ROOT}/references/scope.md` to the list: which files are j
 skipped and why, and each judged file's kind (`source`, `test`, `iac`, `policy`) from its `## File kinds`
 section.
 
+Then type the `source` files when the session has `mcp__code-review__change_types` (look it up with
+`ToolSearch`; it exists only when the user configured a decision backend): one call with `checkout`,
+`diff_args` from the script, `files` the `source` paths and `changed_files` every path in the
+change. Its types narrow the lens lists in §2. You ask nothing, so a `Backend choice needed:` result
+is not answered: like a `Change types unavailable:` result or a missing tool, it narrows nothing, and
+`change_types` in `scope.json` records why.
+
 An active lens never carries an empty `files` list — a lens with nothing of its kind to read is
 inactive, with that reason — and a change that leaves every lens inactive has nothing to judge
 either: return `status: empty` with `files: 0 judged` and each skip reason in `skipped`, never
@@ -95,11 +102,12 @@ Write each file with the `Write` tool:
   "checkout": "<absolute path>",
   "base": "<the base the script resolved>",
   "diff_args": ["<from the script>"],
-  "files": [{ "path": "src/a.ts", "status": "M", "kind": "source", "untracked": false }],
+  "files": [{ "path": "src/a.ts", "status": "M", "kind": "source", "untracked": false, "types": ["backend"] }],
   "skipped": [{ "path": "pnpm-lock.yaml", "reason": "lockfile" }],
   "spec": "<absolute path, or null>",
   "spec_focus": ["<code from --spec-focus>"],
   "hookify": ["<absolute path of each hookify rule file, in load order>"],
+  "change_types": { "backend": "typesafe", "model": "<from the tool>", "typed": 3, "of": 4 },
   "lenses": {
     "active": [{ "lens": "performance", "files": ["src/a.ts"] }],
     "inactive": [{ "lens": "spec", "reason": "no spec named" }]
@@ -107,7 +115,11 @@ Write each file with the `Write` tool:
 }
 ```
 
-`spec_focus` is `null` when no focus was given or `spec` is `null`. `hookify` is the gate's file
+`types` is the list the `change_types` tool returned for that file, left out for a file it did
+not type. `change_types` holds the tool's `backend` and `model`, `typed` the files that got at
+least one type and `of` the files sent; it is `{ "unavailable": "<reason>" }` when the tool failed
+or asked for a backend choice, and `null` when the session has no such tool or the change has no
+`source` file. `spec_focus` is `null` when no focus was given or `spec` is `null`. `hookify` is the gate's file
 list when the `hookify` lens is active, and `null` when it is inactive. `files` holds the judged files only. Every lens appears once, active or inactive; an active lens's
 `files` is its own list — the `source` subset for `performance`, the whole judged list for
 `security` and `assumptions`, the whole judged list plus every skipped path but real `.env*` files (every one but `.env.example`, `.env.sample`, `.env.template` and `.env.dist`) for `spec`, the whole judged list plus

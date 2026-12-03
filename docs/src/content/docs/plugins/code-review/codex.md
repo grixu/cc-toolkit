@@ -63,7 +63,7 @@ So the lens rules have one source, and a fix to a rule reaches both hosts.
 | `--pr` | It needs network for `gh` and `git fetch`, a writable `.git`, and a writable directory beside the repository for the pull request's worktree. `workspace-write` gives none of them, and this path is untested under Codex. |
 | Scanner tools | Codex has no per-agent tool list, so a Scanner gets Codex's full toolset. That it edits nothing rests on its prompt alone. |
 | `/security-review`, `/code-review` | Claude Code's built-in commands don't exist in Codex and are never offered. |
-| Walk decision backend | It is a Claude Code plugin option, so under Codex every structural fix in the walk is asked one at a time. |
+| Decision backend | It is a Claude Code plugin option, so under Codex no file is skipped by change type and every structural fix in the walk is asked one at a time. |
 
 Table 1. What works differently under Codex
 

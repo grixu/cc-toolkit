@@ -21,8 +21,8 @@
   "userConfig": {
     "decision_backend": {
       "type": "string",
-      "title": "Walk decision backend",
-      "description": "The model that decides which structural fixes /start-cr may apply without asking: off asks about every fix and sends nothing anywhere; auto uses the one key that is set and asks when both are.",
+      "title": "Decision backend",
+      "description": "The model that types each changed source file, so lenses skip files their rules cannot fire on, and decides which structural fixes /start-cr may apply without asking. It receives each source file's diff and first lines. off runs every lens on every file, asks about every fix and sends nothing anywhere; auto uses the one key that is set and asks when both are.",
       "options": [
         "off",
         "auto",

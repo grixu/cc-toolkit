@@ -13,7 +13,7 @@ description: >-
   With `--pr <number>` it reviews a GitHub pull request's head against its base; on
   someone else's pull request it drafts review comments instead of applying fixes. Without
   `--pr`, on a branch that is someone else's open pull request, it offers that reviewer mode.
-allowed-tools: Read, Bash, Grep, Glob, Agent, AskUserQuestion, Edit, Write, mcp__code-review__apply_decision, ToolSearch, mcp__collegium__collegium_run, mcp__collegium__collegium_status, mcp__collegium__collegium_result
+allowed-tools: Read, Bash, Grep, Glob, Agent, AskUserQuestion, Edit, Write, mcp__code-review__apply_decision, mcp__code-review__change_types, ToolSearch, mcp__collegium__collegium_run, mcp__collegium__collegium_status, mcp__collegium__collegium_result
 argument-hint: "[paths...] [--base <branch>] [--spec <path>] [--pr <number>]"
 ---
 
@@ -197,6 +197,16 @@ list. Then classify every surviving file by that file's `## File kinds` section 
 alone, and the
 `comments` Scanner's test-file bar (R11) keys off the same classification.
 
+**Type the `source` files.** When the session has `mcp__code-review__change_types` (look it up
+with `ToolSearch`; it exists only when the user configured a decision backend), call it once with
+`checkout` the absolute checkout path, `diff_args` from the script (left out for a review of named
+paths), `files` the `source` paths and `changed_files` every resolved path, judged or skipped. It
+returns each file's change types, which Step 2b uses to narrow the Lenses' `<files>`. A `Backend
+choice needed:` result gets one `AskUserQuestion` — **Jev (TypeSafe)** or **Gemini** — and a
+second call with `backend` set to the answer. A result starting `Change types unavailable:`, or no
+tool at all, means nothing is narrowed; note the reason for the Tally. With no `source` file, skip
+the call.
+
 ## Step 2 — Read project conventions and standards (once)
 
 Settle the conventions note and the standards slot by the first half of
@@ -231,8 +241,9 @@ directory**, in exactly that shape:
 - `conventions.md` — the Step 2 note; `standards.md` — the standards slot, or `none`;
 - `scope.json` — `checkout` the absolute path of the checkout under review (the PR worktree with
   `--pr`), `base` and `diff_args` from the script, `files` with each judged file's `status`, `kind` and
-  `untracked`, `skipped` with its reasons, `spec` the absolute spec path or `null`, `spec_focus`
-  `null`, `hookify` the rule files the lens set recorded or `null`, and `lenses` with every Lens once — active with its own `files`, inactive with its
+  `untracked` (plus `types` for each file the tool typed), `skipped` with its reasons, `spec` the absolute spec path or `null`, `spec_focus`
+  `null`, `hookify` the rule files the lens set recorded or `null`, `change_types` as `cr-prepare`
+  describes it, and `lenses` with every Lens once — active with its own `files`, inactive with its
   reason — named by its rules file's basename (`readability-tests`, `naming-module`, …), plus a
   `codex` and an `omp` entry for each external review Step 2b decided runs.
 

@@ -68,6 +68,25 @@ Table 1. The twelve lenses and when each runs
 - **A lens with no files of its own is off.** A change of access policies only runs security, assumptions and coherence. A change of documents, changesets or config data only runs coherence, which reads the code each claim describes from the repository.
 
 Each of these lenses still runs alongside spec when a spec is active.
+
+### How change types narrow them
+
+With the `decision_backend` [option](/plugins/code-review/reference/#plugin-options) set, a decision model types each changed source file before the lenses start.
+It reads the file's path, diff and first 60 lines.
+A lens then skips the source files whose type its rules can't judge:
+
+| Lens | Skips source files typed |
+|---|---|
+| correctness, security, assumptions | presentation-only: a diff of markup, styling or text that adds no raw-HTML output |
+| performance | tooling (build, lint and test config, dev scripts, codegen), presentation-only |
+| objects & patterns | migrations |
+
+Table 2. Which lens skips which change type
+
+A file is skipped only on a confident answer.
+A file the model is unsure about, or couldn't answer for, goes to every lens as before.
+UI, server and database types never skip a file.
+A lens left with no files is off, and the tally names the types that emptied it.
 The report's tally counts the lenses that ran (`Lenses: L of 12`) and names every lens that didn't, with its reason.
 
 ### What each lens reads
@@ -148,7 +167,7 @@ Before the first edit, the report and your selection go to a file in the session
 | `<repo>.worktrees/cr-pr-<number>` | With `--pr`, when your checkout isn't at the pull request's head. Remove it with `git worktree remove`. |
 | draft review file | In reviewer mode, the request body for the GitHub review, kept when you choose not to post it. |
 
-Table 2. What a review leaves behind
+Table 3. What a review leaves behind
 
 Nothing else is written, and nothing is committed unless you chose a commit mode.
 
