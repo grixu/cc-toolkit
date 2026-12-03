@@ -122,7 +122,7 @@ recorded so the matrix can be tightened later with measured data.
   description: name both tools.
 - [x] **Docs**: `CONTEXT.md` — new term **Change type**, update **Active lens set**;
   `references/scope.md` — a short *Change types* subsection after *File kinds* pointing
-  to the path→type mapping; new `docs/adr/0008-change-type-lens-gating.md`
+  to the path→type mapping; new `docs/adr/0009-change-type-lens-gating.md` (numbered 0009 after the merge: main took 0008 for the tests lens)
   (why model + path, why fail-open, why no frontend/backend exclusion yet); `README.md`
   section; `CHANGELOG.md` `[Unreleased]` → Added. No version bump. Also the docs site pages
   (`docs/src/content/docs/plugins/code-review/` and `pl/`), per `.claude/rules/docs.md`.
