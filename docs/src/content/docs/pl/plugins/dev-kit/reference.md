@@ -24,7 +24,7 @@ Tabela 1. Argumenty skilli
 
 - **`draft`** (`pr-open`) otwiera draft pull requesta. Nazwa brancha po nim ustawia bazę.
 - **`iteration`** (`pr-shepherd`) oznacza jedną rundę pętli. Przekazuje go pętla, ty nie musisz.
-- **`push-authorized`** (`ci-fix`, `merge-in-head`) pushuje bez pytania i kończy ze statusem `blocked` wszędzie tam, gdzie skill inaczej by cię zapytał. Tak woła oba skill `pr-shepherd`.
+- **`push-authorized`** (`ci-fix`, `merge-in-head`) pushuje bez pytania i kończy ze statusem `blocked` wszędzie tam, gdzie skill inaczej by cię zapytał. Tak `pr-shepherd` wywołuje oba te skille.
 - **`checkout=<dir>`** (`ci-fix`, `merge-in-head`) wskazuje lokalny checkout do pracy, gdy wywołujący pracuje w worktree na tym branchu.
 - **`unattended`** (`dep-upgrade-check`) o nic nie pyta, kończy ze statusem `stopped` wszędzie tam, gdzie sprawdzenie inaczej by zapytało, i publikuje pełny raport na pull requeście. `GITHUB_ACTIONS=true` działa tak samo.
 - **`base branch`** albo **`PR number`** (`merge-in-head`) ustawia bazę do zmergowania. Numer pull requesta bierze bazę tego pull requesta i musi wskazywać pull request bieżącego brancha. Bez nich skill [sam znajduje bazę](/pl/plugins/dev-kit/merge-in-head/#jak-znajduje-bazę).
