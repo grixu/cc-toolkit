@@ -1,0 +1,13 @@
+{
+  "number": 31,
+  "title": "feat: greet people with Hi",
+  "author": {
+    "login": "eval-user"
+  },
+  "headRefName": "feat/shepherd-hi",
+  "baseRefName": "develop",
+  "state": "OPEN",
+  "isDraft": false,
+  "mergeable": "CONFLICTING",
+  "body": "Switches the greeting from Hello to Hi."
+}

@@ -2,6 +2,8 @@
 // or a random option, and the model orders the escalation choices itself, so a scenario that needs
 // a particular answer names it in `vars.answer` and this callback picks the matching option before
 // handing the call to promptfoo's own anthropic:claude-agent-sdk provider.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadApiProvider } from 'promptfoo';
@@ -11,6 +13,16 @@ const EVALS_DIR = path.dirname(fileURLToPath(import.meta.url));
 // promptfoo resolves these paths against the config file only for its own YAML-declared providers;
 // passed through here, the CLI would resolve them against the agent's working directory.
 const absolute = (p) => (p && !path.isAbsolute(p) ? path.resolve(EVALS_DIR, p) : p);
+
+// Claude Code reads plugin options only from settings files, so a case that sets one in
+// vars.pluginConfigs gets its own copy of the isolation settings with them merged in.
+function settingsFor(base, pluginConfigs) {
+  if (!pluginConfigs) return base;
+  const merged = JSON.stringify({ ...JSON.parse(fs.readFileSync(base, 'utf8')), pluginConfigs });
+  const file = path.join(EVALS_DIR, '.sandbox', `settings-${crypto.createHash('sha256').update(merged).digest('hex').slice(0, 12)}.json`);
+  fs.writeFileSync(file, merged);
+  return file;
+}
 
 export default class DevKitProvider {
   constructor(options = {}) {
@@ -49,7 +61,7 @@ export default class DevKitProvider {
       // promptfoo skips undefined values, so an empty string is the only way to mask the variable.
       env: { ...base.env, GITHUB_ACTIONS: '', ...context?.vars?.env },
       working_dir: absolute(base.working_dir),
-      settings: absolute(base.settings),
+      settings: settingsFor(absolute(base.settings), context?.vars?.pluginConfigs),
       plugins: base.plugins?.map((p) => (p.type === 'local' ? { ...p, path: absolute(p.path) } : p)),
       can_use_tool,
     };

@@ -1,7 +1,7 @@
 ---
 name: merge-in-head
 description: Merge the branch's base (its open PR's base, or the branch it was cut from) into the current branch, resolve every conflict by the intent behind both sides, run the project's checks and commit the merge. Use when the user asks to merge main (or develop, or "the base", "the parent") into their branch, to bring a branch or PR up to date, to fix a PR that "has conflicts with main", or to resolve the conflicts of a merge already in progress.
-argument-hint: "[base branch | PR number]"
+argument-hint: "[base branch | PR number] [push-authorized] [checkout=<dir>]"
 allowed-tools: Read Edit Write Grep Glob AskUserQuestion Bash(git status *) Bash(git status) Bash(git branch *) Bash(git config --get *) Bash(git reflog *) Bash(git remote *) Bash(git remote) Bash(git symbolic-ref *) Bash(git for-each-ref *) Bash(git rev-parse *) Bash(git rev-list *) Bash(git merge-base *) Bash(git fetch) Bash(git fetch *) Bash(git merge *) Bash(git log *) Bash(git diff *) Bash(git show *) Bash(git blame *) Bash(git ls-files *) Bash(git add *) Bash(git commit *) Bash(git push) Bash(git push *) Bash(gh pr view *) Bash(gh pr view) Bash(gh pr list *) Bash(gh issue view *)
 ---
 
@@ -9,7 +9,9 @@ Arguments: **$ARGUMENTS**
 
 Brings the current branch up to date with its *base*, the branch it will be merged into, by a merge commit. It never rebases, force-pushes or edits the PR: the branch's published history stays as it is, so anyone who pulled it can keep working.
 
-Every run ends with the **result block** (last section), even an early stop.
+- **`push-authorized`**: when this literal token appears in the arguments, the caller has already been granted consent to push and to merge the base in. Push without asking, and run *unattended*: wherever a step below says to ask the user, end with status `blocked` instead. `pr-shepherd` invokes this skill that way.
+- **`checkout=<dir>`**: the local checkout to merge in, when the caller works in a worktree on the branch. "The current branch" below is that checkout's branch, and every git and check command runs there (`git -C <dir>`, or from that directory).
+- Every run ends with the **result block** (last section), even an early stop. Under `push-authorized`, print it before returning to the caller, even when the caller continues in the same turn.
 
 Run each git and gh command as its own call, without `;`, `&&`, `$(…)` or loops: the skill's pre-approved commands match single commands, and a compound one waits for the user's permission.
 
@@ -26,7 +28,7 @@ Read `git status` (it reports a rebase in progress) and `git rev-parse -q --veri
 
 Take the first source that answers, and record which one it was for the result block:
 
-1. **Argument**: a branch name is the base; a PR number means that PR's `baseRefName` (`gh pr view <n> --json baseRefName,headRefName`; when its `headRefName` is not the current branch, stop `blocked`).
+1. **Argument** (other than `push-authorized` and `checkout=<dir>`): a branch name is the base; a PR number means that PR's `baseRefName` (`gh pr view <n> --json baseRefName,headRefName`; when its `headRefName` is not the current branch, stop `blocked`).
 2. **Open PR** for the current branch: `gh pr view --json number,state,baseRefName,url`. Use `baseRefName` when `state` is `OPEN`. No `gh`, no login, no PR, or a closed one: go on.
 3. **`git config --get branch.<current>.gh-merge-base`**: the base `gh pr create` will use for this branch, set by the user or by gh.
 4. **Git's own traces**, when none of the above answers:
@@ -57,7 +59,7 @@ After every merge, clean or resolved, discover the project's **automated checks*
 
 ## 6. Push
 
-Read the setting `${user_config.merge_auto_push}`:
+Under `push-authorized`, push at once. Otherwise read the setting `${user_config.merge_auto_push}`:
 
 - `true`: push at once.
 - anything else, including text still starting with `${user_config.` (the setting was never saved; it lives nowhere else, so don't look for it in git config or files): ask with `AskUserQuestion`, options **Push now** and **Leave it local**, naming the branch and remote in the question.

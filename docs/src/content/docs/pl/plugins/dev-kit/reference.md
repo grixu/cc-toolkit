@@ -18,21 +18,21 @@ Opcje etykiety ryzyka, wejścia narzędzia i pola wyniku są na stronie [Etykiet
 | `/dev-kit:pr-shepherd` | `[PR …] [iteration]` |
 | `/dev-kit:ci-fix` | `[run/job/PR/commit URL \| run ID \| PR number] [push-authorized] [checkout=<dir>]` |
 | `/dev-kit:dep-upgrade-check` | `<package>[@<version>] \| <pull request URL> [unattended]` |
-| `/dev-kit:merge-in-head` | `[base branch \| PR number]` |
+| `/dev-kit:merge-in-head` | `[base branch \| PR number] [push-authorized] [checkout=<dir>]` |
 
 Tabela 1. Argumenty skilli
 
 - **`draft`** (`pr-open`) otwiera draft pull requesta. Nazwa brancha po nim ustawia bazę.
 - **`iteration`** (`pr-shepherd`) oznacza jedną rundę pętli. Przekazuje go pętla, ty nie musisz.
-- **`push-authorized`** (`ci-fix`) pushuje bez pytania i kończy ze statusem `blocked` wszędzie tam, gdzie `ci-fix` inaczej by cię zapytał. Tak woła `ci-fix` skill `pr-shepherd`.
-- **`checkout=<dir>`** (`ci-fix`) wskazuje lokalny checkout do naprawy, gdy wywołujący pracuje w worktree na branchu runu.
+- **`push-authorized`** (`ci-fix`, `merge-in-head`) pushuje bez pytania i kończy ze statusem `blocked` wszędzie tam, gdzie skill inaczej by cię zapytał. Tak `pr-shepherd` wywołuje oba te skille.
+- **`checkout=<dir>`** (`ci-fix`, `merge-in-head`) wskazuje lokalny checkout do pracy, gdy wywołujący pracuje w worktree na tym branchu.
 - **`unattended`** (`dep-upgrade-check`) o nic nie pyta, kończy ze statusem `stopped` wszędzie tam, gdzie sprawdzenie inaczej by zapytało, i publikuje pełny raport na pull requeście. `GITHUB_ACTIONS=true` działa tak samo.
 - **`base branch`** albo **`PR number`** (`merge-in-head`) ustawia bazę do zmergowania. Numer pull requesta bierze bazę tego pull requesta i musi wskazywać pull request bieżącego brancha. Bez nich skill [sam znajduje bazę](/pl/plugins/dev-kit/merge-in-head/#jak-znajduje-bazę).
 
 ## Opcje pluginu
 
 Ustawiasz je przez `/plugin configure dev-kit@cc-toolkit`.
-Te opcje sterują historią zmiany i etykietą dowodu w `pr-open` oraz tym, czy `merge-in-head` pushuje bez pytania; klucze API i opcje etykiety ryzyka są na stronie [Etykieta ryzyka: referencja](/pl/plugins/dev-kit/risk-assessment/reference/#opcje-pluginu).
+Te opcje sterują historią zmiany i etykietą dowodu w `pr-open`, tym, czy `merge-in-head` pushuje bez pytania, oraz tym, czy `pr-shepherd` rozwiązuje przez niego konflikty; klucze API i opcje etykiety ryzyka są na stronie [Etykieta ryzyka: referencja](/pl/plugins/dev-kit/risk-assessment/reference/#opcje-pluginu).
 
 | Opcja | Domyślnie | Co robi |
 |---|---|---|
@@ -41,6 +41,7 @@ Te opcje sterują historią zmiany i etykietą dowodu w `pr-open` oraz tym, czy 
 | `proof_label` | `true` | Czy `pr-open` dodaje etykietę do pull requesta, dopóki jego dowód z pr-proof jest aktualny. |
 | `proof_label_name` | `proof` | Nazwa tej etykiety. |
 | `merge_auto_push` | `false` | Czy `merge-in-head` pushuje merge od razu, zamiast najpierw zapytać. |
+| `shepherd_auto_merge` | `false` | Czy `pr-shepherd` uruchamia `merge-in-head` na pull requeście w konflikcie z bazą i pushuje merge, zamiast się zatrzymać. |
 
 Tabela 2. Opcje historii zmiany, etykiety dowodu i pusha po merge'u
 

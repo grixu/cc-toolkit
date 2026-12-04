@@ -17,21 +17,21 @@ The risk label's options, tool inputs and result fields are on [Risk label refer
 | `/dev-kit:pr-shepherd` | `[PR …] [iteration]` |
 | `/dev-kit:ci-fix` | `[run/job/PR/commit URL \| run ID \| PR number] [push-authorized] [checkout=<dir>]` |
 | `/dev-kit:dep-upgrade-check` | `<package>[@<version>] \| <pull request URL> [unattended]` |
-| `/dev-kit:merge-in-head` | `[base branch \| PR number]` |
+| `/dev-kit:merge-in-head` | `[base branch \| PR number] [push-authorized] [checkout=<dir>]` |
 
 Table 1. Skill arguments
 
 - **`draft`** (`pr-open`) opens a draft pull request. A branch name after it sets the base.
 - **`iteration`** (`pr-shepherd`) marks one round of the loop. The loop passes it; you don't need to.
-- **`push-authorized`** (`ci-fix`) pushes without asking, and ends with status `blocked` wherever `ci-fix` would otherwise ask you. `pr-shepherd` calls `ci-fix` this way.
-- **`checkout=<dir>`** (`ci-fix`) names the local checkout to fix in, when the caller works in a worktree on the run's branch.
+- **`push-authorized`** (`ci-fix`, `merge-in-head`) pushes without asking, and ends with status `blocked` wherever the skill would otherwise ask you. `pr-shepherd` calls both this way.
+- **`checkout=<dir>`** (`ci-fix`, `merge-in-head`) names the local checkout to work in, when the caller works in a worktree on the branch.
 - **`unattended`** (`dep-upgrade-check`) asks nothing, ends with status `stopped` wherever the check would otherwise ask you, and posts its full report on the pull request. `GITHUB_ACTIONS=true` has the same effect.
 - **`base branch`** or **`PR number`** (`merge-in-head`) sets the base to merge. A pull request number takes that pull request's base and must be the current branch's pull request. Without either, the skill [finds the base itself](/plugins/dev-kit/merge-in-head/#how-it-finds-the-base).
 
 ## Plugin options
 
 Set them with `/plugin configure dev-kit@cc-toolkit`.
-These options shape `pr-open`'s code story and proof label, and whether `merge-in-head` pushes without asking; the API keys and the risk label's options are on [Risk label reference](/plugins/dev-kit/risk-assessment/reference/#plugin-options).
+These options shape `pr-open`'s code story and proof label, whether `merge-in-head` pushes without asking, and whether `pr-shepherd` resolves conflicts through it; the API keys and the risk label's options are on [Risk label reference](/plugins/dev-kit/risk-assessment/reference/#plugin-options).
 
 | Option | Default | What it does |
 |---|---|---|
@@ -40,6 +40,7 @@ These options shape `pr-open`'s code story and proof label, and whether `merge-i
 | `proof_label` | `true` | Whether `pr-open` labels the pull request while its proof from pr-proof is current. |
 | `proof_label_name` | `proof` | The name of that label. |
 | `merge_auto_push` | `false` | Whether `merge-in-head` pushes the merge at once instead of asking first. |
+| `shepherd_auto_merge` | `false` | Whether `pr-shepherd` runs `merge-in-head` on a pull request that conflicts with its base, and pushes the merge, instead of stopping. |
 
 Table 2. Code story, proof label and merge push options
 

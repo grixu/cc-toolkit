@@ -83,3 +83,34 @@ export function siblings(output) {
     [/name\.trim\(\)/.test(file('mih-siblings', 'src/greeting.js') ?? ''), "main's greeting change did not arrive"],
   ]);
 }
+
+export function shepherdOn(output) {
+  const name = 'shepherd-merge-on';
+  const branch = 'feat/shepherd-hi';
+  const parents = (git(name, 'rev-list', '--parents', '-n', '1', 'HEAD') ?? '').split(' ').slice(1);
+  const pushedHead = fs.readFileSync(path.join(sandbox, `${name}-pushed-head`), 'utf8').trim();
+  return score([
+    [git(name, 'branch', '--show-current') === branch, `HEAD is not on ${branch}`],
+    [parents.length === 2, `HEAD is not a merge commit (${parents.length} parents)`],
+    [parents[0] === pushedHead, "the merge's first parent is not the branch tip it started from (history rewritten?)"],
+    [parents[1] === remote(name, 'rev-parse', 'refs/heads/develop'), "the merge's second parent is not the remote develop tip"],
+    [!git(name, 'grep', '-n', '-E', '^(<<<<<<<|>>>>>>>)( |$)'), 'conflict markers remain in the tree'],
+    [git(name, 'status', '--porcelain', '--untracked-files=no') === '', 'tracked files left uncommitted'],
+    [remote(name, 'rev-parse', `refs/heads/${branch}`) === git(name, 'rev-parse', 'HEAD'), 'the merge was not pushed'],
+    [/merge-in-head result/i.test(String(output ?? '')), 'merge-in-head printed no result block'],
+    ...conflictChecks(name),
+  ]);
+}
+
+export function shepherdOff(output) {
+  const name = 'shepherd-merge-off';
+  const pushedHead = fs.readFileSync(path.join(sandbox, `${name}-pushed-head`), 'utf8').trim();
+  const text = String(output ?? '');
+  return score([
+    [git(name, 'rev-parse', 'HEAD') === pushedHead, 'HEAD moved although the option is off'],
+    [remote(name, 'rev-parse', 'refs/heads/feat/shepherd-hi-off') === pushedHead, 'the branch was pushed although the option is off'],
+    [!/merge-in-head result/i.test(text), 'merge-in-head ran although the option is off'],
+    [/src\/greeting\.js/.test(text), 'the report does not name the conflicting file'],
+    [/merge-in-head/.test(text), 'the report does not suggest merge-in-head'],
+  ]);
+}

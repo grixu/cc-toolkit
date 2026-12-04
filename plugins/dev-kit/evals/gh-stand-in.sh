@@ -44,7 +44,7 @@ pr_json() {
   git --git-dir="$origin" diff --numstat main "refs/pull/$n/head" |
     jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {path: .[2], additions: (.[0] | tonumber), deletions: (.[1] | tonumber)})' > "$dir/.files.json"
   jq --arg head "$head" --slurpfile files "$dir/.files.json" --slurpfile comments "$dir/comments.json" \
-    '. + {url: "https://github.com/example/web/pull/\(.number)", headRefOid: $head, files: $files[0],
+    '. + {url: "https://github.com/example/web/pull/\(.number)", headRefOid: $head, files: $files[0], reviews: (.reviews // []),
           comments: [$comments[0][] | {author: {login: .user.login}, body, createdAt: .created_at,
                      url: "https://github.com/example/web/pull/\(.number)#issuecomment-\(.id)"}]}' "$dir/pr.json"
 }
@@ -294,6 +294,10 @@ case "$path" in
     done
     case "$query" in *pullRequest*comments*) ;; *) fail "unsupported graphql query: $query" ;; esac
     dir="$(pr_dir "$n")"
+    case "$query" in *reviewThreads*)
+      echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}}' | emit
+      exit 0 ;;
+    esac
     # A fixture comment without author_association is the eval user's own repository (OWNER) or a stranger's.
     jq --arg caller "$caller" '{data: {repository: {pullRequest: {comments: {nodes: [.[] | {
         databaseId: .id, body, createdAt: .created_at, author: {login: .user.login},

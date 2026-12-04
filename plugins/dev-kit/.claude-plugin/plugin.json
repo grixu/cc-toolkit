@@ -121,6 +121,12 @@
       "description": "merge-in-head pushes the merge commit at once instead of asking first",
       "default": false
     },
+    "shepherd_auto_merge": {
+      "type": "boolean",
+      "title": "Resolve conflicts while shepherding",
+      "description": "pr-shepherd runs merge-in-head on a pull request that conflicts with its base, and pushes the merge, instead of stopping",
+      "default": false
+    },
     "risk_levels": {
       "type": "string",
       "multiple": true,
