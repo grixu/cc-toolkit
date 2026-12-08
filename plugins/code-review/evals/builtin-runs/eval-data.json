@@ -1,0 +1,12 @@
+{
+  "prefix": "code-review/builtin-runs",
+  "root": "local",
+  "paths": [
+    "cases",
+    "scripts",
+    "README.md",
+    "skills",
+    "trials"
+  ],
+  "sha256": "cf229693917b3b9c8d908be48df8e766c29ac85301d84fafe6ec90c16a7a7303"
+}
