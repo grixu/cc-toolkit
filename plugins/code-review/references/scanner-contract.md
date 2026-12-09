@@ -16,9 +16,9 @@ Send each Scanner a brief in this shape, filling every slot:
 
 ```
 <scanner_brief>
-  <lens>comments | readability | tests | naming & module | objects & patterns | simplicity & types | security | performance | spec | correctness | coherence | assumptions | hookify</lens>
+  <lens>comments | readability | tests | naming & module | objects & patterns | simplicity & types | security | performance | spec | correctness | regressions | coherence | assumptions | hookify</lens>
   <rules_file>rules/<lens>.md</rules_file>
-  <files><!-- this Lens's list from the lens set: the source subset for `performance`, the `test` and `source` files for `tests`, the full resolved list for `security` and `assumptions`, the full resolved list plus every skipped file except real `.env*` files (templates such as `.env.example` stay) for `spec`, the full resolved list plus every skipped file except lockfiles, generated output and real `.env*` files, minus the active spec, for `coherence`, the same list with the active spec kept for `hookify`, the resolved list minus `policy` files for every other Lens; a deleted file only for the Lenses that judge a removal --></files>
+  <files><!-- this Lens's list from the lens set: the source subset for `performance`, the `test` and `source` files for `tests`, the full resolved list for `security` and `assumptions`, the full resolved list plus every skipped file except real `.env*` files (templates such as `.env.example` stay) for `spec`, the full resolved list plus every skipped file except lockfiles, generated output and real `.env*` files, minus the active spec, for `coherence`, the same list with the active spec kept for `hookify`, the resolved list minus `policy` files for every other Lens; a deleted file only for `regressions`, `tests`, `coherence` and `security` --></files>
   <diff_args><!-- from the scope resolution; "none" when the user named paths --></diff_args>
   <how_to_view>
     diff_args "none" → read the file whole; every line is under review
@@ -83,7 +83,8 @@ rules file: `coherence` Greps the repo for each claim's counterpart (`rules/cohe
 `assumptions` reads the lockfile and targeted lines of the installed dependency tree
 (`rules/assumptions.md`), `hookify` reads the rule files its `<hookify_rules>` slot names
 (`rules/hookify.md`), and `tests` reads the base's tests, the callers' tests one hop, and the test
-files a deleted identifier still appears in (`rules/tests.md`). No other Scanner reads across files beyond a doubt it settles.
+files a deleted identifier still appears in (`rules/tests.md`), and `regressions` Greps the callers of each
+symbol the change modified, one hop (`rules/regressions.md`). No other Scanner reads across files beyond a doubt it settles.
 
 ## The Lenses
 
@@ -194,7 +195,15 @@ files a deleted identifier still appears in (`rules/tests.md`). No other Scanner
     changed path — goes to `CANDIDATES` with what the user should weigh: the user decides whether
     it stays.
 
-13. **hookify** → `rules/hookify.md`
+13. **regressions** → `rules/regressions.md`
+    Judges the `regressions` family; active unless every file in its list was added. It reads
+    the change's removed lines and the unchanged callers of what it modified, and a finding
+    names **what the old code guaranteed, the input that now gets a different result, and that
+    result** — for a `caller-break`, both the changed line and the unchanged site. Severity is
+    `high` or `medium`, **never `nit`**. It never runs the code; a fact that needs a run is
+    `(verify)`.
+
+14. **hookify** → `rules/hookify.md`
     Judges the `hookify` family; active only when the checkout carries hookify rule files. It
     replays each enabled `file` or `all` rule in the `<hookify_rules>` slot over the diff, hunk
     by hunk, the way hookify's hooks check an edit. The rule slot of a finding is the hookify
@@ -228,7 +237,7 @@ mapping in `references/severity.md`.
 **Severity is exactly one of `high`, `medium`, or `nit`** — never `low`, never a
 number, never a paraphrase — and it is the one `severity.md` gives the rule's row. The
 vocabulary is shared; the grade is not free: a `security`, `spec`, `correctness`,
-`coherence`, `assumptions` or `hookify` finding is never `nit`, and a doubt about its grade goes to `CANDIDATES`, never to a softer severity. Tell each Scanner that **severity is a
+`regressions`, `coherence`, `assumptions` or `hookify` finding is never `nit`, and a doubt about its grade goes to `CANDIDATES`, never to a softer severity. Tell each Scanner that **severity is a
 first pass** — you re-grade every quality finding centrally in the merge, so it grades
 honestly against its rules without agonizing over the boundary.
 
@@ -329,8 +338,12 @@ unsettled travels in one of three channels, and these are **not** interchangeabl
     test-fidelity; a double that encodes behaviour the real dependency lacks →
     `assumptions` · mock-divergence; a stub of a collaborator the repo owns that returns what the
     real one cannot → `tests` · implementation-mirror;
-  - dead source code → `simplicity` · dead-code; a test left behind by deleted code → `tests` ·
-    obsolete-test.
+  - a call site inside the diff that breaks its callee → `correctness` · contract-mismatch; an
+    unchanged caller the change broke, or a guarantee only the removed lines held →
+    `regressions`; a removed authorization check stays `security` · access-widening, and a
+    sibling list missing a new member stays `coherence` · incomplete-propagation;
+  - dead source code, a helper the change left without callers included → `simplicity` ·
+    dead-code; a test left behind by deleted code → `tests` · obsolete-test.
 
   A problem you are sure of that fits no row is still not a new family: send it
   with the nearest family and say in the clause which row it misses, and the merge decides it.

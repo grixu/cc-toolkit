@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A fourteenth lens, `regressions`, that reads what the change removed and the unchanged callers
+  of what it modified (ADR 0010). `dropped-behaviour` flags a guard, error status, accepted input,
+  side effect or default the removed lines held and the new code drops; `caller-break` flags an
+  unchanged call site the change now breaks, read one hop out by Grep. It runs unless every file
+  was added.
+- `simplicity` · dead-code also flags a production helper whose last caller the change removed,
+  and the `tests` lens looks for test helpers a removed line was the last to call.
+
 ### Changed
 
 - Deleted files are part of the review. `get_changes.py` lists them with status `D` instead of

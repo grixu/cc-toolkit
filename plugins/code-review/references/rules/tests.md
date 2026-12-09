@@ -66,7 +66,9 @@ never a test run, never a write.
   beyond the hop is `(verify)`.
 - **Leftovers.** For every identifier on the diff's `-` lines (a function, route, flag, field,
   enum member, error code) that no `+` line restores, Grep the repo's `test` files — not only
-  `<files>` — for it.
+  `<files>` — for it. Then the other way round: for every test-support helper a removed line
+  called (a page-object method, a fixture, a factory, a mock setter), Grep its name in `test`
+  files; one with no caller left is `obsolete-test`, though the helper's own file is untouched.
 - **Project test-scope rules.** The `<conventions>` slot may quote an explicit rule about what the
   project tests and what it does not ("no unit specs for components", "controllers that only
   delegate are not tested", "prefer e2e for flows"). Such a rule is the one convention that

@@ -70,6 +70,8 @@ Severity is exactly one of `high`, `medium`, or `nit`. There is no `low`, no
 | `correctness` | swallowed-error     | an error caught, ignored or turned into a success value, so the caller proceeds on a failure it never sees | medium |
 | `correctness` | state-race          | shared state read and written across an `await`, callback or concurrent caller with no ordering | high |
 | `correctness` | contract-mismatch   | a call that breaks what the callee declares — argument order or unit, a nullable return used as present, a promise not awaited | high |
+| `regressions` | dropped-behaviour   | a guard, validation, error path or status, supported input shape, side effect or default the removed lines enforced and the new code does not re-establish | high |
+| `regressions` | caller-break        | an unchanged call site, consumer or producer of a symbol the change modified now misbehaves: a new precondition, a changed return shape or meaning, a new throw, changed arity or default | high |
 | `spec`        | missing-requirement | a spec line nothing in the diff implements | high |
 | `spec`        | wrong-implementation | a requirement implemented, but the implementation contradicts the spec line | high |
 | `spec`        | partial-requirement | a requirement only partly implemented | medium |
@@ -141,7 +143,7 @@ Severity is exactly one of `high`, `medium`, or `nit`. There is no `low`, no
   `verbose` site a shorter form would say plainly. Real, but cheap; cluster them so the report does not
   drown in nits.
 
-A `security`, `correctness`, `spec`, `coherence`, `assumptions` or `hookify` finding is never `nit`: those families grade `high`
+A `security`, `correctness`, `regressions`, `spec`, `coherence`, `assumptions` or `hookify` finding is never `nit`: those families grade `high`
 or `medium` only, and a doubt about one goes to CANDIDATES or `Not flagged`, never to a softer
 severity.
 

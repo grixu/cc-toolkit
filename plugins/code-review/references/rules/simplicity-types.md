@@ -150,6 +150,8 @@ end of a live bug.
     never takes effect;
   - a function or method introduced by the change, and not exported, has no caller in
     scope (an exported one nothing consumes is `dead-code-surface`);
+  - a production function or method the change did not touch whose last caller the change
+    removed — `Grep` its name once (a test helper left that way is `tests` · obsolete-test);
   - speculative generality — an interface with a single implementer, a parameter
     always passed the same value, a hook/extension point nothing calls.
 - **Suggested fix**: delete the unreachable arm or the unused binding; or, if the code
