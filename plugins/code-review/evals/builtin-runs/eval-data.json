@@ -2,13 +2,14 @@
   "prefix": "code-review/builtin-runs",
   "root": "local",
   "paths": [
-    "cases",
-    "analysis",
-    "ours",
-    "scripts",
     "README.md",
+    "analysis",
+    "cases",
+    "ours",
+    "replay",
+    "scripts",
     "skills",
     "trials"
   ],
-  "sha256": "0964d9407b5a8b62b4322127ce63dbfeb52207788ea74e488ab7a76e8782efa6"
+  "sha256": "51e85d127860a66b822c43affdaecafed3bddf28b751305b1036227c2154522c"
 }
