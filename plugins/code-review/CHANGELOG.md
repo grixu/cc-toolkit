@@ -30,8 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finding only on a quoted line that refutes it. One it can neither confirm nor refute stays in the
   report as a report-only bullet marked `(unconfirmed — …)` instead of going to `Not flagged`.
 - Deleted files are part of the review. `get_changes.py` lists them with status `D` instead of
-  dropping them, and `tests`, `coherence` and `security` read their removed lines; every other
-  lens leaves them out.
+  dropping them, and `regressions`, `tests`, `coherence`, `security` and `spec` read their removed
+  lines; every other lens leaves them out.
 
 ## [0.16.0] - 2026-12-03
 
