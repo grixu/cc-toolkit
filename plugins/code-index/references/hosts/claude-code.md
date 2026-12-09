@@ -19,8 +19,8 @@ The rules are the zvec-grep section of `<root>/CLAUDE.local.md`.
    claude mcp add-json -s local zvec_grep '{"type":"stdio","command":"zg","args":["--server","--stdio"],"env":{"ZVEC_GREP_EMBEDDING":"<model>","ZVEC_GREP_DEVICE":"<device>","ZG_INDEX_ARGS":"<--graph or empty>"},"alwaysLoad":true,"timeout":120000}'
    ```
 
-   `timeout` ends a call after 2 minutes; without it, a search on a root with no index builds one
-   inline and blocks the session for 30 minutes. When the server exists already, replace it with `claude mcp remove -s local zvec_grep` first.
+   `timeout` ends a call after 2 minutes; without it, a search on a root with no index tries to set
+   one up and blocks the session for 30 minutes. When the server exists already, replace it with `claude mcp remove -s local zvec_grep` first.
    It loads from the next Claude Code session on.
 2. **Rules**: add the section from `references/rules.md` to `<root>/CLAUDE.local.md`, or replace
    the existing one. Create the file when it is missing.
