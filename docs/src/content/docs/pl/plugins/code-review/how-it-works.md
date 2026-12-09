@@ -144,7 +144,7 @@ Scala pliki soczewek przez te kontrole:
 3. **Zbieżność.** Uwaga, do której kilka soczewek doszło niezależnie, prowadzi swój plik. Zbieżność podnosi pewność i kolejność, nigdy wagę.
 4. **Każdy handoff i kandydat dostaje miejsce.** Staje się ocenioną uwagą, łączy się z inną albo trafia do `Not flagged` z powodem.
 5. **Każdy znacznik `(verify)` zostaje rozstrzygnięty** przez przeczytanie kodu. Obalona uwaga wypada z adnotacją.
-6. **Każda waga jest oceniana ponownie** według jednej głównej tabeli 75 reguł. Ocena scannera to pierwsze podejście; trafia dalej wiersz z tabeli.
+6. **Każda waga jest oceniana ponownie** według jednej głównej tabeli 79 reguł. Ocena scannera to pierwsze podejście; trafia dalej wiersz z tabeli.
 7. **Ocena poprawki, nie tylko uwagi.** Poprawka, która zmieniłaby to, co widzą wywołujący, przeczyłaby innej poprawce albo stworzyłaby kolejną uwagę, trafia do przechodzenia strukturalnego albo zostaje tylko do raportu.
 
 W `correctness`, `regressions`, `security`, `coherence` i `assumptions` uwaga jest oczyszczana tylko na podstawie zacytowanej linii, która ją obala, nigdy przez „pasuje do istniejącego wzorca”.

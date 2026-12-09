@@ -144,7 +144,7 @@ It merges the lens files through these checks:
 3. **Count convergence.** A finding several lenses reached on their own leads its file. Convergence raises confidence and order, never severity.
 4. **Route every handoff and candidate.** Each one becomes a graded finding, merges into one, or is cleared in `Not flagged` with a reason.
 5. **Resolve every `(verify)` mark** by reading the code. A refuted finding is dropped and noted.
-6. **Re-grade every severity** against one master table of 75 rules. A scanner's grade is a first pass; the table's row is the one that ships.
+6. **Re-grade every severity** against one master table of 79 rules. A scanner's grade is a first pass; the table's row is the one that ships.
 7. **Judge the fix, not only the finding.** A fix that would change what callers observe, contradict another fix, or create the next finding is moved to the structural walk or to report only.
 
 In `correctness`, `regressions`, `security`, `coherence` and `assumptions`, a finding is cleared only on a quoted line that refutes it, never on "it matches an existing pattern".

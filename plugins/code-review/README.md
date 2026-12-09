@@ -9,7 +9,7 @@ a short menu asks which fixes to apply. Nothing is edited until you choose.
 A single "review this" prompt reads the change once, from one angle, and decides on the fly what
 counts as a problem. This plugin instead:
 
-- runs one reviewer per lens in parallel, each with its own written rule set (75 named rules plus
+- runs one reviewer per lens in parallel, each with its own written rule set (79 named rules plus
   14 comment rules), so every finding names its rule and runs are comparable;
 - merges the findings centrally: duplicates collapse, and severities follow one fixed table;
 - reads your project's conventions first, so a documented house style is not reported as a
@@ -167,7 +167,7 @@ Right after the report, one menu asks what to apply:
 - Safe fixes: mechanical edits such as blank lines, named constants, renames, guard clauses, and
   comment removals and rewrites.
 - Walk the structural ones: one at a time, each with its own yes. Extractions, moves, splits, and
-  every correctness, security, coherence, assumptions and performance fix that is not
+  every correctness, regressions, security, coherence, assumptions and performance fix that is not
   report-only.
 - Boy-scout extras: fixes outside the change.
 - Report only: change nothing.
