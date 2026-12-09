@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The merge clears a `correctness`, `regressions`, `security`, `coherence` or `assumptions`
+  finding only on a quoted line that refutes it. One it can neither confirm nor refute stays in the
+  report as a report-only bullet marked `(unconfirmed — …)` instead of going to `Not flagged`.
 - Deleted files are part of the review. `get_changes.py` lists them with status `D` instead of
   dropping them, and `tests`, `coherence` and `security` read their removed lines; every other
   lens leaves them out.

@@ -149,6 +149,19 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   the same code for the same reason — one shared entry cannot satisfy both sums — and none is
   counted as `merged` to make a sum close. A count that does not match the block it names is the bug, not
   the block.
+- **In the families that are never `nit`, only a refutation clears.** A primary finding,
+  candidate, `HANDOFF` or external-review finding in `correctness`, `regressions`, `security`,
+  `coherence` or `assumptions` goes to `Not flagged` only on a quoted line — code, config, a
+  test, the installed source — showing that the claimed input cannot reach the site or gets the
+  right result there. "It matches an existing pattern", "harmless in practice", "both paths end
+  up valid" and a calibration argued with no quoted line are not refutations: one merge cleared
+  an organization switch that kept stale data on the first. A finding you can neither confirm nor
+  refute stays in the report as its own bullet under its file, severity from its row, its
+  clause ending `(unconfirmed — <what would confirm it>)`. It is counted as `own bullet`, classed
+  `report-only`, never enters an apply bucket and never takes the headline. This rule promotes
+  only what a lens filed under a rule: a confirmed problem with no rule to land on keeps its
+  `Not flagged` bullet, which the apply menu offers as its own option, never re-filed under a
+  family or folded into a bucket.
 - **Resolve every `(verify)` finding**: read the code and confirm or refute it. A
   confirmed finding drops the marker and proceeds; a refuted one is a **Scanner false
   positive** — drop it and note it under `Not flagged`. An unresolved `(verify)` finding
