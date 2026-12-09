@@ -3,10 +3,11 @@
   "root": "local",
   "paths": [
     "cases",
+    "analysis",
     "scripts",
     "README.md",
     "skills",
     "trials"
   ],
-  "sha256": "cf229693917b3b9c8d908be48df8e766c29ac85301d84fafe6ec90c16a7a7303"
+  "sha256": "4ff2037549b3cfe9c234e421ddaa5fd8e98b88a5c4bef4ad71b3719d2a3274af"
 }
