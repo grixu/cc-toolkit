@@ -80,10 +80,10 @@ Dla każdej innej soczewki taka reguła tylko usuwa uwagi.
 
 Tabela 4. Dwa kształty uwag
 
-- **Rodziny:** `readability`, `tests`, `naming`, `module`, `objects`, `patterns`, `simplicity`, `correctness`, `security`, `coherence`, `assumptions`, `performance`, `spec` i definiowana przez repozytorium `standards`.
-- **Wagi:** `high`, `medium`, `nit`. Uwaga z rodziny `security`, `correctness`, `spec`, `coherence` albo `assumptions` ma tylko `high` albo `medium`.
+- **Rodziny:** `readability`, `tests`, `naming`, `module`, `objects`, `patterns`, `simplicity`, `correctness`, `regressions`, `security`, `coherence`, `assumptions`, `performance`, `spec` i definiowana przez repozytorium `standards`.
+- **Wagi:** `high`, `medium`, `nit`. Uwaga z rodziny `security`, `correctness`, `regressions`, `spec`, `coherence` albo `assumptions` ma tylko `high` albo `medium`. Merge oczyszcza uwagę z `correctness`, `regressions`, `security`, `coherence` albo `assumptions` tylko na podstawie zacytowanej linii, która ją obala; nierozstrzygnięta zostaje jako punkt tylko do raportu, zakończony `(unconfirmed — …)`.
 - **Werdykty o komentarzach:** `KEEP` (komentarz zostaje), `REMOVE`, `REWRITE` (z dokładnym tekstem), `MOVE` (tam, gdzie żyje opisywane zachowanie, albo do nowego ADR, gdy komentarz zapisuje decyzję obowiązującą inny kod) i `ADD` (brakujący komentarz wyjaśniający decyzję).
-- **`(verify)`:** fakt, którego scanner nie może potwierdzić z tego, co czyta, np. zachowanie w czasie działania albo plik spoza review. Scannery czytają kod; soczewki correctness, security, performance i spec nigdy go nie uruchamiają.
+- **`(verify)`:** fakt, którego scanner nie może potwierdzić z tego, co czyta, np. zachowanie w czasie działania albo plik spoza review. Scannery czytają kod; soczewki correctness, regressions, security, performance i spec nigdy go nie uruchamiają.
 - **Bloki raportu:** `Conventions`, `Headline`, sekcja na każdy plik, `Not flagged`, `Boy-scout`, `Tally`, a nad nimi linia `Reconciliation`.
 
 ## Kroki bez interakcji
@@ -103,9 +103,9 @@ Tabela 5. Kroki bez interakcji
 
 - **Zakres:** tylko zmiany zacommitowane, względem `--base`. Niezacommitowana praca należy do tego, kto ma checkout otwarty.
 - **O nic nie pytają, niczego nie edytują.** Każdy skill pisze tylko do katalogu kontekstu i zwraca blok zamykający ze statusem.
-- **Nazwy soczewek** to nazwy plików reguł bez rozszerzenia: `comments`, `readability`, `naming-module`, `objects-patterns`, `simplicity-types`, `tests`, `correctness`, `security`, `coherence`, `assumptions`, `performance`, `spec`, `hookify`.
+- **Nazwy soczewek** to nazwy plików reguł bez rozszerzenia: `comments`, `readability`, `naming-module`, `objects-patterns`, `simplicity-types`, `tests`, `correctness`, `regressions`, `security`, `coherence`, `assumptions`, `performance`, `spec`, `hookify`.
 - **`--spec-focus "DB-1,D3"`** wskazuje kodami elementów albo identyfikatorami decyzji część specu, którą implementuje zmiana. Wymaga `--spec`. Soczewki spec i correctness oceniają zmianę najpierw względem tych elementów.
-- **Lista soczewek** (`--lens comments,security`) uruchamia soczewki jedna po drugiej w jednym agencie. Początkowe czytanie płaci się raz, ale późniejsze soczewki czytają z wcześniejszymi w kontekście, a ich zgodność nie liczy się jako zbieżność. Przy dużej zmianie coherence i assumptions działają jako osobne agenty. `/fd3:implement` używa jednego agenta na wszystkie soczewki, gdy zmiana ma najwyżej trzy oceniane pliki.
+- **Lista soczewek** (`--lens comments,security`) uruchamia soczewki jedna po drugiej w jednym agencie. Początkowe czytanie płaci się raz, ale późniejsze soczewki czytają z wcześniejszymi w kontekście, a ich zgodność nie liczy się jako zbieżność. Przy dużej zmianie coherence, assumptions, tests i regressions działają jako osobne agenty. `/fd3:implement` używa jednego agenta na wszystkie soczewki, gdy zmiana ma najwyżej trzy oceniane pliki.
 
 | Skill | Statusy |
 |---|---|

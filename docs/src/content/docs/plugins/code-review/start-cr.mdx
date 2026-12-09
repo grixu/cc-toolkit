@@ -119,11 +119,12 @@ Code findings and comment verdicts sit side by side, each in its own shape:
 
 Listing 1. A code finding and a comment verdict from one report
 
-- **Severity** is `high`, `medium` or `nit`. A `security`, `correctness`, `spec`, `coherence` or `assumptions` finding is never `nit`.
+- **Severity** is `high`, `medium` or `nit`. A `security`, `correctness`, `regressions`, `spec`, `coherence` or `assumptions` finding is never `nit`.
+- **Unconfirmed** marks a `correctness`, `regressions`, `security`, `coherence` or `assumptions` finding the merge could neither confirm nor refute on a quoted line. It stays in the report as a report-only bullet ending `(unconfirmed — …)`.
 - **Comment verdicts** are `KEEP`, `REMOVE`, `REWRITE`, `MOVE` or `ADD`.
 - **Not flagged** lists what looked like a problem but is not, and real problems no rule names.
 - **Boy-scout** holds optional fixes in code the change did not touch.
-- **Tally** ends the report: counts, the lenses that ran (`Lenses: L of 13`), each lens that did not run and why, and the skipped files.
+- **Tally** ends the report: counts, the lenses that ran (`Lenses: L of 14`), each lens that did not run and why, and the skipped files.
 
 ## Choose what to apply
 
@@ -132,7 +133,7 @@ Right after the report, one menu offers only the groups that have findings:
 | Option | What it holds |
 |---|---|
 | Safe fixes | Mechanical edits: named constants, renames, guard clauses, blank lines, comment removals and rewrites. |
-| Walk the structural ones | Extractions, moves, splits, and every correctness, security, coherence, assumptions and performance fix that isn't report only. Each one gets its own yes, unless a [decision model](#let-a-model-answer-walk-questions) settles it. |
+| Walk the structural ones | Extractions, moves, splits, and every correctness, regressions, security, coherence, assumptions and performance fix that isn't report only. Each one gets its own yes, unless a [decision model](#let-a-model-answer-walk-questions) settles it. |
 | Boy-scout extras | Fixes outside the change. |
 | Report only | Change nothing. |
 

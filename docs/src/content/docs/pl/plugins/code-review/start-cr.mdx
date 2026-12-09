@@ -119,11 +119,12 @@ Uwagi do kodu i werdykty o komentarzach stoją obok siebie, każde w swoim kszta
 
 Listing 1. Uwaga do kodu i werdykt o komentarzu z jednego raportu
 
-- **Waga** to `high`, `medium` albo `nit`. Uwaga z rodziny `security`, `correctness`, `spec`, `coherence` albo `assumptions` nigdy nie jest `nit`.
+- **Waga** to `high`, `medium` albo `nit`. Uwaga z rodziny `security`, `correctness`, `regressions`, `spec`, `coherence` albo `assumptions` nigdy nie jest `nit`.
+- **Unconfirmed** oznacza uwagę z `correctness`, `regressions`, `security`, `coherence` albo `assumptions`, której merge nie potrafił ani potwierdzić, ani obalić zacytowaną linią. Zostaje w raporcie jako punkt tylko do raportu, zakończony `(unconfirmed — …)`.
 - **Werdykty o komentarzach** to `KEEP`, `REMOVE`, `REWRITE`, `MOVE` albo `ADD`.
 - **Not flagged** wymienia to, co wyglądało na problem, ale nim nie jest, oraz prawdziwe problemy, których nie nazywa żadna reguła.
 - **Boy-scout** zbiera opcjonalne poprawki w kodzie, którego zmiana nie dotknęła.
-- **Tally** zamyka raport: liczby, soczewki, które ruszyły (`Lenses: L of 13`), każda, która nie ruszyła, z powodem, i pominięte pliki.
+- **Tally** zamyka raport: liczby, soczewki, które ruszyły (`Lenses: L of 14`), każda, która nie ruszyła, z powodem, i pominięte pliki.
 
 ## Wybór poprawek
 
@@ -132,7 +133,7 @@ Zaraz po raporcie jedno menu pokazuje tylko te grupy, w których są uwagi:
 | Opcja | Co zawiera |
 |---|---|
 | Safe fixes | Mechaniczne edycje: nazwane stałe, zmiany nazw, guard clauses, puste linie, usunięcia i przepisania komentarzy. |
-| Walk the structural ones | Wydzielenia, przeniesienia, podziały oraz każda poprawka correctness, security, coherence, assumptions i performance, która nie jest tylko do raportu. Każda wymaga osobnego „tak”, chyba że rozstrzygnie ją [model decyzyjny](#model-odpowiada-na-pytania-o-poprawki). |
+| Walk the structural ones | Wydzielenia, przeniesienia, podziały oraz każda poprawka correctness, regressions, security, coherence, assumptions i performance, która nie jest tylko do raportu. Każda wymaga osobnego „tak”, chyba że rozstrzygnie ją [model decyzyjny](#model-odpowiada-na-pytania-o-poprawki). |
 | Boy-scout extras | Poprawki poza zmianą. |
 | Report only | Niczego nie zmieniaj. |
 

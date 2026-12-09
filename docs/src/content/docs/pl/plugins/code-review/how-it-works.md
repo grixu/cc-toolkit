@@ -40,7 +40,7 @@ Rysunek 1. Jedno review, od zmienionych plików do menu poprawek
 ## Soczewki
 
 Soczewka to jeden zestaw spisanych reguł.
-Jest ich trzynaście: dziewięć rusza przy każdej zmianie kodu, trzy zależą od wejścia, a jedna od projektu.
+Jest ich czternaście: dziewięć rusza przy każdej zmianie kodu, cztery zależą od wejścia, a jedna od projektu.
 
 | Soczewka | Kiedy rusza | Czego szuka |
 |---|---|---|
@@ -50,7 +50,8 @@ Jest ich trzynaście: dziewięć rusza przy każdej zmianie kodu, trzy zależą 
 | objects & patterns | zawsze, oprócz zmian samego kodu infrastruktury | Niedokończonych obiektów, wystawionych wewnętrznych kolekcji, metod na złym obiekcie, powtarzanych switchy po typie. |
 | simplicity & types | zawsze | Duplikacji, która składa się w jeden kształt, kodu dłuższego niż jego idea, zbędnych rzutowań, martwego kodu. |
 | tests | w zmianie są pliki testów albo źródeł | Testów, które nie powinny istnieć albo które zmiana uczyniła zbędnymi, testów odtwarzających implementację albo dublujących inny test, nazw scenariuszy opowiadających wywołania, testów, które nie sprawdzają tego, co obiecuje ich nazwa, albo przeszłyby po odwróceniu nowej decyzji, i gwarancji bezpieczeństwa lub kontraktu, ścieżki rollbacku albo kryterium specu, do których nie sięga żaden test. |
-| correctness | zawsze | Warunków wybierających złą gałąź, nieobsłużonych przypadków, błędów o jeden, połkniętych błędów, wyścigów, złamanych kontraktów wywołań. |
+| correctness | zawsze | Warunków wybierających złą gałąź, nieobsłużonych przypadków, błędów o jeden, połkniętych błędów, wyścigów, złamanych kontraktów wywołań, obliczeń zwracających złą wartość. |
+| regressions | zmiana modyfikuje albo usuwa plik, a nie tylko dodaje nowe | Zachowania, które trzymały usunięte linie, a nowy kod je gubi (guardu, statusu błędu, przyjmowanego wejścia, efektu ubocznego, wartości domyślnej), i niezmienionych wywołujących zmodyfikowanej funkcji, komponentu albo route'a, którym zmiana teraz coś psuje; czyta ich o jeden krok dalej. |
 | security | zawsze | Sekretów w źródłach, injection, brakujących kontroli dostępu, niewalidowanego wejścia, niebezpiecznych ustawień, poszerzonego dostępu, w kodzie, politykach i workflowach CI. |
 | coherence | zawsze | Dwóch artefaktów opisujących to samo inaczej: dokumentacji, kontraktów, zacommitowanych generowanych klientów, migracji albo konfiguracji niezgodnych z kodem, dokumentacji spoza zmiany, która wciąż wymienia to, co zmiana usunęła, zmiany zachowania bez changesetu w repo używającym Changesets, albo kodu łamiącego regułę z przyjętego ADR-a lub `CONTEXT.md`. |
 | assumptions | zawsze | Kodu, który polega na zachowaniu biblioteki, runtime'u, CI albo platformy sprzecznym z zainstalowanym źródłem lub zablokowaną wersją, i dublerów testowych, do których prawdziwa zależność by nie pasowała. |
@@ -58,11 +59,12 @@ Jest ich trzynaście: dziewięć rusza przy każdej zmianie kodu, trzy zależą 
 | spec | wskazano spec | Linii specu, których nic nie implementuje, implementacji błędnych albo częściowych, zachowań, o które spec nie prosił, i linii specu wciąż opisujących to, co zastąpiło zatwierdzone odstępstwo. |
 | hookify | projekt ma reguły hookify | Dodanych linii, przed którymi własne reguły `file` projektu w [hookify](/pl/plugins/hookify/) by ostrzegły albo które by zablokowały, odtworzonych na diffie. |
 
-Tabela 1. Trzynaście soczewek i kiedy każda rusza
+Tabela 1. Czternaście soczewek i kiedy każda rusza
 
 ### Jak wejście je włącza
 
 - **tests** rusza, gdy w zmianie jest plik testu albo źródła. Czyta oba rodzaje, bo zmiana źródła może sprawić, że stary test traci sens, a nowa gwarancja zostaje bez testu.
+- **regressions** rusza, gdy zmiana modyfikuje albo usuwa plik. Jest wyłączona, gdy każdy oceniany plik został dodany, bo nowy plik nie ma usuniętych linii ani istniejących wywołujących.
 - **performance** rusza, gdy w zmianie jest kod wykonywalny. Testy, helpery testowe, kod infrastruktury, pliki `.sh` i moduły `*.config.*` się nie liczą.
 - **spec** rusza, gdy `--spec` wskazuje czytelny lokalny plik albo gdy przyjmiesz spec znaleziony przez review w zmianie.
 - **hookify** rusza, gdy folder `.claude/` checkoutu zawiera pliki reguł hookify (`hookify.*.rule.md` albo `hookify.*.local.md`) z co najmniej jedną włączoną regułą dla edycji plików. Uwaga z reguły `block` ma wagę `high`, z każdej innej `medium`.
@@ -79,7 +81,7 @@ Potem soczewka pomija pliki źródłowe, których typu jej reguły nie potrafią
 
 | Soczewka | Pomija pliki źródłowe typu |
 |---|---|
-| correctness, security, assumptions | presentation-only: diff samego markupu, stylów albo tekstów, który nie dodaje wypisywania surowego HTML |
+| correctness, regressions, security, assumptions | presentation-only: diff samego markupu, stylów albo tekstów, który nie dodaje wypisywania surowego HTML |
 | performance | tooling (konfiguracja buildu, lintera i testów, skrypty deweloperskie, codegen), presentation-only |
 | objects & patterns | migracje |
 
@@ -89,13 +91,14 @@ Plik jest pomijany tylko przy pewnej odpowiedzi.
 Plik, co do którego model nie jest pewny albo na który nie odpowiedział, trafia do każdej soczewki jak dotąd.
 Typy UI, serwer i baza danych nigdy nie pomijają pliku.
 Soczewka bez plików jest wyłączona, a podsumowanie podaje typy, które ją opróżniły.
-Tally w raporcie liczy soczewki, które ruszyły (`Lenses: L of 13`), i wymienia każdą, która nie ruszyła, z powodem.
+Tally w raporcie liczy soczewki, które ruszyły (`Lenses: L of 14`), i wymienia każdą, która nie ruszyła, z powodem.
 
 ### Co czyta każda soczewka
 
 Każdy oceniany plik dostaje rodzaj: `source`, `test`, `iac` albo `policy`.
 Testy dostają wszystkie soczewki oprócz performance.
 Polityki dostępu (`*.rego`, `*.cedar`, manifesty Cerbos i RBAC Kubernetesa, pliki polityk IAM), `CODEOWNERS` i pliki workflowów CI trafiają tylko do security, assumptions, coherence i spec.
+Usunięte pliki trafiają tylko do regressions, tests, coherence i security, które oceniają usunięcie; soczewka, której zostają same usunięte pliki, jest wyłączona.
 
 JSON, lockfile'e, pliki wygenerowane albo zminifikowane, Markdown, `.txt` i statyczna konfiguracja, np. `.yaml`, `.toml`, `.ini` i `.env`, są pomijane i wymienione w linii `Skipped` raportu.
 Dwie soczewki i tak je czytają:
@@ -144,6 +147,9 @@ Scala pliki soczewek przez te kontrole:
 6. **Każda waga jest oceniana ponownie** według jednej głównej tabeli 75 reguł. Ocena scannera to pierwsze podejście; trafia dalej wiersz z tabeli.
 7. **Ocena poprawki, nie tylko uwagi.** Poprawka, która zmieniłaby to, co widzą wywołujący, przeczyłaby innej poprawce albo stworzyłaby kolejną uwagę, trafia do przechodzenia strukturalnego albo zostaje tylko do raportu.
 
+W `correctness`, `regressions`, `security`, `coherence` i `assumptions` uwaga jest oczyszczana tylko na podstawie zacytowanej linii, która ją obala, nigdy przez „pasuje do istniejącego wzorca”.
+Uwaga, której merge nie potrafi ani potwierdzić, ani obalić, zostaje w raporcie jako punkt tylko do raportu, oznaczony `(unconfirmed — …)`.
+
 Krok 4 jest publikowany jako jedna policzona linia nad raportem, na przykład `Reconciliation: 3 handoffs + 2 candidates → 2 merged · 1 own bullet · 0 boy-scout · 2 Not flagged; 0 primary dropped · 1 passed on`.
 Liczby muszą się zgadzać, więc zgubiony wpis widać od razu.
 
@@ -156,6 +162,7 @@ Menu pokazuje te klasy jako opcje, najwyżej cztery i tylko te, w których są u
 - **Poprawki strukturalne** przenoszą albo usuwają kod. Przechodzisz je po jednej i każda wymaga osobnego „tak”, chyba że rozstrzygnie ją [model decyzyjny](/pl/plugins/code-review/start-cr/#model-odpowiada-na-pytania-o-poprawki).
 - **Poprawki security nigdy nie są bezpieczne.** Nawet najmniejsze zmieniają zachowanie na granicy.
 - **Uwagi ze specu są tylko do raportu.** Brakujące wymaganie to praca do wykonania, nie edycja. Wyjątkiem jest zweryfikowana błędna implementacja, którą naprawia jedna edycja.
+- **Niepotwierdzona uwaga jest tylko do raportu** i nigdy nie trafia do nagłówka.
 - **Część poprawek coherence i assumptions jest tylko do raportu**: tam, gdzie racja może leżeć po stronie, którą poprawka by przepisała, albo gdy poprawka leży poza repozytorium, np. podbicie zależności.
 
 Przed pierwszą edycją raport i twój wybór trafiają do pliku w katalogu roboczym sesji, więc długie przechodzenie poprawek przetrwa kompakcję kontekstu.
