@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The implement workflow accepts findings from code-review's new `regressions` lens. Its merge
+  result schema rejected that family before, so a review that raised one failed the run.
+
 ## [0.7.0] - 2026-11-30
 
 ### Added
