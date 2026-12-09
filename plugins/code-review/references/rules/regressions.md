@@ -81,8 +81,11 @@ Every rule below carries its **Flag** conditions, a **Suggested fix**, and a
 `regressions` · rule · severity · `path:L<lines>` — <what the old code guaranteed, the input that now gets a different result, and that result> → <the fix, as a clause>
 ```
 
-The location slot holds one `path:L<lines>`: the unchanged site for `caller-break`, the removed
-line for `dropped-behaviour`. The other side goes in the body, never as a second location.
+The location slot holds one `path:L<lines>`: the unchanged site for `caller-break`, and for
+`dropped-behaviour` the head line where the hunk removed the code (the first line after the
+removal, or the line that replaced it). Only a deleted file cites base lines, since it has no
+head. The removed code itself is quoted in the body, and the other side goes in the body too,
+never as a second location.
 
 - `` `regressions` · dropped-behaviour · high · `src/reports/context.ts:L42` — the removed `getAccountSettings` call let an upstream 5xx or timeout through as a 502; `fetchAccount` maps every failure to `NotFoundException`, so an upstream outage now reads as a missing account (404) → map `fetchAccount`'s non-404 failures to the 502 the old path returned ``
 - `` `regressions` · caller-break · high · `src/layouts/AppLayout.vue:L18` — the new `UsageReport.vue:L30` reads `organizationId` once on mount, and this unchanged `RouterView` has no `key`, so switching organization keeps the old organization's data on screen → key the `RouterView` on the organization id, or watch `organizationId` in the page ``
