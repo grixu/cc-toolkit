@@ -503,7 +503,7 @@ cp -R "$rg" "$rg-calibration"
 git -C "$rg" switch -q feat/invoice-paging
 
 # eval-60: a commit that deletes a source file and its test and edits one file, so cr-prepare has
-# deleted files (status D) to route: only regressions, tests, coherence and security may list them.
+# deleted files (status D) to route: only regressions, tests, coherence, security and spec may list them.
 pd=.sandbox/prepare-deleted
 mkdir -p "$pd/src/pricing" "$pd/src/orders" "$pd/tests"
 git -C "$pd" init -q -b main

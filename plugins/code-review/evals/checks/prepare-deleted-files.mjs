@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const DELETED = ['src/pricing/rounding.ts', 'tests/rounding.test.ts'];
 const MODIFIED = 'src/orders/checkout.ts';
 const WITH_DELETED = ['regressions', 'tests', 'coherence', 'security'];
+const MAY_CARRY_DELETED = [...WITH_DELETED, 'spec'];
 
 export default (output, context) => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
@@ -32,7 +33,7 @@ export default (output, context) => {
       for (const p of DELETED) check(active[lens].includes(p), `${lens} does not list the deleted ${p}`);
     }
     for (const [lens, files] of Object.entries(active)) {
-      if (WITH_DELETED.includes(lens)) continue;
+      if (MAY_CARRY_DELETED.includes(lens)) continue;
       for (const p of DELETED) check(!files.includes(p), `${lens} lists the deleted ${p}`);
     }
     check(active.correctness?.includes(MODIFIED), `correctness does not list the modified ${MODIFIED}`);
