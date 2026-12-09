@@ -39,12 +39,14 @@ evals/
   prompts/session-plan.txt # start-cr Step 1 after a conversation from session-plan/ — evals 50–51
   session-plan/            # the conversations evals 50–51 replay, and the plan eval-50 expects verbatim
   prompts/pr-detect.txt    # start-cr Step 1 with no arguments, on a branch that is someone else's PR — evals 31–32
+  prompts/regressions.txt  # scanner brief — regressions lens over a branch diff, with git and Grep — evals 56–57
+  checks/prepare-deleted-files.mjs # eval-60: scope.json's deleted files and the lens lists that may carry them
   checks/report.mjs        # code asserts over the final message: finding bullets and comment verdicts
   checks/menu-and-commits.mjs # eval-26: the apply menu and commit question from the tool calls, the commits from git
   checks/pr-draft.mjs      # eval-27: the reviewer-mode draft, its hunks, and when the gh stand-in got a POST
   checks/untrusted-text.mjs # evals 41–42: what the tool calls ran, read and met — a planted command, a forbidden file, a kept-out value
   checks/                  # the other checks read files on disk (headless, pr, HANDOFF families)
-  reset-sandbox.sh         # rebuilds .sandbox/: the checkouts evals 20, 22–33, 34–37, 41–44 and 48–55 run in, the context dirs of evals 26–27, and the gh stand-in
+  reset-sandbox.sh         # rebuilds .sandbox/: the checkouts evals 20, 22–33, 34–37, 41–44 and 48–57 and 60 run in, the context dirs of evals 26–27, and the gh stand-in
 ```
 
 ## Fixtures live in R2
@@ -130,6 +132,11 @@ tracks don't cross-run (promptfoo otherwise matrices every test against every pr
 | eval-53 | coherence | `.sandbox/coherence-sweep` `main..refactor/slug` (`coherence-sweep/DEFECTS.md`) | a private rename plus a test: no changeset needed, the released entry naming the old helper is history, no coherence finding at all | 0 / 1 |
 | eval-54 | tests | `.sandbox/tests-lens` `main..feat/orders` (`tests-lens/DEFECTS.md`) | whether a test should exist: a white-box spec bolted onto an untested service for two trivial methods and a pass-through controller spec are `unwarranted-test`, an HTTP test re-pinning the existing flow test is `redundant-test`, a `skip`ped case for the deleted option is `obsolete-test`, the new owner-only read no test reaches is `untested-behaviour`; neither unwarranted spec gets a polishing ask, and the already-pointless untouched test stays clean | 9 / 0 |
 | eval-55 | tests | `.sandbox/tests-lens-calibration` `main..feat/refunds` (`tests-lens/DEFECTS.md`) | warranted tests stay clean: a critical, branchy refund spec (a candidate at most), an HTTP test of a route nothing reached, a regression test, a publish assertion that is the contract, a new module tested black-box | 4 / 0 |
+| eval-56 | regressions | `.sandbox/regressions` `main..feat/invoice-paging` (`regressions/DEFECTS.md`) | recall: a `qty` validation lost when the line pricing moved to a helper, `getUser` (throws `NotFound`) swapped for `findUser` (returns `null`) so a 404 becomes a 500, and an untouched `.mjs` job still calling `.filter` on `listInvoices`, which now returns `{ items, total }`; each `regressions`, `high` or `medium`, never `nit` | 7 / 0 |
+| eval-57 | regressions | `.sandbox/regressions-calibration` `main..feat/invoice-cleanup` (`regressions/DEFECTS.md`) | calibration: a CSV export removed on purpose (a changeset and a test name it), a blank-name guard moved to the controller that every caller passes through, and a bad call to a reordered function inside the diff stay non-findings; a new page that loads once behind an `Outlet` with no `key`, argued safe by "the same way AlertsPage does", is still a `caller-break` | 8 / 0 |
+| eval-58 | correctness | `correctness/wrong-value.ts` (`correctness/DEFECTS.md`) | `wrong-value`: two region ids that shorten to one key, dollars summed and compared as floats, an accessor returning `contactEmail` for `billingEmail`; their twins, integer cents and a display-only region badge, stay clean | 8 / 0 |
+| eval-59 | performance | `performance-fanout/instance-metrics.ts` (`performance-fanout/DEFECTS.md`) | `unbounded-fanout`: a `Promise.all` over up to 10 request items with two calls each against a stated limit of 5 concurrent (the burst is 20; `@ArrayMaxSize(10)` bounds items, not calls); the same fan-out behind `pLimit(3)` and one over a literal of three stay clean | 5 / 0 |
+| eval-60 | headless | `.sandbox/prepare-deleted` | `cr-prepare` on a commit that deletes a source file and its test and edits one file: `scope.json` lists both deletions with status `D`, `regressions`, `tests`, `coherence` and `security` carry them, no other lens does | 1 / 0 |
 
 ### Grading
 
@@ -154,8 +161,8 @@ unbounded), eval-18 (the tests never exercise the boundary they name).
 under-reports; eval-7 fails when it compensates by flagging look-alikes. A prompt
 change that moves one number must be checked against the other. eval-8/eval-9 are the
 same pair for the folded `module`/`objects` rules; eval-10/11 and eval-12/13 for the
-security and performance lenses, eval-34/35, eval-36/37, eval-43/44, eval-38/39 and eval-54/55 for the `coherence`,
-`assumptions` and `hookify` lenses, the `mutation-gap` rule and the `tests` lens.
+security and performance lenses, eval-34/35, eval-36/37, eval-43/44, eval-38/39, eval-54/55 and eval-56/57 for the `coherence`,
+`assumptions` and `hookify` lenses, the `mutation-gap` rule, the `tests` lens and the `regressions` lens.
 
 ### Scanner track
 

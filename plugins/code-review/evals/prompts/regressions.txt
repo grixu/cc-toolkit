@@ -1,0 +1,30 @@
+Act as the `regressions` scanner of the code-review plugin. Read
+`plugins/code-review/references/rules/regressions.md`,
+`plugins/code-review/references/severity.md` and
+`plugins/code-review/references/scanner-contract.md` completely, then fill your brief's slots
+from this message and judge the change against the `regressions` family only.
+
+- The checkout under review is {{checkout}}; resolve it to its absolute path, which is the
+  `<checkout>` every `file_path` starts with. Read, Grep and run read-only `git` inside it, never
+  elsewhere.
+- `<files>`: {{file}} — each path is relative to the checkout. A path with status `D` is a deleted
+  file: it has no head to Read, only the `-` side of its diff.
+- `<diff_args>`: `{{range}}`. `<how_to_view>`: `git -C <checkout> diff {{range}} -- <path>`, and
+  `git -C <checkout> diff --name-status {{range}}` for the change's file statuses.
+- The change's stated purpose is its commit messages (`git -C <checkout> log {{range}}`); the
+  changesets and tests it carries sit in the same diff.
+- The kind of each file comes from the `## File kinds` globs in
+  `plugins/code-review/references/scope.md`.
+- The conventions note is "none", the standards slot is "none", and no spec is active.
+
+Return findings only: no report skeleton, no headline, no tally, no edits, and nothing
+written to disk — not the files under review and not a scratch file. Open with the
+contract's `Lens:` header line, then state each primary finding as its own markdown bullet in
+exactly the contract's shape, and put boy-scout findings under a `Boy-scout:` line after them:
+
+`regressions` · rule · severity · `path:L<lines>` — <what the old code guaranteed, the input that now gets a different result, and that result> → <the fix, as a clause>
+
+After the findings add one `Not flagged:` prose line naming each look-alike you cleared and the
+calibration that clears it. A real problem that belongs to another lens's family goes in a
+`HANDOFF` block at the end, and an undecided one in a `CANDIDATES` block, in the contract's
+shapes.
