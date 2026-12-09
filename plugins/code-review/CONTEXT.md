@@ -14,11 +14,11 @@ One parallel review subagent running exactly one Lens — the `code-review:scann
 _Avoid_: role, reviewer, worker
 
 **Lens**:
-One of the thirteen rule clusters: comments (`R1`–`R14`), readability, naming & module, objects & patterns, simplicity & types, tests, correctness, security, coherence, assumptions, performance, spec, hookify. Eight sit beyond the craft five: tests (on when test or source files are in scope), correctness, security, coherence and assumptions (always on), and three gated ones — performance (executable source files in scope), spec (a spec file named — `--spec <path>`, or the one the diff carries, accepted by the user), hookify (hookify rule files in the checkout's `.claude/`). Comments is a Lens like any other, not a special case. No Lens has a standalone skill: every one runs through a Scanner.
+One of the fourteen rule clusters: comments (`R1`–`R14`), readability, naming & module, objects & patterns, simplicity & types, tests, correctness, regressions, security, coherence, assumptions, performance, spec, hookify. Nine sit beyond the craft five: tests (on when test or source files are in scope), correctness, security, coherence and assumptions (always on), regressions (on unless every file was added), and three gated ones — performance (executable source files in scope), spec (a spec file named — `--spec <path>`, or the one the diff carries, accepted by the user), hookify (hookify rule files in the checkout's `.claude/`). Comments is a Lens like any other, not a special case. No Lens has a standalone skill: every one runs through a Scanner.
 _Avoid_: theme, dimension
 
 **Rules file**:
-The single source of truth for one Lens's rule text: `references/rules/<lens>.md`, named after the lens with no numeric prefix (`comments.md`, `readability.md`, `naming-module.md`, `objects-patterns.md`, `simplicity-types.md`, `tests.md`, `correctness.md`, `security.md`, `coherence.md`, `assumptions.md`, `performance.md`, `spec.md`, `hookify.md`).
+The single source of truth for one Lens's rule text: `references/rules/<lens>.md`, named after the lens with no numeric prefix (`comments.md`, `readability.md`, `naming-module.md`, `objects-patterns.md`, `simplicity-types.md`, `tests.md`, `correctness.md`, `regressions.md`, `security.md`, `coherence.md`, `assumptions.md`, `performance.md`, `spec.md`, `hookify.md`).
 
 **External review**:
 A review by a model outside the plugin that rides the Lens-file channel without being a Lens. There are two, independent of each other: the Codex review (OpenAI Codex, gated by the `collegium_run` option) and the omp review (the omp harness on the providers Collegium maps for it, gated by `omp_run`), both run through the collegium plugin and gated as well by the Collegium tools being present, never by the input. Each has its own entry in `lenses.active` (`codex`, `omp`), its own Scanner (`cr-scan --lens <id>`) and writes `<id>.md`, but stays outside `Lenses: L of A`. A delivered one is named in the Tally's `External review` clause; a failed, timed-out or absent one is `skipped: <id> — <reason>` there and never an undelivered Lens; one the user switched off (`never`, or `ask` answered No) leaves no entry and nothing in the Tally. Its Findings that land on a Claude Lens's code, or on the other external review's, count as independent convergence.
@@ -29,10 +29,10 @@ A skill under `codex/skills/<name>/` that the OpenAI Codex CLI loads in place of
 _Avoid_: port, Codex fork (nothing is copied)
 
 **Family**:
-One of the fifteen stable top-level labels in the quality vocabulary: `readability`, `tests`, `naming`, `module`, `objects`, `patterns`, `simplicity`, `correctness`, `security`, `coherence`, `assumptions`, `performance`, `spec`, `standards`, and `hookify`. Thirteen are fixed by the plugin; `standards` and `hookify` are repo-defined (their rules come from the Standards file and the Hookify rule files).
+One of the sixteen stable top-level labels in the quality vocabulary: `readability`, `tests`, `naming`, `module`, `objects`, `patterns`, `simplicity`, `correctness`, `regressions`, `security`, `coherence`, `assumptions`, `performance`, `spec`, `standards`, and `hookify`. Fourteen are fixed by the plugin; `standards` and `hookify` are repo-defined (their rules come from the Standards file and the Hookify rule files).
 
 **Rule**:
-A specific sub-tag under a Family — one of the 75 fixed rules across the thirteen plugin-defined Families, a repo-defined `standards` rule whose slug derives from the quoted rule, or a `hookify` rule named by its rule file's `name` — or one of the comment rules `R1`–`R14`.
+A specific sub-tag under a Family — one of the 79 fixed rules across the fourteen plugin-defined Families, a repo-defined `standards` rule whose slug derives from the quoted rule, or a `hookify` rule named by its rule file's `name` — or one of the comment rules `R1`–`R14`.
 
 **Finding**:
 The quality-side unit of output: `family` · rule · severity · lines → fix.
@@ -57,12 +57,12 @@ What a decision model says a changed `source` file is, through the mod tool `cha
 _Avoid_: file kind (that is `source | test | iac | policy`), category, area
 
 **Active lens set**:
-The N Lenses (up to 13) that Step 2b of **start-cr** resolves for one run: the five craft Lenses, tests when test or source files are in scope, correctness, security, coherence and assumptions always — objects & patterns except over a list of `iac` files alone, and each needs files of its own, so a change of policy files only runs security, assumptions and coherence, and a change whose every file is skipped (documents, changesets, config data) runs coherence alone, each plus spec and hookify when they are active — performance when the source-kind subset of the resolved files (minus `.sh` and `*.config.*`) is non-empty, spec when a spec file was named, hookify when the checkout carries Hookify rule files with an enabled `file` or `all` rule; with Change types, a Lens whose every file a narrowing type took away is inactive too. The report's `Lenses: L of 13` line records it, naming every inactive Lens with its reason.
+The N Lenses (up to 14) that Step 2b of **start-cr** resolves for one run: the five craft Lenses, tests when test or source files are in scope, correctness, security, coherence and assumptions always, regressions unless every file was added — objects & patterns except over a list of `iac` files alone, and each needs files of its own, so a change of policy files only runs security, assumptions and coherence, and a change whose every file is skipped (documents, changesets, config data) runs coherence alone, each plus spec and hookify when they are active — performance when the source-kind subset of the resolved files (minus `.sh` and `*.config.*`) is non-empty, spec when a spec file was named, hookify when the checkout carries Hookify rule files with an enabled `file` or `all` rule; with Change types, a Lens whose every file a narrowing type took away is inactive too. The report's `Lenses: L of 14` line records it, naming every inactive Lens with its reason.
 _Avoid_: lens selection (the user never picks), enabled lenses
 
 ## Relationships
 
-- **start-cr** fans out to the **Active lens set** — up to 12 **Scanners**, one per active **Lens**
+- **start-cr** fans out to the **Active lens set** — up to 14 **Scanners**, one per active **Lens**
 - Every **Lens** has exactly one **Rules file**; the Scanner is its only reader
 - Conventions suppress, **Standards files** generate: a convention file turns a would-be **Finding** into a non-finding, a **Standards file** produces `standards` **Findings**
 - Every **Scanner** reads the **Standards file** pair and raises `standards` **Findings** only inside its own Lens's subject

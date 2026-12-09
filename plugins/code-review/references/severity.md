@@ -64,12 +64,16 @@ Severity is exactly one of `high`, `medium`, or `nit`. There is no `low`, no
 | `performance` | blocking-in-async   | sync blocking call on a request-serving/event-loop path (N/A outside Node & Python asyncio) | medium |
 | `performance` | wasted-render       | React: fresh object/array/arrow passed to a memoised child or hook dependency (N/A outside `.tsx/.jsx`) | medium |
 | `performance` | missing-index       | a query the change adds filters, joins or sorts a growing table on a column no index covers | medium |
+| `performance` | unbounded-fanout    | parallel calls sized by data against a rate-limited or pooled dependency with no concurrency cap | medium |
 | `correctness` | wrong-condition     | a comparison, boolean or null check that selects the wrong branch for an input the code must handle | high |
 | `correctness` | unhandled-case      | a value the input can take — an enum member, an empty/absent value, an error result — that no branch handles, so it falls into a wrong default | high |
 | `correctness` | off-by-one          | a bound, index, slice or loop limit one step off, dropping or repeating the first or last element | high |
 | `correctness` | swallowed-error     | an error caught, ignored or turned into a success value, so the caller proceeds on a failure it never sees | medium |
 | `correctness` | state-race          | shared state read and written across an `await`, callback or concurrent caller with no ordering | high |
 | `correctness` | contract-mismatch   | a call that breaks what the callee declares — argument order or unit, a nullable return used as present, a promise not awaited | high |
+| `correctness` | wrong-value         | a computation or mapping that returns the wrong value for an input it must handle — the wrong variable, two inputs that collide, a regex that matches too much or too little, money in binary floating point | high |
+| `regressions` | dropped-behaviour   | a guard, validation, error path or status, supported input shape, side effect or default the removed lines enforced and the new code does not re-establish | high |
+| `regressions` | caller-break        | an unchanged call site, consumer or producer of a symbol the change modified now misbehaves: a new precondition, a changed return shape or meaning, a new throw, changed arity or default | high |
 | `spec`        | missing-requirement | a spec line nothing in the diff implements | high |
 | `spec`        | wrong-implementation | a requirement implemented, but the implementation contradicts the spec line | high |
 | `spec`        | partial-requirement | a requirement only partly implemented | medium |
@@ -141,7 +145,7 @@ Severity is exactly one of `high`, `medium`, or `nit`. There is no `low`, no
   `verbose` site a shorter form would say plainly. Real, but cheap; cluster them so the report does not
   drown in nits.
 
-A `security`, `correctness`, `spec`, `coherence`, `assumptions` or `hookify` finding is never `nit`: those families grade `high`
+A `security`, `correctness`, `regressions`, `spec`, `coherence`, `assumptions` or `hookify` finding is never `nit`: those families grade `high`
 or `medium` only, and a doubt about one goes to CANDIDATES or `Not flagged`, never to a softer
 severity.
 

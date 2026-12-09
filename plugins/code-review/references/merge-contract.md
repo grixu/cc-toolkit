@@ -34,7 +34,7 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   `External review` clause carries them.
 - **Dedup overlaps**: when two findings point at the same code — including across
   different lenses, and across **every family**, craft and `correctness` /
-  `security` / `performance` / `spec` / `coherence` / `assumptions` / `standards` / `hookify` alike — re-grade each against the table
+  `regressions` / `security` / `performance` / `spec` / `coherence` / `assumptions` / `standards` / `hookify` alike — re-grade each against the table
   first (see *Re-grade* below), then keep the one whose rule's row grades highest, the
   **most-specific** among equals, and drop the rest. Choosing the survivor before re-grading
   lets the table demote it afterwards: a `high` symptom folded under a root cause whose row
@@ -68,6 +68,13 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   change never touched; never demote it to `Boy-scout` or `Not flagged` for where the sentence
   sits. A report, ADR or plan the change itself adds or edits is never "history": clear its
   claims only by the calibration of the rule they fall under.
+- **The old side has its own owner.** A call site inside the diff that breaks its callee is
+  `correctness` · contract-mismatch; an unchanged caller the change broke, or a guarantee only
+  the removed lines held, is `regressions`. A removed authorization check stays `security` ·
+  access-widening, a sibling list missing a new member `coherence` · incomplete-propagation, a
+  test left behind `tests` · obsolete-test, and a helper left without callers `simplicity` ·
+  dead-code. When two lenses report the same site, keep the owner's bullet and fold the other
+  into it.
 - **A false belief and a missing branch have different owners.** Missing handling for a
   declared or universal outcome is `correctness`; a false belief about a library, the
   runtime or the platform, backed by the installed source or its docs, is `assumptions`. A
@@ -142,6 +149,20 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   the same code for the same reason — one shared entry cannot satisfy both sums — and none is
   counted as `merged` to make a sum close. A count that does not match the block it names is the bug, not
   the block.
+- **In the families that are never `nit`, only a refutation clears.** A primary finding,
+  candidate, `HANDOFF` or external-review finding in `correctness`, `regressions`, `security`,
+  `coherence` or `assumptions` goes to `Not flagged` only on a quoted line — code, config, a
+  test, the installed source — showing that the claimed input cannot reach the site or gets the
+  right result there. "It matches an existing pattern", "harmless in practice", "both paths end
+  up valid" and a calibration argued with no quoted line are not refutations: one merge cleared
+  an organization switch that kept stale data on the first. A finding you can neither confirm nor
+  refute stays in the report as its own bullet under its file, severity from its row, its
+  clause ending `(unconfirmed — <what would confirm it>)`. An unconfirmed candidate or `HANDOFF`
+  is counted as `own bullet`; an unconfirmed primary or external-review finding is not a channel
+  entry and stays outside the Reconciliation sum. Either way it is classed `report-only`, never enters an apply bucket and never takes the headline. This rule promotes
+  only what a lens filed under a rule: a confirmed problem with no rule to land on keeps its
+  `Not flagged` bullet, which the apply menu offers as its own option, never re-filed under a
+  family or folded into a bucket.
 - **Resolve every `(verify)` finding**: read the code and confirm or refute it. A
   confirmed finding drops the marker and proceeds; a refuted one is a **Scanner false
   positive** — drop it and note it under `Not flagged`. An unresolved `(verify)` finding
@@ -220,6 +241,7 @@ the fix* is `report-only` too, with its one-line reason.
   `misplaced-logic`, `canonical-helper`, `pass-through`, `feature-envy`, `data-clump`,
   `message-chain`); every **`performance`** fix; every **`security`** fix; every
   **`correctness`** fix, which changes behaviour by design and names the input it corrects;
+  every **`regressions`** fix, which restores old behaviour or edits an unchanged caller;
   the **`coherence`** fixes that edit a second file or a contract (`doc-drift`,
   `contract-drift`, `schema-drift`, `config-drift`, `sibling-asymmetry`,
   `incomplete-propagation`) outside the report-only cases below; the **`assumptions`** fixes
@@ -354,7 +376,7 @@ Reconciliation: 4 handoffs + 2 candidates → 3 merged · 1 own bullet · 0 boy-
 - docs/checkout-spec.md:L12 — "The receipt shows the order number and the date …" → src/checkout/receipt.ts:L12
 - docs/checkout-spec.md:L16 — "Prices are rounded to two decimals" → src/money/round.ts:L4 (already there)
 
-**Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 12 of 13 (skipped: hookify — no hookify rule files). Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
+**Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 13 of 14 (skipped: hookify — no hookify rule files). Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
 </example>
 
 **The skeleton is the whole report.** It has no other sections: no `### Findings`
@@ -375,7 +397,7 @@ Rules for filling it in:
 - **Two vocabularies, side by side.** Quality findings use `` `family` · rule ·
   severity ``, with the family **backticked** — one of the fixed labels
   `readability`, `tests`, `naming`, `module`, `objects`, `patterns`, `simplicity`,
-  `correctness`, `security`, `performance`, `spec`, `coherence`, `assumptions`, `standards`, `hookify` — and rule and severity verbatim from
+  `correctness`, `regressions`, `security`, `performance`, `spec`, `coherence`, `assumptions`, `standards`, `hookify` — and rule and severity verbatim from
   `references/severity.md` (a `standards` rule is its slug, graded by the keyword
   mapping; a `hookify` rule is the hookify rule's `name`, graded by its `action`). Comment verdicts use `` `comments` · R# · KEEP/REMOVE/REWRITE/MOVE/ADD ``.
   **No severity↔verdict mapping** — keep them distinct.

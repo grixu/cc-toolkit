@@ -57,7 +57,8 @@ section.
 
 Then type the `source` files when the session has `mcp__code-review__change_types` (look it up with
 `ToolSearch`; it exists only when the user configured a decision backend): one call with `checkout`,
-`diff_args` from the script, `files` the `source` paths and `changed_files` every path in the
+`diff_args` from the script, `files` the `source` paths minus deleted ones (status `D` has no head
+file to type) and `changed_files` every path in the
 change. Its types narrow the lens lists in §2. You ask nothing, so a `Backend choice needed:` result
 is not answered: like a `Change types unavailable:` result or a missing tool, it narrows nothing, and
 `change_types` in `scope.json` records why.
@@ -85,7 +86,7 @@ Settle the conventions note, the standards slot and the active lens set by
 `${CLAUDE_PLUGIN_ROOT}/references/review-setup.md`, working the mechanical read `scope.md`
 describes inside the checkout. A lens is named by its rules file's basename: `comments`,
 `readability`, `tests`, `naming-module`, `objects-patterns`, `simplicity-types`, `correctness`,
-`security`, `coherence`, `assumptions`, `performance`, `spec`, `hookify`. The hookify rule files
+`regressions`, `security`, `coherence`, `assumptions`, `performance`, `spec`, `hookify`. The hookify rule files
 are looked for in the checkout's own `.claude/`, never in the directory you run from.
 
 ## 3. Write the context directory
@@ -119,14 +120,15 @@ Write each file with the `Write` tool:
 not type. `change_types` holds the tool's `backend` and `model`, `typed` the files that got at
 least one type and `of` the files sent; it is `{ "unavailable": "<reason>" }` when the tool failed
 or asked for a backend choice, and `null` when the session has no such tool or the change has no
-`source` file. `spec_focus` is `null` when no focus was given or `spec` is `null`. `hookify` is the gate's file
+`source` file left once deleted ones are removed. `spec_focus` is `null` when no focus was given or `spec` is `null`. `hookify` is the gate's file
 list when the `hookify` lens is active, and `null` when it is inactive. `files` holds the judged files only. Every lens appears once, active or inactive; an active lens's
 `files` is its own list — the `source` subset for `performance`, the `test` and `source` files
 for `tests`, the whole judged list for
 `security` and `assumptions`, the whole judged list plus every skipped path but real `.env*` files (every one but `.env.example`, `.env.sample`, `.env.template` and `.env.dist`) for `spec`, the whole judged list plus
 every skipped path but lockfiles, generated output and real `.env*` files, minus the spec, for `coherence`, the
 same list with the spec kept for `hookify`, and the
-judged list minus its `policy` files for every other lens. With `--codex`, append
+judged list minus its `policy` files for every other lens — and a deleted file (status `D`) only
+in the lists `review-setup.md` names for it. With `--codex`, append
 `{ "lens": "codex", "files": <the whole judged list> }` to `lenses.active`, and with `--omp` the
 same entry with `"lens": "omp"` — only when that list is not empty, and never in
 `lenses.inactive`; without its flag there is no such entry. Neither is a lens: neither turns an

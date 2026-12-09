@@ -1,6 +1,6 @@
 # code-review
 
-code-review is a Claude Code plugin that reviews a code change with up to thirteen focused reviewers
+code-review is a Claude Code plugin that reviews a code change with up to fourteen focused reviewers
 running in parallel, then merges what they find into one report grouped by file. After the report,
 a short menu asks which fixes to apply. Nothing is edited until you choose.
 
@@ -9,7 +9,7 @@ a short menu asks which fixes to apply. Nothing is edited until you choose.
 A single "review this" prompt reads the change once, from one angle, and decides on the fly what
 counts as a problem. This plugin instead:
 
-- runs one reviewer per lens in parallel, each with its own written rule set (75 named rules plus
+- runs one reviewer per lens in parallel, each with its own written rule set (79 named rules plus
   14 comment rules), so every finding names its rule and runs are comparable;
 - merges the findings centrally: duplicates collapse, and severities follow one fixed table;
 - reads your project's conventions first, so a documented house style is not reported as a
@@ -67,7 +67,7 @@ comment review or keep it.
 
 ## The lenses
 
-You do not pick lenses; the change decides. Nine run on any change of code, four depend on the
+You do not pick lenses; the change decides. Nine run on any change of code, five depend on the
 input or the project, and the report's tally lists any lens that did not run and why. A change of documents,
 changesets or config data alone runs coherence only, which reads the code each claim describes
 from the repository.
@@ -80,11 +80,12 @@ from the repository.
 | objects & patterns | always, except on a change of infrastructure code only | Half-built objects, exposed internal collections, methods living on the wrong object, repeated type switches. |
 | simplicity & types | always | Duplication that collapses into one shape, code longer than its idea, needless casts, dead code. |
 | tests | the change includes test or source files | Tests that should not exist (a new unit spec bolted onto an untested file for a small change, an integration or e2e test that adds no scenario, tests of framework wiring, or outside the project's own test-scope rule), tests the change made obsolete, tests that mirror the implementation through mocks of the project's own code, scenario names that narrate calls, tests that duplicate another, tests that do not check what their name claims or would pass with the new decision reverted, and a security or contract guarantee, rollback path or spec criterion no test reaches. Doubtful cases come to you as candidates. |
-| correctness | always | Conditions that pick the wrong branch, cases nothing handles, off-by-one bounds, swallowed errors, races on shared state, calls that break their callee's contract. |
+| correctness | always | Conditions that pick the wrong branch, cases nothing handles, off-by-one bounds, swallowed errors, races on shared state, calls that break their callee's contract, computations that return the wrong value (two inputs that collide, a regex that matches too much, money in floats). |
+| regressions | the change modifies or deletes a file, not only adds new ones | Behaviour the removed lines held that the new code drops (a guard, an error status, an accepted input, a side effect, a default, a callee swapped for one that handles errors differently), and unchanged callers of a modified function, component or route that now break: a new precondition, a changed return value, a lifecycle the caller does not provide. It reads those callers one hop out. |
 | security | always | Secrets in source, injection, missing access checks, unvalidated input, insecure settings, exposed infrastructure, widened access, including in access policies, RBAC, `CODEOWNERS` and CI workflows. |
 | coherence | always | Two artifacts that describe the same thing differently: docs or a changeset stating what the code does not do (including docs the change never touched that still name what it removed or renamed), an API contract, a committed generated client or a migration out of step with the code, a behaviour change with no changeset in a repo that uses Changesets, a config key the code reads that compose, Helm or a workflow does not set, one of several parallel paths skipping a shared step, a new enum member a sibling listing misses, code breaking a rule an accepted ADR or `CONTEXT.md` states. |
 | assumptions | always | Code that relies on a library, runtime, CI or platform behaving in a way it does not: an option's real scope or default, an API the locked version lacks, a job reading a secret its environment does not grant, a test double the real dependency would not match. |
-| performance | the change includes executable source (not tests, test helpers, `*.config.*`, infrastructure code or `.sh`) | N+1 calls, unbounded fetches, blocking calls on async paths, wasted React renders, queries on unindexed columns. |
+| performance | the change includes executable source (not tests, test helpers, `*.config.*`, infrastructure code or `.sh`) | N+1 calls, parallel calls with no concurrency cap against a rate-limited service, unbounded fetches, blocking calls on async paths, wasted React renders, queries on unindexed columns. |
 | spec | you name a spec with `--spec`, or accept the one the change carries | Spec lines nothing implements, implemented wrongly or only partly, behaviour the spec never asked for, and spec lines still describing what an approved departure replaced. Each met spec line is listed with the code line that meets it, so you can check the mapping. |
 | hookify | the checkout has hookify rule files (`.claude/hookify.*.local.md` or `.claude/hookify.*.rule.md`) with an enabled `file` or `all` rule | Added lines that the project's hookify rules would have warned about or blocked, had every edit gone through the hooks. |
 
@@ -93,7 +94,8 @@ some lenses also skip source files typed as tooling, migrations or presentation-
 
 A security finding names where untrusted data enters and where it lands; a performance finding
 names the loop, the call inside it, and the batch or limit API that exists; a correctness finding
-names the input that takes the wrong path and what happens to it. A coherence finding quotes both
+names the input that takes the wrong path and what happens to it; a regressions finding names
+what the old code guaranteed and the input that now gets a different result. A coherence finding quotes both
 artifacts, each with its `path:line`, and what breaks between them. An assumptions finding names
 the belief, the fact that contradicts it with its source (the dependency's installed code at the
 version the lockfile pins, its own docs, or the platform's documented behaviour), and the input
@@ -153,7 +155,7 @@ An example report:
 - docs/checkout-spec.md:L12 — "The receipt shows the order number and the date …" → src/checkout/receipt.ts:L12
 - docs/checkout-spec.md:L16 — "Prices are rounded to two decimals" → src/money/round.ts:L4 (already there)
 
-**Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 12 of 13 (skipped: hookify — no hookify rule files). Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
+**Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 13 of 14 (skipped: hookify — no hookify rule files). Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
 ```
 
 A report may also carry a `Boy-scout` block, with optional fixes in code the change did not touch,
@@ -165,7 +167,7 @@ Right after the report, one menu asks what to apply:
 - Safe fixes: mechanical edits such as blank lines, named constants, renames, guard clauses, and
   comment removals and rewrites.
 - Walk the structural ones: one at a time, each with its own yes. Extractions, moves, splits, and
-  every correctness, security, coherence, assumptions and performance fix that is not
+  every correctness, regressions, security, coherence, assumptions and performance fix that is not
   report-only.
 - Boy-scout extras: fixes outside the change.
 - Report only: change nothing.
@@ -239,7 +241,7 @@ skips the source files whose type its rules cannot fire on:
 
 | Lens | Skips source files typed |
 |---|---|
-| correctness, security, assumptions | presentation-only (a diff of markup, styling or text that adds no raw-HTML output) |
+| correctness, regressions, security, assumptions | presentation-only (a diff of markup, styling or text that adds no raw-HTML output) |
 | performance | tooling (build, lint and test config, dev scripts, codegen), presentation-only |
 | objects & patterns | migrations |
 

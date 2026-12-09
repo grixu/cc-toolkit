@@ -51,14 +51,17 @@ Not every Lens runs on every change. Decide the set here, once, from the input �
 never from a preference:
 
 - the five craft Lenses (`comments`, `readability`, `naming & module`,
-  `objects & patterns`, `simplicity & types`), **`tests`**, **`correctness`**, **`security`**,
-  **`coherence`** and **`assumptions`** are **always active**, on any change however small
+  `objects & patterns`, `simplicity & types`), **`tests`**, **`correctness`**, **`regressions`**,
+  **`security`**, **`coherence`** and **`assumptions`** are **always active**, on any change however small
   — except that a Lens whose own `<files>` comes out empty is inactive with that reason: a
   change of `policy` files only runs `security`, `assumptions` and `coherence`, plus `spec`
   and `hookify` when they are active; a change whose every file is skipped — documents,
   changesets, config data — runs `coherence` alone, plus `spec` and `hookify` when they are
   active, and `coherence` reads the
   code side of each claim from the repository;
+- **`regressions`** is inactive, with the reason `added files only`, when every file in its
+  `<files>` has status `A`, untracked files included: a new file has no removed lines and no
+  existing callers;
 - **`tests`** is inactive, with the reason `no test or source files`, when the resolved list has
   no file of the `test` or `source` kind;
 - **`objects & patterns`** is inactive, with the reason `declarative files only`, when
@@ -85,7 +88,7 @@ every non-`source` file stays exactly where the rules above put it:
 
 | Lens | Leaves out `source` files typed |
 |---|---|
-| `correctness`, `security`, `assumptions` | `presentation-only` |
+| `correctness`, `regressions`, `security`, `assumptions` | `presentation-only` |
 | `performance` | `tooling`, `presentation-only` |
 | `objects-patterns` | `migration` |
 | every other Lens and external review | nothing |
@@ -108,8 +111,10 @@ snapshots) and real env
 files, and minus the active spec,
 which is `spec`'s alone; `hookify` gets the same list as `coherence` with the active spec kept,
 since a rule may target any file the change wrote; every other Lens gets the resolved list minus its
-`policy` files. Record every **inactive** Lens with its reason (`performance — no executable
+`policy` files. A deleted file (status `D`) stays only in the `<files>` of `regressions`, `tests`, `spec`,
+`coherence` and `security` and leaves every other list (`scope.md`, *File kinds*); a Lens it leaves empty is
+inactive with the reason `deleted files only`. Record every **inactive** Lens with its reason (`performance — no executable
 code`, `spec — no spec named`, `tests — no test or source files`, `hookify — no hookify rule files`, `hookify — no enabled file or
 all rules`, `coherence — lockfiles, generated and env files only`, `assumptions
-— no judged files`, `correctness — policy or skipped files only`); the Tally prints them. From here on
+— no judged files`, `correctness — policy or skipped files only`, `regressions — added files only`); the Tally prints them. From here on
 **N** means this count: N Scanners run, N outputs awaited, N outputs merged.

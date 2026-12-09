@@ -98,3 +98,21 @@ def test_dash_c_reviews_another_checkout(origin_repo: Path, tmp_path: Path):
     )
 
     assert [f["path"] for f in json.loads(res.stdout)["files"]] == ["feature.ts"]
+
+
+def test_a_deleted_file_is_listed_with_its_status(origin_repo: Path):
+    git(origin_repo, "rm", "-q", "base.ts")
+    git(origin_repo, "commit", "-m", "drop base.ts")
+
+    out = run_script(origin_repo, "--scope", "committed", "--base", "origin/main")
+
+    assert {f["path"]: f["status"] for f in out["files"]} == {"base.ts": "D", "feature.ts": "A"}
+
+
+def test_a_rename_is_still_a_rename(origin_repo: Path):
+    git(origin_repo, "mv", "feature.ts", "renamed.ts")
+    git(origin_repo, "commit", "-m", "rename")
+
+    out = run_script(origin_repo, "--scope", "committed", "--base", "HEAD~1")
+
+    assert [(f["path"], f["status"]) for f in out["files"]] == [("renamed.ts", "R")]

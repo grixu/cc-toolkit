@@ -2,9 +2,10 @@
 description: >-
   Explicit-invocation orchestrator that runs the review lenses (comments,
   readability, naming & module, objects & patterns, simplicity & types, tests,
-  correctness, security, coherence, assumptions, performance, spec, hookify) in parallel over a change and merges them
+  correctness, regressions, security, coherence, assumptions, performance, spec, hookify) in parallel over a change and merges them
   into one per-file report. Lenses are gated by the input, never by the user:
-  correctness, security, coherence and assumptions are always on, tests unless the change has no test or source file,
+  correctness, security, coherence and assumptions are always on, regressions unless the change only
+  adds files, tests unless the change has no test or source file,
   performance only when executable source files are in scope,
   spec only when a spec file is named — by `--spec <path>`, or by the user accepting
   the one the diff itself carries — and hookify only when the project keeps hookify rule
@@ -28,9 +29,9 @@ and only for what the user picks.
 
 This command is **explicit invocation only**; it is never auto-triggered. There
 is no lens selection — which Lenses run is decided by the input in Step 2b, never by
-user choice: the five craft Lenses, `tests`, `correctness`, `security`, `coherence` and
-`assumptions` always run (`objects & patterns` except over infrastructure code alone, `tests`
-except when the change has no test or source file), `performance` runs
+user choice: the five craft Lenses, `tests`, `correctness`, `regressions`, `security`, `coherence`
+and `assumptions` always run (`objects & patterns` except over infrastructure code alone, `tests`
+except when the change has no test or source file, `regressions` except when it only adds files), `performance` runs
 when executable source is in scope, `spec` when a spec file is named, `hookify` when the
 checkout carries hookify rule files. The two **external reviews**, `codex` and `omp`, are not
 Lenses: each rides the lens-file channel, gated by its own setting (`collegium_run`, `omp_run`) and
@@ -145,7 +146,8 @@ Scanner's `<files>` is cut from this one list in Step 2b, and all of them get th
   above. Each entry carries `path`, `status`, `binary`, an optional `untracked`,
   plus the run's `diff_args`. To see a file's change:
 
-  - tracked → `git diff <diff_args> -- <path>`;
+  - tracked → `git diff <diff_args> -- <path>`; for a deleted file (status `D`) that shows the
+    removed lines, and there is no file to read;
   - untracked (`"untracked": true`) → `git diff` shows nothing, so read the file
     directly and treat every line as added.
 
@@ -196,17 +198,18 @@ list. Then classify every surviving file by that file's `## File kinds` section 
 `source`, `test`, `iac`, or `policy` — and record the kind beside each path: Step 2b gates the
 `performance` Lens on the `source` subset and the `tests` Lens on the `test` and `source` files, sends `policy` files to `security`, `assumptions`,
 `coherence`, `spec` and `hookify` alone and skipped files to `coherence`, `spec` and `hookify`
-alone, and the
+alone and deleted files to the Lenses that judge a removal, and the
 `comments` Scanner's test-file bar (R11) keys off the same classification.
 
 **Type the `source` files.** When the session has `mcp__code-review__change_types` (look it up
 with `ToolSearch`; it exists only when the user configured a decision backend), call it once with
 `checkout` the absolute checkout path, `diff_args` from the script (left out for a review of named
-paths), `files` the `source` paths and `changed_files` every resolved path, judged or skipped. It
+paths), `files` the `source` paths minus deleted ones (status `D` has no head file to type) and
+`changed_files` every resolved path, judged or skipped. It
 returns each file's change types, which Step 2b uses to narrow the Lenses' `<files>`. A `Backend
 choice needed:` result gets one `AskUserQuestion` — **Jev (TypeSafe)** or **Gemini** — and a
 second call with `backend` set to the answer. A result starting `Change types unavailable:`, or no
-tool at all, means nothing is narrowed; note the reason for the Tally. With no `source` file, skip
+tool at all, means nothing is narrowed; note the reason for the Tally. With no `source` file left once deleted ones are removed, skip
 the call.
 
 ## Step 2 — Read project conventions and standards (once)
@@ -436,7 +439,7 @@ single-select question — how the fixes get committed — so the apply phase ca
 goes instead of rebuilding history afterwards:
 
 - **Commit each family as it lands (Recommended)** — one commit per finding family the
-  fixes come from (`comments`, each craft family, `security`, `correctness`, `coherence`, `assumptions`…), each
+  fixes come from (`comments`, each craft family, `security`, `correctness`, `regressions`, `coherence`, `assumptions`…), each
   `security` fix in a commit of its own so it can be reverted or reviewed alone;
 - **Fixup into the commit that introduced the line** — offered only when the branch has its
   own commits above the base (`git rev-list --count <base>..HEAD` above zero): each fix

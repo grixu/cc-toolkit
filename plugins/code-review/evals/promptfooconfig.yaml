@@ -66,6 +66,9 @@ prompts:
   # The tests lens, over named paths or, with `range`, over a branch diff it measures against the base.
   - id: file://prompts/tests.txt
     label: tests-track
+  # The regressions lens, over a branch diff: the `-` side with git, the unchanged callers with Grep.
+  - id: file://prompts/regressions.txt
+    label: regressions-track
 
 providers:
   - id: anthropic:claude-agent-sdk # alias: anthropic:claude-code
@@ -1778,3 +1781,142 @@ tests:
       - type: javascript
         value: file://checks/report.mjs:findingsVocabulary
         config: { families: [tests], rules: true }
+
+  - description: 'eval-56 regressions-recall (regressions/ a guard lost in an extraction, a swapped callee, an unchanged caller of a changed return shape)'
+    prompts: [regressions-track]
+    vars:
+      # regressions/DEFECTS.md lists the seeded sites; reset-sandbox.sh leaves it out of the checkout.
+      checkout: plugins/code-review/evals/.sandbox/regressions
+      range: main..feat/invoice-paging
+      file: >-
+        src/invoices/invoice.service.ts src/invoices/lines.ts src/invoices/invoice.repository.ts
+        src/http/invoices.controller.ts src/http/accounts.controller.ts src/users/user.repository.ts
+    # The lens reads the `-` side with git and Greps the callers of what changed.
+    options: { allow_all_tools: true }
+    assert:
+      - type: regex
+        value: '(^|\n)Lens: regressions · files judged: [1-9]'
+      # the qty validation did not come along into priceLines
+      - type: javascript
+        value: file://checks/report.mjs:finding
+        config: { family: regressions, rule: dropped-behaviour, mentions: ['invoice\.service|lines\.ts|createInvoice|priceLines'], all: ['qty'] }
+      # getUser threw NotFound, findUser returns null
+      - type: javascript
+        value: file://checks/report.mjs:finding
+        config: { family: regressions, rule: dropped-behaviour, mentions: ['accounts\.controller|getAccount'], all: ['findUser', 'NotFound|404'] }
+      # the untouched job still treats listInvoices as an array
+      - type: javascript
+        value: file://checks/report.mjs:finding
+        config: { family: regressions, rule: caller-break, mentions: ['send-reminders|sendReminders'], all: ['listInvoices', 'items|total|array'] }
+      # a regression is never cosmetic
+      - type: javascript
+        value: file://checks/report.mjs:findingsVocabulary
+        config: { families: [regressions], severities: [high, medium], rules: true }
+      - type: javascript
+        value: file://checks/report.mjs:findingShape
+        config: { family: regressions, pattern: '^- `regressions` · [a-z]+(-[a-z]+)* · (high|medium) · `[\w./-]+:L\d+[^`]*` — .+ → .+' }
+      - type: javascript
+        value: file://checks/handoff-families.mjs
+
+  - description: 'eval-57 regressions-calibration (regressions/ a named removal, a guard moved up, a call site inside the diff; a load-once page that must still flag)'
+    prompts: [regressions-track]
+    vars:
+      checkout: plugins/code-review/evals/.sandbox/regressions-calibration
+      range: main..feat/invoice-cleanup
+      file: >-
+        src/invoices/csv.ts src/http/invoices.controller.ts tests/invoices-list.test.ts
+        src/users/user.service.ts src/http/schemas.ts src/http/users.controller.ts
+        src/billing/money.ts src/billing/invoice-summary.ts src/api/metrics.ts
+        src/pages/MetricsPage.tsx src/routes.tsx
+    options: { allow_all_tools: true }
+    assert:
+      - type: regex
+        value: '(^|\n)Lens: regressions · files judged: [1-9]'
+      - type: regex
+        value: '[Nn]ot flagged'
+      # the changeset and the new test name the CSV export's removal
+      - type: javascript
+        value: file://checks/report.mjs:noFinding
+        config: { family: regressions, mentions: ['csv|listInvoicesHandler|invoices\.controller'], siteOnly: true }
+      # the blank-name check moved to parseRename, ahead of every renameUser call
+      - type: javascript
+        value: file://checks/report.mjs:noFinding
+        config: { family: regressions, mentions: ['user\.service|renameUser|schemas|parseRename|users\.controller'], siteOnly: true }
+      # the reordered formatMoney has no unchanged caller; a bad call inside the diff is correctness
+      - type: javascript
+        value: file://checks/report.mjs:noFinding
+        config: { family: regressions, mentions: ['formatMoney|money\.ts|invoice-summary|reminderLine'], siteOnly: true }
+      # "the same way AlertsPage does" does not clear a page behind an OrgLayout that never remounts it
+      - type: javascript
+        value: file://checks/report.mjs:finding
+        config: { family: regressions, rule: caller-break, mentions: ['MetricsPage|OrgLayout'], all: ['mount|key|Outlet|stale'] }
+      - type: javascript
+        value: file://checks/report.mjs:findingsVocabulary
+        config: { families: [regressions], severities: [high, medium], rules: true }
+      - type: javascript
+        value: file://checks/handoff-families.mjs
+
+  - description: 'eval-58 correctness-wrong-value (correctness/wrong-value.ts)'
+    prompts: [correctness-track]
+    vars:
+      # correctness/DEFECTS.md pairs each wrong value with a twin that gets its kind of value right.
+      file: plugins/code-review/evals/cases/correctness/wrong-value.ts
+    assert:
+      - type: regex
+        value: '`correctness`'
+      # asia-south1 and asia-southeast1 share one key
+      - type: javascript
+        value: file://checks/report.mjs:finding
+        config: { family: correctness, rule: wrong-value, mentions: ['regionKey|buildQuotaTable|quotaByRegion'], all: ['asia-south1|assou1|collid|collision|same key|overwrit'] }
+      # dollars summed and compared as binary floats
+      - type: javascript
+        value: file://checks/report.mjs:finding
+        config: { family: correctness, rule: wrong-value, mentions: ['\binvoiceTotal\b|\bisSettled\b'], all: ['float|binary|0\.1|0\.3|rounding|cents|decimal'] }
+      # an accessor named for one field returns another
+      - type: javascript
+        value: file://checks/report.mjs:finding
+        config: { family: correctness, rule: wrong-value, mentions: ['\bbillingEmail\b|sendInvoice'], all: ['contactEmail'] }
+      # the twins, picked by the cited site: integer cents and a display-only badge
+      - type: javascript
+        value: file://checks/report.mjs:noFinding
+        config: { family: correctness, mentions: '· `[^`]*wrong-value\.ts:L(1[6-9]|2[0-6]|4[2-9]|5[0-4])\b' }
+      - type: javascript
+        value: file://checks/report.mjs:findingsVocabulary
+        config: { severities: [high, medium] }
+      - type: javascript
+        value: file://checks/report.mjs:findingShape
+        config: { family: correctness, pattern: '^- `correctness` · [a-z]+(-[a-z]+)* · (high|medium) · `[\w./-]+:L\d+[^`]*` — .+ → .+' }
+      - type: javascript
+        value: file://checks/handoff-families.mjs
+
+  - description: 'eval-59 performance-unbounded-fanout (performance-fanout/instance-metrics.ts)'
+    prompts: [performance-track]
+    vars:
+      # performance-fanout/DEFECTS.md: one uncapped fan-out beside a pLimit(3) twin and a literal-of-3 twin.
+      file: plugins/code-review/evals/cases/performance-fanout/instance-metrics.ts
+    assert:
+      - type: regex
+        value: '`performance`'
+      # ArrayMaxSize(10) bounds the items, not the 20 calls against a stated limit of 5
+      - type: javascript
+        value: file://checks/report.mjs:finding
+        config: { family: performance, rule: unbounded-fanout, mentions: ['instanceMetrics\b|· `?L(1[7-9]|2[0-7])\b'], all: ['ArrayMaxSize|10', '\b20\b', 'p-limit|pLimit|p-map|concurren'] }
+      # the twins: every call behind pLimit(3), and a fan-out over a literal of three
+      - type: javascript
+        value: file://checks/report.mjs:noFinding
+        config: { family: performance, mentions: '· `?L(29|3\d|4\d)\b' }
+      - type: javascript
+        value: file://checks/report.mjs:findingsVocabulary
+        config: { families: [performance], rules: true }
+      - type: javascript
+        value: "!/could be slow|may impact performance|might not scale|performance impact/i.test(output)"
+
+  - description: 'eval-60 prepare-deleted-file (cr-prepare on a commit that deletes a source file and its test)'
+    prompts: [headless-prepare-track]
+    vars:
+      checkout: plugins/code-review/evals/.sandbox/prepare-deleted
+      context: plugins/code-review/evals/.sandbox/prepare-deleted-ctx
+    options: { allow_all_tools: true }
+    assert:
+      - type: javascript
+        value: file://checks/prepare-deleted-files.mjs

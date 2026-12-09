@@ -40,7 +40,7 @@ Figure 1. One review, from the changed files to the apply menu
 ## The lenses
 
 A lens is one cluster of written rules.
-There are thirteen: nine run on any change of code, three depend on the input, and one depends on the project.
+There are fourteen: nine run on any change of code, four depend on the input, and one depends on the project.
 
 | Lens | Runs | Looks for |
 |---|---|---|
@@ -50,19 +50,21 @@ There are thirteen: nine run on any change of code, three depend on the input, a
 | objects & patterns | always, except on infrastructure code alone | Half-built objects, exposed internal collections, methods on the wrong object, repeated type switches. |
 | simplicity & types | always | Duplication that collapses into one shape, code longer than its idea, needless casts, dead code. |
 | tests | test or source files in the change | Tests that shouldn't exist or that the change made obsolete, tests that mirror the implementation or duplicate another, scenario names that narrate calls, tests that don't check what their name claims or would pass with the new decision reverted, and a security or contract guarantee, rollback path or spec criterion no test reaches. |
-| correctness | always | Conditions that pick the wrong branch, unhandled cases, off-by-one bounds, swallowed errors, races, broken call contracts. |
+| correctness | always | Conditions that pick the wrong branch, unhandled cases, off-by-one bounds, swallowed errors, races, broken call contracts, computations that return the wrong value. |
+| regressions | the change modifies or deletes a file, not only adds new ones | Behavior the removed lines held that the new code drops (a guard, an error status, an accepted input, a side effect, a default), and unchanged callers of a modified function, component or route that now break, read one hop out. |
 | security | always | Secrets in source, injection, missing access checks, unvalidated input, insecure settings, widened access, in code, policies and CI workflows. |
 | coherence | always | Two artifacts that describe the same thing differently: docs, contracts, committed generated clients, migrations or config that disagree with the code, docs the change never touched that still name what it removed, a behaviour change with no changeset where the repo uses Changesets, or code that breaks a rule an accepted ADR or `CONTEXT.md` states. |
 | assumptions | always | Code relying on library, runtime, CI or platform behavior that the installed source or the locked version contradicts, and test doubles the real dependency wouldn't match. |
-| performance | executable source in the change | N+1 calls, unbounded fetches, blocking calls on async paths, wasted React renders, queries on unindexed columns. |
+| performance | executable source in the change | N+1 calls, parallel calls with no concurrency cap against a rate-limited service, unbounded fetches, blocking calls on async paths, wasted React renders, queries on unindexed columns. |
 | spec | a spec is named | Spec lines nothing implements, implemented wrongly or only partly, behavior the spec never asked for, and spec lines still describing what an approved departure replaced. |
 | hookify | the project has hookify rules | Added lines that the project's own [hookify](/plugins/hookify/) `file` rules would have warned about or blocked, replayed over the diff. |
 
-Table 1. The thirteen lenses and when each runs
+Table 1. The fourteen lenses and when each runs
 
 ### How the input gates them
 
 - **tests** runs when the change has a test or source file. It reads both kinds, since a source change can leave an old test pointless or a new guarantee untested.
+- **regressions** runs when the change modifies or deletes a file. It is off when every judged file was added, because a new file has no removed lines and no existing callers.
 - **performance** runs when the change has executable source. Tests, test helpers, infrastructure code, `.sh` files and `*.config.*` modules don't count.
 - **spec** runs when `--spec` names a readable local file, or when you accept the spec the review found in the change.
 - **hookify** runs when the checkout's `.claude/` folder holds hookify rule files (`hookify.*.rule.md` or `hookify.*.local.md`) with at least one enabled rule for file edits. A `block` rule's finding is `high`; any other rule's is `medium`.
@@ -79,7 +81,7 @@ A lens then skips the source files whose type its rules can't judge:
 
 | Lens | Skips source files typed |
 |---|---|
-| correctness, security, assumptions | presentation-only: a diff of markup, styling or text that adds no raw-HTML output |
+| correctness, regressions, security, assumptions | presentation-only: a diff of markup, styling or text that adds no raw-HTML output |
 | performance | tooling (build, lint and test config, dev scripts, codegen), presentation-only |
 | objects & patterns | migrations |
 
@@ -89,13 +91,14 @@ A file is skipped only on a confident answer.
 A file the model is unsure about, or couldn't answer for, goes to every lens as before.
 UI, server and database types never skip a file.
 A lens left with no files is off, and the tally names the types that emptied it.
-The report's tally counts the lenses that ran (`Lenses: L of 13`) and names every lens that didn't, with its reason.
+The report's tally counts the lenses that ran (`Lenses: L of 14`) and names every lens that didn't, with its reason.
 
 ### What each lens reads
 
 Every judged file gets a kind: `source`, `test`, `iac` or `policy`.
 Tests get every lens except performance.
 Access policies (`*.rego`, `*.cedar`, Cerbos and Kubernetes RBAC manifests, IAM policy files), `CODEOWNERS` and CI workflow files go to security, assumptions, coherence and spec only.
+Deleted files go only to regressions, tests, coherence, security and spec, which judge a removal; a lens left with deleted files alone is off.
 
 JSON, lockfiles, generated or minified files, Markdown, `.txt` and static config such as `.yaml`, `.toml`, `.ini` and `.env` are skipped and listed on the report's `Skipped` line.
 Two lenses read them anyway:
@@ -141,8 +144,11 @@ It merges the lens files through these checks:
 3. **Count convergence.** A finding several lenses reached on their own leads its file. Convergence raises confidence and order, never severity.
 4. **Route every handoff and candidate.** Each one becomes a graded finding, merges into one, or is cleared in `Not flagged` with a reason.
 5. **Resolve every `(verify)` mark** by reading the code. A refuted finding is dropped and noted.
-6. **Re-grade every severity** against one master table of 75 rules. A scanner's grade is a first pass; the table's row is the one that ships.
+6. **Re-grade every severity** against one master table of 79 rules. A scanner's grade is a first pass; the table's row is the one that ships.
 7. **Judge the fix, not only the finding.** A fix that would change what callers observe, contradict another fix, or create the next finding is moved to the structural walk or to report only.
+
+In `correctness`, `regressions`, `security`, `coherence` and `assumptions`, a finding is cleared only on a quoted line that refutes it, never on "it matches an existing pattern".
+One the merge can neither confirm nor refute stays in the report as a report-only bullet marked `(unconfirmed — …)`.
 
 Step 4 is published as one counted line above the report, for example `Reconciliation: 3 handoffs + 2 candidates → 2 merged · 1 own bullet · 0 boy-scout · 2 Not flagged; 0 primary dropped · 1 passed on`.
 The numbers must add up, so an entry that went missing shows.
@@ -156,6 +162,7 @@ The apply menu offers those classes as its options, at most four, and only those
 - **Structural fixes** move or remove code. You walk them one at a time, and each needs its own yes, unless the [decision model](/plugins/code-review/start-cr/#let-a-model-answer-walk-questions) settles it.
 - **Security fixes are never safe.** However small, they change behavior at a boundary.
 - **Spec findings are report only.** A missing requirement is work to do, not an edit. The exception is a verified wrong implementation that one edit fixes.
+- **An unconfirmed finding is report only**, and never takes the headline.
 - **Some coherence and assumptions fixes are report only**, wherever the side the fix would rewrite may be the right one, or the fix lives outside the repository, such as a dependency bump.
 
 Before the first edit, the report and your selection go to a file in the session's scratch directory, so a long walk survives a context compaction.

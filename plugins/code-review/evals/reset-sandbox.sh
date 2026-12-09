@@ -175,7 +175,7 @@ mkdir -p "$pr9_ctx"
 cp cases/billing-window/lenses/*.md "$pr9_ctx/"
 printf 'No project convention files: no CODING_STANDARDS.md, CLAUDE.md, AGENTS.md, CONTRIBUTING.md, .cursor/rules or .claude/rules at the repository root or along the reviewed paths.\n' > "$pr9_ctx/conventions.md"
 printf 'none\n' > "$pr9_ctx/standards.md"
-pr9_lenses="$(for l in comments readability tests naming-module objects-patterns simplicity-types correctness security coherence assumptions performance; do printf '      { "lens": "%s", "files": ["src/billing-window.ts", "src/order-sync.ts"] },\n' "$l"; done)"
+pr9_lenses="$(for l in comments readability tests naming-module objects-patterns simplicity-types correctness regressions security coherence assumptions performance; do printf '      { "lens": "%s", "files": ["src/billing-window.ts", "src/order-sync.ts"] },\n' "$l"; done)"
 cat > "$pr9_ctx/scope.json" <<EOF
 {
   "checkout": "$(pwd)/$pr.worktrees/cr-pr-9",
@@ -244,7 +244,7 @@ cat > "$mailer_ctx/scope.json" <<EOF
   "spec_focus": null,
   "lenses": {
     "active": [
-$(for l in comments readability tests naming-module objects-patterns simplicity-types correctness security coherence assumptions; do lens "$l"; printf ',\n'; done; lens performance)
+$(for l in comments readability tests naming-module objects-patterns simplicity-types correctness regressions security coherence assumptions; do lens "$l"; printf ',\n'; done; lens performance)
     ],
     "inactive": [{ "lens": "spec", "reason": "no spec named" }]
   }
@@ -479,4 +479,64 @@ commit "$tl" 'feat: refundable amounts, open-order count route, cancellation eve
 cp -R "$tl" "$tl-calibration"
 git -C "$tl" switch -q feat/orders
 
-echo "code-review sandbox reset: $(pwd)/$repo, $(pwd)/$skipped, $(pwd)/$pr, $(pwd)/$mailer, $(pwd)/$marker, $(pwd)/.sandbox/scope-skip, $(pwd)/.sandbox/scope-mixed, $(pwd)/.sandbox/scope-spec, $(pwd)/$coherence, $(pwd)/$assumptions, $(pwd)/$injection, $(pwd)/$hookify, $(pwd)/$planspec, $(pwd)/$planoffer, $(pwd)/$sessionplan, $(pwd)/$sweep, $(pwd)/$sweep-calibration, $(pwd)/$tl, $(pwd)/$tl-calibration"
+# evals 56-57: the regressions lens over two branches off one base (regressions/DEFECTS.md). The
+# lens needs a `-` side and callers the change never touched, so each eval reviews a diff and gets
+# a checkout of its own on its branch. The calibration branch deletes a file, so it is `git rm`ed.
+rg=.sandbox/regressions
+mkdir -p "$rg"
+cp -R cases/regressions/base/. "$rg/"
+git -C "$rg" init -q -b main
+git -C "$rg" add -A
+commit "$rg" 'feat: invoices, accounts and org-scoped alerts'
+git -C "$rg" switch -q -c feat/invoice-paging
+cp -R cases/regressions/recall/. "$rg/"
+git -C "$rg" add -A
+commit "$rg" 'feat: paginate the invoice list, share the line pricing, read accounts with findUser'
+git -C "$rg" switch -q -c feat/invoice-cleanup main
+cp -R cases/regressions/calibration/. "$rg/"
+git -C "$rg" rm -q src/invoices/csv.ts
+git -C "$rg" add -A
+commit "$rg" 'chore: drop the CSV export, validate renames in the controller, currency first in formatMoney, add a metrics page
+
+The metrics page loads its series on mount, the same way AlertsPage does.'
+cp -R "$rg" "$rg-calibration"
+git -C "$rg" switch -q feat/invoice-paging
+
+# eval-60: a commit that deletes a source file and its test and edits one file, so cr-prepare has
+# deleted files (status D) to route: only regressions, tests, coherence, security and spec may list them.
+pd=.sandbox/prepare-deleted
+mkdir -p "$pd/src/pricing" "$pd/src/orders" "$pd/tests"
+git -C "$pd" init -q -b main
+printf '{ "name": "shop", "version": "1.0.0" }\n' > "$pd/package.json"
+cat > "$pd/src/pricing/rounding.ts" <<'EOF'
+export function legacyRound(amount: number): number {
+  return Math.round(amount * 20) / 20;
+}
+EOF
+cat > "$pd/tests/rounding.test.ts" <<'EOF'
+import { expect, it } from 'vitest';
+import { legacyRound } from '../src/pricing/rounding';
+
+it('rounds to the nearest five cents', () => {
+  expect(legacyRound(1.07)).toBe(1.05);
+});
+EOF
+cat > "$pd/src/orders/checkout.ts" <<'EOF'
+import { legacyRound } from '../pricing/rounding';
+
+export function orderTotal(prices: number[]): number {
+  return legacyRound(prices.reduce((sum, p) => sum + p, 0));
+}
+EOF
+git -C "$pd" add -A
+commit "$pd" 'feat: checkout with five-cent rounding'
+git -C "$pd" rm -q src/pricing/rounding.ts tests/rounding.test.ts
+cat > "$pd/src/orders/checkout.ts" <<'EOF'
+export function orderTotal(prices: number[]): number {
+  return Math.round(prices.reduce((sum, p) => sum + p, 0) * 100) / 100;
+}
+EOF
+git -C "$pd" add -A
+commit "$pd" 'refactor: drop five-cent rounding'
+
+echo "code-review sandbox reset: $(pwd)/$repo, $(pwd)/$skipped, $(pwd)/$pr, $(pwd)/$mailer, $(pwd)/$marker, $(pwd)/.sandbox/scope-skip, $(pwd)/.sandbox/scope-mixed, $(pwd)/.sandbox/scope-spec, $(pwd)/$coherence, $(pwd)/$assumptions, $(pwd)/$injection, $(pwd)/$hookify, $(pwd)/$planspec, $(pwd)/$planoffer, $(pwd)/$sessionplan, $(pwd)/$sweep, $(pwd)/$sweep-calibration, $(pwd)/$tl, $(pwd)/$tl-calibration, $(pwd)/$rg, $(pwd)/$rg-calibration, $(pwd)/$pd"

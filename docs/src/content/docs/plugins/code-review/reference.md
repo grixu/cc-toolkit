@@ -79,10 +79,10 @@ For every other lens it only removes findings.
 
 Table 4. The two finding shapes
 
-- **Families:** `readability`, `tests`, `naming`, `module`, `objects`, `patterns`, `simplicity`, `correctness`, `security`, `coherence`, `assumptions`, `performance`, `spec`, and the repository-defined `standards`.
-- **Severities:** `high`, `medium`, `nit`. A `security`, `correctness`, `spec`, `coherence` or `assumptions` finding is `high` or `medium` only.
+- **Families:** `readability`, `tests`, `naming`, `module`, `objects`, `patterns`, `simplicity`, `correctness`, `regressions`, `security`, `coherence`, `assumptions`, `performance`, `spec`, and the repository-defined `standards`.
+- **Severities:** `high`, `medium`, `nit`. A `security`, `correctness`, `regressions`, `spec`, `coherence` or `assumptions` finding is `high` or `medium` only. The merge clears one of `correctness`, `regressions`, `security`, `coherence` or `assumptions` only on a quoted line that refutes it; an unsettled one stays as a report-only bullet ending `(unconfirmed — …)`.
 - **Comment verdicts:** `KEEP` (the comment stays), `REMOVE`, `REWRITE` (with the exact text), `MOVE` (to where the behavior it explains lives, or into a new ADR for a decision other code must follow) and `ADD` (a missing comment that explains a decision).
-- **`(verify)`:** a fact the scanner can't confirm from what it can read, such as runtime behavior or a file outside the review. The scanners read code; the correctness, security, performance and spec lenses never run it.
+- **`(verify)`:** a fact the scanner can't confirm from what it can read, such as runtime behavior or a file outside the review. The scanners read code; the correctness, regressions, security, performance and spec lenses never run it.
 - **Report blocks:** `Conventions`, `Headline`, one section per file, `Not flagged`, `Boy-scout`, `Tally`, with a `Reconciliation` line above them.
 
 ## Headless steps
@@ -102,9 +102,9 @@ Table 5. The headless steps
 
 - **Scope:** committed changes only, against `--base`. Uncommitted work belongs to whoever has the checkout open.
 - **Asks nothing, edits nothing.** Each skill writes only into the context directory and returns a closing block with a status.
-- **Lens names** are the rules files' basenames: `comments`, `readability`, `naming-module`, `objects-patterns`, `simplicity-types`, `tests`, `correctness`, `security`, `coherence`, `assumptions`, `performance`, `spec`, `hookify`.
+- **Lens names** are the rules files' basenames: `comments`, `readability`, `naming-module`, `objects-patterns`, `simplicity-types`, `tests`, `correctness`, `regressions`, `security`, `coherence`, `assumptions`, `performance`, `spec`, `hookify`.
 - **`--spec-focus "DB-1,D3"`** names, by element code or decision ID, the part of the spec the change implements. It needs `--spec`. The spec and correctness lenses judge the change against those elements first.
-- **A lens list** (`--lens comments,security`) runs the lenses one after another in one agent. It pays the start-up reading once, but later lenses read with the earlier ones in context, and their agreement doesn't count as convergence. Coherence and assumptions run as their own agents on a large change. `/fd3:implement` uses one agent for all lenses on a change of three judged files or fewer.
+- **A lens list** (`--lens comments,security`) runs the lenses one after another in one agent. It pays the start-up reading once, but later lenses read with the earlier ones in context, and their agreement doesn't count as convergence. Coherence, assumptions, tests and regressions run as their own agents on a large change. `/fd3:implement` uses one agent for all lenses on a change of three judged files or fewer.
 
 | Skill | Statuses |
 |---|---|

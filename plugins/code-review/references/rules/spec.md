@@ -80,6 +80,10 @@ Every rule below carries its **Flag** conditions, a **Suggested fix**, and a
   state why nothing does. **Grep the repo before calling one missing** — a requirement
   may be satisfied by code the diff did not need to touch, and a finding against code
   that already exists is a false positive.
+- **A deleted file (status `D`) maps too.** Its content is the `-` side of
+  `git diff <diff_args> -- <path>`. A requirement the spec keeps that only the deleted file
+  delivered, with nothing in the change or the repo delivering it now, is a
+  `missing-requirement`. A deletion the spec asks for maps as `MET`.
 - **Never quote a value from a `.env*` file** — cite the key only. A real env file is never
   Read: settle whether it holds a key a requirement names with a Grep for key names
   (`^KEY=`) in `files_with_matches` mode, or `git grep -l`, never a mode that prints the

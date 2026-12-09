@@ -116,9 +116,16 @@ These consumers depend on this list:
   IaC-only, policy-only or docs-only change has no tests lens, and the Tally names it as skipped);
   the base's tests, the callers' tests and every test file a deleted identifier still appears in
   are evidence it reads, never files it judges;
+- the **`regressions` lens** receives the judged list minus `policy` files, deleted files
+  included, and is not dispatched when every file in it was added (status `A`): it reads what
+  the change removed and who calls what it modified, and a new file has neither;
 - the **`objects & patterns` lens** is not dispatched when every file in its list is
   `iac`: both its families are N/A there (see *Language applicability*), and the Tally
   names it as skipped;
+- a **deleted file** (status `D`) keeps the kind its path gives it, but only the lenses that
+  judge a removal receive it: `regressions`, `tests`, `coherence`, `security` and `spec`. Every other lens's list leaves
+  it out, and a lens left with deleted files alone is inactive with the reason `deleted files
+  only`. A deleted file has no head to Read: its content is the `-` side of its diff;
 - the **comments lens's higher test-file bar** (R11 in `rules/comments.md`) applies to
   exactly the `test` kind above, so "is this a test file?" is answered by the list, not
   by how the file reads.

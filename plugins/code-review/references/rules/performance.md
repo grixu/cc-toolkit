@@ -26,7 +26,7 @@ is a first pass.
 
 ## Contents
 - `performance` — n-plus-one, unbounded-fetch, blocking-in-async, wasted-render,
-  missing-index
+  missing-index, unbounded-fanout
 
 Every rule below carries its **Flag** conditions, a **Suggested fix**, and a
 **Calibration** paragraph naming the look-alike that is *not* a violation. This is the
@@ -72,6 +72,7 @@ clause and leave the walk to the apply phase — none of these is a safe edit.
 | `performance` | blocking-in-async   | sync blocking call on a request-serving/event-loop path (N/A outside Node & Python asyncio) | medium |
 | `performance` | wasted-render       | React: fresh object/array/arrow passed to a memoised child or hook dependency (N/A outside `.tsx/.jsx`) | medium |
 | `performance` | missing-index       | a query the change adds filters, joins or sorts a growing table on a column no index covers | medium |
+| `performance` | unbounded-fanout    | parallel calls sized by data against a rate-limited or pooled dependency with no concurrency cap | medium |
 
 ### `performance` family
 
@@ -90,7 +91,8 @@ round-trip by the collection's size, and that size is decided by data, not by co
 - **Suggested fix**: hoist to one batched call before the loop and index the result in
   memory (`usersById`), or move the relation into the outer query's `include`; where
   the client has no batch form but the calls are independent, `Promise.all` them —
-  and say that failure and ordering semantics change.
+  and say that failure and ordering semantics change. Over a collection sized by data,
+  that `Promise.all` names its concurrency cap (`unbounded-fanout`).
 - **Calibration → not a finding**: a loop over a literal or an enum — bounded by the
   source, not by data; a call the client memoises or caches (read the wrapper before
   claiming a round-trip); a loop that must be sequential by contract (each call feeds
@@ -99,6 +101,27 @@ round-trip by the collection's size, and that size is decided by data, not by co
   whether a batch preserves the contract, and it names the isolation a batch would lose;
   a client with no batch form at all — name
   what you looked for and mark `(verify)`.
+
+#### `unbounded-fanout` — parallel calls with no cap on a limited dependency
+
+The opposite failure of `n-plus-one`: the calls run at once, so the collection's size
+becomes the burst a rate-limited API, a connection pool or a downstream service takes.
+
+- **Flag** when a `Promise.all`, `asyncio.gather`, `Promise.allSettled` or similar over a
+  collection sized by data — a request array, a query result, a list of instances — starts one
+  or more calls per item against a dependency with a rate limit, a pool or a quota (a
+  third-party API, a metrics or search backend, the database pool), and no concurrency cap
+  bounds them. Count the burst: items × calls per item. The four things are the collection and
+  where its size comes from, the call, the missing cap, and the API that supplies one
+  (`p-limit`, `p-map` with `concurrency`, a semaphore, the client's bulk endpoint).
+- **Suggested fix**: cap the concurrency with the named API at a stated number, or use the
+  dependency's batch endpoint; say that latency grows when the cap bites.
+- **Calibration → not a finding**: a collection bounded by the source (a literal, an enum, a
+  fixed set of three); a client that queues or rate-limits internally (read its config before
+  clearing). A cap on the request's item count (`ArrayMaxSize(10)`) bounds the count, not the
+  burst: it clears the site only when items × calls per item stays within the dependency's
+  stated limit, and that limit is cited; otherwise it is a finding, or a `CANDIDATE` when the
+  limit cannot be read.
 
 #### `unbounded-fetch` — a read over growing data with no bound
 
