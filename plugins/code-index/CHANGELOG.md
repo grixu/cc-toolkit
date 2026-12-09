@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 ### Changed
 
 - Usage rules: start code exploration with `zvec_grep_search` instead of keeping it for questions whose wording is unknown, never pass a `root` other than the current checkout, and treat an empty `callers` / `callees` result as unknown.
