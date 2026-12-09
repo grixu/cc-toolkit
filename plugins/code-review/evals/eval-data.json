@@ -165,7 +165,8 @@
     "local/tests-lens-ab/judge-a4nh-h4",
     "local/tests-lens-ab/blind-key-a4nh-h4.json",
     "local/tests-lens-ab/judge-rules-key-a4nh.json",
-    "local/tests-lens-ab/out-failed-a4nh-h4"
+    "local/tests-lens-ab/out-failed-a4nh-h4",
+    "local/correctness-gt"
   ],
-  "sha256": "b0c266fabbc8d1915c371d190ead39b062854bc0f0ee93c34e2874cec67dfaa3"
+  "sha256": "0632e5cd3fd2b6c91c8ac23a407f83310c9362f24a31ca69745c9f3e4202655f"
 }
