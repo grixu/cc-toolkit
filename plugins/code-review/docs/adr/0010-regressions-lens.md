@@ -53,8 +53,19 @@ for one symbol, the 15 nearest the change are judged and the rest are marked `(v
   that a removed line was the last to call.
 - A production helper left without callers is `simplicity` · dead-code, because nothing misbehaves.
 
-**Deleted files are in scope.** `get_changes.py` lists them with status `D`. `regressions`,
-`tests`, `coherence` and `security` read their removed lines; every other lens leaves them out.
+**Deleted files are in scope.** `get_changes.py` lists them with status `D`. A deleted file has
+only removed lines, so it goes to the lenses whose rules judge a removal:
+- `regressions`: a guard the deleted file enforced, and callers that still import it;
+- `tests`: a deleted test of live behaviour, and tests the deleted code leaves behind;
+- `coherence`: docs, config and indexes that still name the file;
+- `security`: a deleted middleware, guard or policy that widens access;
+- `spec`: a requirement the spec keeps that only the deleted file delivered.
+
+Every other lens judges added lines (a defect, a cost or excess in new code), and a deleted file
+has none. `correctness` would only see the broken callers, which `regressions` · caller-break
+owns. `hookify` stays out because a hook fires on Edit and Write, and deleting a file takes
+neither (`rules/hookify.md`). This split comes from the rule text: no replayed case depended on a
+deleted file, and eval-60 checks only the routing.
 
 **Out of scope.** These stay unbuilt:
 - an effort dial;
