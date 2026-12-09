@@ -98,7 +98,7 @@ The report's tally counts the lenses that ran (`Lenses: L of 14`) and names ever
 Every judged file gets a kind: `source`, `test`, `iac` or `policy`.
 Tests get every lens except performance.
 Access policies (`*.rego`, `*.cedar`, Cerbos and Kubernetes RBAC manifests, IAM policy files), `CODEOWNERS` and CI workflow files go to security, assumptions, coherence and spec only.
-Deleted files go only to regressions, tests, coherence and security, which judge a removal; a lens left with deleted files alone is off.
+Deleted files go only to regressions, tests, coherence, security and spec, which judge a removal; a lens left with deleted files alone is off.
 
 JSON, lockfiles, generated or minified files, Markdown, `.txt` and static config such as `.yaml`, `.toml`, `.ini` and `.env` are skipped and listed on the report's `Skipped` line.
 Two lenses read them anyway:

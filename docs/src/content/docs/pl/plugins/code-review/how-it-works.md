@@ -98,7 +98,7 @@ Tally w raporcie liczy soczewki, które ruszyły (`Lenses: L of 14`), i wymienia
 Każdy oceniany plik dostaje rodzaj: `source`, `test`, `iac` albo `policy`.
 Testy dostają wszystkie soczewki oprócz performance.
 Polityki dostępu (`*.rego`, `*.cedar`, manifesty Cerbos i RBAC Kubernetesa, pliki polityk IAM), `CODEOWNERS` i pliki workflowów CI trafiają tylko do security, assumptions, coherence i spec.
-Usunięte pliki trafiają tylko do regressions, tests, coherence i security, które oceniają usunięcie; soczewka, której zostają same usunięte pliki, jest wyłączona.
+Usunięte pliki trafiają tylko do regressions, tests, coherence, security i spec, które oceniają usunięcie; soczewka, której zostają same usunięte pliki, jest wyłączona.
 
 JSON, lockfile'e, pliki wygenerowane albo zminifikowane, Markdown, `.txt` i statyczna konfiguracja, np. `.yaml`, `.toml`, `.ini` i `.env`, są pomijane i wymienione w linii `Skipped` raportu.
 Dwie soczewki i tak je czytają:
