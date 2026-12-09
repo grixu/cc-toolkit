@@ -120,7 +120,7 @@ Write each file with the `Write` tool:
 not type. `change_types` holds the tool's `backend` and `model`, `typed` the files that got at
 least one type and `of` the files sent; it is `{ "unavailable": "<reason>" }` when the tool failed
 or asked for a backend choice, and `null` when the session has no such tool or the change has no
-`source` file. `spec_focus` is `null` when no focus was given or `spec` is `null`. `hookify` is the gate's file
+`source` file left once deleted ones are removed. `spec_focus` is `null` when no focus was given or `spec` is `null`. `hookify` is the gate's file
 list when the `hookify` lens is active, and `null` when it is inactive. `files` holds the judged files only. Every lens appears once, active or inactive; an active lens's
 `files` is its own list — the `source` subset for `performance`, the `test` and `source` files
 for `tests`, the whole judged list for

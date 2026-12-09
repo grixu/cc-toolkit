@@ -209,7 +209,7 @@ paths), `files` the `source` paths minus deleted ones (status `D` has no head fi
 returns each file's change types, which Step 2b uses to narrow the Lenses' `<files>`. A `Backend
 choice needed:` result gets one `AskUserQuestion` — **Jev (TypeSafe)** or **Gemini** — and a
 second call with `backend` set to the answer. A result starting `Change types unavailable:`, or no
-tool at all, means nothing is narrowed; note the reason for the Tally. With no `source` file, skip
+tool at all, means nothing is narrowed; note the reason for the Tally. With no `source` file left once deleted ones are removed, skip
 the call.
 
 ## Step 2 — Read project conventions and standards (once)
