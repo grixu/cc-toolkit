@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Deleted files are part of the review. `get_changes.py` lists them with status `D` instead of
+  dropping them, and `tests`, `coherence` and `security` read their removed lines; every other
+  lens leaves them out.
+
 ## [0.16.0] - 2026-12-03
 
 ### Added

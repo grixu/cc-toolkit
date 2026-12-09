@@ -119,6 +119,10 @@ These consumers depend on this list:
 - the **`objects & patterns` lens** is not dispatched when every file in its list is
   `iac`: both its families are N/A there (see *Language applicability*), and the Tally
   names it as skipped;
+- a **deleted file** (status `D`) keeps the kind its path gives it, but only the lenses that
+  judge a removal receive it: `tests`, `coherence` and `security`. Every other lens's list leaves
+  it out, and a lens left with deleted files alone is inactive with the reason `deleted files
+  only`. A deleted file has no head to Read: its content is the `-` side of its diff;
 - the **comments lens's higher test-file bar** (R11 in `rules/comments.md`) applies to
   exactly the `test` kind above, so "is this a test file?" is answered by the list, not
   by how the file reads.

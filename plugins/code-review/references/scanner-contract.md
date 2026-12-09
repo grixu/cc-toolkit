@@ -18,11 +18,12 @@ Send each Scanner a brief in this shape, filling every slot:
 <scanner_brief>
   <lens>comments | readability | tests | naming & module | objects & patterns | simplicity & types | security | performance | spec | correctness | coherence | assumptions | hookify</lens>
   <rules_file>rules/<lens>.md</rules_file>
-  <files><!-- this Lens's list from the lens set: the source subset for `performance`, the `test` and `source` files for `tests`, the full resolved list for `security` and `assumptions`, the full resolved list plus every skipped file except real `.env*` files (templates such as `.env.example` stay) for `spec`, the full resolved list plus every skipped file except lockfiles, generated output and real `.env*` files, minus the active spec, for `coherence`, the same list with the active spec kept for `hookify`, the resolved list minus `policy` files for every other Lens --></files>
+  <files><!-- this Lens's list from the lens set: the source subset for `performance`, the `test` and `source` files for `tests`, the full resolved list for `security` and `assumptions`, the full resolved list plus every skipped file except real `.env*` files (templates such as `.env.example` stay) for `spec`, the full resolved list plus every skipped file except lockfiles, generated output and real `.env*` files, minus the active spec, for `coherence`, the same list with the active spec kept for `hookify`, the resolved list minus `policy` files for every other Lens; a deleted file only for the Lenses that judge a removal --></files>
   <diff_args><!-- from the scope resolution; "none" when the user named paths --></diff_args>
   <how_to_view>
     diff_args "none" → read the file whole; every line is under review
     tracked → `git diff <diff_args> -- <path>`
+    deleted (status `D`) → the same `git diff`; every line is removed and there is no file to Read
     untracked → read the file directly; every line is added
   </how_to_view>
   <conventions><!-- the conventions note, including any N/A families or rules --></conventions>
@@ -35,7 +36,9 @@ Send each Scanner a brief in this shape, filling every slot:
     boy-scout = a problem in untouched code noticed only while reading for context —
     optional, kept strictly separate, never mixed into the primary findings.
     A fully added file (status `A`) has no boy-scout findings: the whole file is code
-    the change introduced, so every finding in it is primary.
+    the change introduced, so every finding in it is primary. So is every finding on a
+    deleted file (status `D`), whose `L<lines>` are lines of the file at the base
+    (`git show <base>:<path>`, `HEAD` when the scope has no base).
     With diff_args "none" there is no change to measure against: every file is under
     review whole, and every finding is primary.
   </scope_split>

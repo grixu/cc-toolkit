@@ -34,7 +34,8 @@ Output (JSON on stdout):
 
 Status codes follow `git diff --name-status`:
     A added, M modified, D deleted, R renamed, C copied, T type-changed.
-Deleted files are dropped (no content to review).
+A deleted file (status D) stays in the list: its content is the `-` side of
+`git diff <diff_args> -- <path>`, read by the lenses that judge removals.
 
 Untracked (and non-gitignored) files are included for `uncommitted` and
 `both` scopes, marked with `"untracked": true` and status `A`. To diff them,
@@ -129,8 +130,6 @@ def _list_files(ref_args: list[str]) -> list[dict]:
             continue
         parts = line.split("\t")
         status = parts[0][0]  # R100 -> R, A -> A, etc.
-        if status == "D":
-            continue
         path = parts[-1]
         files.append(
             {

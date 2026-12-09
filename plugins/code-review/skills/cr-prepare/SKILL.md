@@ -126,7 +126,8 @@ for `tests`, the whole judged list for
 `security` and `assumptions`, the whole judged list plus every skipped path but real `.env*` files (every one but `.env.example`, `.env.sample`, `.env.template` and `.env.dist`) for `spec`, the whole judged list plus
 every skipped path but lockfiles, generated output and real `.env*` files, minus the spec, for `coherence`, the
 same list with the spec kept for `hookify`, and the
-judged list minus its `policy` files for every other lens. With `--codex`, append
+judged list minus its `policy` files for every other lens — and a deleted file (status `D`) only
+in the lists `review-setup.md` names for it. With `--codex`, append
 `{ "lens": "codex", "files": <the whole judged list> }` to `lenses.active`, and with `--omp` the
 same entry with `"lens": "omp"` — only when that list is not empty, and never in
 `lenses.inactive`; without its flag there is no such entry. Neither is a lens: neither turns an

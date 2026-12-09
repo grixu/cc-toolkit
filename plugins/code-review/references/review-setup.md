@@ -108,7 +108,9 @@ snapshots) and real env
 files, and minus the active spec,
 which is `spec`'s alone; `hookify` gets the same list as `coherence` with the active spec kept,
 since a rule may target any file the change wrote; every other Lens gets the resolved list minus its
-`policy` files. Record every **inactive** Lens with its reason (`performance — no executable
+`policy` files. A deleted file (status `D`) stays only in the `<files>` of `tests`, `coherence`
+and `security` and leaves every other list (`scope.md`, *File kinds*); a Lens it leaves empty is
+inactive with the reason `deleted files only`. Record every **inactive** Lens with its reason (`performance — no executable
 code`, `spec — no spec named`, `tests — no test or source files`, `hookify — no hookify rule files`, `hookify — no enabled file or
 all rules`, `coherence — lockfiles, generated and env files only`, `assumptions
 — no judged files`, `correctness — policy or skipped files only`); the Tally prints them. From here on

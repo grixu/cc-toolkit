@@ -145,7 +145,8 @@ Scanner's `<files>` is cut from this one list in Step 2b, and all of them get th
   above. Each entry carries `path`, `status`, `binary`, an optional `untracked`,
   plus the run's `diff_args`. To see a file's change:
 
-  - tracked → `git diff <diff_args> -- <path>`;
+  - tracked → `git diff <diff_args> -- <path>`; for a deleted file (status `D`) that shows the
+    removed lines, and there is no file to read;
   - untracked (`"untracked": true`) → `git diff` shows nothing, so read the file
     directly and treat every line as added.
 
@@ -196,7 +197,7 @@ list. Then classify every surviving file by that file's `## File kinds` section 
 `source`, `test`, `iac`, or `policy` — and record the kind beside each path: Step 2b gates the
 `performance` Lens on the `source` subset and the `tests` Lens on the `test` and `source` files, sends `policy` files to `security`, `assumptions`,
 `coherence`, `spec` and `hookify` alone and skipped files to `coherence`, `spec` and `hookify`
-alone, and the
+alone and deleted files to the Lenses that judge a removal, and the
 `comments` Scanner's test-file bar (R11) keys off the same classification.
 
 **Type the `source` files.** When the session has `mcp__code-review__change_types` (look it up
