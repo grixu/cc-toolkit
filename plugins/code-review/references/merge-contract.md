@@ -157,8 +157,9 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   up valid" and a calibration argued with no quoted line are not refutations: one merge cleared
   an organization switch that kept stale data on the first. A finding you can neither confirm nor
   refute stays in the report as its own bullet under its file, severity from its row, its
-  clause ending `(unconfirmed — <what would confirm it>)`. It is counted as `own bullet`, classed
-  `report-only`, never enters an apply bucket and never takes the headline. This rule promotes
+  clause ending `(unconfirmed — <what would confirm it>)`. An unconfirmed candidate or `HANDOFF`
+  is counted as `own bullet`; an unconfirmed primary or external-review finding is not a channel
+  entry and stays outside the Reconciliation sum. Either way it is classed `report-only`, never enters an apply bucket and never takes the headline. This rule promotes
   only what a lens filed under a rule: a confirmed problem with no rule to land on keeps its
   `Not flagged` bullet, which the apply menu offers as its own option, never re-filed under a
   family or folded into a bucket.
