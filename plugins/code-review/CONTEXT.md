@@ -32,7 +32,7 @@ _Avoid_: port, Codex fork (nothing is copied)
 One of the sixteen stable top-level labels in the quality vocabulary: `readability`, `tests`, `naming`, `module`, `objects`, `patterns`, `simplicity`, `correctness`, `regressions`, `security`, `coherence`, `assumptions`, `performance`, `spec`, `standards`, and `hookify`. Fourteen are fixed by the plugin; `standards` and `hookify` are repo-defined (their rules come from the Standards file and the Hookify rule files).
 
 **Rule**:
-A specific sub-tag under a Family — one of the 77 fixed rules across the fourteen plugin-defined Families, a repo-defined `standards` rule whose slug derives from the quoted rule, or a `hookify` rule named by its rule file's `name` — or one of the comment rules `R1`–`R14`.
+A specific sub-tag under a Family — one of the 79 fixed rules across the fourteen plugin-defined Families, a repo-defined `standards` rule whose slug derives from the quoted rule, or a `hookify` rule named by its rule file's `name` — or one of the comment rules `R1`–`R14`.
 
 **Finding**:
 The quality-side unit of output: `family` · rule · severity · lines → fix.

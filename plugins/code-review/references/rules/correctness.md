@@ -33,7 +33,7 @@ your severity is a first pass.
 
 ## Contents
 - `correctness` — wrong-condition, unhandled-case, off-by-one, swallowed-error,
-  state-race, contract-mismatch
+  state-race, contract-mismatch, wrong-value
 
 Every rule below carries its **Flag** conditions, a **Suggested fix**, and a
 **Calibration** paragraph naming the look-alike that is *not* a violation.
@@ -46,6 +46,7 @@ Every rule below carries its **Flag** conditions, a **Suggested fix**, and a
 | `correctness` | swallowed-error   | an error caught, ignored or turned into a success value, so the caller proceeds on a failure it never sees | medium |
 | `correctness` | state-race        | shared state read and written across an `await`, callback or concurrent caller with no ordering, so a second caller sees or overwrites a half-done update | high |
 | `correctness` | contract-mismatch | a call that breaks what the callee declares — argument order or unit, a nullable return used as present, a promise not awaited, a mutated input the caller still uses | high |
+| `correctness` | wrong-value       | a computation or mapping that returns the wrong value for an input it must handle — the wrong variable, two inputs that collide, a regex that matches too much or too little, money in binary floating point | high |
 
 ### Prove the wrong path — the discipline for the whole lens
 
@@ -74,6 +75,22 @@ Every rule below carries its **Flag** conditions, a **Suggested fix**, and a
   `assumptions`: `HANDOFF` it. Clearing a site on such a behaviour needs the same evidence —
   the installed source line, the lockfile version or the repo config; an uncited clearance is
   a `HANDOFF` to `assumptions` naming the claim.
+- **The inputs a function must handle are the ones its type and name admit.** A config list of
+  today's values does not narrow that domain: a region formatter must handle every region id,
+  not only the clusters listed now. Check the listed values against each other first; one
+  review cleared a two-digit region on "no listed cluster has one" while two listed regions
+  already collided.
+- **The same pattern elsewhere does not clear a site.** Another component that also loads once,
+  another handler that also maps every error the same way, shows the pattern is common, not
+  that it is right on this change's inputs. Judge the site on its own input and outcome.
+- **A fix is judged at its altitude.** When the change fixes a bug, try the fixed input's
+  siblings — the other status codes, error subtypes, roles or locales the same cause reaches.
+  A fix that carves out one case while the same cause still fails for a sibling is a finding on
+  that sibling input (usually `wrong-condition` or `unhandled-case`), and its fix names the
+  general change, not one more special case.
+- **A bug the change re-exposes is primary.** A defect in unchanged lines of a touched function
+  is a primary finding when the change routes a new input to it or removes what shielded it;
+  otherwise it is boy-scout.
 - **Readability is not correctness.** A tangled but correct condition belongs to the
   craft lenses; send it as a `HANDOFF` if you notice it, and judge only whether it is
   right.
@@ -183,3 +200,22 @@ Every rule below carries its **Flag** conditions, a **Suggested fix**, and a
   is `(verify)`. Two declarations of one boundary are this rule only when the type checker
   connects them; a YAML, proto or SDL contract, a hand-copied type or another service that
   disagrees with the code is `coherence` · contract-drift — `HANDOFF` it.
+
+#### `wrong-value` — a computation that returns the wrong value
+
+- **Flag** when a computation, mapping or transformation returns the wrong value for an input it
+  must handle, and the value is used: the wrong variable in an expression or assignment (a
+  copy-paste that reads `a.x` where `b.x` is meant); a lossy truncation, abbreviation or hash
+  under which two inputs collide (`asia-south1` and `asia-southeast1` both shortening to
+  `assou1`); a regex that matches too much or too little for an input that reaches it (an
+  unescaped `.`, a missing anchor, a greedy group); money or an exact quantity held in binary
+  floating point and summed or compared; date arithmetic that ignores the time zone or a DST
+  change; a value shared where a fresh one is meant (a mutable default argument, a captured loop
+  variable); an accessor that returns a different field than its name says.
+- **Suggested fix**: name the corrected expression, the collision-free form, the anchored
+  pattern, the integer or decimal representation, or the field to read.
+- **Calibration → not a finding**: an input the type, a validator or the caller's contract
+  excludes (read it); a lossy form whose output is display-only and never used as a key or
+  compared; floating point for a value no rounding error can change in use (a ratio rendered to
+  one decimal); a regex a test pins with the input you suspect. A value wrong only against a
+  spec line is `spec` · wrong-implementation — `HANDOFF` it.

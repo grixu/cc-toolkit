@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   side effect or default the removed lines held and the new code drops; `caller-break` flags an
   unchanged call site the change now breaks, read one hop out by Grep. It runs unless every file
   was added.
+- `correctness` · wrong-value: a computation or mapping that returns the wrong value, such as two
+  inputs that collide, a regex that matches too much, or money in binary floats. The lens also judges
+  a fix's siblings, and no longer clears a site because a config list or an existing pattern
+  elsewhere looks the same.
+- `performance` · unbounded-fanout: parallel calls sized by data against a rate-limited or pooled
+  dependency with no concurrency cap. A cap on the request's item count clears it only when the
+  burst stays within the dependency's stated limit.
 - `simplicity` · dead-code also flags a production helper whose last caller the change removed,
   and the `tests` lens looks for test helpers a removed line was the last to call.
 
