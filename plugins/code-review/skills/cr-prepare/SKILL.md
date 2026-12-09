@@ -57,7 +57,8 @@ section.
 
 Then type the `source` files when the session has `mcp__code-review__change_types` (look it up with
 `ToolSearch`; it exists only when the user configured a decision backend): one call with `checkout`,
-`diff_args` from the script, `files` the `source` paths and `changed_files` every path in the
+`diff_args` from the script, `files` the `source` paths minus deleted ones (status `D` has no head
+file to type) and `changed_files` every path in the
 change. Its types narrow the lens lists in §2. You ask nothing, so a `Backend choice needed:` result
 is not answered: like a `Change types unavailable:` result or a missing tool, it narrows nothing, and
 `change_types` in `scope.json` records why.

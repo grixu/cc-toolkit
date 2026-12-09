@@ -204,7 +204,8 @@ alone and deleted files to the Lenses that judge a removal, and the
 **Type the `source` files.** When the session has `mcp__code-review__change_types` (look it up
 with `ToolSearch`; it exists only when the user configured a decision backend), call it once with
 `checkout` the absolute checkout path, `diff_args` from the script (left out for a review of named
-paths), `files` the `source` paths and `changed_files` every resolved path, judged or skipped. It
+paths), `files` the `source` paths minus deleted ones (status `D` has no head file to type) and
+`changed_files` every resolved path, judged or skipped. It
 returns each file's change types, which Step 2b uses to narrow the Lenses' `<files>`. A `Backend
 choice needed:` result gets one `AskUserQuestion` — **Jev (TypeSafe)** or **Gemini** — and a
 second call with `backend` set to the answer. A result starting `Change types unavailable:`, or no
