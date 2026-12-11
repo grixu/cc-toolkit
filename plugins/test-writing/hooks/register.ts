@@ -6,11 +6,23 @@ const ABOUT_TESTS = /\btest|przetest|\bspecs?\b|\be2e\b/i
 const POINTER = `Before planning, writing or changing tests, load the \`${SKILL}\` skill with the Skill tool and apply its rules.`
 
 // Keyed by loop: a subagent has its own context, so the main loop having read the skill does not cover it.
+// The worker outlives a conversation (/clear and resume start a new one in it), so session.end clears all state.
 const loaded = new Set()
 const pointed = new Set()
 const refused = new Set()
 
 export function register(on) {
+  on('session.end', async ($, e, next) => {
+    for (const loop of [...loaded, ...pointed, ...refused]) forget(loop)
+    return next(e)
+  })
+
+  // A compaction may summarize the skill text away, so that loop starts over.
+  on('session.compact', async ($, e, next) => {
+    forget(loopOf(e))
+    return next(e)
+  })
+
   on('prompt.submit', async ($, e, next) => {
     if (e.command && e.text.includes(SKILL)) loaded.add('main')
     if (loaded.has('main') || pointed.has('main') || !ABOUT_TESTS.test(e.text)) return next(e)
@@ -32,6 +44,12 @@ export function register(on) {
     refused.add(loop)
     return { deny: POINTER + ' Then retry this edit.' }
   })
+}
+
+function forget(loop) {
+  loaded.delete(loop)
+  pointed.delete(loop)
+  refused.delete(loop)
 }
 
 function loopOf(e) {

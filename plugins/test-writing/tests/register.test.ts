@@ -85,6 +85,28 @@ for (const path of ['/repo/spec/models/user_spec.rb', '/repo/src/test/java/Order
   })
 }
 
+test('refuses again in a new conversation after session end', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+  on('session.end', (_$, e) => ({ sessionId: e.sessionId }))
+  await $.tool.call({ tool: 'Skill', skill: 'test-writing:test-writing' })
+  await $.session.end({ sessionId: 's1' })
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+
+  expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+})
+
+test('refuses again after a compaction', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+  on('session.compact', (_$, e) => ({ messages: e.messages }))
+  await $.tool.call({ tool: 'Skill', skill: 'test-writing:test-writing' })
+  await $.session.compact({ messages: [{ role: 'user', text: 'summary', toolUses: [] }] })
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+
+  expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+})
+
 test('leaves edits of production files alone', async ($, on) => {
   on('tool.call', () => ({ result: 'ok' }))
 
