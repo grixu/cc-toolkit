@@ -1,0 +1,17 @@
+{
+  "name": "test-writing",
+  "version": "0.0.0",
+  "description": "Makes Claude plan, write and refactor automated tests by one set of rules, in any language and test runner. Each behavior gets the fastest test that proves it, your app's database is never mocked, and each test is shown to fail when the code it guards is broken.",
+  "author": {
+    "name": "Mateusz Gostański",
+    "email": "mg@grixu.dev"
+  },
+  "repository": "https://github.com/grixu/cc-toolkit",
+  "keywords": [
+    "testing",
+    "unit-tests",
+    "integration-tests",
+    "test-doubles",
+    "mods"
+  ]
+}

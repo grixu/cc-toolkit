@@ -1,0 +1,74 @@
+import { expect, test } from 'claude-code/testing'
+
+const POINTER = 'Before planning, writing or changing tests, load the `test-writing:test-writing` skill with the Skill tool and apply its rules.'
+
+test('adds the pointer to a prompt about tests', async ($, on) => {
+  const seen: { context?: readonly string[] }[] = []
+  on('prompt.submit', (_$, e) => { seen.push(e); return { text: e.text } })
+
+  await $.prompt.submit({ text: 'Napisz testy do discount.ts' })
+
+  expect(seen[0].context).toEqual([POINTER])
+})
+
+test('leaves a prompt about something else unchanged', async ($, on) => {
+  const seen: { context?: readonly string[] }[] = []
+  on('prompt.submit', (_$, e) => { seen.push(e); return { text: e.text } })
+
+  await $.prompt.submit({ text: 'Show me the latest attestation' })
+
+  expect(seen[0].context).toBeUndefined()
+})
+
+test('adds the pointer only once per session', async ($, on) => {
+  const seen: { context?: readonly string[] }[] = []
+  on('prompt.submit', (_$, e) => { seen.push(e); return { text: e.text } })
+  await $.prompt.submit({ text: 'write a test' })
+
+  await $.prompt.submit({ text: 'and another test' })
+
+  expect(seen[1].context).toBeUndefined()
+})
+
+test('refuses the first edit of a test file until the skill is loaded', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/__tests__/zero.ts', content: '' })
+
+  expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+})
+
+test('lets the retried edit of a test file through', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+  await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+
+  expect(answer).toEqual({ result: 'ok' })
+})
+
+test('lets a test file edit through once the skill is loaded', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+  await $.tool.call({ tool: 'Skill', skill: 'test-writing:test-writing' })
+
+  const answer = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/a.spec.ts', old_string: 'a', new_string: 'b' })
+
+  expect(answer).toEqual({ result: 'ok' })
+})
+
+test('refuses a subagent separately from the main loop', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+  await $.tool.call({ tool: 'Skill', skill: 'test-writing:test-writing' })
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/a_test.go', content: '', agentId: 'sub-1' })
+
+  expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+})
+
+test('leaves edits of production files alone', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/discount.ts', content: '' })
+
+  expect(answer).toEqual({ result: 'ok' })
+})
