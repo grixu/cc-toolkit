@@ -113,6 +113,7 @@ for example when you paste a failed CI link. Each plugin's README covers usage a
 
 | Plugin | What it does | Start with |
 |---|---|---|
+| [test-writing](plugins/test-writing/README.md) | Makes Claude plan, write and refactor automated tests by one set of rules, in any language and test runner. Each behavior gets the fastest test that proves it, your app's database is never mocked, and each test is shown to fail when the code it guards is broken. | Loads on its own when you work on tests; `/test-writing:test-writing` |
 | [stop-sound](plugins/stop-sound/README.md) | Chimes when Claude waits for you: when it finishes a turn and when it asks a question. Silent while subagents work. | Runs on its own once installed |
 | [jev-skill-suggestion](plugins/jev-skill-suggestion/README.md) | Saves context when many skills are installed by showing Claude only the skill that fits each prompt, not every skill's description. Any skill still runs when you type /name. | `/jev-skill-suggestion:setup`, then it runs on its own |
 | [fast-jev-compaction](plugins/fast-jev-compaction/README.md) | Compacts sessions early by removing the tool calls and outputs Claude no longer needs, keeping your messages and Claude's replies word for word. Needs an API key; without one, or when that frees too little space, the usual summary runs. | Runs on its own once installed |
