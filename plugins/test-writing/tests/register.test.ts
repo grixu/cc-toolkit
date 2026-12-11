@@ -65,6 +65,26 @@ test('refuses a subagent separately from the main loop', async ($, on) => {
   expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
 })
 
+test('refuses the first test file edit even after a prompt got the pointer', async ($, on) => {
+  on('prompt.submit', (_$, e) => ({ text: e.text }))
+  on('tool.call', () => ({ result: 'ok' }))
+  await $.prompt.submit({ text: 'write a test' })
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+
+  expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+})
+
+for (const path of ['/repo/spec/models/user_spec.rb', '/repo/src/test/java/OrderServiceTest.java', '/repo/Tests/OrderTests.cs']) {
+  test(`refuses the first edit of ${path}`, async ($, on) => {
+    on('tool.call', () => ({ result: 'ok' }))
+
+    const answer = await $.tool.call({ tool: 'Write', file_path: path, content: '' })
+
+    expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+  })
+}
+
 test('leaves edits of production files alone', async ($, on) => {
   on('tool.call', () => ({ result: 'ok' }))
 
