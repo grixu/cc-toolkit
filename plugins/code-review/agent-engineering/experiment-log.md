@@ -726,7 +726,7 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
 - Verdict: no variant has a base rate of owner action. The owner keeps loose matchers and read
   assertions as house style, and the cases the owner did fix are caught by existing rules.
   Promoting V2 or V3 would flag what the owner keeps: the bb1 failure mode.
-- Other owner (2026-12-12): vsf/studio (another team's repo; 57 merged PRs with test changes). V2:
+- Other owner (2026-12-12): another team's private repo (57 merged PRs with test changes). V2:
   622 loose-matcher lines merged, 599 still on main; of 721 such lines dropped inside a PR, none was
   replaced by `toEqual`/`toBe` on the same subject. V3: no read-call assertions (no mocked reads).
   Same verdict: no base rate of owner action.
