@@ -1,0 +1,51 @@
+---
+title: test-writing
+description: Makes Claude plan, write and refactor automated tests by one set of rules, in any language and test runner.
+group: start
+sidebar:
+  order: 1
+---
+
+Left to its defaults, Claude writes tests that pass, not tests that would catch a bug.
+It mocks the database, asserts error text and call order, and stops at the first green run.
+test-writing gives it one set of rules for every test it plans, writes or refactors, and the list of cases each kind of test must cover.
+
+## Where it works
+
+test-writing belongs to no stage of the [lifecycle](/lifecycle/).
+It's a supporting plugin for any session that touches tests.
+Claude loads the skill on its own when the task is about tests, and you can load it with `/test-writing:test-writing`.
+
+## What the rules ask for
+
+- **The fastest level that proves each behaviour.** Decisions go to unit tests; an entry point gets a few integration tests, each outcome once; a browser test only for what needs a browser.
+- **The app's own database stays real.** Only systems other parties observe (email, a message bus, third-party APIs) are faked, at the edge, through an adapter the app owns.
+- **Every case listed before writing.** Each kind of test has a **Cases** list: bounds on both sides, repeats, a failing dependency, time passing.
+- **Every test proven.** Claude breaks the behaviour a test guards, watches the test fail, and restores the code.
+
+| File | Covers |
+|---|---|
+| `unit.md` | Pure functions and domain logic, with property-based tests |
+| `integration.md` | An entry point on the real database |
+| `async-work.md` | Queue consumers, background jobs, scheduled tasks, webhooks |
+| `contract.md` | Keeping a fake of an external API honest |
+| `e2e.md` | Journeys through a real browser |
+| `scenarios.md` | Business rules as examples, `.feature` files |
+| `refactor.md` | Moving tests to a faster level and removing duplicates |
+
+Table 1. The skill's files for each kind of test.
+
+## The reminder
+
+A mod tells Claude to load the skill when a prompt is about tests.
+If Claude edits a test file before loading it, the first edit is refused with that instruction; the retry goes through, so nothing stays blocked.
+Each session and each subagent gets the reminder once.
+
+## Requirements
+
+- **Claude Code with mods turned on**, for the reminder. On a Team or Enterprise plan, install it as an organization mod, or an admin setting such as `allowManagedModsOnly` may turn it off. The skill works without the mod.
+
+## Next steps
+
+- [Plugins](/plugins/): the other plugins in the marketplace.
+- [Lifecycle](/lifecycle/): the stages that the core plugins cover.

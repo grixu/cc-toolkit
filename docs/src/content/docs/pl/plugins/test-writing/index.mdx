@@ -1,0 +1,51 @@
+---
+title: test-writing
+description: Sprawia, że Claude planuje, pisze i refaktoryzuje testy automatyczne według jednego zestawu reguł, w dowolnym języku i runnerze.
+group: start
+sidebar:
+  order: 1
+---
+
+Zostawiony sam sobie Claude pisze testy, które przechodzą, a nie takie, które złapią błąd.
+Mockuje bazę danych, sprawdza treść błędów i kolejność wywołań, a kończy przy pierwszym zielonym wyniku.
+test-writing daje mu jeden zestaw reguł dla każdego testu, który planuje, pisze albo refaktoryzuje, i listę przypadków, które musi pokryć każdy rodzaj testu.
+
+## Gdzie działa
+
+test-writing nie należy do żadnego etapu [cyklu pracy](/pl/lifecycle/).
+To plugin pomocniczy dla każdej sesji, w której pojawiają się testy.
+Claude sam ładuje skill, gdy zadanie dotyczy testów, a ty możesz go załadować komendą `/test-writing:test-writing`.
+
+## Czego wymagają reguły
+
+- **Najszybszy poziom, który dowodzi zachowania.** Decyzje trafiają do testów jednostkowych; punkt wejścia dostaje kilka testów integracyjnych, każdy wynik raz; test w przeglądarce tylko dla tego, czego bez niej nie da się sprawdzić.
+- **Własna baza aplikacji zostaje prawdziwa.** Podmienia się tylko systemy, które obserwują inni (e-mail, szyna wiadomości, zewnętrzne API), na krawędzi, przez adapter należący do aplikacji.
+- **Wszystkie przypadki wypisane przed pisaniem.** Każdy rodzaj testu ma listę **Cases**: granice z obu stron, powtórzenia, awaria zależności, upływ czasu.
+- **Każdy test udowodniony.** Claude psuje zachowanie, którego test pilnuje, patrzy, jak test pada, i przywraca kod.
+
+| Plik | Obejmuje |
+|---|---|
+| `unit.md` | Funkcje czyste i logikę domenową, z testami opartymi na właściwościach |
+| `integration.md` | Punkt wejścia na prawdziwej bazie |
+| `async-work.md` | Konsumentów kolejek, zadania w tle, zadania cykliczne, webhooki |
+| `contract.md` | Pilnowanie, by atrapa zewnętrznego API zgadzała się z prawdziwym |
+| `e2e.md` | Ścieżki użytkownika w prawdziwej przeglądarce |
+| `scenarios.md` | Reguły biznesowe jako przykłady, pliki `.feature` |
+| `refactor.md` | Przenoszenie testów na szybszy poziom i usuwanie duplikatów |
+
+Tabela 1. Pliki skilla dla poszczególnych rodzajów testów.
+
+## Przypomnienie
+
+Mod każe Claude’owi załadować skill, gdy prompt dotyczy testów.
+Jeśli Claude edytuje plik testowy przed załadowaniem skilla, pierwsza edycja zostaje odrzucona z tym poleceniem; ponowna próba przechodzi, więc nic nie zostaje zablokowane.
+Każda sesja i każdy subagent dostaje przypomnienie raz.
+
+## Wymagania
+
+- **Claude Code z włączonymi modami**, dla przypomnienia. W planie Team albo Enterprise zainstaluj plugin jako mod organizacji, inaczej ustawienie administratora, na przykład `allowManagedModsOnly`, może go wyłączyć. Skill działa bez moda.
+
+## Następne kroki
+
+- [Pluginy](/pl/plugins/): pozostałe pluginy w marketplace.
+- [Cykl pracy](/pl/lifecycle/): etapy, które obejmują pluginy główne.
