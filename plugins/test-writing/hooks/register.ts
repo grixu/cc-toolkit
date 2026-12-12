@@ -1,5 +1,6 @@
 const SKILL = 'test-writing:test-writing'
 const SKILL_NAMES = [SKILL, 'test-writing']
+const MAIN_LOOP = 'main'
 
 const TEST_FILE = /(\.(test|spec)\.[^/]+$)|(\/__tests__\/)|(_test\.(go|py|rb|exs)$)|(\/test_[^/]+\.(py|rb)$)|(_spec\.rb$)|(Tests?\.(java|kt|cs|php)$)|(\/tests\/[^/]+\.rs$)|(\.feature$)/
 const ABOUT_TESTS = /\btest|przetest|\bspecs?\b|\be2e\b/i
@@ -25,10 +26,10 @@ export function register(on) {
   })
 
   on('prompt.submit', async ($, e, next) => {
-    if (SKILL_NAMES.includes(e.command?.name)) loaded.add('main')
-    if (loaded.has('main') || pointed.has('main') || !ABOUT_TESTS.test(e.text)) return next(e)
+    if (SKILL_NAMES.includes(e.command?.name)) loaded.add(MAIN_LOOP)
+    if (loaded.has(MAIN_LOOP) || pointed.has(MAIN_LOOP) || !ABOUT_TESTS.test(e.text)) return next(e)
 
-    pointed.add('main')
+    pointed.add(MAIN_LOOP)
     return next({ ...e, context: [...(e.context ?? []), POINTER] })
   })
 
@@ -54,5 +55,5 @@ function forget(loop) {
 }
 
 function loopOf(e) {
-  return e.agentId ?? 'main'
+  return e.agentId ?? MAIN_LOOP
 }
