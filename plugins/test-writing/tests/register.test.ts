@@ -135,6 +135,22 @@ test('refuses again after a compaction', async ($, on) => {
   expect(answer).toEqual(REFUSAL)
 })
 
+for (const [what, trigger, outcome] of [
+  ['a compaction computed ahead of time', 'precompute', { messages: [{ role: 'user', text: 'summary', toolUses: [] }] }],
+  ['a skipped compaction', 'auto', { skip: 'vetoed' }],
+] as const) {
+  test(`keeps the loaded skill after ${what}`, async ($, on) => {
+    on('tool.call', () => ({ result: 'ok' }))
+    on('session.compact', () => outcome)
+    await $.tool.call({ tool: 'Skill', skill: 'test-writing:test-writing' })
+    await $.session.compact({ trigger, messages: [{ role: 'user', text: 'summary', toolUses: [] }] })
+
+    const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+
+    expect(answer).toEqual({ result: 'ok' })
+  })
+}
+
 test('leaves edits of production files alone', async ($, on) => {
   on('tool.call', () => ({ result: 'ok' }))
 

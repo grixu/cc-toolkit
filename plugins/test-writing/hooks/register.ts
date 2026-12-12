@@ -19,10 +19,11 @@ export function register(on) {
     return next(e)
   })
 
-  // A compaction may summarize the skill text away, so that loop starts over.
+  // A compaction may summarize the skill text away, so that loop starts over. A precomputed or skipped one leaves the conversation as it is.
   on('session.compact', async ($, e, next) => {
-    forget(loopOf(e))
-    return next(e)
+    const outcome = await next(e)
+    if (e.trigger !== 'precompute' && outcome.skip === undefined) forget(loopOf(e))
+    return outcome
   })
 
   on('prompt.submit', async ($, e, next) => {
