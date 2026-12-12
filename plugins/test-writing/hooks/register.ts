@@ -1,6 +1,7 @@
 const SKILL = 'test-writing:test-writing'
+const SKILL_NAMES = [SKILL, 'test-writing']
 
-const TEST_FILE = /(\.(test|spec)\.[^/]+$)|(\/__tests__\/)|(_test\.(go|py)$)|(\/test_[^/]+\.py$)|(_spec\.rb$)|(Tests?\.(java|kt|cs)$)|(\.feature$)/
+const TEST_FILE = /(\.(test|spec)\.[^/]+$)|(\/__tests__\/)|(_test\.(go|py|rb|exs)$)|(\/test_[^/]+\.(py|rb)$)|(_spec\.rb$)|(Tests?\.(java|kt|cs|php)$)|(\/tests\/[^/]+\.rs$)|(\.feature$)/
 const ABOUT_TESTS = /\btest|przetest|\bspecs?\b|\be2e\b/i
 
 const POINTER = `Before planning, writing or changing tests, load the \`${SKILL}\` skill with the Skill tool and apply its rules.`
@@ -24,7 +25,7 @@ export function register(on) {
   })
 
   on('prompt.submit', async ($, e, next) => {
-    if (e.command && e.text.includes(SKILL)) loaded.add('main')
+    if (SKILL_NAMES.includes(e.command?.name)) loaded.add('main')
     if (loaded.has('main') || pointed.has('main') || !ABOUT_TESTS.test(e.text)) return next(e)
 
     pointed.add('main')
@@ -32,7 +33,7 @@ export function register(on) {
   })
 
   on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
-    if (e.skill === SKILL) loaded.add(loopOf(e))
+    if (SKILL_NAMES.includes(e.skill)) loaded.add(loopOf(e))
     return next(e)
   })
 

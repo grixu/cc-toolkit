@@ -56,6 +56,27 @@ test('lets a test file edit through once the skill is loaded', async ($, on) => 
   expect(answer).toEqual({ result: 'ok' })
 })
 
+test('lets a test file edit through once the skill is loaded by its short name', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+  await $.tool.call({ tool: 'Skill', skill: 'test-writing' })
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+
+  expect(answer).toEqual({ result: 'ok' })
+})
+
+for (const name of ['test-writing', 'test-writing:test-writing']) {
+  test(`lets a test file edit through once the user runs /${name}`, async ($, on) => {
+    on('prompt.submit', (_$, e) => ({ text: e.text }))
+    on('tool.call', () => ({ result: 'ok' }))
+    await $.prompt.submit({ text: `/${name}`, command: { name, args: '' } })
+
+    const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+
+    expect(answer).toEqual({ result: 'ok' })
+  })
+}
+
 test('refuses a subagent separately from the main loop', async ($, on) => {
   on('tool.call', () => ({ result: 'ok' }))
   await $.tool.call({ tool: 'Skill', skill: 'test-writing:test-writing' })
@@ -75,7 +96,16 @@ test('refuses the first test file edit even after a prompt got the pointer', asy
   expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
 })
 
-for (const path of ['/repo/spec/models/user_spec.rb', '/repo/src/test/java/OrderServiceTest.java', '/repo/Tests/OrderTests.cs']) {
+for (const path of [
+  '/repo/spec/models/user_spec.rb',
+  '/repo/src/test/java/OrderServiceTest.java',
+  '/repo/Tests/OrderTests.cs',
+  '/repo/test/models/user_test.rb',
+  '/repo/test/test_user.rb',
+  '/repo/test/shop/order_test.exs',
+  '/repo/tests/Unit/OrderTest.php',
+  '/repo/tests/checkout.rs',
+]) {
   test(`refuses the first edit of ${path}`, async ($, on) => {
     on('tool.call', () => ({ result: 'ok' }))
 
