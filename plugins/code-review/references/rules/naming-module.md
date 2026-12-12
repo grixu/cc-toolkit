@@ -138,11 +138,12 @@ offenders:
 - **A non-exported free function inside an OOP module**, doing a helper job for a
   class in the same file. Ask: why is this not a **private method**? It has the
   class's context, it is not exported, nothing tests it directly. → make it a
-  private method. The one real reason to keep a helper separate is that it needs
-  its **own unit test** — but then it should not be an un-exported function
-  squatting in the class file either: **extract it** to the project's `helpers/`
-  or `utils/` location (per the project's own semantics), export it there, and
-  give it that test.
+  private method; the class's own tests reach it through its public methods. The
+  one real reason to keep a helper separate is a domain algorithm whose edge cases
+  those public methods cannot feed cheaply (a parser, a rounding rule) — then
+  **extract it** to the project's `helpers/` or `utils/` location (per the
+  project's own semantics), export it there, and test it black-box through that
+  export.
 - **A class appearing in functional code** with no strong reason — no state to
   carry, no lifecycle, no interface to implement. If the class is deliberate
   (it holds state, it is a real abstraction), the code is missing the **one
