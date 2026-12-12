@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { s3 } from './lib/r2.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PLUGINS = join(REPO, 'plugins')
@@ -51,40 +52,20 @@ function load(target) {
   return { target, dir, file, cfg, root: join(dir, cfg.root ?? '.'), marker: join(dir, '.eval-data-sha') }
 }
 
-const R2_VARS = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']
-
-function requireKeys() {
-  const missing = R2_VARS.filter((k) => !process.env[k])
-  if (missing.length) {
-    throw new Error(`missing ${missing.join(', ')}; run through pnpm eval:data, and create the missing key file with: bash scripts/r2-secrets-init.sh`)
-  }
-}
-
-function r2() {
-  requireKeys()
-  const env = { ...process.env, AWS_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION: 'auto' }
-  const endpoint = `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`
-  return (...args) => {
-    const quiet = args[0] === 'cp' ? ['--only-show-errors'] : []
-    const res = spawnSync('aws', ['s3', ...args, '--endpoint-url', endpoint, ...quiet], { env, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' })
-    if (res.status !== 0) throw new Error(`aws s3 ${args[0]} failed`)
-    return res.stdout
-  }
-}
-
 const remote = (s, hash) => `s3://${process.env.R2_BUCKET}/${s.cfg.prefix}/${hash}.tar.gz`
 
 function tar(args) {
-  if (spawnSync('tar', args, { stdio: 'inherit' }).status !== 0) throw new Error(`tar ${args[0]} failed`)
+  // COPYFILE_DISABLE keeps macOS tar from adding a ._ file beside every file.
+  if (spawnSync('tar', args, { stdio: 'inherit', env: { ...process.env, COPYFILE_DISABLE: '1' } }).status !== 0) throw new Error(`tar ${args[0]} failed`)
 }
 
 async function push(s) {
   const absent = s.cfg.paths.filter((p) => !existsSync(join(s.root, p)))
   if (absent.length) throw new Error(`${s.target}: nothing to pack, ${absent.join(', ')} missing under ${relative(REPO, s.root)}; pull first`)
   const tmp = join(s.dir, '.eval-data-stage.tar.gz')
-  tar(['-czf', tmp, '-C', s.root, ...s.cfg.paths])
+  tar(['-czf', tmp, '--exclude', '._*', '-C', s.root, ...s.cfg.paths])
   const hash = await sha(tmp)
-  r2()('cp', tmp, remote(s, hash))
+  s3('cp', tmp, remote(s, hash))
   rmSync(tmp)
   writeFileSync(s.file, JSON.stringify({ ...s.cfg, sha256: hash }, null, 2) + '\n')
   writeFileSync(s.marker, hash + '\n')
@@ -96,7 +77,7 @@ async function pull(s) {
   if (!hash) throw new Error(`${s.target}: ${relative(REPO, s.file)} pins nothing yet; push it first`)
   if (read(s.marker) === hash && s.cfg.paths.every((p) => existsSync(join(s.root, p)))) return console.log(`${s.target}: ${hash.slice(0, 12)} already in place`)
   const tmp = join(s.dir, '.eval-data-pull.tar.gz')
-  r2()('cp', remote(s, hash), tmp)
+  s3('cp', remote(s, hash), tmp)
   if ((await sha(tmp)) !== hash) {
     rmSync(tmp)
     throw new Error(`${s.target}: hash mismatch for ${hash}`)
@@ -120,5 +101,5 @@ if (cmd === 'push' && !targets.length) throw new Error(`push needs a target; kno
 for (const s of (targets.length ? targets : configs()).map(load)) {
   if (cmd === 'pull') await pull(s)
   else if (cmd === 'push') await push(s)
-  else process.stdout.write(r2()('ls', `s3://${process.env.R2_BUCKET}/${s.cfg.prefix}/`))
+  else process.stdout.write(s3('ls', `s3://${process.env.R2_BUCKET}/${s.cfg.prefix}/`))
 }
