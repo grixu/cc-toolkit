@@ -4,7 +4,7 @@ Makes Claude plan, write and refactor automated tests by one set of rules, in an
 
 ## What you get
 
-- **The `test-writing` skill.** The core rules cover which level to test at, test doubles, names, data, assertions, and what to do when a test goes red. One file per kind of test adds its rules and the cases it must cover:
+- **The `test-writing` skill.** The core rules cover which level to test at, test doubles, names, data, assertions, and what to do when a test goes red. Each file below adds its own rules, and the five test-type files also list the cases to cover:
 
   | File | Covers |
   |---|---|

@@ -20,7 +20,7 @@ Claude loads the skill on its own when the task is about tests, and you can load
 
 - **The fastest level that proves each behaviour.** Decisions go to unit tests; an entry point gets a few integration tests, each outcome once; a browser test only for what needs a browser.
 - **The app's own database stays real.** Only systems other parties observe (email, a message bus, third-party APIs) are faked, at the edge, through an adapter the app owns.
-- **Every case listed before writing.** Each kind of test has a **Cases** list: bounds on both sides, repeats, a failing dependency, time passing.
+- **Every case listed before writing.** Unit, integration, async-work, contract and end-to-end tests each have a **Cases** list: bounds on both sides, repeats, a failing dependency, time passing.
 - **Every test proven.** Claude breaks the behaviour a test guards, watches the test fail, and restores the code.
 
 | File | Covers |
@@ -39,7 +39,7 @@ Table 1. The skill's files for each kind of test.
 
 A mod tells Claude to load the skill when a prompt is about tests.
 If Claude edits a test file before loading it, the first edit is refused with that instruction; the retry goes through, so nothing stays blocked.
-Each session and each subagent gets the reminder once.
+A session gets the reminder and the refusal at most once each, and a subagent only the refusal. After a compaction the count starts over.
 
 ## Requirements
 

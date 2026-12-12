@@ -28,7 +28,8 @@ Smart's *BDD in Action*.
    | Refactoring existing tests: moving, merging or deleting them | [refactor.md](refactor.md) |
 
 3. **List the cases before writing.** For each public entry point in scope, write down every
-   item its type's **Cases** list asks for, then tick each one off against a named test.
+   item its type's **Cases** list asks for, then tick each one off against a named test. Scenarios and refactoring use the list
+   of the type each test lands on.
 
 You are done when:
 

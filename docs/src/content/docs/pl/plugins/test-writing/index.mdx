@@ -20,7 +20,7 @@ Claude sam ładuje skill, gdy zadanie dotyczy testów, a ty możesz go załadowa
 
 - **Najszybszy poziom, który dowodzi zachowania.** Decyzje trafiają do testów jednostkowych; punkt wejścia dostaje kilka testów integracyjnych, każdy wynik raz; test w przeglądarce tylko dla tego, czego bez niej nie da się sprawdzić.
 - **Własna baza aplikacji zostaje prawdziwa.** Podmienia się tylko systemy, które obserwują inni (e-mail, szyna wiadomości, zewnętrzne API), na krawędzi, przez adapter należący do aplikacji.
-- **Wszystkie przypadki wypisane przed pisaniem.** Każdy rodzaj testu ma listę **Cases**: granice z obu stron, powtórzenia, awaria zależności, upływ czasu.
+- **Wszystkie przypadki wypisane przed pisaniem.** Testy jednostkowe, integracyjne, pracy asynchronicznej, kontraktowe i end-to-end mają własne listy **Cases**: granice z obu stron, powtórzenia, awaria zależności, upływ czasu.
 - **Każdy test udowodniony.** Claude psuje zachowanie, którego test pilnuje, patrzy, jak test pada, i przywraca kod.
 
 | Plik | Obejmuje |
@@ -39,7 +39,7 @@ Tabela 1. Pliki skilla dla poszczególnych rodzajów testów.
 
 Mod każe Claude’owi załadować skill, gdy prompt dotyczy testów.
 Jeśli Claude edytuje plik testowy przed załadowaniem skilla, pierwsza edycja zostaje odrzucona z tym poleceniem; ponowna próba przechodzi, więc nic nie zostaje zablokowane.
-Każda sesja i każdy subagent dostaje przypomnienie raz.
+Sesja dostaje przypomnienie i odmowę najwyżej po razie, a subagent tylko odmowę. Po kompakcji liczenie zaczyna się od nowa.
 
 ## Wymagania
 
