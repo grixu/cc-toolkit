@@ -11,12 +11,32 @@ test('adds the pointer to a prompt about tests', async ($, on) => {
   expect(seen[0].context).toEqual([POINTER])
 })
 
-test('adds the pointer to a Polish prompt that asks to test a file', async ($, on) => {
+for (const text of ['Przetestuj discount.ts', 'Otestuj discount.ts', 'add a spec for discount', 'add e2e coverage']) {
+  test(`adds the pointer to the prompt "${text}"`, async ($, on) => {
+    const seen = recordPrompts(on)
+
+    await $.prompt.submit({ text })
+
+    expect(seen[0].context).toEqual([POINTER])
+  })
+}
+
+test('keeps the context another mod added to the prompt', async ($, on) => {
   const seen = recordPrompts(on)
 
-  await $.prompt.submit({ text: 'Otestuj discount.ts' })
+  await $.prompt.submit({ text: 'write a test', context: ['from another mod'] })
 
-  expect(seen[0].context).toEqual([POINTER])
+  expect(seen[0].context).toEqual(['from another mod', POINTER])
+})
+
+test('adds no pointer once the skill is loaded', async ($, on) => {
+  const seen = recordPrompts(on)
+  on('tool.call', () => ({ result: 'ok' }))
+  await $.tool.call({ tool: 'Skill', skill: 'test-writing:test-writing' })
+
+  await $.prompt.submit({ text: 'write a test' })
+
+  expect(seen[0].context).toBeUndefined()
 })
 
 test('leaves a prompt about something else unchanged', async ($, on) => {
@@ -36,7 +56,7 @@ test('adds the pointer only once per session', async ($, on) => {
   expect(seen[1].context).toBeUndefined()
 })
 
-test('refuses the first edit of a test file until the skill is loaded', async ($, on) => {
+test('refuses the first edit of a test file when the skill is not loaded', async ($, on) => {
   on('tool.call', () => ({ result: 'ok' }))
 
   const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/__tests__/zero.ts', content: '' })
@@ -104,6 +124,10 @@ test('refuses the first test file edit even after a prompt got the pointer', asy
 
 for (const path of [
   '/repo/spec/models/user_spec.rb',
+  '/repo/tests/test_user.py',
+  '/repo/app/user_test.py',
+  '/repo/src/test/kotlin/OrderTest.kt',
+  '/repo/features/checkout.feature',
   '/repo/src/test/java/OrderServiceTest.java',
   '/repo/Tests/OrderTests.cs',
   '/repo/test/models/user_test.rb',
@@ -183,6 +207,73 @@ for (const [what, outcome] of [
     expect(answer).toEqual(REFUSAL)
   })
 }
+
+test('refuses the first edit of a test file made with Edit', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+
+  const answer = await $.tool.call({ tool: 'Edit', file_path: '/repo/src/a.spec.ts', old_string: 'a', new_string: 'b' })
+
+  expect(answer).toEqual(REFUSAL)
+})
+
+test('refuses the first edit of a test file made with MultiEdit', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+
+  const answer = await $.tool.call({ tool: 'MultiEdit', file_path: '/repo/src/a.spec.ts', edits: [{ old_string: 'a', new_string: 'b' }] })
+
+  expect(answer).toEqual(REFUSAL)
+})
+
+test('refuses the first edit of a test file after another skill was loaded', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+  await $.tool.call({ tool: 'Skill', skill: 'other:skill' })
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+
+  expect(answer).toEqual(REFUSAL)
+})
+
+test('lets a subagent edit a test file once it loads the skill itself', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+  await $.tool.call({ tool: 'Skill', skill: 'test-writing:test-writing', agentId: 'sub-1' })
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '', agentId: 'sub-1' })
+
+  expect(answer).toEqual({ result: 'ok' })
+})
+
+test('refuses a subagent again after its own compaction', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+  on('session.compact', (_$, e) => ({ messages: e.messages }))
+  await $.tool.call({ tool: 'Skill', skill: 'test-writing:test-writing', agentId: 'sub-1' })
+  await $.session.compact({ agentId: 'sub-1', messages: [{ role: 'user', text: 'summary', toolUses: [] }] })
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '', agentId: 'sub-1' })
+
+  expect(answer).toEqual(REFUSAL)
+})
+
+test('refuses once more in a new conversation when the last one was already refused', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+  on('session.end', (_$, e) => ({ sessionId: e.sessionId }))
+  await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+  await $.session.end({ sessionId: 's1' })
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+
+  expect(answer).toEqual(REFUSAL)
+})
+
+test('adds the pointer again in a new conversation', async ($, on) => {
+  const seen = recordPrompts(on)
+  on('session.end', (_$, e) => ({ sessionId: e.sessionId }))
+  await $.prompt.submit({ text: 'write a test' })
+  await $.session.end({ sessionId: 's1' })
+
+  await $.prompt.submit({ text: 'write a test' })
+
+  expect(seen[1].context).toEqual([POINTER])
+})
 
 test('leaves edits of production files alone', async ($, on) => {
   on('tool.call', () => ({ result: 'ok' }))
