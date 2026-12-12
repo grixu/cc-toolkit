@@ -166,7 +166,27 @@
     "local/tests-lens-ab/blind-key-a4nh-h4.json",
     "local/tests-lens-ab/judge-rules-key-a4nh.json",
     "local/tests-lens-ab/out-failed-a4nh-h4",
-    "local/correctness-gt"
+    "local/correctness-gt",
+    "local/correctness-lens/RUNS.md",
+    "local/correctness-lens/aggregate.mjs",
+    "local/correctness-lens/blind",
+    "local/correctness-lens/cases.tsv",
+    "local/correctness-lens/ctx",
+    "local/correctness-lens/judge",
+    "local/correctness-lens/judge-brief.md",
+    "local/correctness-lens/labels",
+    "local/correctness-lens/logs",
+    "local/correctness-lens/out",
+    "local/correctness-lens/results-b1.json",
+    "local/correctness-lens/results-smoke.json",
+    "local/correctness-lens/run-judge.sh",
+    "local/correctness-lens/run-judges.sh",
+    "local/correctness-lens/run-matrix.sh",
+    "local/correctness-lens/run-prepare.sh",
+    "local/correctness-lens/run-scan.sh",
+    "local/correctness-lens/variants",
+    "local/correctness-lens/with-token.sh",
+    "local/correctness-lens/write-tokens.sh"
   ],
-  "sha256": "0632e5cd3fd2b6c91c8ac23a407f83310c9362f24a31ca69745c9f3e4202655f"
+  "sha256": "6a68fd70c984341f1845abb74ad1789b0a40f8b05b8860eac8e4478060df680a"
 }
