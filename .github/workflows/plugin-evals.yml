@@ -1,10 +1,11 @@
-name: Plugin evals (anti-slop, code-story)
+name: Plugin evals (anti-slop, code-story, test-writing)
 
 on:
   pull_request:
     paths:
       - 'plugins/anti-slop/**'
       - 'plugins/code-story/**'
+      - 'plugins/test-writing/**'
       # anti-slop's embedded-output-only case is the contract pr-open relies on.
       - 'plugins/dev-kit/skills/pr-open/**'
       - '.github/workflows/plugin-evals.yml'
@@ -39,7 +40,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            echo 'suites=["anti-slop","code-story"]' >> "$GITHUB_OUTPUT"
+            echo 'suites=["anti-slop","code-story","test-writing"]' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
@@ -51,6 +52,9 @@ jobs:
           # code-story's case loads anti-slop, so an anti-slop change can break it too.
           if has '^(plugins/code-story/|plugins/anti-slop/|\.github/workflows/plugin-evals\.yml$)'; then
             suites+=('"code-story"')
+          fi
+          if has '^(plugins/test-writing/|\.github/workflows/plugin-evals\.yml$)'; then
+            suites+=('"test-writing"')
           fi
           echo "suites=[$(IFS=,; echo "${suites[*]}")]" >> "$GITHUB_OUTPUT"
 
@@ -111,6 +115,10 @@ jobs:
               # Repo root as target: a case may only load plugins under it, and this one loads anti-slop.
               args=(. --eval-dir plugins/code-story/evals --ablation none --threshold 1.0 --max-cost-usd 10
                 --allow-tools Bash Write Edit ToolSearch 'mcp__code-story__*') ;;
+            test-writing)
+              # The trigger cases rest on the model's own choice to load the skill, so one miss in a run is tolerated.
+              args=(plugins/test-writing --threshold 0.8 --max-cost-usd 15
+                --allow-tools Bash Write Edit) ;;
             *) echo "unknown suite: $SUITE" >&2; exit 1 ;;
           esac
           # On Linux the eval sandbox denies writes to all of /tmp, /var/tmp and /dev/shm, the run root it makes

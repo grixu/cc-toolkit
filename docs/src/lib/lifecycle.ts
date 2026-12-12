@@ -185,6 +185,8 @@ const raw: Omit<Plugin, 'version' | 'cmd'>[] = [
     desc: { en: 'Turns a branch, a pull request or a stack of them into a chaptered page that teaches how and why the change works.', pl: 'Zamienia branch, pull request albo ich stos w stronę z rozdziałami, która wyjaśnia, jak i dlaczego zmiana działa.' } },
   { name: 'anti-slop', core: false, promise: { en: '', pl: '' },
     desc: { en: 'Cleans AI tells out of English and Polish prose without changing what it says.', pl: 'Usuwa ślady pisania przez AI z prozy po angielsku i po polsku, nie zmieniając jej treści.' } },
+  { name: 'test-writing', core: false, promise: { en: '', pl: '' },
+    desc: { en: 'Makes Claude write and refactor tests by one set of rules, in any language and test runner.', pl: 'Sprawia, że Claude pisze i refaktoryzuje testy według jednego zestawu reguł, w dowolnym języku i runnerze.' } },
   { name: 'stop-sound', core: false, promise: { en: '', pl: '' },
     desc: { en: 'Chimes when Claude waits for you, and stays silent while subagents work.', pl: 'Daje sygnał dźwiękowy, gdy Claude czeka na ciebie, i milczy, gdy pracują subagenty.' } },
   { name: 'code-index', core: false, promise: { en: '', pl: '' },

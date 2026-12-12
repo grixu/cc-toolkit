@@ -1,0 +1,6 @@
+{
+  "description": "test-writing mod: points Claude at the test-writing skill before it touches a test",
+  "modules": [
+    "./register.ts"
+  ]
+}
