@@ -18,7 +18,9 @@
 //     "sessions": [{ "transcript": "/path.jsonl", "role": "main" }], "plugins": <optional, read from the transcripts>,
 //     "fits": [{ "plugin", "skill", "use" }], "traits": { "languages", "area", "changeType", "tags" }, "sets", "notes" }
 //
-// `add` scans everything it packs with gitleaks and stops on a finding. It names each secret by a hash, never by value:
+// `list --control` keeps the pull requests that no set has tuned on, at any commit; with --plugin, no set of that plugin.
+//
+// `add` scans everything it packs, and the entry, with gitleaks and stops on a finding. It names each secret by a hash, never by value:
 // --redact replaces it in the packed copy, --accept keeps it.
 // Needs tar, git and gitleaks; pull, push and a first restore also need the aws CLI and the R2 keys.
 import { spawnSync } from 'node:child_process'

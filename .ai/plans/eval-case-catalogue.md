@@ -97,7 +97,7 @@ id only. This plan follows the same rule.
 - `snapshot.evidence` says how the commit was found. `by-date` is a guess, and the skill says so when it shows the case.
 - `dirty: true` means the session started with uncommitted changes, which the snapshot does not contain.
 - `plugins[].version` is `null` when the transcript does not show it, as with a plugin loaded from a local folder.
-- `sets[]` records reuse: a case with any `tuning` entry is no longer a clean control case.
+- `sets[]` records reuse: a pull request with any `tuning` row, on any of its commits, is no longer a clean control case.
 - An older case may have no `sessions`, and its `file` fields may be `null` when `sets[].path` already holds the data.
 
 ## Steps
@@ -158,15 +158,19 @@ transcript reader as `add`. The skill is `SKILL.md` alone.
 
 ### 3. Fill the catalogue from the existing sets
 
-- [ ] Write a one-off import in the scratchpad, not in the repo. It reads each private set and makes one entry per
-  distinct change (repo, base, head), with one `sets[]` row for each set that uses it.
-- [ ] Map `fd3/real-runs` in full: it already has commits, archives, transcripts and plugin versions.
-- [ ] Map the PR-based sets with `sessions: []` where no transcript survives.
-- [ ] Set `role` from each set's `RUNS.md`. A PR whose findings shaped a rule is `tuning`, even if its set was once
-  called held-out.
+- [x] Write a one-off import in the scratchpad, not in the repo. It reads each private set and makes one entry per
+  distinct change, with one `sets[]` row for each set that uses it. Changed: a change is keyed by repo and head, not by
+  base too, because sets took different bases for the same head. The entry's `notes` say when they did.
+- [x] Map `fd3/real-runs` in full: it already has commits, archives, transcripts and plugin versions. The entries point
+  at the set's own files, so nothing is uploaded twice.
+- [x] Map the PR-based sets. Where only a session id survives, the entry keeps the id with `file: null`.
+- [x] Set `role` from each set's `RUNS.md` and the experiment log. A PR whose findings shaped a rule is `tuning`, even if
+  its set was once called held-out.
+- [x] Added: `list --control` judges the whole pull request, not one entry, because one PR sits in several entries at
+  different commits. With `--plugin`, only that plugin's sets count.
 - [ ] Have the user check the `tuning` / `control` split before the first push.
-- [ ] Pin the experiment set that so far exists in one worktree only, through `pnpm eval:data push code-review`, before
-  importing it.
+- [x] Pin the experiment set that so far exists in one worktree only, through `pnpm eval:data push code-review`, before
+  importing it. Its repository clones and worktrees are left out: the case table holds the commits to rebuild them.
 
 ### 4. Remove source traces from the current tree
 
@@ -191,7 +195,7 @@ transcript reader as `add`. The skill is `SKILL.md` alone.
 
 ## Order
 
-Steps 1 and 2 go in one PR, step 4 and 5 in a second. Step 3 changes R2 only and needs step 1.
+Steps 1 and 2 go in one PR, with the pin and the `--control` change from step 3. Steps 4 and 5 go in a second.
 
 ## Cases this does not solve
 
