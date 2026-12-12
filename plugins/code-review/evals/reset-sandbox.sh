@@ -539,4 +539,23 @@ EOF
 git -C "$pd" add -A
 commit "$pd" 'refactor: drop five-cent rounding'
 
-echo "code-review sandbox reset: $(pwd)/$repo, $(pwd)/$skipped, $(pwd)/$pr, $(pwd)/$mailer, $(pwd)/$marker, $(pwd)/.sandbox/scope-skip, $(pwd)/.sandbox/scope-mixed, $(pwd)/.sandbox/scope-spec, $(pwd)/$coherence, $(pwd)/$assumptions, $(pwd)/$injection, $(pwd)/$hookify, $(pwd)/$planspec, $(pwd)/$planoffer, $(pwd)/$sessionplan, $(pwd)/$sweep, $(pwd)/$sweep-calibration, $(pwd)/$tl, $(pwd)/$tl-calibration, $(pwd)/$rg, $(pwd)/$rg-calibration, $(pwd)/$pd"
+# evals 61-62: the tests lens over two branches off one base (tests-black-box/DEFECTS.md): golden-file
+# rewrites the change does or does not explain.
+bb=.sandbox/tests-black-box
+mkdir -p "$bb"
+cp -R cases/tests-black-box/base/. "$bb/"
+git -C "$bb" init -q -b main
+git -C "$bb" add -A
+commit "$bb" 'feat: product catalog and the orders report'
+git -C "$bb" switch -q -c feat/import-feed
+cp -R cases/tests-black-box/recall/. "$bb/"
+git -C "$bb" add -A
+commit "$bb" 'feat: add a supplier CSV import and a currency column to the orders report'
+git -C "$bb" switch -q -c feat/report-dates main
+cp -R cases/tests-black-box/calibration/. "$bb/"
+git -C "$bb" add -A
+commit "$bb" 'feat: ISO dates in the orders report; import supplier prices with local number formats'
+cp -R "$bb" "$bb-calibration"
+git -C "$bb" switch -q feat/import-feed
+
+echo "code-review sandbox reset: $(pwd)/$repo, $(pwd)/$skipped, $(pwd)/$pr, $(pwd)/$mailer, $(pwd)/$marker, $(pwd)/.sandbox/scope-skip, $(pwd)/.sandbox/scope-mixed, $(pwd)/.sandbox/scope-spec, $(pwd)/$coherence, $(pwd)/$assumptions, $(pwd)/$injection, $(pwd)/$hookify, $(pwd)/$planspec, $(pwd)/$planoffer, $(pwd)/$sessionplan, $(pwd)/$sweep, $(pwd)/$sweep-calibration, $(pwd)/$tl, $(pwd)/$tl-calibration, $(pwd)/$rg, $(pwd)/$rg-calibration, $(pwd)/$pd, $(pwd)/$bb, $(pwd)/$bb-calibration"

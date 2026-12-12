@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `tests` lens checks every expected-output file the change rewrites (golden files,
+  snapshots). A changed line that nothing in the change explains goes to `regressions` as a
+  `HANDOFF`.
+
 ## [0.17.0] - 2026-12-09
 
 ### Added

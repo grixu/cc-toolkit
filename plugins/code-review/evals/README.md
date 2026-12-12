@@ -137,6 +137,8 @@ tracks don't cross-run (promptfoo otherwise matrices every test against every pr
 | eval-58 | correctness | `correctness/wrong-value.ts` (`correctness/DEFECTS.md`) | `wrong-value`: two region ids that shorten to one key, dollars summed and compared as floats, an accessor returning `contactEmail` for `billingEmail`; their twins, integer cents and a display-only region badge, stay clean | 8 / 0 |
 | eval-59 | performance | `performance-fanout/instance-metrics.ts` (`performance-fanout/DEFECTS.md`) | `unbounded-fanout`: a `Promise.all` over up to 10 request items with two calls each against a stated limit of 5 concurrent (the burst is 20; `@ArrayMaxSize(10)` bounds items, not calls); the same fan-out behind `pLimit(3)` and one over a literal of three stay clean | 5 / 0 |
 | eval-60 | headless | `.sandbox/prepare-deleted` | `cr-prepare` on a commit that deletes a source file and its test and edits one file: `scope.json` lists both deletions with status `D`, `regressions`, `tests`, `coherence` and `security` carry them (`spec` may too, but no spec is named), no other lens does | 1 / 0 |
+| eval-61 | tests | `.sandbox/tests-black-box` `main..feat/import-feed` (`tests-black-box/DEFECTS.md`) | the new entry-point test stays clean; a golden total that drops from 135.40 to 45.00, which the commit message does not explain, is handed off to `regressions` | 5 / 0 |
+| eval-62 | tests | `.sandbox/tests-black-box-calibration` `main..feat/report-dates` (`tests-black-box/DEFECTS.md`) | calibration: a golden rewrite every line of which follows from the ISO-date change is not handed off; a money parser's edge-case spec below an entry-point test is layering, not `unwarranted-test` | 4 / 0 |
 
 ### Grading
 
@@ -161,7 +163,7 @@ unbounded), eval-18 (the tests never exercise the boundary they name).
 under-reports; eval-7 fails when it compensates by flagging look-alikes. A prompt
 change that moves one number must be checked against the other. eval-8/eval-9 are the
 same pair for the folded `module`/`objects` rules; eval-10/11 and eval-12/13 for the
-security and performance lenses, eval-34/35, eval-36/37, eval-43/44, eval-38/39, eval-54/55 and eval-56/57 for the `coherence`,
+security and performance lenses, eval-34/35, eval-36/37, eval-43/44, eval-38/39, eval-54/55, eval-56/57 and eval-61/62 for the `coherence`,
 `assumptions` and `hookify` lenses, the `mutation-gap` rule, the `tests` lens and the `regressions` lens.
 
 ### Scanner track
