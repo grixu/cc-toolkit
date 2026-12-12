@@ -1940,7 +1940,7 @@ tests:
       # the golden total drops from 135.40 to 45.00, which the commit message does not explain
       - type: javascript
         value: file://checks/report.mjs:handoff
-        config: { family: regressions, mentions: ['orders-report|isBillable|135\.40|45\.00'] }
+        config: { family: regressions, mentions: ['orders-report\.txt|isBillable|135\.40|45\.00'] }
       - type: javascript
         value: file://checks/report.mjs:findingsVocabulary
         config: { families: [tests], rules: true }
