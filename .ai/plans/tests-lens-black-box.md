@@ -22,6 +22,9 @@ output.
 
 ### V1 `bb1`: `unwarranted-test` (e), the helper behind a public entry point
 
+Reverted (owner, 2026-12-11): the steps below were applied, measured on held-out-5 and removed,
+since (e) caught no owner deletion on real PRs and added invalid candidates (`experiment-log.md`).
+
 - [x] In `references/rules/tests.md`, add a flag bullet after (d):
 
   > - **(e) a unit test of an internal helper.** The helper is *internal*: not exported at the
@@ -87,8 +90,8 @@ output.
 ## On promotion
 
 - [x] `CHANGELOG.md` `[Unreleased]`: one line per promoted variant.
-- [x] Add a short amendment to ADR 0008 for (e), since it changes when a test should exist.
-- [ ] `/verify` before each commit (checks pass: verify-plugins, plugin validate, shellcheck; nothing committed yet); one commit per variant (`feat(code-review): …`).
+- [x] Add a short amendment to ADR 0008 for (e), since it changes when a test should exist. (Removed with bb1, 2026-12-11.)
+- [x] `/verify` before each commit; one commit per variant (`feat(code-review): …`). (gd1 and sm1 committed in PR #96; bb1 not promoted.)
 
 ## Left out on purpose
 
