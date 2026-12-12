@@ -2,8 +2,8 @@ const SKILL = 'test-writing:test-writing'
 const SKILL_NAMES = [SKILL, 'test-writing']
 const MAIN_LOOP = 'main'
 
-const TEST_FILE = /(\.(test|spec)\.[^/]+$)|(\/__tests__\/)|(_test\.(go|py|rb|exs)$)|(\/test_[^/]+\.(py|rb)$)|(_spec\.rb$)|(Tests?\.(java|kt|cs|php)$)|(\/tests\/[^/]+\.rs$)|(\.feature$)/
-const ABOUT_TESTS = /\btest|przetest|\bspecs?\b|\be2e\b/i
+const TEST_FILE = /(\.(test|spec|cy)\.[cm]?[jt]sx?$)|(\/__tests__\/)|(_test\.(go|py|rb|exs|dart)$)|(\/test_[^/]+\.(py|rb)$)|(_spec\.rb$)|(Tests?\.(java|kt|cs|php|swift)$)|(\/tests\/[^/]+\.rs$)|(\.feature$)/
+const ABOUT_TESTS = /\b(prze|o)?test|\bspecs?\b|\be2e\b/i
 
 const POINTER = `Before planning, writing or changing tests, load the \`${SKILL}\` skill with the Skill tool and apply its rules.`
 
@@ -35,8 +35,9 @@ export function register(on) {
   })
 
   on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
-    if (SKILL_NAMES.includes(e.skill)) loaded.add(loopOf(e))
-    return next(e)
+    const answer = await next(e)
+    if (SKILL_NAMES.includes(e.skill) && answer.deny === undefined && !answer.isError) loaded.add(loopOf(e))
+    return answer
   })
 
   on('tool.call', { tool: ['Write', 'Edit', 'MultiEdit'] }, async ($, e, next) => {

@@ -11,6 +11,14 @@ test('adds the pointer to a prompt about tests', async ($, on) => {
   expect(seen[0].context).toEqual([POINTER])
 })
 
+test('adds the pointer to a Polish prompt that asks to test a file', async ($, on) => {
+  const seen = recordPrompts(on)
+
+  await $.prompt.submit({ text: 'Otestuj discount.ts' })
+
+  expect(seen[0].context).toEqual([POINTER])
+})
+
 test('leaves a prompt about something else unchanged', async ($, on) => {
   const seen = recordPrompts(on)
 
@@ -103,6 +111,9 @@ for (const path of [
   '/repo/test/shop/order_test.exs',
   '/repo/tests/Unit/OrderTest.php',
   '/repo/tests/checkout.rs',
+  '/repo/Tests/ShopTests/OrderTests.swift',
+  '/repo/test/order_test.dart',
+  '/repo/cypress/checkout.cy.ts',
 ]) {
   test(`refuses the first edit of ${path}`, async ($, on) => {
     on('tool.call', () => ({ result: 'ok' }))
@@ -148,6 +159,28 @@ for (const [what, trigger, outcome] of [
     const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
 
     expect(answer).toEqual({ result: 'ok' })
+  })
+}
+
+test('leaves edits of an OpenAPI spec alone', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }))
+
+  const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/api/openapi.spec.yaml', content: '' })
+
+  expect(answer).toEqual({ result: 'ok' })
+})
+
+for (const [what, outcome] of [
+  ['denied', { deny: 'not allowed' }],
+  ['failed', { result: 'boom', isError: true }],
+] as const) {
+  test(`refuses the first edit of a test file after a ${what} skill load`, async ($, on) => {
+    on('tool.call', (_$, e) => (e.tool === 'Skill' ? outcome : { result: 'ok' }))
+    await $.tool.call({ tool: 'Skill', skill: 'test-writing:test-writing' })
+
+    const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
+
+    expect(answer).toEqual(REFUSAL)
   })
 }
 
