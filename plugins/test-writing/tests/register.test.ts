@@ -1,10 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 
 const POINTER = 'Before planning, writing or changing tests, load the `test-writing:test-writing` skill with the Skill tool and apply its rules.'
+const REFUSAL = { deny: POINTER + ' Then retry this edit.' }
 
 test('adds the pointer to a prompt about tests', async ($, on) => {
-  const seen: { context?: readonly string[] }[] = []
-  on('prompt.submit', (_$, e) => { seen.push(e); return { text: e.text } })
+  const seen = recordPrompts(on)
 
   await $.prompt.submit({ text: 'Napisz testy do discount.ts' })
 
@@ -12,8 +12,7 @@ test('adds the pointer to a prompt about tests', async ($, on) => {
 })
 
 test('leaves a prompt about something else unchanged', async ($, on) => {
-  const seen: { context?: readonly string[] }[] = []
-  on('prompt.submit', (_$, e) => { seen.push(e); return { text: e.text } })
+  const seen = recordPrompts(on)
 
   await $.prompt.submit({ text: 'Show me the latest attestation' })
 
@@ -21,8 +20,7 @@ test('leaves a prompt about something else unchanged', async ($, on) => {
 })
 
 test('adds the pointer only once per session', async ($, on) => {
-  const seen: { context?: readonly string[] }[] = []
-  on('prompt.submit', (_$, e) => { seen.push(e); return { text: e.text } })
+  const seen = recordPrompts(on)
   await $.prompt.submit({ text: 'write a test' })
 
   await $.prompt.submit({ text: 'and another test' })
@@ -35,7 +33,7 @@ test('refuses the first edit of a test file until the skill is loaded', async ($
 
   const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/__tests__/zero.ts', content: '' })
 
-  expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+  expect(answer).toEqual(REFUSAL)
 })
 
 test('lets the retried edit of a test file through', async ($, on) => {
@@ -83,7 +81,7 @@ test('refuses a subagent separately from the main loop', async ($, on) => {
 
   const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/a_test.go', content: '', agentId: 'sub-1' })
 
-  expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+  expect(answer).toEqual(REFUSAL)
 })
 
 test('refuses the first test file edit even after a prompt got the pointer', async ($, on) => {
@@ -93,7 +91,7 @@ test('refuses the first test file edit even after a prompt got the pointer', asy
 
   const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
 
-  expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+  expect(answer).toEqual(REFUSAL)
 })
 
 for (const path of [
@@ -111,7 +109,7 @@ for (const path of [
 
     const answer = await $.tool.call({ tool: 'Write', file_path: path, content: '' })
 
-    expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+    expect(answer).toEqual(REFUSAL)
   })
 }
 
@@ -123,7 +121,7 @@ test('refuses again in a new conversation after session end', async ($, on) => {
 
   const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
 
-  expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+  expect(answer).toEqual(REFUSAL)
 })
 
 test('refuses again after a compaction', async ($, on) => {
@@ -134,7 +132,7 @@ test('refuses again after a compaction', async ($, on) => {
 
   const answer = await $.tool.call({ tool: 'Write', file_path: '/repo/src/a.test.ts', content: '' })
 
-  expect(answer).toEqual({ deny: POINTER + ' Then retry this edit.' })
+  expect(answer).toEqual(REFUSAL)
 })
 
 test('leaves edits of production files alone', async ($, on) => {
@@ -144,3 +142,9 @@ test('leaves edits of production files alone', async ($, on) => {
 
   expect(answer).toEqual({ result: 'ok' })
 })
+
+function recordPrompts(on) {
+  const seen: { context?: readonly string[] }[] = []
+  on('prompt.submit', (_$, e) => { seen.push(e); return { text: e.text } })
+  return seen
+}
