@@ -19,7 +19,7 @@ Claude loads the skill on its own when the task is about tests, and you can load
 ## What the rules ask for
 
 - **The fastest level that proves each behaviour.** Decisions go to unit tests; an entry point gets a few integration tests, each outcome once; a browser test only for what needs a browser.
-- **The app's own database stays real.** Only systems other parties observe (email, a message bus, third-party APIs) are faked, at the edge, through an adapter the app owns.
+- **The app's own database stays real.** Only systems other parties observe (email, a message bus, third-party APIs) are faked, at the edge, through an adapter the app owns. End-to-end tests fake nothing.
 - **Every case listed before writing.** Unit, integration, async-work, contract and end-to-end tests each have a **Cases** list: bounds on both sides, repeats, a failing dependency, time passing.
 - **Every test proven.** Claude breaks the behaviour a test guards, watches the test fail, and restores the code.
 

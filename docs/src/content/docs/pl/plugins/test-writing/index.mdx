@@ -19,7 +19,7 @@ Claude sam ładuje skill, gdy zadanie dotyczy testów, a ty możesz go załadowa
 ## Czego wymagają reguły
 
 - **Najszybszy poziom, który dowodzi zachowania.** Decyzje trafiają do testów jednostkowych; punkt wejścia dostaje kilka testów integracyjnych, każdy wynik raz; test w przeglądarce tylko dla tego, czego bez niej nie da się sprawdzić.
-- **Własna baza aplikacji zostaje prawdziwa.** Podmienia się tylko systemy, które obserwują inni (e-mail, szyna wiadomości, zewnętrzne API), na krawędzi, przez adapter należący do aplikacji.
+- **Własna baza aplikacji zostaje prawdziwa.** Podmienia się tylko systemy, które obserwują inni (e-mail, szyna wiadomości, zewnętrzne API), na krawędzi, przez adapter należący do aplikacji. Testy end-to-end nie podmieniają niczego.
 - **Wszystkie przypadki wypisane przed pisaniem.** Testy jednostkowe, integracyjne, pracy asynchronicznej, kontraktowe i end-to-end mają własne listy **Cases**: granice z obu stron, powtórzenia, awaria zależności, upływ czasu.
 - **Każdy test udowodniony.** Claude psuje zachowanie, którego test pilnuje, patrzy, jak test pada, i przywraca kod.
 

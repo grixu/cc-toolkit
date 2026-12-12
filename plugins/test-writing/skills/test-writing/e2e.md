@@ -27,8 +27,8 @@ A case only a browser could prove is reported as untested.
    the user's order. Fixtures, helpers and page objects only arrange, find elements and act;
    assertions stay in the test.
 5. **Arrange over HTTP.** Only the flow under test goes through the UI. Its starting state comes
-   from the application's routes and from test data in each outside system's sandbox. One test signs in through the
-   UI; every other starts signed in.
+   from the application's routes and from test data in each outside system's sandbox. One test
+   signs in through the UI; every other starts signed in.
 6. **Isolated data, clean start.** Every test works on records of its own, starts in a fresh
    browser context, and runs alone in any order. A flow spread across dependent tests becomes one
    journey.
