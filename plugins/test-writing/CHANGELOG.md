@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
 ### Added
 
 - The `test-writing` skill: one set of rules for planning, writing and refactoring automated tests in any language and runner, with a file for each kind of test (unit with property-based tests, integration, queue consumers and jobs, contract, end-to-end, scenarios, refactoring) and the cases each test type must cover.
