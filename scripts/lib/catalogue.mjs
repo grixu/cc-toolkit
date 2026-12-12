@@ -88,4 +88,11 @@ export function merge(base, local, remote) {
   return { schema: 1, cases }
 }
 
-export const isControl = (c) => c.sets.length > 0 && c.sets.every((s) => s.role === 'control')
+// One pull request can sit in several cases, each at another commit. Tuning on any of them spoils the others as controls.
+// With `plugin`, only that plugin's own sets count: a rule of one plugin is not shaped by what tuned another.
+export function controls(cases, plugin) {
+  const rows = (c) => c.sets.filter((s) => !plugin || s.set.split('/')[0] === plugin)
+  const change = (c) => (c.source.pr ? `${c.source.repo}#${c.source.pr}` : c.id)
+  const tuned = new Set(cases.filter((c) => rows(c).some((s) => s.role === 'tuning')).map(change))
+  return cases.filter((c) => rows(c).length > 0 && !tuned.has(change(c)))
+}

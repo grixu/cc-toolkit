@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFi
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { entryErrors, findDuplicate, isControl, merge } from './catalogue.mjs'
+import { controls, entryErrors, findDuplicate, merge } from './catalogue.mjs'
 import { syncPull, syncPush } from './sync.mjs'
 import { facts } from './transcripts.mjs'
 
@@ -41,11 +41,17 @@ test('the same commit counts as a duplicate only for the same main session', () 
   assert.equal(findDuplicate(known, entry({ id: 'c-00000002', sessions: [{ id: 's2', role: 'main', file: null }] })), undefined)
 })
 
-test('one tuning set is enough to lose control status', () => {
-  const sets = (...roles) => entry({ sets: roles.map((role) => ({ role })) })
-  assert.equal(isControl(sets('control', 'control')), true)
-  assert.equal(isControl(sets('control', 'tuning')), false)
-  assert.equal(isControl(sets()), false)
+test('tuning on one commit of a pull request spoils its other commits, but only for the same plugin', () => {
+  const on = (id, pr, ...sets) => entry({ id, source: { kind: 'pr', repo: 'acme/shop', pr }, sets: sets.map(([set, role]) => ({ set, role })) })
+  const cases = [
+    on('c-0000000a', 7, ['code-review/x', 'tuning']),
+    on('c-0000000b', 7, ['code-review/y', 'control']),
+    on('c-0000000c', 8, ['code-review/y', 'control'], ['dev-kit/z', 'tuning']),
+    on('c-0000000d', 9),
+  ]
+  const ids = (plugin) => controls(cases, plugin).map((c) => c.id)
+  assert.deepEqual(ids(), [])
+  assert.deepEqual(ids('code-review'), ['c-0000000c'])
 })
 
 test('merge keeps additions from both sides, honours deletions and refuses a double edit', () => {

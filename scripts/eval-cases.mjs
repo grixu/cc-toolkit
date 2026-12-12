@@ -27,7 +27,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, re
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { entryErrors, findDuplicate, isControl } from './lib/catalogue.mjs'
+import { controls, entryErrors, findDuplicate } from './lib/catalogue.mjs'
 import { objects } from './lib/r2.mjs'
 import { syncPull, syncPush } from './lib/sync.mjs'
 import { facts, sidecar, transcripts } from './lib/transcripts.mjs'
@@ -93,6 +93,9 @@ const findTranscript = (id) => {
   return found[0]
 }
 
+// An https remote can carry a token.
+const withoutCredentials = (url) => url?.replace(/\/\/[^/@]+@/, '//') ?? null
+
 const local = (time) => (time ? time.slice(0, 16).replace('T', ' ') : '-')
 
 function sessions(opts) {
@@ -148,8 +151,7 @@ function inspect([id], opts) {
     JSON.stringify(
       {
         ...rest,
-        // An https remote can carry a token.
-        remote: clone ? (tryGit(clone, 'remote', 'get-url', 'origin')?.replace(/\/\/[^/@]+@/, '//') ?? null) : null,
+        remote: clone ? withoutCredentials(tryGit(clone, 'remote', 'get-url', 'origin')) : null,
         firstPrompts: prompts.slice(0, 5).map((p) => p.slice(0, 600)),
         calls: calls.map((c) => ({ skill: c.name, ...commitCandidates(s, c.at) })),
       },
@@ -247,7 +249,7 @@ function add([file], opts) {
     id: `c-${randomBytes(4).toString('hex')}`,
     addedAt: new Date().toISOString(),
     title: draft.title,
-    source: draft.source,
+    source: { ...draft.source, remote: withoutCredentials(draft.source?.remote) },
     snapshot: { ...snapshot, commit, tree: git(clone, 'rev-parse', `${commit}^{tree}`), file: null, ...(change && { change: { ...change, file: null } }) },
     sessions: logs.map(({ id, role, startedAt, endedAt, claudeCode, models }) => ({ id, file: null, role, startedAt, endedAt, claudeCode, models })),
     plugins: draft.plugins ?? mergePlugins(logs.flatMap((l) => l.plugins)),
@@ -274,10 +276,14 @@ function add([file], opts) {
       cpSync(l.transcript, join(stage, l.id, `${l.id}.jsonl`))
       if (existsSync(sidecar(l.transcript))) cpSync(sidecar(l.transcript), join(stage, l.id, l.id), { recursive: true })
     }
+    // The entry is uploaded too, and its title and notes are free text.
+    const written = join(stage, 'entry.json')
+    writeFileSync(written, JSON.stringify(entry, null, 2))
     if (!clearLeaks(stage, opts)) {
       process.exitCode = 3
       return
     }
+    Object.assign(entry, readJson(written))
     entry.snapshot.file = known?.snapshot.file ?? pack(join(stage, 'snapshot'))
     if (change) entry.snapshot.change.file = pack(join(stage, 'change'))
     for (const s of entry.sessions) s.file = pack(join(stage, s.id))
@@ -301,11 +307,12 @@ function mergePlugins(list) {
 
 function list(opts) {
   const { cases } = catalogue(opts.version)
+  const clean = new Set(opts.control ? controls(cases, opts.plugin) : cases)
   const rows = cases
     .filter((c) => !opts.plugin || c.fits.some((f) => f.plugin === opts.plugin))
     .filter((c) => !opts.skill || c.fits.some((f) => f.skill === opts.skill))
     .filter((c) => !opts.tag || c.traits.tags.includes(opts.tag))
-    .filter((c) => !opts.control || isControl(c))
+    .filter((c) => clean.has(c))
   if (opts.json) return console.log(JSON.stringify(rows, null, 2))
   for (const c of rows) {
     const fits = c.fits.map((f) => (f.skill ? `${f.plugin}:${f.skill}` : f.plugin)).join(' ')
