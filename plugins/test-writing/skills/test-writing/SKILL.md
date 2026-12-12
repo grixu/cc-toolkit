@@ -28,8 +28,8 @@ Smart's *BDD in Action*.
    | Refactoring existing tests: moving, merging or deleting them | [refactor.md](refactor.md) |
 
 3. **List the cases before writing.** For each public entry point in scope, write down every
-   item its type's **Cases** list asks for, then tick each one off against a named test. Scenarios and refactoring use the list
-   of the type each test lands on.
+   item its type's **Cases** list asks for, then tick each one off against a named test.
+   Scenarios and refactoring use the list of the type each test lands on.
 
 You are done when:
 
@@ -77,7 +77,8 @@ Classify the production code first:
   instance of the production engine, never an in-memory or embedded substitute. If it cannot
   run in tests, write no integration tests and unit-test the domain instead.
 - **Unmanaged dependencies** (other systems observe them: email, message bus, third-party
-  APIs): replace them with a double, one per dependency, only in integration tests.
+  APIs): replace them with a double, one per dependency, in unit and integration tests.
+  End-to-end tests use the real system in its test mode or sandbox.
 - **Double at the edge**, on the last type you own before the external system, preferably a
   hand-written fake or spy. Verify the expected calls and the absence of unexpected ones.
 - **Double only types you own**: wrap a third-party client in your own adapter and double the
