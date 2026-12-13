@@ -69,6 +69,13 @@ never a test run, never a write.
   `<files>` — for it. Then the other way round: for every test-support helper a removed line
   called (a page-object method, a fixture, a factory, a mock setter), Grep its name in `test`
   files; one with no caller left is `obsolete-test`, though the helper's own file is untouched.
+- **Rewritten expectations.** For every expected-output file the change rewrites (a golden file,
+  a snapshot, an expected file under `testdata/` or `fixtures/`), each changed line follows from
+  what the change sets out to do: its commit messages (`git log` over `<diff_args>`), the
+  `<spec>` slot, the purpose of its source diff. A line nothing in the change explains is output
+  the change altered and the rewrite approved: `HANDOFF` it to `regressions`, naming the expected
+  file's `path:L`, the old and new value, and the source line that produces it. Lines the intended
+  change produces, and regenerated ids or timestamps, need nothing.
 - **Project test-scope rules.** The `<conventions>` slot may quote an explicit rule about what the
   project tests and what it does not ("no unit specs for components", "controllers that only
   delegate are not tested", "prefer e2e for flows"). Such a rule is the one convention that

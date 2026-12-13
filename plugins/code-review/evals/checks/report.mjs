@@ -149,6 +149,31 @@ export function findingShape(output, { config: c = {} } = {}) {
   return bad.length ? result(false, `bullets off the finding shape: ${bad.join(' || ')}`) : result(true, 'every finding bullet has the contract shape');
 }
 
+// The HANDOFF block's bullets: `- \`family\` · rule · \`path:line\` — …`, with continuation lines folded in.
+export function handoffs(output) {
+  const block = output.split(/^\s*(?:#+\s*|\*\*)?HANDOFF\b.*$/m)[1];
+  if (!block) return [];
+  const body = block.split(/^\s*(?:#+\s|\*\*(?:CANDIDATES|Not flagged))/im)[0];
+  return body
+    .split(/^(?=\s*-\s+`)/m)
+    .map((b) => b.trim())
+    .filter((b) => b.startsWith('-'))
+    .map((b) => ({ family: b.match(/^-\s+`([a-z]+)`/)?.[1], text: squash(b) }));
+}
+
+const handoffSelects = (h, c) =>
+  (!c.family || list(c.family).includes(h.family)) && (!c.mentions || list(c.mentions).some((p) => re(p).test(h.text)));
+
+export function handoff(output, { config: c = {} } = {}) {
+  const hit = handoffs(output).find((h) => handoffSelects(h, c));
+  return hit ? result(true, `handed off: ${hit.text.slice(0, 160)}`) : result(false, `no HANDOFF ${describe(c)}`);
+}
+
+export function noHandoff(output, { config: c = {} } = {}) {
+  const hits = handoffs(output).filter((h) => handoffSelects(h, c));
+  return hits.length ? result(false, `handed off ${describe(c)}: ${hits.map((h) => h.text.slice(0, 140)).join(' || ')}`) : result(true, `no HANDOFF ${describe(c)}`);
+}
+
 export function noCodeBlocks(output, { config: c = {} } = {}) {
   const text = c.scope === 'findings' ? textOf(output, 'main') : output;
   const bad = [];

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `tests` lens checks every expected-output file the change rewrites (golden files,
+  snapshots). A changed line that nothing in the change explains goes to `regressions` as a
+  `HANDOFF`.
+- `module` · style-mix extracts a helper for its own test only when it is a domain algorithm;
+  otherwise the helper becomes a private method that the class's tests reach.
+
 ## [0.17.0] - 2026-12-09
 
 ### Added

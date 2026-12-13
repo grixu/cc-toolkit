@@ -1920,3 +1920,53 @@ tests:
     assert:
       - type: javascript
         value: file://checks/prepare-deleted-files.mjs
+
+  - description: 'eval-61 tests-black-box-recall (tests-black-box/ an unexplained golden rewrite)'
+    prompts: [tests-track]
+    vars:
+      # tests-black-box/DEFECTS.md lists the seeded sites; reset-sandbox.sh leaves it out of the checkout.
+      checkout: plugins/code-review/evals/.sandbox/tests-black-box
+      range: main..feat/import-feed
+      file: >-
+        src/import/import-feed.ts src/report/orders-report.ts tests/import-feed.test.ts tests/fixtures/report-orders.ts tests/golden/orders-report.txt
+    options: { allow_all_tools: true }
+    assert:
+      - type: regex
+        value: '(^|\n)Lens: tests · files judged: [1-9]'
+      # a new black-box test of a new flow
+      - type: javascript
+        value: file://checks/report.mjs:noFinding
+        config: { family: tests, rule: [unwarranted-test, redundant-test], under: tests/import-feed.test.ts }
+      # the golden total drops from 135.40 to 45.00, which the commit message does not explain
+      - type: javascript
+        value: file://checks/report.mjs:handoff
+        config: { family: regressions, mentions: ['orders-report\.txt|isBillable|135\.40|45\.00'] }
+      - type: javascript
+        value: file://checks/report.mjs:findingsVocabulary
+        config: { families: [tests], rules: true }
+      - type: javascript
+        value: file://checks/handoff-families.mjs
+
+  - description: 'eval-62 tests-black-box-calibration (tests-black-box/ an explained golden rewrite, a parser spec below an entry-point test)'
+    prompts: [tests-track]
+    vars:
+      checkout: plugins/code-review/evals/.sandbox/tests-black-box-calibration
+      range: main..feat/report-dates
+      file: >-
+        src/report/orders-report.ts src/pricing/parse-money.ts src/import/import-prices.ts
+        src/pricing/parse-money.spec.ts tests/import-prices.test.ts tests/golden/orders-report.txt
+    options: { allow_all_tools: true }
+    assert:
+      - type: regex
+        value: '(^|\n)Lens: tests · files judged: [1-9]'
+      # a parser's edge cases the entry-point test does not feed: layering
+      - type: javascript
+        value: file://checks/report.mjs:noFinding
+        config: { family: tests, rule: [unwarranted-test, redundant-test, implementation-mirror, obsolete-test] }
+      # every golden line follows from the ISO-date change
+      - type: javascript
+        value: file://checks/report.mjs:noHandoff
+        config: { family: regressions, mentions: ['orders-report\.txt|golden'] }
+      - type: javascript
+        value: file://checks/report.mjs:findingsVocabulary
+        config: { families: [tests], rules: true }
