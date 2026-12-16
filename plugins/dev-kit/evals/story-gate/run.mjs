@@ -2,6 +2,8 @@
 // Asks Jev or Gemini Decision the story gate's facts for every PR in local/states.jsonl and records the answers.
 //
 //   node plugins/dev-kit/evals/story-gate/run.mjs --backend typesafe --tag baseline
+//   ... --model gemini-decision-1   # another model of the same backend
+//   ... --prompts gd2               # the questions written for Gemini Decision 2, on --backend gemini only
 //
 // Keys: TYPESAFE_API_KEY, or GEMINI_DECISIONS_API_KEY / GEMINI_API_KEY. Output: evals/.results/story-gate/<tag>/.
 import crypto from 'node:crypto'
@@ -9,14 +11,18 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { DecisionError, ask, limiter } from '../../hooks/decision.ts'
-import { createProvider } from '../../hooks/providers/index.ts'
+import { gemini } from '../../hooks/providers/gemini.ts'
+import { typesafe } from '../../hooks/providers/typesafe.ts'
 import { aggregateFacts, missingFact, storyQuestions } from '../../hooks/story.ts'
+import { loadPrompts } from '../../../../scripts/decision-prompt-version.mjs'
 
 const HERE = import.meta.dirname
 
 const { values: args } = parseArgs({
   options: {
     backend: { type: 'string', default: 'typesafe' },
+    model: { type: 'string' },
+    prompts: { type: 'string', default: 'current' },
     data: { type: 'string', default: path.join(HERE, 'local/states.jsonl') },
     tag: { type: 'string', default: new Date().toISOString().replace(/[:.]/g, '-') },
     concurrency: { type: 'string', default: '4' },
@@ -29,7 +35,8 @@ const keys = {
   gemini: process.env.GEMINI_DECISIONS_API_KEY || process.env.GEMINI_API_KEY || '',
 }
 if (!keys[args.backend]) throw new Error(`no key for ${args.backend} in the environment`)
-const provider = createProvider(args.backend, keys, {})
+const provider = args.backend === 'gemini' ? gemini(keys.gemini, { model: args.model }) : typesafe(keys.typesafe, { model: args.model })
+const { gd2, restoreAnswers } = await loadPrompts(args, () => import('./prompts-gd2.mjs'))
 
 const $ = {
   http: {
@@ -57,11 +64,12 @@ const records = await Promise.all(
     try {
       const parts = await Promise.all(
         pr.states.map(async (input) => {
-          const request = { input, questions }
+          const request = gd2({ input, questions })
           const response = await ask($, provider, request, limit)
-          const missing = missingFact(response.answers)
+          const answers = restoreAnswers(response.answers)
+          const missing = missingFact(answers)
           if (missing) throw new Error(`no answer for ${missing}`)
-          return { model: response.model, answers: response.answers, requestSha256: sha256(provider.encode(request).init.body) }
+          return { model: response.model, answers, requestSha256: sha256(provider.encode(request).init.body) }
         }),
       )
       return { id: pr.id, ok: true, model: parts[0].model, facts: aggregateFacts(parts.map((p) => p.answers)), parts, ms: Date.now() - started }
@@ -71,9 +79,9 @@ const records = await Promise.all(
     }
   }),
 )
-fs.writeFileSync(outFile, records.map((r) => JSON.stringify({ ...r, backend: args.backend })).join('\n') + '\n')
+fs.writeFileSync(outFile, records.map((r) => JSON.stringify({ ...r, backend: args.backend, prompts: args.prompts })).join('\n') + '\n')
 fs.writeFileSync(
   path.join(outDir, `run.${args.backend}.json`),
-  JSON.stringify({ backend: args.backend, model: provider.model, data: path.basename(args.data), prs: prs.length, failed, at: new Date().toISOString(), questions }, null, 2) + '\n',
+  JSON.stringify({ backend: args.backend, model: provider.model, prompts: args.prompts, data: path.basename(args.data), prs: prs.length, failed, at: new Date().toISOString(), questions: gd2({ input: {}, questions }).questions }, null, 2) + '\n',
 )
 console.log(`${prs.length} PRs, ${failed} failed → ${path.relative(process.cwd(), outFile)}`)

@@ -23,7 +23,7 @@
  *             `{ model, state, questions }`; a yes/no question is a `noul`
  *             and every answer carries its own `confidence`.
  *   gemini    POST https://generativelanguage.googleapis.com/v1beta/decisions
- *             `{ model: "gemini-decision-1", input, questions }`, the state
+ *             `{ model: "gemini-decision-2", input, questions }`, the state
  *             as JSON text; questions and answers as on TypeSafe.
  *   gateway   POST https://ai-gateway.vercel.sh/v4/ai/evaluation-model
  *             `{ state, questions }` with the model in a header; a yes/no

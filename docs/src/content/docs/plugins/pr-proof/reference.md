@@ -39,7 +39,7 @@ Every one may stay empty.
 | `typesafe_api_key` | none | TypeSafe API key for `proof_signals`, stored as a secret. Empty falls back to the `TYPESAFE_API_KEY` environment variable. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Base URL of the TypeSafe API. |
 | `typesafe_model` | `jev-1.14.0` | Jev model name or alias, such as `jev-latest`. |
-| `gemini_api_key` | none | Gemini Developer API key for Gemini Decision (`gemini-decision-1`), stored as a secret. Empty falls back to `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`. |
+| `gemini_api_key` | none | Gemini Developer API key for Gemini Decision (`gemini-decision-2`), stored as a secret. Empty falls back to `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`. |
 | `decision_backend` | `auto` | `auto` uses the backend whose key is set, and with both keys `prepare-proof` asks you which to use. `typesafe` or `gemini` uses that one. `both` asks both side by side. |
 | `primary_backend` | `typesafe` | With both backends, whose signals `prepare-proof` plans from; the other's stand beside them. |
 | `screenshot_widths` | none | Comma-separated viewport widths in pixels, such as `375,768,1440`. Empty uses the project's breakpoints, or 375, 768 and 1440 when it has none. |

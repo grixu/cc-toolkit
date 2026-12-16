@@ -40,7 +40,7 @@ Każda może zostać pusta.
 | `typesafe_api_key` | brak | Klucz API TypeSafe dla `proof_signals`, przechowywany jako sekret. Gdy opcja jest pusta, narzędzie czyta zmienną środowiskową `TYPESAFE_API_KEY`. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Bazowy URL API TypeSafe. |
 | `typesafe_model` | `jev-1.14.0` | Nazwa albo alias modelu Jev, na przykład `jev-latest`. |
-| `gemini_api_key` | brak | Klucz Gemini Developer API dla Gemini Decision (`gemini-decision-1`), przechowywany jako sekret. Gdy opcja jest pusta, narzędzie czyta `GEMINI_DECISIONS_API_KEY`, a potem `GEMINI_API_KEY`. |
+| `gemini_api_key` | brak | Klucz Gemini Developer API dla Gemini Decision (`gemini-decision-2`), przechowywany jako sekret. Gdy opcja jest pusta, narzędzie czyta `GEMINI_DECISIONS_API_KEY`, a potem `GEMINI_API_KEY`. |
 | `decision_backend` | `auto` | `auto` używa backendu, którego klucz jest ustawiony, a przy obu kluczach `prepare-proof` pyta cię, którego użyć. `typesafe` albo `gemini` używa wskazanego. `both` odpytuje oba równolegle. |
 | `primary_backend` | `typesafe` | Przy obu backendach ten, na którego sygnałach `prepare-proof` opiera plan; sygnały drugiego są pokazywane obok. |
 | `screenshot_widths` | brak | Szerokości viewportu w pikselach, oddzielone przecinkami, na przykład `375,768,1440`. Gdy opcja jest pusta, skill używa breakpointów projektu albo 375, 768 i 1440, gdy projekt ich nie ma. |

@@ -36,7 +36,7 @@
  *
  * The decision comes from whichever backend has a key: TypeSafe's Jev on its
  * own API (`typesafeApiKey`), Gemini Decision (`geminiApiKey`, model
- * gemini-decision-1), both of which report a confidence, or Jev on the Vercel
+ * gemini-decision-2), both of which report a confidence, or Jev on the Vercel
  * AI Gateway (`gatewayApiKey`), which does not. With none, the engine's own
  * `$.model.classify` stands in with a single request and no gate, so the mod
  * is useful without any account.

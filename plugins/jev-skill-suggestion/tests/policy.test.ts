@@ -332,12 +332,12 @@ test('the request carries the prompt as state and the model where each backend e
 test('Gemini gets the state as JSON text, the TypeSafe question shapes and its key in x-goog-api-key', () => {
   const questions = wideQuestions('gemini', skills) as Record<string, { type: string }>
 
-  const body = JSON.parse(requestBody('gemini', 'fix the tests', questions, 'gemini-decision-1'))
+  const body = JSON.parse(requestBody('gemini', 'fix the tests', questions, 'gemini-decision-2'))
 
   expect(questions['gate::prose_suffices']?.type).toBe('noul')
-  expect(body.model).toBe('gemini-decision-1')
+  expect(body.model).toBe('gemini-decision-2')
   expect(JSON.parse(body.input)).toEqual({ request: 'fix the tests', recent_context: '' })
-  expect(requestHeaders('gemini', 'g', 'gemini-decision-1')).toEqual({ 'content-type': 'application/json', 'x-goog-api-key': 'g' })
+  expect(requestHeaders('gemini', 'g', 'gemini-decision-2')).toEqual({ 'content-type': 'application/json', 'x-goog-api-key': 'g' })
   expect(endpoint('gemini', 'https://ignored.example')).toBe('https://generativelanguage.googleapis.com/v1beta/decisions')
 })
 
@@ -346,7 +346,7 @@ test('Gemini question ids go out as q0, q1, … and come back under their own na
   const keys = Object.keys(questions)
   const answers = Object.fromEntries(keys.map((_, i) => [`q${i}`, i === 0 ? { choice: 'pdf', probabilities: { pdf: 0.9 } } : { noul: 0.8 }]))
 
-  const body = JSON.parse(requestBody('gemini', 'fix the tests', questions, 'gemini-decision-1'))
+  const body = JSON.parse(requestBody('gemini', 'fix the tests', questions, 'gemini-decision-2'))
   const wide = readWide(restoreGeminiIds(JSON.stringify({ answers }), questions))
 
   expect(Object.keys(body.questions)).toEqual(keys.map((_, i) => `q${i}`))
