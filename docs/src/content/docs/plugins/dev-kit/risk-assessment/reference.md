@@ -18,7 +18,7 @@ Open the options with `/plugin configure dev-kit@cc-toolkit`. A change takes eff
 | `typesafe_api_key` | empty, reads `TYPESAFE_API_KEY` | The TypeSafe API key. Without it and without a Gemini key, the tool doesn't exist and nothing is sent. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Base URL of the API. `/v1/systemone` is appended. |
 | `typesafe_model` | `jev-1.14.0` | Model name or alias. Pin a version to keep levels stable across Jev releases. |
-| `gemini_api_key` | empty, reads `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY` | A Gemini Developer API key with access to `gemini-decision-1`. A Vertex AI key doesn't work: the Decisions API exists only on the Gemini Developer API. |
+| `gemini_api_key` | empty, reads `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY` | A Gemini Developer API key with access to `gemini-decision-2`. A Vertex AI key doesn't work: the Decisions API exists only on the Gemini Developer API. |
 | `decision_backend` | `auto` | `auto` uses the backend whose key is set; with both keys, `pr-open` asks which to use. `typesafe` or `gemini` uses that one. `both` runs them side by side. |
 | `primary_backend` | `typesafe` | With both backends, the one whose level, flags and label count. The other's level appears beside it. |
 | `risk_label` | `true` | Whether `pr-open` labels the pull request. |

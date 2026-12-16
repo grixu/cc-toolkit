@@ -32,7 +32,7 @@ test('the Gemini adapter sends the input as text and every level as plain text',
   const body = JSON.parse(init.body)
   expect(url).toBe(GEMINI_URL)
   expect(init.headers).toEqual({ 'x-goog-api-key': 'g', 'content-type': 'application/json' })
-  expect(body.model).toBe('gemini-decision-1')
+  expect(body.model).toBe('gemini-decision-2')
   expect(JSON.parse(body.input)).toEqual(REQUEST.input)
   expect(body.questions.plain).toEqual({ type: 'noul', instructions: 'Is it?' })
   expect(body.questions.judged.criteria).toEqual({ true_description: 'Yes when.', false_description: 'No when.' })
@@ -45,7 +45,7 @@ test('both adapters read every answer type into the internal shape and leave out
     answers: {
       plain: { noul: 0.8, confidence: 0.6 },
       judged: { noul: 'yes' },
-      rated: { score: 1.2, probabilities: { '0': 0.1, '1': 0.6, '2': 0.3 }, confidence: 0.5, legend: ['None.', 'Some.', 'All.'] },
+      rated: { score: 1.2, probabilities: { '0': 0.1, '1': 0.6, '2': 0.3 }, confidence: 0.6, legend: ['None.', 'Some.', 'All.'] },
       picked: { choice: 'right', probabilities: { left: 0.2, right: 0.8 }, confidence: 0.7 },
       extra: { noul: 0.5 },
     },
@@ -55,11 +55,26 @@ test('both adapters read every answer type into the internal shape and leave out
   for (const read of [typesafeRead, geminiRead])
     expect(read.answers).toEqual({
       plain: { type: 'binary', p: 0.8, confidence: 0.6 },
-      rated: { type: 'scale', expected: 1.2, probabilities: [0.1, 0.6, 0.3], confidence: 0.5 },
+      rated: { type: 'scale', expected: 1.2, probabilities: [0.1, 0.6, 0.3], confidence: 0.6 },
       picked: { type: 'choice', choice: 'right', probabilities: { left: 0.2, right: 0.8 }, confidence: 0.7 },
     })
   expect([typesafeRead.provider, typesafeRead.model]).toEqual(['typesafe', 'jev-x'])
-  expect([geminiRead.provider, geminiRead.model]).toEqual(['gemini', 'gemini-decision-1'])
+  expect([geminiRead.provider, geminiRead.model]).toEqual(['gemini', 'gemini-decision-2'])
+})
+
+test('a Gemini scale answer reports its top level probability as confidence, whatever spread the model reports', () => {
+  const wire = { answers: { rated: { score: 1, probabilities: { '0': 0.3, '1': 0.4, '2': 0.3 }, confidence: 0.1 } } }
+
+  const read = gemini('g').decode(REQUEST, { text: JSON.stringify(wire) })
+
+  expect(read.answers.rated.confidence).toBe(0.4)
+})
+
+test('the Gemini adapter asks and reports the model it was given', () => {
+  const provider = gemini('g', { model: 'gemini-decision-1' })
+
+  expect(JSON.parse(provider.encode(REQUEST).init.body).model).toBe('gemini-decision-1')
+  expect(provider.decode(REQUEST, { text: '{"answers":{}}' }).model).toBe('gemini-decision-1')
 })
 
 test('a scale answer with a distribution and no score takes its expected level from the distribution', () => {
