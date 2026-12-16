@@ -69,8 +69,8 @@ Szczegóły trybu idą do nowego `skills/pr-open/references/pr-artifacts.md`, cz
 
 - [x] `claude plugin test` i `claude plugin validate` dla obu pluginów, `node scripts/verify-plugins.mjs`, ShellCheck dla `gh-stand-in.sh`, `pnpm -C docs build`.
 - [x] Wariant statyczny w przeglądarce z wyłączonym JS: rozdziały, oba języki, jasny i ciemny motyw.
-- [ ] Evale `pr-open` (nowe i `pr-open-proof`) oraz `story-from-branch`, na koncie ewaluacyjnym zgodnie z limitami. (Nie uruchomione: brak `opp` na tej maszynie, więc nie ma tokenu konta ewaluacyjnego. Atrapę `gh` i asercje `artifacts` sprawdzono ręcznie odegranym przebiegiem, bez modelu.)
-- [ ] Próba na prawdziwym PR-ze, za zgodą użytkownika na push i instalację rozszerzenia. **Użytkownik włącza Feature preview → Pull Request Artifacts**, bo robi się to w ustawieniach konta. Sprawdzamy:
+- [ ] Evale `pr-open` (nowe i `pr-open-proof`) oraz `story-from-branch`, na koncie ewaluacyjnym zgodnie z limitami. (Nie uruchomione: brak `opp` na tej maszynie, więc nie ma tokenu konta ewaluacyjnego. `story-from-branch` przeszedł w CI na PR #98. Atrapę `gh` i asercje `artifacts` sprawdzono ręcznie odegranym przebiegiem, bez modelu.)
+- [ ] Próba na prawdziwym PR-ze, za zgodą użytkownika na push i instalację rozszerzenia. **Użytkownik włącza Feature preview → Pull Request Artifacts**, bo robi się to w ustawieniach konta. (Częściowo, na PR #98: publikacja, aktualizacja pod tym samym numerem, upload obrazów i usuwanie po nazwie działają; wygląd i przełączniki w zakładce czekają na obejrzenie po włączeniu podglądu.) Sprawdzamy:
   - czy obrazy i wideo się wyświetlają;
   - czy przełączniki rozdziałów i języków działają w piaskownicy GitHuba;
   - czy link z opisu otwiera artefakt;

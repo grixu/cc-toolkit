@@ -164,5 +164,5 @@ Say in a few lines:
 A new Artifact is private: say that it needs sharing before the link goes into a PR; with `pr-artifact` there is none, so leave this out. End with exactly one result line, the last line of the reply, which pr-open reads:
 
 ```
-CODE_STORY url=<artifact url|none> status=<created|updated|local> head=<sha> base=<ref> languages=<en[,xx]> chapters=<n> path=<story.html path>
+CODE_STORY url=<artifact url|none> status=<created|updated|local> head=<sha> base=<ref> languages=<en[,xx]> chapters=<n> path=<story.html path, or story-static.html with pr-artifact>
 ```
