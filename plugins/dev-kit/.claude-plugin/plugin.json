@@ -115,6 +115,12 @@
       "description": "Name of the proof label",
       "default": "proof"
     },
+    "pr_artifacts": {
+      "type": "boolean",
+      "title": "Pull request artifacts",
+      "description": "pr-open puts the proof and the code story in the pull request's Artifacts tab and keeps a summary with links in the description. Needs the github/gh-pr-artifact extension for gh; readers need GitHub's feature preview to see the tab.",
+      "default": false
+    },
     "merge_auto_push": {
       "type": "boolean",
       "title": "Push merges without asking",
