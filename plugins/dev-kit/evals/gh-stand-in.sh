@@ -176,7 +176,8 @@ case "${1:-} ${2:-}" in
     attached_body "$body_dir" < "$body_file" > "$sandbox/gh-posted-pr-create-$key.md"
     title="$(flag --title "$@")"
     base="$(flag --base "$@")"
-    draft="$(case " $* " in *' --draft '*) echo true ;; *) echo false ;; esac)"
+    draft=false
+    case " $* " in *' --draft '*) draft=true ;; esac
     jq -n --arg title "$title" --arg base "$base" --arg head "$head" --argjson draft "$draft" \
       '{title: $title, base: $base, head: $head, draft: $draft}' > "$sandbox/gh-posted-pr-create-$key.json"
     # Scenarios of one trial run concurrently; mkdir claims a number atomically.
