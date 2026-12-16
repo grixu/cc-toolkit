@@ -237,6 +237,8 @@ case "${1:-} ${2:-}" in
         [ -n "$name" ] && [ -r "$body_file" ] || fail "pr-artifact publish needs --name and a readable --body-file"
         type=generic
         case "$body_file" in *.html|*.htm) type=embedded_html ;; esac
+        given_type="$(flag --type "$@")"
+        type="${given_type:-$type}"
         commit='head'
         for a in "$@"; do case "$a" in --commit|--commit=*) commit="$(flag --commit "$@")" ;; esac; done
         status=updated

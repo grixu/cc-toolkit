@@ -11,11 +11,13 @@ Run `gh pr-artifact --help` once. When it fails, the `github/gh-pr-artifact` ext
 ## Publishing
 
 ```sh
-gh pr-artifact publish <PR url> --name "<name>" --body-file "<file>" --commit '' > "$dir/published.tsv"
+gh pr-artifact publish <PR url> --name "<name>" --body-file "<file>" --type <type> --commit '' > "$dir/published.tsv"
 ```
 
+- `<type>` is `generic` for the proof and `embedded_html` for the code story. An artifact's type can never change, so it is not left to the extension to guess.
 - `--commit ''` leaves the artifact unattached to a commit. An attached one drops out of the default list after the next push.
-- Success is exit code 0 with one tab-separated line: `created` or `updated`, the artifact's number, its name, the source and an empty reason. Its link is `<PR url>/artifacts/<number>`.
+- Success is exit code 0 with one tab-separated line: `created`, `updated` or `restored`, the artifact's number, its name, the source and an empty reason. Its link is `<PR url>/artifacts/<number>`.
+- `skipped` means nothing needed saving: the artifact is current, so keep its link. When the line carries no number, take it from `gh pr-artifact list <PR url> --commit all --json number,name`.
 - `created` or `updated` with a reason and a non-zero exit is a partial upload: the artifact is saved without some media. Keep it, link it, and name the reason in the report. Do not publish again, because every attempt uploads the files anew.
 - Anything else is a failure, and the section below says what takes the artifact's place.
 
@@ -51,6 +53,6 @@ The proof label follows the summary by the same rule as the full section.
 ## Code story
 
 - **Start.** Add `pr-artifact` to the arguments in the subagent's prompt. A `claude.ai` link from an earlier run still goes in as `story <that link>`.
-- **Finish.** The subagent ends with `status=local` and the `path` of a page made for the tab. Once the PR exists, publish that file as `Code story` and make sure the body has SKILL.md's `## Code story` section with the artifact's link, replacing a `claude.ai` link. Add `<sub>Seeing the tab takes GitHub's Pull Request Artifacts feature preview.</sub>` after the link.
+- **Finish.** The subagent ends with `status=local` and the `path` of a page made for the tab. Any other status comes from a code-story release without `pr-artifact`: its page needs JavaScript, so do not publish it here, and follow SKILL.md's **Finish** instead. Once the PR exists, publish that file as `Code story` and make sure the body has SKILL.md's `## Code story` section with the artifact's link, replacing a `claude.ai` link. Add `<sub>Seeing the tab takes GitHub's Pull Request Artifacts feature preview.</sub>` after the link.
 - **Report.** The story is visible to everyone who can read the repository, which for a public repository is everyone. Say so for a `created` one, in place of the note about a private page. After a `claude.ai` link was replaced, say that the old page still exists.
 - **Failure.** When publishing fails, or the subagent returns no path, leave the body as it is and report the reason and the story's path. Do not delete the file.
