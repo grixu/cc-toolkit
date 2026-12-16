@@ -4,6 +4,8 @@
 //
 //   node plugins/code-review/evals/change-types/run.mjs --backend typesafe --tag baseline
 //   node plugins/code-review/evals/change-types/run.mjs --score plugins/code-review/evals/.results/change-types/baseline/answers.typesafe.jsonl
+//   ... --model gemini-decision-1   # another model of the same backend
+//   ... --prompts gd2               # the questions written for Gemini Decision 2, on --backend gemini only
 //
 // Keys: TYPESAFE_API_KEY, or GEMINI_DECISIONS_API_KEY / GEMINI_API_KEY. Output: evals/.results/change-types/<tag>/.
 import fs from 'node:fs'
@@ -11,8 +13,10 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { changeTypesRequest, typesOf } from '../../hooks/change-types.ts'
 import { DecisionError, ask, limiter } from '../../hooks/decision.ts'
-import { createProvider } from '../../hooks/providers/index.ts'
+import { gemini } from '../../hooks/providers/gemini.ts'
+import { typesafe } from '../../hooks/providers/typesafe.ts'
 import { CASES } from './cases.mjs'
+import { loadPrompts } from '../../../../scripts/decision-prompt-version.mjs'
 
 const HERE = import.meta.dirname
 const NARROWING = ['tooling', 'migration', 'presentation-only']
@@ -21,6 +25,8 @@ const THRESHOLDS = [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95]
 const { values: args } = parseArgs({
   options: {
     backend: { type: 'string', default: 'typesafe' },
+    model: { type: 'string' },
+    prompts: { type: 'string', default: 'current' },
     tag: { type: 'string', default: new Date().toISOString().replace(/[:.]/g, '-') },
     concurrency: { type: 'string', default: '4' },
     score: { type: 'string' },
@@ -37,7 +43,8 @@ async function runCases() {
     gemini: process.env.GEMINI_DECISIONS_API_KEY || process.env.GEMINI_API_KEY || '',
   }
   if (!keys[args.backend]) throw new Error(`no key for ${args.backend} in the environment`)
-  const provider = createProvider(args.backend, keys, {})
+  const provider = args.backend === 'gemini' ? gemini(keys.gemini, { model: args.model }) : typesafe(keys.typesafe, { model: args.model })
+  const { gd2, restoreAnswers } = await loadPrompts(args, () => import('./prompts-gd2.mjs'))
   const $ = {
     http: {
       fetch: async (url, init) => {
@@ -52,8 +59,8 @@ async function runCases() {
     CASES.map(async (c) => {
       const changedFiles = CASES.filter((o) => o.id === c.id).map((o) => o.path)
       try {
-        const { model, answers } = await ask($, provider, changeTypesRequest({ path: c.path, diff: c.diff, head: c.head, changedFiles }), limit)
-        return { id: c.id, narrow: c.narrow, ok: true, model, answers, backend: args.backend }
+        const { model, answers } = await ask($, provider, gd2(changeTypesRequest({ path: c.path, diff: c.diff, head: c.head, changedFiles })), limit)
+        return { id: c.id, narrow: c.narrow, ok: true, model, answers: restoreAnswers(answers), backend: args.backend, prompts: args.prompts }
       } catch (e) {
         return { id: c.id, narrow: c.narrow, ok: false, error: e instanceof DecisionError ? `${e.kind}: ${e.message}` : String(e), backend: args.backend }
       }
