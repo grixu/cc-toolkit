@@ -27,12 +27,17 @@ stays out of gd3: its AUC is near chance in every arm, so it needs different que
 
 ## 3. gd3
 
-- [ ] Error analysis on dev splits only: per suite, the questions where v2 errs more than v1, under current and gd2
+- [x] Error analysis on dev splits only: per suite, the questions where v2 errs more than v1, under current and gd2
       wording, with failure categories.
-- [ ] Write gd3 per suite: each change answers a category from the analysis and a rule from Google's guide; keep gd2
+- [x] Write gd3 per suite: each change answers a category from the analysis and a rule from Google's guide; keep gd2
       wording where it helped on v2.
-- [ ] Iterate on dev with cutoffs fitted on v2. pr_risk iterates on V7; V8 is spent.
-- [ ] One holdout run per suite: v1 + current, v2 + current, v2 + gd3.
+- [x] Iterate on dev with cutoffs fitted on v2. pr_risk iterates on V7; V8 is spent. Changed: one round. gd3 stayed
+      behind v1 on dev in apply-decision (AUC 0.774 against 0.816, and less automation at 0 wrong), story-gate (one
+      story PR skipped) and proof-signals (needed proof missed 8.9% against 4.4%), on the cases it was written from.
+      change-types needed no rewrite. pr_risk was skipped: no dev answers exist (V7 never ran).
+- [x] One holdout run per suite: v1 + current, v2 + current, v2 + gd3. Changed: only where gd3 led on dev.
+      skill-choice: wrong suggestion 37.0% against 21.7% for v2 + current, so gd3 loses. model-choice: tier a tie with
+      v2 + current (6.3% weaker on 16 tasks); effort closer to the user's choice, on too few choices to act on.
 
 ## 4. Decide
 
