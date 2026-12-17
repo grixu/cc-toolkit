@@ -2,6 +2,7 @@
 // Scores recorded answers against the owner's labels.
 //
 //   node plugins/code-review/evals/apply-decision/metrics.mjs evals/.results/apply-decision/<tag>/answers.typesafe.jsonl
+//   ... --high-confidence --data local/holdout/decisions.code.jsonl   # confidence comes from the cases the answers were run on
 //
 // A case counts as positive when the owner applied the fix as proposed; skip, alternative, conditional and clarify
 // are negatives, since each needed the owner. Reports the policy's automation rate (fixes applied without asking),
@@ -16,6 +17,7 @@ const { values: args, positionals } = parseArgs({
     budget: { type: 'string', default: '0,1,2' },
     bootstrap: { type: 'string', default: '2000' },
     'high-confidence': { type: 'boolean', default: false },
+    data: { type: 'string', default: new URL('./local/decisions.code.jsonl', import.meta.url).pathname },
     json: { type: 'string' },
   },
 })
@@ -31,7 +33,7 @@ const DEFAULT_THRESHOLDS = THRESHOLDS[[...backends][0]]
 let cases = records.map((r) => ({ id: r.id, run: runOf(r.id), positive: r.label === 'apply', label: r.label, ok: r.ok, answers: r.answers ?? {} }))
 if (args['high-confidence']) {
   const data = new Map(
-    fs.readFileSync(new URL('./local/decisions.code.jsonl', import.meta.url), 'utf8').split('\n').filter(Boolean).map((l) => {
+    fs.readFileSync(args.data, 'utf8').split('\n').filter(Boolean).map((l) => {
       const d = JSON.parse(l)
       return [`${d.run}:${d.ask_id.slice(-8)}:${d.option ?? d.header}`, d.confidence]
     }),

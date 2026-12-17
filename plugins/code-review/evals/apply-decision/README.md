@@ -40,6 +40,10 @@ The cases come from private repositories, so they live in the ignored `local/` d
 - `local/runs/<id>.json`: the run the decision came from. It holds the rendered report and every `AskUserQuestion`
   with its answer.
 - `local/extract/`: the scripts that rebuild both, and the brief the annotators followed.
+- `local/holdout/`: the same files for 305 fix cases from the 49 walk runs between 2026-11-16 and 2026-12-17, labelled by
+  agents with the same brief and not yet run. In 18 of those runs the decision model was live, so fixes it applied never
+  reached the owner; `local/holdout/decision-model-runs.txt` lists them, and they are scored apart. `metrics.mjs
+  --high-confidence` needs `--data local/holdout/decisions.code.jsonl` for these answers.
 
 `pnpm eval:data` keeps a copy in Cloudflare R2 as a tarball of `local/`, stored under its SHA-256, which
 `eval-data.json` pins. It needs the aws CLI and the R2 keys, from the environment or from the git-ignored
