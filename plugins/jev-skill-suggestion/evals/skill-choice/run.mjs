@@ -59,6 +59,5 @@ if (process.argv[1] === import.meta.filename)
     here: import.meta.dirname,
     providers: { gemini: inPolicyFormat(gemini, 'gemini'), typesafe: inPolicyFormat(typesafe, 'typesafe') },
     client,
-    loadGd2: () => import('./prompts-gd2.mjs'),
     askCase,
   })

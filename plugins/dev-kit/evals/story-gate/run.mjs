@@ -2,8 +2,8 @@
 // Asks Jev or Gemini Decision the story gate's facts for every PR in local/states.jsonl and records the answers.
 //
 //   node plugins/dev-kit/evals/story-gate/run.mjs --backend typesafe --tag baseline
-//   ... --model gemini-decision-1   # another model of the same backend
-//   ... --prompts gd2               # the questions written for Gemini Decision 2, on --backend gemini only
+//   ... --model gemini-decision-2   # another model of the same backend
+//   ... --prompts gd3               # this folder's prompts-gd3.mjs (any gd<n>), on --backend gemini only
 //
 // Keys: TYPESAFE_API_KEY, or GEMINI_DECISIONS_API_KEY / GEMINI_API_KEY. Output: evals/.results/story-gate/<tag>/.
 import crypto from 'node:crypto'
@@ -36,7 +36,7 @@ const keys = {
 }
 if (!keys[args.backend]) throw new Error(`no key for ${args.backend} in the environment`)
 const provider = args.backend === 'gemini' ? gemini(keys.gemini, { model: args.model }) : typesafe(keys.typesafe, { model: args.model })
-const { gd2, restoreAnswers } = await loadPrompts(args, () => import('./prompts-gd2.mjs'))
+const { apply, restoreAnswers } = await loadPrompts(args, import.meta.dirname)
 
 const $ = {
   http: {
@@ -64,7 +64,7 @@ const records = await Promise.all(
     try {
       const parts = await Promise.all(
         pr.states.map(async (input) => {
-          const request = gd2({ input, questions })
+          const request = apply({ input, questions })
           const response = await ask($, provider, request, limit)
           const answers = restoreAnswers(response.answers)
           const missing = missingFact(answers)
@@ -82,6 +82,6 @@ const records = await Promise.all(
 fs.writeFileSync(outFile, records.map((r) => JSON.stringify({ ...r, backend: args.backend, prompts: args.prompts })).join('\n') + '\n')
 fs.writeFileSync(
   path.join(outDir, `run.${args.backend}.json`),
-  JSON.stringify({ backend: args.backend, model: provider.model, prompts: args.prompts, data: path.basename(args.data), prs: prs.length, failed, at: new Date().toISOString(), questions: gd2({ input: {}, questions }).questions }, null, 2) + '\n',
+  JSON.stringify({ backend: args.backend, model: provider.model, prompts: args.prompts, data: path.basename(args.data), prs: prs.length, failed, at: new Date().toISOString(), questions: apply({ input: {}, questions }).questions }, null, 2) + '\n',
 )
 console.log(`${prs.length} PRs, ${failed} failed → ${path.relative(process.cwd(), outFile)}`)

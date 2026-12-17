@@ -4,11 +4,14 @@
 //
 // `questions` maps a production key to its new wording, or is a function (key, question, input) returning it; a key
 // without a new wording is asked as in production. `input` may drop fields the questions do not need.
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
 export function promptVersion({ questions, flipped = [], input = (state) => state }) {
   const reword = typeof questions === 'function' ? questions : (key) => questions[key]
 
   return {
-    gd2: (request) => ({
+    apply: (request) => ({
       input: input(request.input),
       questions: Object.fromEntries(
         Object.entries(request.questions).map(([key, question]) => [key, reword(key, question, request.input) ?? question]),
@@ -19,14 +22,15 @@ export function promptVersion({ questions, flipped = [], input = (state) => stat
   }
 }
 
-const PRODUCTION = { gd2: (request) => request, restoreAnswers: (answers) => answers }
+const PRODUCTION = { apply: (request) => request, restoreAnswers: (answers) => answers }
 
-// `load` imports the suite's own version file. Jev's wording stays as measured, so only Gemini can be asked another one.
-export async function loadPrompts({ prompts, backend }, load) {
-  if (!['current', 'gd2'].includes(prompts)) throw new Error('--prompts must be current or gd2')
+// A version other than `current` is the suite's own `prompts-<version>.mjs` in `here`. Jev's wording stays as measured,
+// so only Gemini can be asked another one.
+export async function loadPrompts({ prompts, backend }, here) {
   if (prompts === 'current') return PRODUCTION
-  if (backend !== 'gemini') throw new Error('--prompts gd2 needs --backend gemini')
-  return load()
+  if (!/^gd\d+$/.test(prompts)) throw new Error('--prompts must be current or gd<n>, such as gd2 or gd3')
+  if (backend !== 'gemini') throw new Error(`--prompts ${prompts} needs --backend gemini`)
+  return import(pathToFileURL(path.join(here, `prompts-${prompts}.mjs`)).href)
 }
 
 function opposite(answer) {

@@ -30,4 +30,4 @@ async function askPart(part, context, ask, depth) {
 }
 
 if (process.argv[1] === import.meta.filename)
-  await runSuite({ suite: 'proof-signals', here: import.meta.dirname, providers: { gemini, typesafe }, client, loadGd2: () => import('./prompts-gd2.mjs'), askCase })
+  await runSuite({ suite: 'proof-signals', here: import.meta.dirname, providers: { gemini, typesafe }, client, askCase })

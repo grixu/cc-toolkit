@@ -1,6 +1,6 @@
 import { binary, promptVersion } from '../../../../scripts/decision-prompt-version.mjs'
 
-export const { gd2, restoreAnswers } = promptVersion({
+export const { apply, restoreAnswers } = promptVersion({
   flipped: ['needs_owner_facts'],
   questions: {
     needs_owner_facts: binary(

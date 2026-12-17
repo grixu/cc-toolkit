@@ -1,6 +1,6 @@
 import { binary, promptVersion } from '../../../../scripts/decision-prompt-version.mjs'
 
-export const { gd2, restoreAnswers } = promptVersion({
+export const { apply, restoreAnswers } = promptVersion({
   flipped: ['no_behavior_change'],
   // Production sends `commits` empty, so it tells the model nothing.
   input: ({ commits: _empty, ...state }) => state,

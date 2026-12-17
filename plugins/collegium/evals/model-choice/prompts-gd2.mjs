@@ -33,7 +33,7 @@ const withOptions = (question, instructions, describe) => ({
   options: Object.fromEntries(Object.entries(question.options).map(([key, production]) => [key, describe(key, production)])),
 })
 
-export const { gd2, restoreAnswers } = promptVersion({
+export const { apply, restoreAnswers } = promptVersion({
   questions: (_key, question, input) =>
     'model' in input
       ? withOptions(question, 'How much reasoning effort does the work in `task` need on the model named in `model`?', describeEffort)

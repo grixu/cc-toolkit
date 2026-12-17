@@ -10,7 +10,15 @@ export type Question =
   | { type: 'scale'; instructions: string; levels: Level[] }
   | { type: 'choice'; instructions: string; options: Record<string, string> }
 export type Questions = Record<string, Question>
-export type DecisionRequest = { input: Record<string, unknown>; questions: Questions }
+// Questions one backend is asked in place of the shared ones, so a wording tuned for one model never reaches another.
+// `questions` rewords keys, `flipped` names binary keys asked the opposite way round (their answers are turned back),
+// and `omitInput` drops input fields the reworded questions do not need.
+export type PromptVariant = { questions?: Questions; flipped?: readonly string[]; omitInput?: readonly string[] }
+export type DecisionRequest = {
+  input: Record<string, unknown>
+  questions: Questions
+  variants?: Partial<Record<ProviderName, PromptVariant>>
+}
 
 export type BinaryAnswer = { type: 'binary'; p: number; confidence?: number }
 // `probabilities[i]` belongs to `levels[i]`; `expected` is their probability-weighted mean.
@@ -50,10 +58,15 @@ export const RETRYABLE_STATUSES: readonly number[] = [500, 502, 503, 504, 529]
 const MAX_RETRY_DELAY_MS = 10_000
 
 export async function ask($, provider: DecisionProvider, request: DecisionRequest, limit: Limit): Promise<DecisionResponse> {
-  const { url, init } = provider.encode(request)
+  const variant = request.variants?.[provider.name]
+  const sent = forProvider(request, provider.name)
+  const { url, init } = provider.encode(sent)
   for (let attempt = 1; ; attempt++) {
     const res = await limit(() => $.http.fetch(url, init))
-    if (res.ok) return provider.decode(request, res)
+    if (res.ok) {
+      const response = provider.decode(sent, res)
+      return { ...response, answers: restoreDirection(response.answers, variant) }
+    }
     const failure = provider.failure(res)
     if ((failure.kind !== 'retryable' && failure.kind !== 'rate_limit') || attempt === MAX_ATTEMPTS)
       throw new DecisionError(failure.kind, failure.message)
@@ -61,6 +74,24 @@ export async function ask($, provider: DecisionProvider, request: DecisionReques
     // whatever the exit code.
     await $.process.run(['sleep', String(retryDelay(res.headers, attempt) / 1000)], { timeoutMs: 30_000 })
   }
+}
+
+/** The request as one backend is asked it: its variant applied, and no variants left in it. */
+export function forProvider(request: DecisionRequest, name: ProviderName): DecisionRequest {
+  const variant = request.variants?.[name]
+  const omitted = new Set(variant?.omitInput ?? [])
+  return {
+    input: Object.fromEntries(Object.entries(request.input).filter(([key]) => !omitted.has(key))),
+    questions: Object.fromEntries(Object.entries(request.questions).map(([key, q]) => [key, variant?.questions?.[key] ?? q])),
+  }
+}
+
+/** Answers in the direction the shared questions ask, whatever direction the variant asked them in. */
+export function restoreDirection(answers: Answers, variant: PromptVariant | undefined): Answers {
+  const flipped = new Set(variant?.flipped ?? [])
+  return Object.fromEntries(
+    Object.entries(answers).map(([key, a]) => [key, flipped.has(key) && a.type === 'binary' ? { ...a, p: 1 - a.p } : a]),
+  )
 }
 
 export function retryDelay(headers: Record<string, string> | undefined, attempt: number): number {

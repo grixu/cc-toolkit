@@ -26,7 +26,7 @@ const outputIrreplaceable = (id, tool) =>
   )
 
 // Production asks in one question whether an output is needed and cannot be fetched again; here each is its own question.
-export function gd2({ input, questions }) {
+export function apply({ input, questions }) {
   return { input, questions: Object.fromEntries(Object.entries(questions).flatMap(([key, question]) => reworded(key, question))) }
 }
 

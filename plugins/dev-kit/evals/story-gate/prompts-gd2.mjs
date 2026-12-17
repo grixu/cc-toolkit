@@ -1,6 +1,6 @@
 import { binary, promptVersion } from '../../../../scripts/decision-prompt-version.mjs'
 
-export const { gd2, restoreAnswers } = promptVersion({
+export const { apply, restoreAnswers } = promptVersion({
   questions: {
     cosmetic_only: binary(
       'Is every change in `diff` and `prose` cosmetic?',

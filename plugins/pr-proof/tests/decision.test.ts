@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import type { DecisionRequest } from '../hooks/decision.ts'
+import { ask, type DecisionRequest, type Limit } from '../hooks/decision.ts'
 import { GEMINI_URL, gemini } from '../hooks/providers/gemini.ts'
 import { typesafe } from '../hooks/providers/typesafe.ts'
 
@@ -104,4 +104,43 @@ test('each adapter tells a too-long request, a block, a limit and an outage apar
   expect(kind(ts, 422)).toBe('other')
   expect(gm.failure({ status: 403, text: '' }).message).toMatch(/^Gemini rejected the API key \(HTTP 403\)/)
   expect(ts.failure({ status: 400, text: 'max_tokens_exceeded' }).message).toBe('A request was longer than the Jev model accepts (HTTP 400 max_tokens_exceeded).')
+})
+
+const GEMINI_VARIANT: DecisionRequest['variants'] = {
+  gemini: {
+    questions: { plain: { type: 'binary', instructions: 'Is it not?', criteria: { yes: 'Not when.', no: 'Is when.' } } },
+    flipped: ['plain'],
+    omitInput: ['diff'],
+  },
+}
+
+function fakeHost(responseText: string) {
+  const sent: { url: string; body: string }[] = []
+  const $ = { http: { fetch: async (url: string, init: { body: string }) => (sent.push({ url, body: init.body }), { ok: true, status: 200, text: responseText }) } }
+  return { $, sent }
+}
+
+const noLimit: Limit = (fn) => fn()
+
+test('a Gemini prompt variant leaves the request Jev receives byte for byte the same', async () => {
+  const plain = fakeHost('{"model":"jev-x","answers":{}}')
+  const withVariant = fakeHost('{"model":"jev-x","answers":{}}')
+
+  await ask(plain.$, typesafe('k'), REQUEST, noLimit)
+  await ask(withVariant.$, typesafe('k'), { ...REQUEST, variants: GEMINI_VARIANT }, noLimit)
+
+  expect(withVariant.sent[0].body).toBe(plain.sent[0].body)
+})
+
+test('Gemini is asked its variant, and a question it was asked the other way round is answered in the shared direction', async () => {
+  const host = fakeHost('{"answers":{"plain":{"noul":0.8},"judged":{"noul":0.3}}}')
+
+  const response = await ask(host.$, gemini('g'), { ...REQUEST, variants: GEMINI_VARIANT }, noLimit)
+
+  const body = JSON.parse(host.sent[0].body)
+  expect(JSON.parse(body.input)).toEqual({ slice: 'S' })
+  expect(body.questions.plain.instructions).toBe('Is it not?')
+  expect(body.questions.judged.instructions).toBe('Is it?')
+  expect(response.answers.plain).toEqual({ type: 'binary', p: 1 - 0.8 })
+  expect(response.answers.judged).toEqual({ type: 'binary', p: 0.3 })
 })

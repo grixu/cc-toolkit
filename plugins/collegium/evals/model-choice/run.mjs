@@ -42,4 +42,4 @@ export async function askCase(c, ask, { dataDir }) {
 }
 
 if (process.argv[1] === import.meta.filename)
-  await runSuite({ suite: 'model-choice', here: import.meta.dirname, providers: { gemini, typesafe }, client, loadGd2: () => import('./prompts-gd2.mjs'), askCase })
+  await runSuite({ suite: 'model-choice', here: import.meta.dirname, providers: { gemini, typesafe }, client, askCase })

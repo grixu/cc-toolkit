@@ -2,8 +2,8 @@
 // Sends every recorded walk decision through applyDecisionRequest to Jev or Gemini Decision and records the answers.
 //
 //   node plugins/code-review/evals/apply-decision/run.mjs --backend typesafe --tag baseline [--limit 20]
-//   ... --model gemini-decision-1   # another model of the same backend
-//   ... --prompts gd2               # the questions written for Gemini Decision 2, on --backend gemini only
+//   ... --model gemini-decision-2   # another model of the same backend
+//   ... --prompts gd3               # this folder's prompts-gd3.mjs (any gd<n>), on --backend gemini only
 //
 // Keys: TYPESAFE_API_KEY, or GEMINI_DECISIONS_API_KEY / GEMINI_API_KEY. Output: evals/.results/apply-decision/<tag>/.
 import crypto from 'node:crypto'
@@ -41,7 +41,7 @@ const keys = {
 }
 if (!keys[args.backend]) throw new Error(`no key for ${args.backend} in the environment`)
 const provider = args.backend === 'gemini' ? gemini(keys.gemini, { model: args.model }) : typesafe(keys.typesafe, { model: args.model })
-const { gd2, restoreAnswers } = await loadPrompts(args, () => import('./prompts-gd2.mjs'))
+const { apply, restoreAnswers } = await loadPrompts(args, import.meta.dirname)
 
 const $ = {
   http: {
@@ -67,7 +67,7 @@ let done = 0
 let failed = 0
 await Promise.all(
   cases.map(async (c) => {
-    const request = gd2(applyDecisionRequest(c.finding, c.review))
+    const request = apply(applyDecisionRequest(c.finding, c.review))
     const body = provider.encode(request).init.body
     const started = Date.now()
     let record

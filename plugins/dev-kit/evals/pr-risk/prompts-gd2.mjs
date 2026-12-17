@@ -274,4 +274,4 @@ const INTENT_AND_POLICY = {
   ),
 }
 
-export const { gd2, restoreAnswers } = promptVersion({ flipped: ['tests_required_by_policy'], questions: { ...FACTORS, ...DIFF, ...INTENT_AND_POLICY } })
+export const { apply, restoreAnswers } = promptVersion({ flipped: ['tests_required_by_policy'], questions: { ...FACTORS, ...DIFF, ...INTENT_AND_POLICY } })

@@ -10,9 +10,9 @@ const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex')
 export const readJsonl = (file) => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
 
 // `providers` maps a backend name to (key, { model }) => DecisionProvider; `client` is the plugin's own decision.ts.
-export async function runSuite({ suite, here, providers, client, loadGd2, askCase, argv = process.argv.slice(2) }) {
+export async function runSuite({ suite, here, providers, client, askCase, argv = process.argv.slice(2) }) {
   const args = runnerArgs(argv, path.join(here, 'local/cases.jsonl'))
-  const prompts = await loadPrompts(args, loadGd2)
+  const prompts = await loadPrompts(args, here)
   const provider = providers[args.backend](apiKey(args), { model: args.model })
   const limit = client.limiter(args.concurrency)
   const host = args['dry-run'] ? dryHost : liveHost
@@ -67,7 +67,7 @@ function apiKey(args) {
 // Asks production's request in the chosen wording and returns the answers as the plugin's policy expects them.
 export function asker({ provider, prompts, client, limit, host, requests = [] }) {
   return async (production) => {
-    const request = prompts.gd2(production)
+    const request = prompts.apply(production)
     const body = provider.encode(request).init.body
     const entry = { requestSha256: sha256(body), bodyChars: body.length, questions: Object.keys(request.questions).length }
     requests.push(entry)

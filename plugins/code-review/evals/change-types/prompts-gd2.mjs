@@ -1,6 +1,6 @@
 import { binary, promptVersion } from '../../../../scripts/decision-prompt-version.mjs'
 
-export const { gd2, restoreAnswers } = promptVersion({
+export const { apply, restoreAnswers } = promptVersion({
   questions: {
     database: binary(
       'Does the file at `path` define how data is stored in a database, or the queries the program runs against it?',

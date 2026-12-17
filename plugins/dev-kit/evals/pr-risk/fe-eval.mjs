@@ -6,7 +6,7 @@
 //   ... --data <dir>       # a pulled set, default evals/pr-risk/local/data/v8
 //   ... --model <name>     # live only; default: the model the backend's adapter names
 //   ... --backend gemini   # live only; asks Gemini Decision (GEMINI_DECISIONS_API_KEY or GEMINI_API_KEY) instead of Jev
-//   ... --prompts gd2      # live only; the questions written for Gemini Decision 2, with --backend gemini
+//   ... --prompts gd3      # live only; this folder's prompts-gd3.mjs (any gd<n>), with --backend gemini
 //
 // --replay fails unless every factor state and request body production builds equals the frozen ones byte for byte,
 // and the cost equals the cohort's recorded baseline. --live measures drift of Jev and of the questions against the
@@ -161,13 +161,13 @@ function liveProvider(name, model) {
   return name === 'gemini' ? gemini(key, { model }) : typesafe(key, { model })
 }
 
-async function sendAll(requests, provider, { gd2, restoreAnswers }) {
+async function sendAll(requests, provider, { apply, restoreAnswers }) {
   const rows = []
   const usage = { requests: 0, inputTokens: 0, outputTokens: 0, failed: 0 }
   const latencies = []
   const queue = [...requests]
   const one = async (req) => {
-    const request = gd2(req.request)
+    const request = apply(req.request)
     const { url, init } = provider.encode(request)
     for (let attempt = 0; ; attempt++) {
       usage.requests++
@@ -258,7 +258,7 @@ async function main() {
     const { model } = provider
     const requests = liveRequests(d, ids)
     const started = Date.now()
-    const { rows, usage } = await sendAll(requests, provider, await loadPrompts(values, () => import('./prompts-gd2.mjs')))
+    const { rows, usage } = await sendAll(requests, provider, await loadPrompts(values, import.meta.dirname))
     const live = predict(d, answersOf(rows), ids)
     Object.assign(report, { mode: 'live', backend: values.backend, model, prompts: values.prompts, usage: { ...usage, wallMs: Date.now() - started }, views: summarize(live, d, ids, recorded, repoOf),
       recorded: summarize(recorded, d, ids, recorded, repoOf) })

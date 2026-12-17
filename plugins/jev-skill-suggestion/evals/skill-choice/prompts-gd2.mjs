@@ -37,7 +37,7 @@ function fits(key, { instructions }) {
   )
 }
 
-export const { gd2, restoreAnswers } = promptVersion({
+export const { apply, restoreAnswers } = promptVersion({
   flipped: ['gate::prose_suffices'],
   // Production sends `recent_context` empty, so it tells the model nothing.
   input: ({ recent_context: _empty, ...state }) => state,
