@@ -93,7 +93,7 @@ An entry is written even when both backends fail.
 The risk label needs Claude Code v2.1.287 or later, which loads the plugin's mod, and an API key for at least one backend:
 
 - **TypeSafe:** a [TypeSafe](https://docs.typesafe.ai/introduction) API key.
-- **Gemini Decision:** a Gemini Developer API key with access to `gemini-decision-2`. A Vertex AI key doesn't work.
+- **Gemini Decision:** a Gemini Developer API key with access to `gemini-decision-1`. A Vertex AI key doesn't work.
 
 Set a key in one of two ways:
 

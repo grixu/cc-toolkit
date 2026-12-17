@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The Gemini backend asks `gemini-decision-2` instead of `gemini-decision-1`. A score answer's confidence is still its top level's probability, so `lowConfidence` keeps its meaning.
-
 ## [0.14.0] - 2026-12-04
 
 ### Added

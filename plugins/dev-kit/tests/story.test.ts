@@ -124,7 +124,7 @@ test('with both keys both backends answer, their facts are averaged, and the pai
 
   const result = JSON.parse((await $.tool.call({ tool: TOOL, base: 'main' })).result)
 
-  expect(result).toMatchObject({ story: true, reason: 'no skip fact held', backend: 'both', models: { typesafe: 'jev-1.14.0', gemini: 'gemini-decision-2' } })
+  expect(result).toMatchObject({ story: true, reason: 'no skip fact held', backend: 'both', models: { typesafe: 'jev-1.14.0', gemini: 'gemini-decision-1' } })
   expect(result.facts.localized_fix).toBe(0.78)
 })
 

@@ -480,7 +480,7 @@ test('asks Gemini with its key, URL and body, and reports its model', async ($, 
   expect(requests[0].init.headers.authorization).toBeUndefined()
   expect(JSON.parse(body.input).diff).toContain('Button')
   expect(report.backend).toBe('gemini')
-  expect(report.model).toBe('gemini-decision-2')
+  expect(report.model).toBe('gemini-decision-1')
   expect(report.signals.screenshots).toEqual({ signal: 'suggest', p: 0.9 })
   expect(report.comparison).toBeUndefined()
 })
@@ -534,7 +534,7 @@ test('with both backends, answers from the primary, compares both and logs the p
   expect(report.signals.screenshots.signal).toBe('suggest')
   expect(report.comparison.map((c) => [c.backend, c.model, c.signals.screenshots.signal])).toEqual([
     ['typesafe', 'jev-1.14.0', 'suggest'],
-    ['gemini', 'gemini-decision-2', 'reject'],
+    ['gemini', 'gemini-decision-1', 'reject'],
   ])
   expect(lines.length).toBe(1)
   expect(lines[0][0]).toBe('/home/u/.cache/pr-proof/compare.jsonl')

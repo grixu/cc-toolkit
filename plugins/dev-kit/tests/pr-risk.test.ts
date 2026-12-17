@@ -1171,7 +1171,7 @@ test('assesses with Gemini, sending its key and the state as text, and reports i
   const bodies = requests.map((r) => JSON.parse(r.init.body))
 
   expect(requests.every((r) => r.url === GEMINI && r.init.headers['x-goog-api-key'] === 'g-key')).toBe(true)
-  expect(bodies.every((b) => b.model === 'gemini-decision-2' && typeof b.input === 'string' && !('state' in b))).toBe(true)
+  expect(bodies.every((b) => b.model === 'gemini-decision-1' && typeof b.input === 'string' && !('state' in b))).toBe(true)
   const diff = bodies.find((b) => 'defect_impact' in b.questions)!
   expect(JSON.parse(diff.input).diff).toContain('checkToken')
   expect(Object.keys(diff.questions.secret_handling.criteria)).toEqual(['true_description', 'false_description'])
@@ -1179,7 +1179,7 @@ test('assesses with Gemini, sending its key and the state as text, and reports i
   const factor = bodies.find((b) => 'complexity' in b.questions)!
   expect(factor.questions.complexity.criteria.every((c) => typeof c === 'string')).toBe(true)
   expect(report.backend).toBe('gemini')
-  expect(report.model).toBe('gemini-decision-2')
+  expect(report.model).toBe('gemini-decision-1')
   expect(report.level).toBe('high')
   expect(report.comparison).toBeUndefined()
 })
@@ -1235,7 +1235,7 @@ test('with both backends, levels come from the primary, both are compared and th
   expect(report.label.name).toBe('risk: high')
   expect(report.comparison.map((c) => [c.backend, c.model])).toEqual([
     ['typesafe', 'jev-1.14.0'],
-    ['gemini', 'gemini-decision-2'],
+    ['gemini', 'gemini-decision-1'],
   ])
   expect(report.comparison[0].level).toBe('high')
   expect(report.comparison[1].level).not.toBe('high')
@@ -1281,7 +1281,7 @@ test('with both backends and the primary failing, the other sets the level and t
   const report = JSON.parse((await $.tool.call({ tool: TOOL, base: 'main', backend: 'both' })).result)
 
   expect(report.backend).toBe('gemini')
-  expect(report.model).toBe('gemini-decision-2')
+  expect(report.model).toBe('gemini-decision-1')
   expect(report.comparison[0]).toEqual({ backend: 'typesafe', error: expect.stringMatching(/TypeSafe rejected the API key \(HTTP 401\)/) })
   expect(report.comparison[1].backend).toBe('gemini')
 })

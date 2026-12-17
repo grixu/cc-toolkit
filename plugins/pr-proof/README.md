@@ -23,7 +23,7 @@ If you used walkthrough-video as a personal skill before, delete `~/.claude/skil
 - The GitHub CLI `gh` 2.103 or later, logged in, only when you run `walkthrough-video` on its own and it attaches the video to the pull request itself. Under `prepare-proof` it runs in `record-only` mode, and `pr-open` attaches the video.
 - Optional: the firecrawl MCP server, which the tool check uses to read playwright-recast's release notes; `gh` works for that too.
 - Optional: `agent-browser` on `PATH` for screenshots. Without it, `screenshot-proof` uses Playwright through `pnpm dlx`.
-- Optional: a TypeSafe API key, a Gemini Developer API key with access to `gemini-decision-2`, or both, for the `proof_signals` tool.
+- Optional: a TypeSafe API key, a Gemini Developer API key with access to `gemini-decision-1`, or both, for the `proof_signals` tool.
 
 The video and screenshots need the running app; so do API transcripts, and terminal transcripts whose command talks to the app.
 

@@ -29,7 +29,7 @@ Jeśli masz plugin z oryginalnego repozytorium (`fast-jev-compaction@fast-jev-co
 Plugin potrzebuje klucza do jednego z dwóch backendów:
 
 - **Jev od TypeSafe:** `TYPESAFE_API_KEY` w środowisku albo opcja `apiKey`.
-- **Gemini Decision od Google** (`gemini-decision-2`): klucz Gemini Developer API z dostępem do Decisions API, w `GEMINI_DECISIONS_API_KEY` albo `GEMINI_API_KEY`, albo opcja `geminiApiKey`.
+- **Gemini Decision od Google** (`gemini-decision-1`): klucz Gemini Developer API z dostępem do Decisions API, w `GEMINI_DECISIONS_API_KEY` albo `GEMINI_API_KEY`, albo opcja `geminiApiKey`.
 
 Bez żadnego z nich każde kompaktowanie przechodzi na podsumowanie Claude Code.
 
@@ -71,7 +71,7 @@ Klucze ustawione jako opcje są przechowywane jako sekrety.
 | `maxStateTokens` | `25000` | Szacowany budżet tokenów na rozmowę wysyłaną z każdym zapytaniem |
 | `maxRequestTokens` | `30000` | Szacowany budżet tokenów na rozmowę razem z jedną paczką pytań |
 | `truncateHeadChars` | `300` | Znaki zostawiane z usuniętego wyniku; `0` zostawia samą notkę |
-| `model` | `jev-latest` | Model Jev w TypeSafe. Gemini zawsze używa `gemini-decision-2` |
+| `model` | `jev-latest` | Model Jev w TypeSafe. Gemini zawsze używa `gemini-decision-1` |
 
 Tabela 1. Opcje fast-jev-compaction.
 

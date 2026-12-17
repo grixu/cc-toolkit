@@ -33,7 +33,7 @@
  * @ai-sdk/gateway and @ai-sdk/provider.
  */
 
-import { GEMINI_MODEL, GEMINI_URL } from './providers/gemini.ts'
+import { GEMINI_URL } from './providers/gemini.ts'
 import { typesafeEndpoint } from './providers/typesafe.ts'
 
 export type Provider = 'typesafe' | 'gemini' | 'gateway'
@@ -80,7 +80,8 @@ export const DEFAULT_BASE_URL: Record<Exclude<Provider, 'gemini'>, string> = {
 
 export const DEFAULT_MODEL: Record<Provider, string> = {
   typesafe: 'jev-latest',
-  gemini: GEMINI_MODEL,
+  // The skill-choice eval (2026-12-17) found v2 makes fewer wrong suggestions than v1 with these questions.
+  gemini: 'gemini-decision-2',
   gateway: 'typesafe-ai/jev',
 }
 

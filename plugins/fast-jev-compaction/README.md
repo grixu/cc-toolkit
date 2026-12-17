@@ -18,7 +18,7 @@ If you installed the upstream plugin (`fast-jev-compaction@fast-jev-compaction`)
 A key for one of the two backends:
 
 - TypeSafe's Jev: `TYPESAFE_API_KEY` in the environment, or the `apiKey` option.
-- Google's Gemini Decision (`gemini-decision-2`): a Gemini Developer API key with access to the Decisions API, in `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY`, or the `geminiApiKey` option.
+- Google's Gemini Decision (`gemini-decision-1`): a Gemini Developer API key with access to the Decisions API, in `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY`, or the `geminiApiKey` option.
 
 With neither, every compaction falls back to Claude Code's summary.
 
@@ -38,7 +38,7 @@ Every option may stay empty or at its default. Keys set as options are stored as
 | `maxStateTokens` | `25000` | Estimated token budget for the conversation sent with every request. |
 | `maxRequestTokens` | `30000` | Estimated token budget for the conversation plus one batch of questions. |
 | `truncateHeadChars` | `300` | Characters kept from a tool output that is dropped; `0` keeps only the note. |
-| `model` | `jev-latest` | Jev model on TypeSafe. Gemini always uses `gemini-decision-2`. |
+| `model` | `jev-latest` | Jev model on TypeSafe. Gemini always uses `gemini-decision-1`. |
 
 ## How it works
 

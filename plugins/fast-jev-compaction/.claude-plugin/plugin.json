@@ -19,7 +19,7 @@
     "backend": {
       "type": "string",
       "title": "Decision backend",
-      "description": "Which model decides what stays: \"auto\" uses TypeSafe's Jev when its key is set, otherwise Gemini Decision (gemini-decision-2).",
+      "description": "Which model decides what stays: \"auto\" uses TypeSafe's Jev when its key is set, otherwise Gemini Decision (gemini-decision-1).",
       "default": "auto",
       "options": [
         "auto",
@@ -84,7 +84,7 @@
     "model": {
       "type": "string",
       "title": "Jev model",
-      "description": "TypeSafe Jev model name; the Gemini backend always uses gemini-decision-2.",
+      "description": "TypeSafe Jev model name; the Gemini backend always uses gemini-decision-1.",
       "default": "jev-latest"
     }
   }
