@@ -26,11 +26,13 @@ bootstraps over whole sessions.
 
 ## The data
 
-The cases come from private sessions, so they live in the ignored `local/` directory and never in git. They are not in
-R2 yet, so there is no `eval-data.json` and only the owner's machine has them. Text was redacted by pattern for
+The cases come from private sessions, so they live in the ignored `local/` directory and never in git. `pnpm eval:data pull
+pr-proof/proof-signals` restores them from R2 at the tarball `eval-data.json` pins. Text was redacted by pattern for
 credentials and e-mail addresses. `local/extract/` holds the labels and the scripts that rebuild the cases.
 
-**The labels are not confirmed by the owner.** An agent read the evidence and wrote them.
+**The labels are not confirmed by the owner.** An agent read the evidence and wrote them. On 2026-12-17 four agent
+reviewers (gpt-6.2-sol on Codex and omp, gpt-6.3-astra, GLM 5.4) checked 35 of them, low-confidence and disputed ones
+first, and found none wrong.
 
 There are 91 pull requests, read from git through the plugin's own diff helpers:
 
