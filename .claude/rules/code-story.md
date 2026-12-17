@@ -15,6 +15,8 @@ Real runs went wrong where the model typed facts by hand: line ranges, `+N/−N`
 
 `references/template.html` (CSS and JS), `references/craft.md` (what the model writes) and `scripts/check.mjs` (what is verified) describe the same classes and attributes: `data-lang`, `data-ui`, `data-n`, `data-file`, `data-stat`, `data-src`, `data-part`, and the `fx-*` diagram classes. Change all three together. `scripts/parse-story.mjs` (used by `unpack.mjs`) strips what `assemble.mjs` injects (`code.cf`, `span.st`, `data-stat` text), so an injected element needs its strip rule there too, and a case in `tests/parse-story.test.ts`. Keep `parse-story.mjs` free of Node imports: the plugin's test runner refuses to load a file that imports `node:*`.
 
+`scripts/static-page.mjs` builds the page without JavaScript (`assemble.mjs --static`) from the same classes and attributes, and writes in what the template's script does at run time. A change to that script or to the rail, the navigation or the labels needs the same change there. What it adds carries `data-static`, `data-label` or `data-i`, and `stripStatic` removes it again; `tests/static-page.test.ts` checks the round trip. It stays free of Node imports too.
+
 ## Settings
 
 Settings reach the skill only through the mod's `config` tool. A skill body's `${user_config.X}` is left as literal text when the user never saved a value. `hooks/config.ts` normalises every value and keeps the defaults. Add a setting in four places:

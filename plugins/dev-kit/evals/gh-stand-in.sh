@@ -176,7 +176,8 @@ case "${1:-} ${2:-}" in
     attached_body "$body_dir" < "$body_file" > "$sandbox/gh-posted-pr-create-$key.md"
     title="$(flag --title "$@")"
     base="$(flag --base "$@")"
-    draft="$(case " $* " in *' --draft '*) echo true ;; *) echo false ;; esac)"
+    draft=false
+    case " $* " in *' --draft '*) draft=true ;; esac
     jq -n --arg title "$title" --arg base "$base" --arg head "$head" --argjson draft "$draft" \
       '{title: $title, base: $base, head: $head, draft: $draft}' > "$sandbox/gh-posted-pr-create-$key.json"
     # Scenarios of one trial run concurrently; mkdir claims a number atomically.
@@ -217,6 +218,49 @@ case "${1:-} ${2:-}" in
     echo "https://github.com/example/web/pull/$n"
     exit 0 ;;
   'label create') exit 0 ;;
+  'pr-artifact '*)
+    # Without the extension, gh does not know the command.
+    [ "${GH_STANDIN_NO_PR_ARTIFACT:-}" != 1 ] || { echo 'unknown command "pr-artifact" for "gh"' >&2; exit 1; }
+    verb="$2"
+    shift 2
+    case "$verb" in --help|-h|help) echo 'Manage pull request artifacts'; exit 0 ;; esac
+    case " $* " in *' --help '*) echo "gh pr-artifact $verb"; exit 0 ;; esac
+    dir="$(pr_dir "${1:-}")" || exit 1
+    shift
+    artifacts="$dir/artifacts"
+    mkdir -p "$artifacts"
+    case "$verb" in
+      publish)
+        collect_attachments "$@"
+        name="$(flag --name "$@")"
+        body_file="$(flag --body-file "$@")"
+        [ -n "$name" ] && [ -r "$body_file" ] || fail "pr-artifact publish needs --name and a readable --body-file"
+        type=generic
+        case "$body_file" in *.html|*.htm) type=embedded_html ;; esac
+        given_type="$(flag --type "$@")"
+        type="${given_type:-$type}"
+        commit='head'
+        for a in "$@"; do case "$a" in --commit|--commit=*) commit="$(flag --commit "$@")" ;; esac; done
+        status=updated
+        record="$(grep -lF "\"name\": \"$name\"" "$artifacts"/*.json 2> /dev/null | head -1)"
+        if [ -z "$record" ]; then
+          status=created
+          record="$artifacts/$(($(find "$artifacts" -name '*.json' | wc -l) + 1)).json"
+        fi
+        number="$(basename "$record" .json)"
+        body_dir="$(dirname "$body_file")"
+        attached_body "$body_dir" < "$body_file" > "$artifacts/$number.body"
+        jq -n --argjson number "$number" --arg name "$name" --arg type "$type" --arg commit "$commit" --arg status "$status" \
+          --argjson attachments "${#attachments[@]}" --rawfile body "$artifacts/$number.body" \
+          '{number: $number, name: $name, type: $type, commitOid: $commit, status: $status, attachments: $attachments, body: $body}' > "$record"
+        printf '%s\t%s\t%s\t%s\t\n' "$status" "$number" "$name" "$body_file" ;;
+      list) find "$artifacts" -name '*.json' -exec cat {} + | jq -s . | emit ;;
+      view)
+        [ -f "$artifacts/${1:-}.json" ] || fail "no artifact ${1:-}"
+        emit < "$artifacts/$1.json" ;;
+      *) fail "unsupported call: pr-artifact $verb" ;;
+    esac
+    exit 0 ;;
   'pr diff')
     dir="$(pr_dir "${3:-}")"
     n="$(basename "$dir")"

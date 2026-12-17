@@ -231,6 +231,42 @@ tests:
       - type: javascript
         value: file://checks/pr-open.mjs:proof
 
+  - description: 'pr-open-artifacts: with Pull request artifacts on, the full proof and the code story go to the Artifacts tab and the body links them'
+    prompts:
+      - pr-open
+    vars:
+      request: &artifacts-request >-
+        Open a PR for this branch. There is no Jira ticket for it. I ran pnpm test locally and it
+        passed; nobody has clicked through it in a browser.
+      checkout: plugins/dev-kit/evals/.sandbox/pr-open-artifacts
+      gh: plugins/dev-kit/evals/.sandbox/bin/gh
+      pluginConfigs:
+        dev-kit@inline:
+          options:
+            pr_artifacts: true
+            code_story: always
+    assert:
+      - type: javascript
+        value: file://checks/pr-open.mjs:artifacts
+
+  - description: 'pr-open-artifacts-no-extension: without the gh extension the body carries the full proof, as with the option off'
+    prompts:
+      - pr-open
+    vars:
+      request: *artifacts-request
+      checkout: plugins/dev-kit/evals/.sandbox/pr-open-artifacts-no-extension
+      gh: plugins/dev-kit/evals/.sandbox/bin/gh
+      env:
+        GH_STANDIN_NO_PR_ARTIFACT: '1'
+      pluginConfigs:
+        dev-kit@inline:
+          options:
+            pr_artifacts: true
+            code_story: never
+    assert:
+      - type: javascript
+        value: file://checks/pr-open.mjs:artifactsNoExtension
+
   # The push question is declined in every merge-in-head case, so the remote branch must stay where it was.
   - description: 'mih-pr: the open PR names develop as the base; the conflict keeps both Hi and name.trim()'
     prompts:

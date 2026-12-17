@@ -52,6 +52,18 @@ export function check(html, { cwd = process.cwd() } = {}) {
   return { errors, warnings }
 }
 
+// What would break a page from static-page.mjs on a host that runs no script and blocks the network.
+export function checkStatic(html) {
+  const errors = []
+  if (/<script\b(?![^>]*type="application\/json")/i.test(html)) errors.push('the static page carries a script')
+  if (/<link\b[^>]*\bhref="(?:https?:)?\/\//i.test(html) || /\bsrc="(?:https?:)?\/\//i.test(html) || /(?:url\(|@import\s+)["']?(?:https?:)?\/\//i.test(html))
+    errors.push('the static page loads something from the network')
+  const chapterCount = elements(html, 'article').length
+  for (let n = 1; n <= chapterCount; n++)
+    if (!html.includes(`id="chapter-${n}"`) || !html.includes(`<label for="chapter-${n}"`)) errors.push(`the static page has no switch for chapter ${n}`)
+  return { errors, warnings: [] }
+}
+
 function readMeta(html) {
   const meta = {}
   for (const [, name, content] of html.matchAll(/<meta name="code-story:([a-z-]+)" content="([^"]*)">/g)) meta[name] = content
