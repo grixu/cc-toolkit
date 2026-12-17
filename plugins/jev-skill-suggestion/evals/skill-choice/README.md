@@ -45,8 +45,9 @@ from others.
 | `assistant_loaded` | 36 | 26 high, 10 low | the assistant loaded the skill for this request |
 | `user_named` | 25 | 23 high, 2 low | the user named or invoked the skill |
 
-5 `assistant_loaded` prompts are circular: the plugin had named the skill that was then loaded. `metrics.mjs` leaves
-them out, so 116 are scored. The labels cover 37 different skills.
+30 of the 36 `assistant_loaded` prompts are circular: the plugin's hook had named the skill for that turn before it was
+loaded. `metrics.mjs` leaves them out, so 91 are scored, and only 6 scored prompts rest on an unprompted load. The
+labels cover 37 different skills, 27 of them in scored prompts.
 
 ## The metric
 
