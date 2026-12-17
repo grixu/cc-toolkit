@@ -1,0 +1,13 @@
+{
+  "prefix": "collegium/model-choice",
+  "root": "local",
+  "paths": [
+    "cases.dev.jsonl",
+    "cases.holdout.jsonl",
+    "cases.jsonl",
+    "extract",
+    "palettes.json",
+    "review"
+  ],
+  "sha256": "2c401cd251466325274a61cf2ec8ced1caca3fb0a8f5673adce2c362bf3b8c27"
+}
