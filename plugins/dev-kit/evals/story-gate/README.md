@@ -8,7 +8,7 @@ Run from the repository root with a Node version that strips TypeScript types:
 
 ```sh
 node --test 'plugins/dev-kit/evals/story-gate/*.test.mjs'
-bash scripts/with-r2-keys.sh node plugins/dev-kit/evals/story-gate/data.mjs pull v1
+bash scripts/with-r2-keys.sh node plugins/dev-kit/evals/story-gate/data.mjs pull v2
 node plugins/dev-kit/evals/story-gate/extract.mjs --intent
 node plugins/dev-kit/evals/story-gate/run.mjs --backend typesafe --data plugins/dev-kit/evals/story-gate/local/states.intent.jsonl --tag e4-ts-1
 node plugins/dev-kit/evals/story-gate/run.mjs --backend gemini --data plugins/dev-kit/evals/story-gate/local/states.intent.jsonl --tag e4-gm
@@ -40,6 +40,10 @@ exports from the git-ignored `.r2-secrets.sh`; `push` runs on the owner's machin
   `story` or `skip` (17 / 20); the label is whether the owner wants a story for that change, not whether it had one.
 - `local/holdout/` and `local/holdout2/`: 24 later-picked owner PRs, labelled after the questions were frozen
   (11 story / 13 skip). Nothing was fitted to them.
+- `local/holdout3/`: 24 owner PRs opened through `pr-open` between 2026-11-18 and 2026-12-17, labelled by agents, not
+  the owner (11 story / 13 skip): two judges per round in two rounds, with a Fable subagent settling the 7 they split
+  on. `labels.jsonl` keeps every vote and marks those 7 `disputed`; score it with and without them. A stacked PR whose
+  recorded diff carried its parent's commits is left out (`excluded.jsonl`).
 
 ## The metric
 
