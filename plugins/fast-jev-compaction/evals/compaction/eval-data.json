@@ -1,0 +1,9 @@
+{
+  "prefix": "fast-jev-compaction/compaction",
+  "root": "local",
+  "paths": [
+    "cases.jsonl",
+    "extract"
+  ],
+  "sha256": "8a1b922bf94ab864be29d17ae8642fc4e99f3628efc7aad82fc135bfa30b4b08"
+}
