@@ -1,0 +1,14 @@
+{
+  "prefix": "jev-skill-suggestion/skill-choice",
+  "root": "local",
+  "paths": [
+    "cases.dev.jsonl",
+    "cases.holdout.jsonl",
+    "cases.jsonl",
+    "catalogs.json",
+    "extract",
+    "review",
+    "skills.json"
+  ],
+  "sha256": "bf52f2994e94c75b4e44f28de1399837770b784ee167a9e1183c5d22a928273f"
+}

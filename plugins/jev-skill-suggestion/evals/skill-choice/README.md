@@ -30,11 +30,11 @@ afterwards. A live run therefore costs more than production would.
 
 ## The data
 
-The cases come from private sessions, so they live in the ignored `local/` directory and never in git. They are not in
-R2 yet, so there is no `eval-data.json` and only the owner's machine has them. Text was redacted by pattern for
+The cases come from private sessions, so they live in the ignored `local/` directory and never in git. `pnpm eval:data pull
+jev-skill-suggestion/skill-choice` restores them from R2 at the tarball `eval-data.json` pins. Text was redacted by pattern for
 credentials and e-mail addresses. `local/extract/` holds the labels and the scripts that rebuild the cases.
 
-**The labels are not confirmed by the owner.** An agent read the evidence and wrote them.
+**The labels are not confirmed by the owner.** An agent read the evidence and wrote them. Labels were checked on 2026-12-17 by two agent panels (gpt-6.2-sol on Codex and omp, then gpt-6.3-astra and GLM 5.4); a Fable subagent settled the items they split on, reading the cases and both sides' reasons. The owner has not reviewed them. A label holds the skills the session loaded for the request; a skill that only fits the request counts when the session shows it was missed.
 
 There are 121 prompts from 121 sessions, 74 in dev and 47 in holdout. 87 come from sessions where the plugin ran and 34
 from others.
@@ -45,8 +45,8 @@ from others.
 | `assistant_loaded` | 36 | 26 high, 10 low | the assistant loaded the skill for this request |
 | `user_named` | 25 | 23 high, 2 low | the user named or invoked the skill |
 
-Two `assistant_loaded` prompts are circular: the plugin had named the skill that was then loaded. `metrics.mjs` leaves
-them out, so 119 are scored. The labels cover 37 different skills.
+5 `assistant_loaded` prompts are circular: the plugin had named the skill that was then loaded. `metrics.mjs` leaves
+them out, so 116 are scored. The labels cover 37 different skills.
 
 ## The metric
 
