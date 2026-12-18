@@ -141,8 +141,8 @@ Narzędzia `change_types` i `apply_decision` rejestrują się na starcie sesji, 
 | `decision_backend` | `off` | Model, który [nadaje typy zmienionym plikom źródłowym](/pl/plugins/code-review/how-it-works/#jak-typy-zmian-je-zawężają), żeby soczewki pomijały to, czego ich reguły nie ocenią, i odpowiada na [pytania o poprawki strukturalne](/pl/plugins/code-review/start-cr/#model-odpowiada-na-pytania-o-poprawki). `off` uruchamia każdą soczewkę na każdym pliku, pyta o każdą poprawkę i niczego nie wysyła. `typesafe` używa TypeSafe Jev, `gemini` używa Gemini Decision. `auto` używa backendu, którego klucz jest ustawiony; przy obu kluczach `start-cr` pyta, którego użyć. |
 | `typesafe_api_key` | puste, czyta `TYPESAFE_API_KEY` | Klucz API TypeSafe. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Bazowy URL API TypeSafe. |
-| `typesafe_model` | `jev-1.14.0` | Nazwa albo alias modelu. Progi zmierzono na `jev-1.14.0`. |
-| `gemini_api_key` | puste, czyta `GEMINI_DECISIONS_API_KEY`, potem `GEMINI_API_KEY` | Klucz Gemini Developer API z dostępem do `gemini-decision-1`. |
+| `typesafe_model` | `jev-1.14.0` | Nazwa albo alias modelu dla `change_types`. `apply_decision` pyta `jev-1.16.0`, na którym zmierzono jego progi, chyba że ta opcja wskazuje inny model. |
+| `gemini_api_key` | puste, czyta `GEMINI_DECISIONS_API_KEY`, potem `GEMINI_API_KEY` | Klucz Gemini Developer API z dostępem do `gemini-decision-1` (`change_types`) i `gemini-decision-2` (`apply_decision`). |
 | `collegium_run` | `ask` | Dodaje obok soczewek recenzję OpenAI Codex przez plugin [collegium](https://github.com/grixu/cc-toolkit/tree/main/plugins/collegium): `always`, `never` albo `ask` raz na review. Wysyła zmianę do OpenAI. |
 | `omp_run` | `ask` | Dodaje w ten sam sposób, niezależnie, recenzję przez omp. Wysyła zmianę do dostawców, których config Collegium przypisał do omp, np. MiniMax, Z.ai albo OpenAI. |
 

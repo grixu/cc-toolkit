@@ -18,7 +18,7 @@ const PROVIDERS: Record<ProviderName, Entry> = {
     label: 'Gemini',
     option: 'gemini_api_key',
     env: ['GEMINI_DECISIONS_API_KEY', 'GEMINI_API_KEY'],
-    create: (key) => gemini(key),
+    create: (key, options) => gemini(key, { model: text(options?.gemini_model) || undefined }),
   },
 }
 

@@ -149,8 +149,32 @@ export function hunksAround(diff: string, range: { from: number; to: number } | 
 // A note that says no convention applies only distracts the model.
 export const INERT_CONVENTIONS = /none that change|nothing there changes|changes? (?:a|the) verdict|nic z tego|no code conventions|covers only PR/i
 
+// gemini-decision-2 read code outside the excerpt as a fact the owner must supply, and passed fixes whose reach a narrower
+// edit could avoid. These wordings fixed both on the recorded walks; Jev keeps the shared ones, since its rewordings
+// stayed within retest noise.
+const GEMINI_QUESTIONS: Questions = {
+  needs_owner_facts: {
+    type: 'binary',
+    instructions:
+      "Does deciding whether `proposed_fix` is right depend on something only the code's owner knows: deployment or data state, a business, permission or product rule, the behaviour of an outside system, or intent the code leaves open?",
+    criteria: {
+      yes: 'The fix is right or wrong depending on one of these owner facts, for example whether a migration already ran, what a deployed service sends, or which users a rule should cover.',
+      no: 'A reviewer reading the code could settle it. Code or call sites the input does not show, a short fix description and a fix spread over several files are not owner facts. When `proposed_fix` is empty, judge the fix that `problem` implies.',
+    },
+  },
+  remedy_choice: {
+    type: 'binary',
+    instructions:
+      "Would the code's owner have to choose between fixes for `problem` that give callers, users or stored data different results, or between `proposed_fix` and a narrower edit?",
+    criteria: {
+      yes: 'Another fix is as defensible as `proposed_fix` and changes what callers, users or stored data get: another status code or error, keeping instead of removing. Or `proposed_fix` reaches code outside `change.changed_files`, such as other modules or every call site of a function, while an edit inside the change would also settle `problem`.',
+      no: '`proposed_fix` is the natural fix and stays inside the change, or reaching outside it is the only way to settle `problem`. Other fixes differ only in shape, naming, placement or helper structure, such as another way to batch, cache or extract the same code, and give the same results.',
+    },
+  },
+}
+
 export function applyDecisionRequest(finding: Finding, review: ReviewContext = {}): DecisionRequest {
-  return { input: applyDecisionInput(finding, review), questions: APPLY_QUESTIONS }
+  return { input: applyDecisionInput(finding, review), questions: APPLY_QUESTIONS, variants: { gemini: { questions: GEMINI_QUESTIONS } } }
 }
 
 export type Thresholds = {
@@ -159,12 +183,26 @@ export type Thresholds = {
   remedy: number
 }
 
-// Per backend, since Jev's probabilities sit higher than Gemini's (needs_owner_facts averages 0.42 there against 0.15
-// on applied fixes). Each is the pick that applied no fix the owner declined across the 209 recorded walk decisions;
-// only Gemini's held that out of sample (0 wrong, Jev 2).
+// The models THRESHOLDS were measured on; another model needs its own cutoffs, since each sits on its own scale.
+export const APPLY_MODELS = { typesafe: 'jev-1.16.0', gemini: 'gemini-decision-2' } as const
+
+// Measured on 473 recorded walk fixes the tool would send (security, spec and boy-scout ones left out), 32 of them
+// declined or reshaped by the owner. Jev's cutoff sits two grid steps under the zero-wrong pick, which held leave-one-run-out
+// to one wrong; Gemini's leaves a 0.013 margin to the nearest declined fix, since replayed code shifts p by a few hundredths.
 export const THRESHOLDS: Record<'typesafe' | 'gemini', Thresholds> = {
-  typesafe: { facts: 0.35, remedy: 0.7 },
-  gemini: { facts: 0.1, remedy: 0.15 },
+  typesafe: { facts: 0.175, remedy: 0.75 },
+  gemini: { facts: 0.065, remedy: 0.5 },
+}
+
+// The recorded walks held too few of these to measure: security and spec fixes, and boy-scout fixes, which the owner
+// declined 5 times in 13.
+const ALWAYS_ASK_FAMILIES = new Set(['security', 'spec'])
+
+/** Why a fix goes to its owner without asking the model, or null when the model decides it. */
+export function alwaysWalked(family: string, boyScout: boolean): string | null {
+  if (ALWAYS_ASK_FAMILIES.has(family)) return `${family} fixes are always walked`
+  if (boyScout) return 'boy-scout fixes are always walked, and boy_scout was not false'
+  return null
 }
 
 export type WalkDecision = { decision: 'apply' | 'ask'; reasons: string[] }

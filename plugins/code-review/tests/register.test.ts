@@ -123,5 +123,24 @@ test('the user\'s backend answer picks the thresholds', async () => {
   const { $ } = fake({ TYPESAFE_API_KEY: 'k', GEMINI_DECISIONS_API_KEY: 'g' }, () => LOW)
   const result = await decideWalk($, { context: '/ctx', findings: [FINDING], backend: 'typesafe' }, { decision_backend: 'auto' })
   expect(result.backend).toBe('typesafe')
-  expect(result.thresholds).toEqual({ facts: 0.35, remedy: 0.7 })
+  expect(result.thresholds).toEqual({ facts: 0.175, remedy: 0.75 })
+})
+
+test('fixes are judged by the models the thresholds were measured on', async () => {
+  const jev = fake({ TYPESAFE_API_KEY: 'k' }, () => LOW)
+  const gemini = fake({ GEMINI_DECISIONS_API_KEY: 'g' }, () => LOW)
+
+  await decideWalk(jev.$, { context: '/ctx', findings: [FINDING] }, { decision_backend: 'typesafe', typesafe_model: 'jev-1.14.0' })
+  await decideWalk(gemini.$, { context: '/ctx', findings: [FINDING] }, { decision_backend: 'gemini' })
+
+  expect(jev.sent[0].model).toBe('jev-1.16.0')
+  expect(gemini.sent[0].model).toBe('gemini-decision-2')
+})
+
+test('a Jev model the user picked is kept', async () => {
+  const { $, sent } = fake({ TYPESAFE_API_KEY: 'k' }, () => LOW)
+
+  await decideWalk($, { context: '/ctx', findings: [FINDING] }, { decision_backend: 'typesafe', typesafe_model: 'jev-latest' })
+
+  expect(sent[0].model).toBe('jev-latest')
 })

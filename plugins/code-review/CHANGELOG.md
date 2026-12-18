@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `apply_decision` asks `jev-1.16.0` and `gemini-decision-2`, with new thresholds measured on 473 recorded walk
+  fixes. Gemini gets its own wording of the two questions. On the recorded fixes it applies more fixes without asking
+  (Jev 31% → 36%, Gemini 20% → 22%) and none the owner declined. A `typesafe_model` set to another model still wins;
+  `change_types` keeps its models.
+
 ## [0.18.0] - 2026-12-13
 
 ### Changed

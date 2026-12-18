@@ -1,6 +1,7 @@
 import { ask, limiter } from './decision.ts'
 import { CHOICE_NEEDED, chooseBackends, createProvider, hasAnyKey, providerKeys } from './providers/index.ts'
-import { INERT_CONVENTIONS, THRESHOLDS, applyDecisionRequest, excerptAround, hunksAround, linesOf, walkDecision, type Finding } from './apply-decision.ts'
+import { TYPESAFE_MODEL } from './providers/typesafe.ts'
+import { APPLY_MODELS, INERT_CONVENTIONS, THRESHOLDS, alwaysWalked, applyDecisionRequest, excerptAround, hunksAround, linesOf, walkDecision, type Finding } from './apply-decision.ts'
 import { CHANGE_TYPES, CONFIDENT, changeTypesRequest, headOf, typesOf } from './change-types.ts'
 
 const TOOL = 'apply_decision'
@@ -9,9 +10,6 @@ const TYPES_TOOL = 'change_types'
 export const TYPES_TOOL_ID = 'mcp__code-review__change_types'
 const CONCURRENCY = 4
 const BACKENDS = ['typesafe', 'gemini'] as const
-// The recorded walks held too few of these to measure: security and spec fixes, and boy-scout fixes, which the owner
-// declined 5 times in 13.
-const ALWAYS_ASK_FAMILIES = new Set(['security', 'spec'])
 
 const DESCRIPTION =
   "Decide, for each fix in a code review's structural walk, whether it can be applied without asking its owner. A decision model (TypeSafe Jev or Gemini Decision, as the user configured) judges whether the fix needs a fact the review cannot know and whether another remedy would behave differently; the tool reads each finding's code and diff hunk from the review's checkout itself. Returns JSON with `apply` or `ask` per finding id and the reasons. Security, spec and boy-scout findings always return `ask`. Call it once, before the first walk question."
@@ -142,7 +140,7 @@ export async function decideWalk($, input, options) {
   if (chosen === 'choose')
     return `${CHOICE_NEEDED} both a TypeSafe and a Gemini key are set and decision_backend is auto. Ask the user whether to use typesafe (Jev) or gemini, then call ${TOOL_ID} again with \`backend\` set to the answer.`
   const name = chosen[0]
-  const provider = createProvider(name, keys, options)
+  const provider = createProvider(name, keys, measuredModels(options))
   const thresholds = THRESHOLDS[name]
   const limit = limiter(CONCURRENCY)
   const scope = await readScope($, context)
@@ -159,8 +157,8 @@ export async function decideWalk($, input, options) {
       // Fails closed: the agent may pass the family as the report prints it (`security`), capitalised, or not at all.
       const family = text(f?.family).replace(/`/g, '').toLowerCase()
       if (!family) return { id, decision: 'ask', reasons: ['no family given'] }
-      if (ALWAYS_ASK_FAMILIES.has(family)) return { id, decision: 'ask', reasons: [`${family} fixes are always walked`] }
-      if (f?.boy_scout !== false) return { id, decision: 'ask', reasons: ['boy-scout fixes are always walked, and boy_scout was not false'] }
+      const walked = alwaysWalked(family, f?.boy_scout !== false)
+      if (walked) return { id, decision: 'ask', reasons: [walked] }
       try {
         const code = await codeFor($, scope, f)
         const finding: Finding = {
@@ -184,6 +182,13 @@ export async function decideWalk($, input, options) {
     }),
   )
   return { backend: name, model: provider.model, thresholds, decisions }
+}
+
+// THRESHOLDS hold only for the models they were measured on. A Jev model the user set away from the shared default
+// still wins; change_types keeps the configured models, since it was tuned on them.
+function measuredModels(options) {
+  const jev = text(options?.typesafe_model)
+  return { ...options, typesafe_model: jev && jev !== TYPESAFE_MODEL ? jev : APPLY_MODELS.typesafe, gemini_model: APPLY_MODELS.gemini }
 }
 
 async function readScope($, context: string): Promise<Scope> {
