@@ -24,12 +24,14 @@ export function promptVersion({ questions, flipped = [], input = (state) => stat
 
 const PRODUCTION = { apply: (request) => request, restoreAnswers: (answers) => answers }
 
-// A version other than `current` is the suite's own `prompts-<version>.mjs` in `here`. Jev's wording stays as measured,
-// so only Gemini can be asked another one.
+// A version other than `current` is the suite's own `prompts-<version>.mjs` in `here`: gd<n> is written for Gemini and
+// jv<n> for Jev, so a wording tuned on one model never reaches the other.
 export async function loadPrompts({ prompts, backend }, here) {
   if (prompts === 'current') return PRODUCTION
-  if (!/^gd\d+$/.test(prompts)) throw new Error('--prompts must be current or gd<n>, such as gd2 or gd3')
-  if (backend !== 'gemini') throw new Error(`--prompts ${prompts} needs --backend gemini`)
+  const family = prompts.match(/^(gd|jv)\d+$/)?.[1]
+  if (!family) throw new Error('--prompts must be current, gd<n> (Gemini) or jv<n> (Jev)')
+  const needed = family === 'gd' ? 'gemini' : 'typesafe'
+  if (backend !== needed) throw new Error(`--prompts ${prompts} needs --backend ${needed}`)
   return import(pathToFileURL(path.join(here, `prompts-${prompts}.mjs`)).href)
 }
 

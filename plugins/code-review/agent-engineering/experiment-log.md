@@ -731,3 +731,20 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
   replaced by `toEqual`/`toBe` on the same subject. V3: no read-call assertions (no mocked reads).
   Same verdict: no base rate of owner action.
 - Decision: all three stop at step 0 (`.ai/plans/tests-lens-refactor-tests.md`); no rule change.
+
+## 2026-12-18 — apply-decision on jev-1.16.0 and gemini-decision-2
+
+- Change: `apply_decision` asks jev-1.16.0 (shared questions) and gemini-decision-2 (own wording, `variants.gemini`,
+  eval version `gd4`); THRESHOLDS typesafe 0.175/0.75, gemini 0.065/0.5. Plan: `.ai/plans/apply-decision-cutoffs.md`.
+- Hypothesis: the newer models decide better once each gets cutoffs on its own scale; v2 needs wording that stops it
+  reading code outside the excerpt as an owner fact.
+- Data: 191 dev + 282 holdout fixes in production scope (security, spec, boy-scout excluded), 32 negatives. Requests:
+  2 × 514 Jev baseline, 2 × 209 Jev retest, 3 × 209 dev prompt arms, 305 gd4 holdout, 209 gd4 retest; 0 failed.
+  Cost not recorded (responses carry no usage in run.mjs).
+- Delta (LORO, ≤1 wrong out of sample): v1 23.0%, v2 17.1%, v2+gd4 28.8%, jev-1.14 18.0%, jev-1.16 36.4%. Holdout at
+  dev-frozen cutoffs: v2+gd4 18.1% vs v1 12.8%, Δ +5.3 pp (CI 0.4–9.3), 0 wrong each. Jev rewordings jv1/jv2 within
+  retest noise (AUC ±0.02).
+- Caveats: the Gemini holdout was used twice (current wording, then gd4); two holdout negatives were read during error
+  analysis (excluding them leaves Δ +5.4). Not yet checked on walk runs after 2026-12-18.
+- Decision (owner, 2026-12-18): budget is ≤1 realized wrong per ~500; Gemini facts cutoff 0.065 for a margin over
+  replay shift; v2 replaces v1 for apply_decision only.
