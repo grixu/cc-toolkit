@@ -1,0 +1,75 @@
+---
+paths:
+  - "plugins/*/hooks/decision.ts"
+  - "plugins/*/hooks/providers/**"
+  - "plugins/code-review/evals/apply-decision/**"
+  - "plugins/code-review/evals/change-types/**"
+  - "plugins/collegium/evals/model-choice/**"
+  - "plugins/dev-kit/evals/pr-risk/**"
+  - "plugins/dev-kit/evals/story-gate/**"
+  - "plugins/fast-jev-compaction/evals/compaction/**"
+  - "plugins/jev-skill-suggestion/evals/skill-choice/**"
+  - "plugins/pr-proof/evals/proof-signals/**"
+---
+# Moving a decision to a new Jev or Gemini Decision model
+
+Lessons from moving code-review's `apply_decision` to `jev-1.16.0` and `gemini-decision-2` (2026-12-18;
+numbers and commands in `plugins/code-review/evals/apply-decision/README.md` and
+`plugins/code-review/agent-engineering/experiment-log.md`). Each decision moves in its own session.
+
+## What we learned
+
+- **A newer model is not better on the old questions.** `gemini-decision-2` on the shared questions scored AUC 0.738,
+  below v1's 0.771. With its own wording of the same two questions, sent through `variants.gemini`, it reached 0.808.
+  It reads criteria literally and answers more decisively, so rewording the questions for it is part of the move.
+- **Jev 1.16 got better with the questions unchanged** (AUC 0.777 → 0.815, automation at equal risk 18% → 36%).
+  Two reworded prompts for it stayed inside the retest noise. Measure Jev on the current prompt before rewording.
+- **The scale of p differs by model and version, so cutoffs never carry over.** Each backend keeps its own
+  thresholds, re-tuned per model. Compare models at equal realized risk (each one's cutoffs tuned leave-one-run-out
+  to the same error budget, `compare.mjs --realized`), never at one shared cutoff.
+- **Gemini v2 is deterministic for an identical request** (417 of 418 repeated answers identical, all within 2e-8). A rerun measures
+  nothing; p moves only when the request text moves. Replayed and live requests differed by a median Δp of 0.04 for
+  v1, so judge the margin to the nearest negative against that, not against a rerun. Jev is not deterministic:
+  its retest noise was AUC ±0.02, so rerun it once before believing a gain.
+- **Automation at fixed cutoffs fell between run sources.** Gemini automated 33.5% on dev and 14.2% on the holdout at
+  the same cutoffs, with 0 wrong. The drop is confounded with censoring (below) and stays unexplained, so report
+  leave-one-run-out next to the dev figure, and keep one untouched check for the end.
+- **With about 30 negatives, one or two cases set the cutoff, and a budget like "≤1 wrong per 500" cannot be
+  certified:** 0 of 32 negatives applied still allows up to 14% of negatives (one-sided 95%), about 5 per 500 fixes.
+  Ask the owner for an acceptable upper bound, and report the margin from the cutoff to the nearest negative.
+- **Runs where the model was live are censored.** What it auto-applied was never asked, so it has no label. Count
+  those runs separately, and leave them out of the wrong count: their "0 wrong" is partly unobserved.
+
+## How to run the move
+
+1. Ask the owner up front for the error budget (as realized wrong in leave-one-run-out), the dev progress metric,
+   the production scope and approval for live runs. Each one changed the outcome here.
+2. Baseline every model (old and new, both backends) on the current prompt, on dev. A holdout scored now counts as
+   its one use; Gemini's holdout here was used twice.
+3. Compare pairs on the same cases: rank correlation, mean p per label, which cases one model passes and the other
+   asks, paired bootstrap over runs. Do error analysis only on the cases where models disagree.
+4. Reword per backend through `DecisionRequest.variants`, on dev only, about 3 rounds per model. Each round is an arm in
+   the suite's runner with a `RUNS.md` line.
+5. Pick the cutoffs (and `compare.mjs --realized`'s back-off) on dev, freeze them with the prompt, check the holdout
+   once, then wire production. Cutoffs picked on the pooled data make its wrong count in-sample.
+   For a deterministic model, keep the margin to the nearest negative above the replay shift measured for that model.
+6. Score only what production sends: share the "always ask" filter between the hook and the eval (`alwaysWalked`
+   in `apply-decision.ts`). Otherwise cases the model never sees inflate the rate.
+7. Prove the eval measured production: hash each production request body and match it against the hash recorded per
+   case (723/723 here). It is cheap and catches drift between the hook and the eval's request builder. The script
+   is still local: `plugins/code-review/evals/apply-decision/local/prompts-b/equivalence.mjs` (not in R2 yet).
+8. Pin the model per decision in `register.ts` (`measuredModels`). Other decisions in the plugin stay on the model
+   their cutoffs were measured on. A model the user picks in the options still gets the measured model's cutoffs, and
+   a user who pins the old default is indistinguishable from the default: decide both cases explicitly.
+
+## Pitfalls
+
+- `hooks/decision.ts` and `hooks/providers/*` are hand-copied into six plugins; `verify-plugins.mjs` fails when one
+  copy drifts, so change all six together.
+- The runners record no token usage, so cost stays unknown; say so. Their latency (and the p50/p90 `compare.mjs`
+  prints) is timed around the client's rate limiter, so it includes queue wait.
+- The Gemini key is read from `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`.
+- Write model answers inside the suite's `local/` so `pnpm eval:data push` carries them. Here they first went to the
+  ignored `evals/.results/`, outside the pinned root, and had to be copied into `local/answers/`.
+- Confirm API behaviour (confidence, probabilities, option limits) in the provider's docs before relying on it: it
+  changed between Gemini v1 and v2.
