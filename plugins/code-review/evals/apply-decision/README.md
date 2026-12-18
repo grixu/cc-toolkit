@@ -19,7 +19,8 @@ node plugins/code-review/evals/apply-decision/compare.mjs --arm jev=<answers> --
 
 `run.mjs` reads the key from `TYPESAFE_API_KEY`, or for Gemini from `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY`.
 It records one line per case, holding the answers, the model, the latency and the request body's SHA-256. Results go
-to the ignored `evals/.results/apply-decision/<tag>/`. Its flags:
+to the ignored `evals/.results/apply-decision/<tag>/`. Copy the answers a result rests on into `local/answers/<tag>/` so
+`pnpm eval:data push code-review/apply-decision` keeps them in R2. Its flags:
 
 - `--limit` runs only the first N cases;
 - `--concurrency` sets how many requests are in flight, 4 by default;
