@@ -130,8 +130,22 @@ risk.
   two identical runs). Its gain over 1.14 comes from new cutoffs: at 1.14's cutoffs it applied 5 declined fixes.
 - **Repeat runs.** Gemini v2 returned identical probabilities for identical requests; Jev moved them by 0.02 on average.
 - **Production sends what was scored.** The request bodies the tool builds hash the same as the scored ones.
-- `THRESHOLDS` keep a margin to the nearest declined fix (Gemini 0.013, Jev 0.055), so they automate a little less than the
-  table: 22.0% and 35.7% of the pooled cases.
+- **Shipped `THRESHOLDS`** (Gemini 0.25/0.125, Jev 0.175/0.75) automate 26.2% and 35.7% of the pooled cases with no
+  wrong auto-apply, and keep a margin to the nearest declined fix of 0.023 and 0.055. Both were picked on the pooled
+  cases, so their 0 wrong of 32 is in-sample. It still allows up to 8.9% of declined fixes being applied (one-sided
+  95%), about 3 per 500 fixes at this rate of declines. At v1's old cutoffs (20.3%) that margin was 0.008. At an equal
+  margin Gemini v2 automates more than v1 at every margin tried: 26.2% against 15.6% at 0.013 or more, and 18.2%
+  against 9.1% at 0.04 or more.
+- **Out of sample, Jev 1.16 applied one declined fix.** At cutoffs frozen on dev (0.25/0.65, two grid steps
+  stricter than the zero-wrong pick) it automated 38.7% of the holdout with 1 wrong. Gemini v2+gd4 at its dev-frozen
+  cutoffs had none.
+- **The margin is under the replay shift.** v1's live probabilities differed from replayed ones by a median 0.04, more
+  than Gemini's 0.023 margin. v2's own shift can only be measured on live runs; the owner accepted the risk until
+  then (2026-12-18).
+- **Runs with a live model are censored.** In 18 holdout runs the model auto-applied 44 fixes that never reached the
+  owner, so they carry no label. Their 120 labelled cases are scored, but a wrong count over them misses whatever the
+  model applied there. Without those runs (353 cases, 28 negatives) the shipped cutoffs automate 26.1% (Gemini) and
+  36.8% (Jev) with 0 wrong; that allows up to 10.1% of declined fixes being applied.
 
 ### 2026-11-17: question versions
 

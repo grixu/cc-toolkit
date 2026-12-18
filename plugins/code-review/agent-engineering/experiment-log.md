@@ -735,7 +735,7 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
 ## 2026-12-18 — apply-decision on jev-1.16.0 and gemini-decision-2
 
 - Change: `apply_decision` asks jev-1.16.0 (shared questions) and gemini-decision-2 (own wording, `variants.gemini`,
-  eval version `gd4`); THRESHOLDS typesafe 0.175/0.75, gemini 0.065/0.5. Plan: `.ai/plans/apply-decision-cutoffs.md`.
+  eval version `gd4`); THRESHOLDS typesafe 0.175/0.75, gemini 0.25/0.125. Plan: `.ai/plans/apply-decision-cutoffs.md`.
 - Hypothesis: the newer models decide better once each gets cutoffs on its own scale; v2 needs wording that stops it
   reading code outside the excerpt as an owner fact.
 - Data: 191 dev + 282 holdout fixes in production scope (security, spec, boy-scout excluded), 32 negatives. Requests:
@@ -745,6 +745,11 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
   dev-frozen cutoffs: v2+gd4 18.1% vs v1 12.8%, Δ +5.3 pp (CI 0.4–9.3), 0 wrong each. Jev rewordings jv1/jv2 within
   retest noise (AUC ±0.02).
 - Caveats: the Gemini holdout was used twice (current wording, then gd4); two holdout negatives were read during error
-  analysis (excluding them leaves Δ +5.4). Not yet checked on walk runs after 2026-12-18.
-- Decision (owner, 2026-12-18): budget is ≤1 realized wrong per ~500; Gemini facts cutoff 0.065 for a margin over
-  replay shift; v2 replaces v1 for apply_decision only.
+  analysis (excluding them leaves Δ +5.4). Shipped cutoffs were picked on the pooled cases, so their 0 wrong of 32 is
+  in-sample (up to 8.9% of declined fixes applied, one-sided 95%); out of sample Jev 1.16 at dev-frozen 0.25/0.65 applied
+  1 declined fix on the holdout. The 18 holdout runs with a live model are censored (44 unlabelled auto-applies); without
+  them: Gemini 26.1%, Jev 36.8%, 0 wrong of 28. Not yet checked on walk runs after 2026-12-18.
+- Decision (owner, 2026-12-18): budget is ≤1 realized wrong per ~500; v2 replaces v1 for apply_decision only. After
+  review: Gemini 0.25/0.125 (26.2%, margin 0.023 to the nearest declined fix, against 0.065/0.5 at 22.0% and 0.013);
+  the margin stays under v1's median replay shift of 0.04, accepted until step 10 measures v2's. apply_decision always
+  asks the measured models; typesafe_model sets only change_types.
