@@ -46,7 +46,7 @@
     "typesafe_model": {
       "type": "string",
       "title": "Jev model",
-      "description": "Model name or alias, such as jev-latest. apply_decision asks jev-1.16.0 unless this names another model.",
+      "description": "Model name or alias for change_types, such as jev-latest. apply_decision always asks jev-1.16.0, on which its thresholds were measured.",
       "default": "jev-1.14.0"
     },
     "gemini_api_key": {

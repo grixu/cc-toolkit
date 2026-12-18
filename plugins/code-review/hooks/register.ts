@@ -1,6 +1,5 @@
 import { ask, limiter } from './decision.ts'
 import { CHOICE_NEEDED, chooseBackends, createProvider, hasAnyKey, providerKeys } from './providers/index.ts'
-import { TYPESAFE_MODEL } from './providers/typesafe.ts'
 import { APPLY_MODELS, INERT_CONVENTIONS, THRESHOLDS, alwaysWalked, applyDecisionRequest, excerptAround, hunksAround, linesOf, walkDecision, type Finding } from './apply-decision.ts'
 import { CHANGE_TYPES, CONFIDENT, changeTypesRequest, headOf, typesOf } from './change-types.ts'
 
@@ -184,11 +183,9 @@ export async function decideWalk($, input, options) {
   return { backend: name, model: provider.model, thresholds, decisions }
 }
 
-// THRESHOLDS hold only for the models they were measured on. A Jev model the user set away from the shared default
-// still wins; change_types keeps the configured models, since it was tuned on them.
+// THRESHOLDS hold only for the models they were measured on, so typesafe_model is left to change_types.
 function measuredModels(options) {
-  const jev = text(options?.typesafe_model)
-  return { ...options, typesafe_model: jev && jev !== TYPESAFE_MODEL ? jev : APPLY_MODELS.typesafe, gemini_model: APPLY_MODELS.gemini }
+  return { ...options, typesafe_model: APPLY_MODELS.typesafe, gemini_model: APPLY_MODELS.gemini }
 }
 
 async function readScope($, context: string): Promise<Scope> {

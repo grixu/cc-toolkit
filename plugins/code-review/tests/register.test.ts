@@ -137,10 +137,10 @@ test('fixes are judged by the models the thresholds were measured on', async () 
   expect(gemini.sent[0].model).toBe('gemini-decision-2')
 })
 
-test('a Jev model the user picked is kept', async () => {
+test('apply_decision asks jev-1.16.0 whatever Jev model the user picked', async () => {
   const { $, sent } = fake({ TYPESAFE_API_KEY: 'k' }, () => LOW)
 
   await decideWalk($, { context: '/ctx', findings: [FINDING] }, { decision_backend: 'typesafe', typesafe_model: 'jev-latest' })
 
-  expect(sent[0].model).toBe('jev-latest')
+  expect(sent[0].model).toBe('jev-1.16.0')
 })

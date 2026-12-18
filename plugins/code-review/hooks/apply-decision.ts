@@ -186,12 +186,12 @@ export type Thresholds = {
 // The models THRESHOLDS were measured on; another model needs its own cutoffs, since each sits on its own scale.
 export const APPLY_MODELS = { typesafe: 'jev-1.16.0', gemini: 'gemini-decision-2' } as const
 
-// Measured on 473 recorded walk fixes the tool would send (security, spec and boy-scout ones left out), 32 of them
-// declined or reshaped by the owner. Jev's cutoff sits two grid steps under the zero-wrong pick, which held leave-one-run-out
-// to one wrong; Gemini's leaves a 0.013 margin to the nearest declined fix, since replayed code shifts p by a few hundredths.
+// Picked on all 473 recorded walk fixes the tool would send (security, spec and boy-scout ones left out), so their
+// 0 wrong of 32 declined fixes is in-sample. Each keeps a margin to the nearest declined fix (Jev 0.055, Gemini 0.023),
+// since gemini-decision-2 answers an identical request identically and its p moves only when the code sent moves.
 export const THRESHOLDS: Record<'typesafe' | 'gemini', Thresholds> = {
   typesafe: { facts: 0.175, remedy: 0.75 },
-  gemini: { facts: 0.065, remedy: 0.5 },
+  gemini: { facts: 0.25, remedy: 0.125 },
 }
 
 // The recorded walks held too few of these to measure: security and spec fixes, and boy-scout fixes, which the owner
