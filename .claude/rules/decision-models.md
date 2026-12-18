@@ -35,7 +35,7 @@ numbers and commands in `plugins/code-review/evals/apply-decision/README.md` and
   the same cutoffs, with 0 wrong. The drop is confounded with censoring (below) and stays unexplained, so report
   leave-one-run-out next to the dev figure, and keep one untouched check for the end.
 - **With about 30 negatives, one or two cases set the cutoff, and a budget like "≤1 wrong per 500" cannot be
-  certified:** 0 of 32 negatives applied still allows up to 14% of negatives (one-sided 95%), about 5 per 500 fixes.
+  certified:** 0 of 32 negatives applied still allows up to 8.9% of negatives (one-sided 95%), about 3 per 500 fixes here.
   Ask the owner for an acceptable upper bound, and report the margin from the cutoff to the nearest negative.
 - **Runs where the model was live are censored.** What it auto-applied was never asked, so it has no label. Count
   those runs separately, and leave them out of the wrong count: their "0 wrong" is partly unobserved.
@@ -52,15 +52,17 @@ numbers and commands in `plugins/code-review/evals/apply-decision/README.md` and
    the suite's runner with a `RUNS.md` line.
 5. Pick the cutoffs (and `compare.mjs --realized`'s back-off) on dev, freeze them with the prompt, check the holdout
    once, then wire production. Cutoffs picked on the pooled data make its wrong count in-sample.
-   For a deterministic model, keep the margin to the nearest negative above the replay shift measured for that model.
+   For a deterministic model, keep the margin to the nearest negative above the replay shift measured for that model;
+   compare old and new models at an equal margin, since a tighter margin buys automation. Report the out-of-sample
+   wrong count at the dev-frozen cutoffs next to the in-sample one.
 6. Score only what production sends: share the "always ask" filter between the hook and the eval (`alwaysWalked`
    in `apply-decision.ts`). Otherwise cases the model never sees inflate the rate.
 7. Prove the eval measured production: hash each production request body and match it against the hash recorded per
    case (723/723 here). It is cheap and catches drift between the hook and the eval's request builder. The script
    is still local: `plugins/code-review/evals/apply-decision/local/prompts-b/equivalence.mjs` (not in R2 yet).
-8. Pin the model per decision in `register.ts` (`measuredModels`). Other decisions in the plugin stay on the model
-   their cutoffs were measured on. A model the user picks in the options still gets the measured model's cutoffs, and
-   a user who pins the old default is indistinguishable from the default: decide both cases explicitly.
+8. Pin the model per decision in `register.ts` (`measuredModels`), whatever the options name. Other decisions in the
+   plugin stay on the model their cutoffs were measured on. Letting a user-picked model through gives it cutoffs
+   measured on another model, and a user who pins the old default cannot be told apart from the default.
 
 ## Pitfalls
 
