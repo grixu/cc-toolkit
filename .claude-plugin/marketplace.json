@@ -82,6 +82,22 @@
       ]
     },
     {
+      "name": "deep-research",
+      "source": "./plugins/deep-research",
+      "description": "Deep Research is under development and does not provide commands yet.",
+      "version": "0.0.0",
+      "author": {
+        "name": "Mateusz Gostański",
+        "email": "mg@grixu.dev"
+      },
+      "category": "productivity",
+      "tags": [
+        "research",
+        "web",
+        "workflow"
+      ]
+    },
+    {
       "name": "tester",
       "source": "./plugins/tester",
       "description": "Tests your running app's API, UI and failure handling with checks drawn from a spec or your git diff. Returns a pass/fail table with evidence for each check.",

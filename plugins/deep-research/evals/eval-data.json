@@ -1,0 +1,8 @@
+{
+  "prefix": "deep-research/materials",
+  "root": "local",
+  "paths": [
+    "claude-code/github-actions-runners"
+  ],
+  "sha256": "5311f925551dfe3a303830754908fcede242b2fdd64838b1eb595b29269d1dbd"
+}

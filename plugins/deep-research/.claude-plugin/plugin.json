@@ -1,0 +1,16 @@
+{
+  "name": "deep-research",
+  "displayName": "Deep Research",
+  "version": "0.0.0",
+  "description": "Deep Research is under development and does not provide commands yet.",
+  "author": {
+    "name": "Mateusz Gostański",
+    "email": "mg@grixu.dev"
+  },
+  "repository": "https://github.com/grixu/cc-toolkit",
+  "keywords": [
+    "research",
+    "web",
+    "workflow"
+  ]
+}
