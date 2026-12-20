@@ -7,10 +7,13 @@
 //   ... --model <name>     # live only; default: the model the backend's adapter names
 //   ... --backend gemini   # live only; asks Gemini Decision (GEMINI_DECISIONS_API_KEY or GEMINI_API_KEY) instead of Jev
 //   ... --prompts gd3      # live only; this folder's prompts-gd3.mjs (any gd<n>), with --backend gemini
+//   node plugins/dev-kit/evals/pr-risk/fe-eval.mjs --answers <file> [--base <file>]   # score saved live answers offline
 //
 // --replay fails unless every factor state and request body production builds equals the frozen ones byte for byte,
 // and the cost equals the cohort's recorded baseline. --live measures drift of Jev and of the questions against the
-// recorded answers, with cost and latency. Results go to evals/.results/pr-risk/.
+// recorded answers, with cost and latency, and saves its answers to local/answers/ so --answers can score and pair
+// them later without asking again; --base pairs against another saved run instead of the recorded answers.
+// Results go to evals/.results/pr-risk/.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -138,10 +141,26 @@ export function metrics(rounds, labels) {
   }
 }
 
-/** Paired difference in cost, candidate minus base, with a repository-clustered bootstrap 95% interval. */
-export function pairedCI(base, cand, labels, repoOf) {
-  const caseCost = (rounds, l) => rounds.reduce((s, r) => s + costOf(LEVELS.indexOf(predOf(r, l.id)) - LEVELS.indexOf(l.level)), 0) / rounds.length
-  const delta = new Map(labels.map((l) => [l, caseCost(cand, l) - caseCost(base, l)]))
+const CASE_STATS = {
+  cost: costOf,
+  exact: (x) => +(x === 0),
+}
+// Two-sided 5% test with 80% power: a true difference this many standard errors wide is found four times in five.
+const DETECTABLE_SE = 1.96 + 0.84
+
+/** Every case predicted at one level, the floor any scorer has to beat. */
+export function constantRounds(labels, level) {
+  return [Object.fromEntries(labels.map((l) => [l.id, { level }]))]
+}
+
+/**
+ * Paired difference in a per-case statistic (cost or exact), candidate minus base, with a repository-clustered
+ * bootstrap 95% interval and the smallest difference this cohort would detect.
+ */
+export function pairedCI(base, cand, labels, repoOf, statistic = 'cost') {
+  const ofCase = CASE_STATS[statistic]
+  const caseStat = (rounds, l) => rounds.reduce((s, r) => s + ofCase(LEVELS.indexOf(predOf(r, l.id)) - LEVELS.indexOf(l.level)), 0) / rounds.length
+  const delta = new Map(labels.map((l) => [l, caseStat(cand, l) - caseStat(base, l)]))
   const clusters = [...new Set(labels.map((l) => repoOf[l.id]))]
   const byCluster = Object.fromEntries(clusters.map((c) => [c, labels.filter((l) => repoOf[l.id] === c)]))
   const stat = (sample) => {
@@ -152,7 +171,9 @@ export function pairedCI(base, cand, labels, repoOf) {
   let seed = 11
   const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31)
   const boot = Array.from({ length: B }, () => stat(clusters.map(() => clusters[Math.floor(rand() * clusters.length)]))).sort((a, b) => a - b)
-  return { delta: stat(clusters), ci95: [boot[Math.floor(B * 0.025)], boot[Math.floor(B * 0.975) - 1]], clusters: clusters.length }
+  const mean = boot.reduce((s, x) => s + x, 0) / B
+  const se = Math.sqrt(boot.reduce((s, x) => s + (x - mean) ** 2, 0) / (B - 1))
+  return { delta: stat(clusters), ci95: [boot[Math.floor(B * 0.025)], boot[Math.floor(B * 0.975) - 1]], se, detectable: DETECTABLE_SE * se, clusters: clusters.length }
 }
 
 function liveProvider(name, model) {
@@ -227,16 +248,21 @@ function summarize(rounds, d, ids, base, repoOf) {
   const views = {}
   for (const view of [...new Set(d.labels.map((l) => l.view))].sort()) {
     const ls = d.labels.filter((l) => l.view === view && keep.has(l.id))
-    views[view] = { ...metrics(rounds, ls), vsBase: pairedCI(base, rounds, ls, repoOf) }
+    views[view] = {
+      ...metrics(rounds, ls),
+      vsBase: pairedCI(base, rounds, ls, repoOf),
+      exactVsBase: pairedCI(base, rounds, ls, repoOf, 'exact'),
+      constantMedium: metrics(constantRounds(ls, 'medium'), ls),
+    }
   }
   return views
 }
 
 async function main() {
   const { values } = parseArgs({ options: {
-    replay: { type: 'boolean' }, live: { type: 'boolean' }, data: { type: 'string' }, limit: { type: 'string' }, model: { type: 'string' }, backend: { type: 'string', default: 'typesafe' }, prompts: { type: 'string', default: 'current' },
+    replay: { type: 'boolean' }, live: { type: 'boolean' }, answers: { type: 'string' }, base: { type: 'string' }, data: { type: 'string' }, limit: { type: 'string' }, model: { type: 'string' }, backend: { type: 'string', default: 'typesafe' }, prompts: { type: 'string', default: 'current' },
   } })
-  if (!values.replay === !values.live) throw new Error('pass exactly one of --replay or --live')
+  if ([values.replay, values.live, values.answers].filter(Boolean).length !== 1) throw new Error('pass exactly one of --replay, --live or --answers')
   if (!['typesafe', 'gemini'].includes(values.backend)) throw new Error('--backend must be typesafe or gemini')
   const dir = resolve(values.data ?? join(HERE, 'local/data/v8'))
   if (!existsSync(join(dir, 'labels.jsonl'))) throw new Error(`no data in ${dir}: run data.mjs pull v8 first`)
@@ -253,6 +279,11 @@ async function main() {
     const expected = Object.fromEntries(Object.entries(d.baseline.views).map(([v, byBlock]) => [v, byBlock.all.FE.cost]))
     const costMatches = Object.entries(expected).every(([v, c]) => Math.abs(views[v].cost - c) < 1e-12)
     Object.assign(report, { mode: 'replay', model: d.plan.model, port, expectedCost: expected, views, pass: port.states === 0 && port.bodies === 0 && costMatches })
+  } else if (values.answers) {
+    const saved = readAnswers(values.answers, dir)
+    const base = values.base ? predict(d, answersOf(readAnswers(values.base, dir).rows), ids) : recorded
+    Object.assign(report, { mode: 'answers', answers: resolve(values.answers), base: values.base ? resolve(values.base) : 'recorded', backend: saved.backend, model: saved.model, prompts: saved.prompts, usage: saved.usage,
+      views: summarize(predict(d, answersOf(saved.rows), ids), d, ids, base, repoOf) })
   } else {
     const provider = liveProvider(values.backend, values.model)
     const { model } = provider
@@ -262,6 +293,7 @@ async function main() {
     const live = predict(d, answersOf(rows), ids)
     Object.assign(report, { mode: 'live', backend: values.backend, model, prompts: values.prompts, usage: { ...usage, wallMs: Date.now() - started }, views: summarize(live, d, ids, recorded, repoOf),
       recorded: summarize(recorded, d, ids, recorded, repoOf) })
+    report.answers = saveAnswers({ createdAt: report.createdAt, git: report.git, data: dir, cases: ids, backend: values.backend, model, prompts: values.prompts, usage: report.usage, rows })
   }
 
   const out = join(HERE, '../.results/pr-risk')
@@ -269,11 +301,35 @@ async function main() {
   const file = join(out, `fe-${report.mode}-${report.createdAt.replace(/[:.]/g, '-')}.json`)
   writeFileSync(file, JSON.stringify(report, null, 1) + '\n')
   for (const [v, m] of Object.entries(report.views))
-    console.log(`view ${v}: n ${m.n} cost ${m.cost.toFixed(3)} exact ${(m.exact * 100).toFixed(1)}% over ${(m.over * 100).toFixed(1)}% under ${(m.under * 100).toFixed(1)}% dangerousW ${m.dangerousW.toFixed(1)} Δ ${m.vsBase.delta.toFixed(3)} [${m.vsBase.ci95.map((x) => x.toFixed(3)).join(', ')}]`)
+    console.log(describeView(v, m))
+  if (report.answers) console.log(`answers: ${report.answers}`)
   if (report.port) console.log(`port: ${report.port.checked} states, ${report.port.states} state and ${report.port.bodies} body mismatches; expected cost ${JSON.stringify(report.expectedCost)}`)
   if (report.usage) console.log(`usage: ${JSON.stringify(report.usage)}`)
   console.log(`${report.pass === false ? 'FAIL' : 'ok'} → ${file}`)
   if (report.pass === false) process.exitCode = 1
+}
+
+const pp = (x) => (x * 100).toFixed(1)
+
+function describeView(view, m) {
+  const cost = `cost ${m.cost.toFixed(3)} Δ ${m.vsBase.delta.toFixed(3)} [${m.vsBase.ci95.map((x) => x.toFixed(3)).join(', ')}]`
+  const exact = `exact ${pp(m.exact)}% Δ ${pp(m.exactVsBase.delta)} pp [${m.exactVsBase.ci95.map(pp).join(', ')}], detectable ±${pp(m.exactVsBase.detectable)} pp`
+  return `view ${view}: n ${m.n} ${exact}; ${cost}; over ${pp(m.over)}% under ${pp(m.under)}% dangerousW ${m.dangerousW.toFixed(1)}; constant medium exact ${pp(m.constantMedium.exact)}%`
+}
+
+// Answers stay in the suite's local/, which data.mjs carries to R2; evals/.results/ is never pushed.
+function saveAnswers(run) {
+  const dir = join(HERE, 'local/answers')
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, `${run.model}-${run.prompts}-${run.createdAt.replace(/[:.]/g, '-')}.json`)
+  writeFileSync(file, JSON.stringify(run) + '\n')
+  return file
+}
+
+function readAnswers(file, dir) {
+  const run = JSON.parse(readFileSync(file, 'utf8'))
+  if (resolve(run.data) !== dir) throw new Error(`${file} answers ${run.data}, not ${dir}`)
+  return run
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main()
