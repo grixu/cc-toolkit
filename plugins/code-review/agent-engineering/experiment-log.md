@@ -485,7 +485,7 @@ PRs c-0ccd3d9e, c-a1fcde62, c-2bd7dec6, c-6629d3e5, c-ac26a0c9, c-a6b46464 of th
 ## 2026-11-29 — Held-out-2 set: `all` vs `e4` on 10 fresh PRs
 - Purpose: a test split no tuning round has seen (plan step 2), to tell whether the dev-set recall
   drop of `all` (misses 14 → 23) is real, and to measure the two-run union (plan step 4).
-- Set: `prs-h2.tsv`, `gt-h2.json` — 10 PRs (9 the work monorepo, 1 a side-project service) mined from the
+- Set: `prs-h2.tsv`, `gt-h2.json` — 10 PRs (9 from the work monorepo, 1 from a side-project service) mined from the
   t0–t5 analysis, 22 scored items (6 recall, 16 existing-rule), 14 excluded, 16 calibration tests;
   each item verified in its checkout. GT total with the dev set: 38 scored items.
 - Eval: `e4` vs `all`, k=4, Opus 5.5, 80 scans, blind, one judge subagent per PR grading both
@@ -684,7 +684,7 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
 
 ## 2026-12-11 — bb1 on held-out-5 (real PRs)
 
-- Measure: `tests-lens-ab` harness, held-out-5 (7 the work monorepo PRs: pr-u01 with the owner's
+- Measure: `tests-lens-ab` harness, held-out-5 (7 PRs of the work monorepo: pr-u01 with the owner's
   helper-spec deletion as the one recall item, 6 PRs whose helper specs the owner kept as
   calibration), `head` vs `bb1`, k=3, trial-major, eval tokens. Blind judges on both rule texts
   (`judge-rules/bb1/`, Sonnet 5.5 subagents), `agg-rd.mjs bb1-h5`.

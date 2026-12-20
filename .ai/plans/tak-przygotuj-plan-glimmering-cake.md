@@ -153,7 +153,7 @@ judging layout, and a wrong "looks fine" costs a retake round trip with the user
 - [ ] Re-run `prepare-proof` (or `screenshot-proof`) with `--plugin-dir` on the same branch. Compare main-loop
   calls, cache read and peak context with this run (48 calls, 6.15M, 158k), and the shooter's own usage. Success:
   the main loop reads no PNG and its peak context stays near its starting size. The user runs it, since it needs
-  the the work monorepo stack.
+  the work monorepo stack.
 
 ---
 

@@ -12,8 +12,8 @@ output.
   rejected (2026-11-29).
 - `redundant-test` stays limited to one unit and one entry point (`rd2`, owner decision
   2026-11-29). The cross-unit gap goes through `unwarranted-test`, not `redundant-test`.
-  `c-433424cb-ratelimited` (an overlap between a caller and a helper that the owner deleted, commit
-  c-433424cb) is the first ground-truth (GT) item for it.
+  `c-433424cb-ratelimited` (an overlap between a caller and a helper that the owner deleted; the deleting
+  commit is in case c-433424cb) is the first ground-truth (GT) item for it.
 - `a4n`/`a4nh` (mocks of the app's own DB) is still open. This plan leaves
   `implementation-mirror` alone.
 - Held-out sets 2–4 have been used. A confirmation run needs a fresh batch.
