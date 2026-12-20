@@ -107,7 +107,7 @@ One commit per step, so each change can be measured and reverted on its own. Eac
 
 ## Context
 
-On 2026-12-01 a `prepare-proof` run on `fix/admin-instances-permission-gated-queries` (console-monorepo) planned
+On 2026-12-01 a `prepare-proof` run on `fix/admin-instances-permission-gated-queries` (the work monorepo) planned
 screenshots only. It worked for ~9.5 minutes, made 48 Opus 5.5 calls and read 6.15M tokens from cache. Context
 grew from ~100k to 158k. `screenshot-proof` runs inside the caller's loop, so all of the following happened in
 the main context: the shooting script, its trial runs and fixes (a wrong selector, scrolling the table at 375 and
@@ -153,7 +153,7 @@ judging layout, and a wrong "looks fine" costs a retake round trip with the user
 - [ ] Re-run `prepare-proof` (or `screenshot-proof`) with `--plugin-dir` on the same branch. Compare main-loop
   calls, cache read and peak context with this run (48 calls, 6.15M, 158k), and the shooter's own usage. Success:
   the main loop reads no PNG and its peak context stays near its starting size. The user runs it, since it needs
-  the console-monorepo stack.
+  the the work monorepo stack.
 
 ---
 
@@ -161,7 +161,7 @@ judging layout, and a wrong "looks fine" costs a retake round trip with the user
 
 ## Context
 
-On 2026-12-02 two `prepare-proof` runs in console-monorepo produced terminal proofs only. A `terraform plan` run
+On 2026-12-02 two `prepare-proof` runs in the work monorepo produced terminal proofs only. A `terraform plan` run
 took 18 main-loop calls and 1.74M cache read, with one review. A PSI audit run took 59 calls and 8.04M:
 
 - 26 calls (3.59M) went to capture.

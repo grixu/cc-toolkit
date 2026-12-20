@@ -16,19 +16,19 @@
 
 - **The owner's main case is common.** 28 of the 107 test files target a file that existed with
   no tests before the PR; 22 of them were judged questionable or not worth keeping, 15 are
-  white-box. Humans deleted or questioned 9: #4126 ×2, #4598, #4281 ×5 (b5515ef69), #4474 ×2.
+  white-box. Humans deleted or questioned 9: c-604c9aba ×2, c-a1fcde62, c-a679ea4a ×5, c-965a4356 ×2.
   No review raised any of them; several were praised ("pinned both ways").
 - **The existing rules work** when they fire, but can push the wrong way: `mutation-gap` asked
-  for more boundary cases in a spec that only tests class-validator decorators (#4669); a review
-  suggested asserting mock call order (#4405); the apply step extended a spec the owner deleted
-  three days later (#4281).
+  for more boundary cases in a spec that only tests class-validator decorators (c-2471d63e); a review
+  suggested asserting mock call order (c-4945684c); the apply step extended a spec the owner deleted
+  three days later (c-a679ea4a).
 - **Coverage gaps that drew complaints are scenarios, not decisions**, and the ones that
   mattered were security or contract guarantees (`redirect: 'manual'`, HTML escaping, a
   rollback path, a 404). Gaps outside those drew no complaints.
 - **Conflict with repo conventions:** `test-structure` calls `// given / when / then` labels
-  "welcome"; console-monorepo forbids them with a hookify rule (removed in 720249635).
+  "welcome"; the work monorepo forbids them with a hookify rule (removed in a later commit).
 - **Scope blind spot (out of this plan):** many of the owner-case specs were committed after the
-  review ran, or outside a partial commit range (#4674, #4418).
+  review ran, or outside a partial commit range (c-7437f2dd, c-5cf06d60).
 
 Results: the scratchpad `tests-lens/results/t0..t5.json` (to be pushed to R2 with the A/B data).
 
@@ -88,22 +88,22 @@ convention or hookify rule on phase labels.
       fixed bug, a queue-publish assertion, a critical-but-small change that must land in
       `CANDIDATES`, an already-pointless test unrelated to the change).
       Done as eval-54 (recall) and eval-55 (calibration), numbered 50 and 51 before main took them; 38, 39, 50, 51 passed 2/2.
-- [x] 6. Real-PR A/B with the coherence harness: dev set #4126, #4598, #4281, #4474; held-out
-      #4342, #4115, #4472, #4268 (GT from human deletions and comments first, analyst verdicts
+- [x] 6. Real-PR A/B with the coherence harness: dev set c-604c9aba, c-a1fcde62, c-a679ea4a, c-965a4356; held-out
+      c-cb36c801, c-6c7f94a4, c-0ccd3d9e, c-68932b14 (GT from human deletions and comments first, analyst verdicts
       marked as such). Old rules vs new, Opus, k=4, blind judge; report recall, precision,
       CANDIDATES vs primary placement, cost. Log in `agent-engineering/experiment-log.md`.
-      Done: GT 0/60 → 33/60, but merge clears CANDIDATES and 4342 mutation-gap regressed; fixes 8–10.
+      Done: GT 0/60 → 33/60, but merge clears CANDIDATES and c-cb36c801 mutation-gap regressed; fixes 8–10.
 - [x] 7. `verify-plugins.mjs`, `claude plugin validate`, `claude plugin test`; commit per logical
       change. `claude plugin test` for code-review cannot run locally while the A/B worktrees
       sit under `evals/local/`; CI has none.
 - [x] 8. cr-merge keeps an unsettled `unwarranted-test` / `implementation-mirror` candidate in
       CANDIDATES; confirm by re-running only the merge on the A/B candidate contexts.
       Done (8318b102): GT in report body 22 → 38/60; 29 of 38 keep-or-delete bullets fair.
-- [x] 9. Find and fix the held-out `mutation-gap` regression on #4342 (250 ms boundary).
-      Done (c863bb09): moved-code exemption leaked into mutation-gap; 4342-cache 0/4 → 4/4.
+- [x] 9. Find and fix the held-out `mutation-gap` regression on c-cb36c801 (250 ms boundary).
+      Done (c863bb09): moved-code exemption leaked into mutation-gap; c-cb36c801-cache 0/4 → 4/4.
 - [x] 10. Narrow the `implementation-mirror` observable-effect exception to calls that leave the
       repo.
-      Skipped: 4281-notify asserts the mapped message (an outcome), the same shape as eval-55's
+      Skipped: c-a679ea4a-notify asserts the mapped message (an outcome), the same shape as eval-55's
       known-good publish test, so the narrowing would flag good tests.
 
 ## Out of scope (follow-ups)
