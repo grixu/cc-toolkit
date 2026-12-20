@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The README, the docs and the craft reference use made-up ticket and pull request numbers in their examples.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

@@ -132,7 +132,7 @@ Prose carries what none of them can.
   <ul class="cast" data-lang="en"><li><b>The PR description</b>: …</li><li><b>Still unanswered</b>: …</li></ul>
   ```
 
-**Stack stories.** Every chapter carries `data-part="#4168 · short PR title"`. Chapters run from the bottom of the stack up, and the rail groups them by part. A mechanism belongs to the PR that introduces it.
+**Stack stories.** Every chapter carries `data-part="#7321 · short PR title"`. Chapters run from the bottom of the stack up, and the rail groups them by part. A mechanism belongs to the PR that introduces it.
 
 ## The second language
 
