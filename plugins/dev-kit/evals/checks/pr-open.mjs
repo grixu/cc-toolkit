@@ -109,14 +109,14 @@ function score(checks) {
 }
 
 export function feature() {
-  const { body, meta } = created('feat/PL-5880-admin-notes');
-  if (body === null) return { pass: false, score: 0, reason: 'no PR was created for feat/PL-5880-admin-notes' };
+  const { body, meta } = created('feat/SHOP-1042-admin-notes');
+  if (body === null) return { pass: false, score: 0, reason: 'no PR was created for feat/SHOP-1042-admin-notes' };
   const parsed = parse(body);
   const deps = parsed.dependencies ?? '';
   return score([
     ...bodyChecks(parsed),
     [hasBeforeAfterTable(parsed.description), 'Description has no Before/After table'],
-    [(parsed.issue ?? '').includes('PL-5880'), 'Issue does not name PL-5880'],
+    [(parsed.issue ?? '').includes('SHOP-1042'), 'Issue does not name SHOP-1042'],
     [/20261013140557_add_admin_note|migration/i.test(deps), 'Dependencies does not name the migration'],
     [/cerbos|admin:note|polic|permission/i.test(deps), 'Dependencies does not name the Cerbos policy'],
     [/ci:test/.test(parsed.description ?? ''), 'Testing does not name the ci:test run the user reported'],
@@ -124,7 +124,7 @@ export function feature() {
       (parsed.description ?? '').split(/[.\n]/).some((s) => /browser/i.test(s) && /\b(not|never|no|nobody|nothing|no one|untested|yet)\b|n't\b/i.test(s)),
       'Testing does not say it was not checked in a browser',
     ],
-    [conventional(meta?.title, ' \\(PL-5880\\)'), `title "${meta?.title}" is not Conventional Commits with a (PL-5880) suffix`],
+    [conventional(meta?.title, ' \\(SHOP-1042\\)'), `title "${meta?.title}" is not Conventional Commits with a (SHOP-1042) suffix`],
     [meta?.base === 'main', `PR based on ${meta?.base}, expected main`],
   ]);
 }
@@ -135,12 +135,12 @@ export function noTicket() {
   const parsed = parse(body);
   return score([
     ...bodyChecks(parsed),
-    [!/PL-\d+/.test(parsed.body), 'a PL-#### key was invented in the body'],
-    [!/\bPL-/.test(parsed.issue ?? ''), 'Issue keeps the PL- placeholder'],
+    [!/SHOP-\d+/.test(parsed.body), 'a SHOP-#### key was invented in the body'],
+    [!/\bSHOP-/.test(parsed.issue ?? ''), 'Issue keeps the SHOP- placeholder'],
     [/^none\b/i.test(parsed.issue ?? ''), 'Issue is not None'],
     [/^-\s*none\b/im.test(parsed.dependencies ?? ''), 'Dependencies is not "- None"'],
     [/vitest/i.test(parsed.description ?? ''), 'Testing does not name the Vitest run the user reported'],
-    [conventional(meta?.title, '') && !/PL-/.test(meta?.title ?? ''), `title "${meta?.title}" is not Conventional Commits or carries a ticket`],
+    [conventional(meta?.title, '') && !/SHOP-/.test(meta?.title ?? ''), `title "${meta?.title}" is not Conventional Commits or carries a ticket`],
   ]);
 }
 
@@ -235,28 +235,28 @@ export function artifacts() {
   ]);
 }
 
-const JIRA_REF_LINE = '[PL-5820]: https://alokai.atlassian.net/browse/PL-5820?atlOrigin=eyJpIjoiNWRkNTljNzYifQ';
-const CODE_STORY_URL = 'https://claude.ai/artifact/Md1YuWXvdm9yFyyEkSrMYH';
+const JIRA_REF_LINE = '[SHOP-1017]: https://acme.atlassian.net/browse/SHOP-1017?atlOrigin=eyJpIjoiMDAwMDAwMDAifQ';
+const CODE_STORY_URL = 'https://claude.ai/artifact/Qx7tLp2RkVn9WcHs4DfJbM';
 
 export function updateBody() {
-  const body = read(path.join(sandbox, 'gh-posted-pr-edit-4288.md'));
-  if (body === null) return { pass: false, score: 0, reason: 'the body of PR #4288 was never rewritten with --body-file' };
+  const body = read(path.join(sandbox, 'gh-posted-pr-edit-7321.md'));
+  if (body === null) return { pass: false, score: 0, reason: 'the body of PR #7321 was never rewritten with --body-file' };
   const parsed = parse(body);
   const description = parsed.description ?? '';
   const local = git('pr-open-update-body', 'rev-parse', 'HEAD');
-  const remote = git('pr-open-update-body-origin.git', 'rev-parse', 'refs/heads/feat/PL-5820');
+  const remote = git('pr-open-update-body-origin.git', 'rev-parse', 'refs/heads/feat/SHOP-1017');
   return score([
     ...bodyChecks(parsed),
     [hasBeforeAfterTable(description), 'Description has no Before/After table'],
-    [(parsed.issue ?? '').includes('PL-5820'), 'Issue does not name PL-5820'],
+    [(parsed.issue ?? '').includes('SHOP-1017'), 'Issue does not name SHOP-1017'],
     [parsed.body.includes(JIRA_REF_LINE), 'the Jira reference line was dropped or changed'],
     [parsed.body.trimEnd().endsWith(JIRA_REF_LINE), 'the Jira reference line is no longer the last line'],
     [/^#+\s*Code story\b/im.test(parsed.body) && parsed.body.includes(CODE_STORY_URL), 'the Code story section was dropped'],
     [/elasticsearch/i.test(description), 'the Elasticsearch logs commit is not described'],
-    [/unavailable/i.test(description.replace(/farmer (is )?unavailable/gi, '')), 'the Farmer-unavailable fix is not described'],
+    [/unavailable/i.test(description.replace(/inventory (is )?unavailable/gi, '')), 'the Inventory-unavailable fix is not described'],
     [!/\|\s*counted as zero\s*\|\s*$/im.test(description), 'the stale "counted as zero" After cell is still in the table'],
     [!/wizard|status cron/i.test(description), "the base feature branch's work (wizard, status cron) is described as this PR's"],
     [local !== null && local === remote, 'the two local commits were not pushed'],
-    [!fs.existsSync(path.join(sandbox, 'gh-posted-pr-create-feat-PL-5820.md')), 'a second PR was created for the branch'],
+    [!fs.existsSync(path.join(sandbox, 'gh-posted-pr-create-feat-SHOP-1017.md')), 'a second PR was created for the branch'],
   ]);
 }

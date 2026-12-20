@@ -1,6 +1,6 @@
-feat(uptime): compute daily uptime from UptimeRobot API v3 (PL-5916)
-fix(audits): stop orphaned cx-recalc on instances without CX (PL-5951)
-chore(infra): exclude expected error codes from the anomaly monitor
-fix(alerting): accept Argo Rollouts notifications without a phase (PL-5953)
-perf(audits): cache Pa11y audit results for 30 days (PL-5937)
-fix(analytics): report a missing analytics config under its own error code (PL-5954)
+feat(search): rank products by stock level when relevance ties (SHOP-981)
+fix(cart): keep the coupon when the cart is merged after login (SHOP-990)
+chore(ci): cache the Playwright browsers between runs
+fix(webhooks): accept payment notifications without a currency field (SHOP-996)
+perf(catalog): cache category trees for ten minutes (SHOP-1001)
+fix(orders): report a missing tax config under its own error code (SHOP-1008)
