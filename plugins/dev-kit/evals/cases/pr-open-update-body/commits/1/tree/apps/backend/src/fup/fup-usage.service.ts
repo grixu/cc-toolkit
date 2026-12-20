@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { FarmerClient } from '../farmer/farmer.client';
+import { InventoryClient } from '../inventory/inventory.client';
 import { FastlyClient } from '../fastly/fastly.client';
 import { NatMetrics } from '../nat/nat.metrics';
 
@@ -12,13 +12,13 @@ export interface UsagePeriod {
 @Injectable()
 export class FupUsageService {
   constructor(
-    private readonly farmer: FarmerClient,
+    private readonly inventory: InventoryClient,
     private readonly fastly: FastlyClient,
     private readonly nat: NatMetrics,
   ) {}
 
   async bandwidthBytes(period: UsagePeriod): Promise<number> {
-    const switches = await this.farmer.fastlySwitchDates(period.namespace);
+    const switches = await this.inventory.fastlySwitchDates(period.namespace);
     let total = 0;
     for (const day of eachDay(period.from, period.to)) {
       total += switches.onFastly(day)

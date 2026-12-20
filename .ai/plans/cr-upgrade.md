@@ -40,27 +40,27 @@ Sub-plans:
   DB-backed items the owner fixed. A next try drops the cost condition and keeps only "the next
   act needs the state just asserted". Needs a fresh PR batch to confirm.
 - [ ] **A2 and A3 are unmeasured on their own.** Combined in bk1 they came with invalid extras
-  11 → 23 across every rule; A3's re-derived-value bullet is the one that caught 4342-problem.
+  11 → 23 across every rule; A3's re-derived-value bullet is the one that caught c-cb36c801-problem.
   Measure singly only if A1 holds.
 - [ ] **"Fix the title instead of deleting the kept test" is uncovered.** rd2 fixed the delete
-  direction across units, but on #4169 the owner kept the cache-key test and fixed its title;
+  direction across units, but on c-cde4e903 the owner kept the cache-key test and fixed its title;
   no rule says to prefer that.
-- [ ] **Owner decision: GT edits for 4126-ceh and 4491-invite** (proposals in
-  `analysis/gt-review-1129.md`, not applied). 4126-ceh is fixture naming (`readability`), so
-  exclude it. 4491-invite overstates the problem: the guard does pass staff holding
+- [ ] **Owner decision: GT edits for c-604c9aba-ceh and c-395025e5-invite** (proposals in
+  `analysis/gt-review-1129.md`, not applied). c-604c9aba-ceh is fixture naming (`readability`), so
+  exclude it. c-395025e5-invite overstates the problem: the guard does pass staff holding
   `admin:organization:roles_grant`, and the owner only retitled, so rewrite it as a test-fidelity
   title item.
 - [ ] **Batch C: `unreliable-test`** (fixed waits, order-dependent tests, cleanup after the last
-  assertion). Needs GT items first; 4342-flaky, the 4281 teardown and 4607-envleak are the seeds.
+  assertion). Needs GT items first; c-cb36c801-flaky, the c-a679ea4a teardown and c-b3a33c7e-envleak are the seeds.
 - [ ] **`simplicity-types.md:L153` flags a single-implementation interface** even when it is the
   mocking seam for an outside dependency (Khorikov ch08). Separate change, other lens.
-- [ ] **Watch 4268-alr in the next full A/B.** Cleared by misapplying the project's
+- [ ] **Watch c-68932b14-alr in the next full A/B.** Cleared by misapplying the project's
   `organizationId` `where`-clause rule; if misses stay at 2/8 or more, rerun at k=8 before
   touching the conventions clearing.
 
 ## Scanner (`cr-scan`)
 
-- [ ] **Heading drift.** 2 of 16 `pr1` runs on #4268 and one bk1 run on #4268 used another heading
+- [ ] **Heading drift.** 2 of 16 `pr1` runs on c-68932b14 and one bk1 run on c-68932b14 used another heading
   than `## FINDINGS — primary`. Merge and judge coped; watch whether it comes back.
 - [ ] **Header total fix is unmeasured.** Check the next runs' `files judged: N of M` against
   `scope.json`.
@@ -90,8 +90,8 @@ Sub-plans:
   false positive, and the "moved code" clearing it targeted stayed.
 - Union of two scans: +7 pp detection on held-out-2 at 2× cost; misses there are stable.
 - `rd`: keep the caller-side copy of an overlap: calibration fp 2 → 6 on the dev set.
-- `bk1`, the four book edits at once: detection 41 → 42 (with 4342-problem), invalid extras
+- `bk1`, the four book edits at once: detection 41 → 42 (with c-cb36c801-problem), invalid extras
   11 → 23, calibration fp 2 → 3.
 - A4 (stop clearing call-argument-only tests on the app's own ORM and on third-party filter
   arguments), as `a4` and narrowed `a4n`: on held-out-4 detection 32 → 30 of 51 and invalid
-  `implementation-mirror` 1 → 6, mostly a Prisma `update` data assertion the owner kept (#4669).
+  `implementation-mirror` 1 → 6, mostly a Prisma `update` data assertion the owner kept (c-2471d63e).

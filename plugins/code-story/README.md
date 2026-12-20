@@ -33,7 +33,7 @@ If you used `code-story` as a personal skill before, delete `~/.claude/skills/co
 ```
 /code-story:code-story
 /code-story:code-story base feature/fup-and-contracts
-/code-story:code-story stack @docs/domains/flags/SPEC.md PL-5955 "why the lock in findUserRoles"
+/code-story:code-story stack @docs/domains/flags/SPEC.md SHOP-1055 "why the lock in findUserRoles"
 ```
 
 What happens:

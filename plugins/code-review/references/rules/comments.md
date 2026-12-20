@@ -236,8 +236,8 @@ What changed and why-it-changed lives in version control, not in the source.
   the migration PR. "The reader won't remember the old structure" is precisely
   *why* it goes to git history — not a reason to freeze it inline.
 - **Exception → KEEP**: a comment that documents a **present-day constraint**,
-  even when it carries a ticket id — e.g. `// Farmer rejects org-owner creds
-  (PL-5276)` explaining why the code does what it does *right now*. The id here
+  even when it carries a ticket id — e.g. `// Inventory rejects org-owner creds
+  (SHOP-276)` explaining why the code does what it does *right now*. The id here
   is provenance for a live constraint, not a record of a past change. This
   covers both a still-open `TODO`/`FIXME` tied to an external, checkable trigger
   (`// TODO: remove once Safari <16 is dropped`) and a plain rationale comment

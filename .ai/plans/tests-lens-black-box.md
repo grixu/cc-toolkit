@@ -12,8 +12,8 @@ output.
   rejected (2026-11-29).
 - `redundant-test` stays limited to one unit and one entry point (`rd2`, owner decision
   2026-11-29). The cross-unit gap goes through `unwarranted-test`, not `redundant-test`.
-  `4654-ratelimited` (an overlap between a caller and a helper that the owner deleted, commit
-  7549039ba) is the first ground-truth (GT) item for it.
+  `c-433424cb-ratelimited` (an overlap between a caller and a helper that the owner deleted; the deleting
+  commit is in case c-433424cb) is the first ground-truth (GT) item for it.
 - `a4n`/`a4nh` (mocks of the app's own DB) is still open. This plan leaves
   `implementation-mirror` alone.
 - Held-out sets 2–4 have been used. A confirmation run needs a fresh batch.
@@ -69,9 +69,9 @@ since (e) caught no owner deletion on real PRs and added invalid candidates (`ex
 
 ## Measurement (per variant, against `head`)
 
-- [ ] V1 GT (not done: needs mining private repos and owner labels; only `4654-ratelimited` exists): collect PRs where an agent added helper specs next to an entry-point test, and
-  label which ones the owner deleted or kept. Starting points: `4654-ratelimited`, plus
-  `code-review/real-runs` and console-monorepo commits that delete `*.spec.ts` files of
+- [ ] V1 GT (not done: needs mining private repos and owner labels; only `c-433424cb-ratelimited` exists): collect PRs where an agent added helper specs next to an entry-point test, and
+  label which ones the owner deleted or kept. Starting points: `c-433424cb-ratelimited`, plus
+  `code-review/real-runs` and the work monorepo commits that delete `*.spec.ts` files of
   helpers after review. Freeze the GT before the first scan, together with calibration items
   (helper specs the owner kept: domain algorithms).
 - [ ] V1 run (waits on the GT): 8 fresh PRs, k=3, blind judges on both rule texts, `agg-rd.mjs`. Run it on an

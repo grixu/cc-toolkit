@@ -4,7 +4,7 @@
 
 fd3 is about to change a lot (build-spec, split-to-tasks, then implement). Before that, its eval set needs
 real runs to confirm the change improves results. The raw collection in `~/.claude/fd3-eval-dataset/`
-covers 15 runs. The user wants only fd3 ≥ 0.4, with responses-api and impersonation (console-monorepo) the
+covers 15 runs. The user wants only fd3 ≥ 0.4, with responses-api and impersonation (the work monorepo) the
 most important. They also want repo snapshots, the data inside this repo but git-ignored, and a copy in R2
 through one script in `package.json` that every plugin can use. User decisions: full transcripts go in
 unmasked; the shared script replaces code-review's two `data.mjs` now; pr-risk keeps its own, because it
@@ -20,10 +20,10 @@ builds sets from picked files.
 - [x] Per case: `manifest.json`, `sessions/<stage>-<id>/` (conversation, file-ops, `written/`, `spec-as-read.md`),
   `git/` snapshots, `disk/` copies (incl. `*.session/`).
 - [x] Repo snapshots: `repos/<repo>@<sha>.tar.gz` (`git archive`) at the confirmed base. The bases were checked in
-  the build transcripts: bnm-405 `2001bbb`, calendar `a8dc35c` (8th commit, the repo was new), user-flags
-  `a4cb505`, response-body-stripping `6017189`, nested-fields `d52fde9`, impersonation `0dd6abb`, responses-api `8b8be5e`. Add
-  `cloud-terraform-internal-services` at its `main` before the impersonation build start, because its tasks
-  land there. console-monorepo is ≈18 MB per archive.
+  the build transcripts: bnm-405 `c-2fa33ee1`, calendar `c-2e20c050` (8th commit, the repo was new), user-flags
+  `c-4258436e`, response-body-stripping (commit kept in its set), nested-fields `c-44256196`, impersonation `c-14a6d628`, responses-api `c-82e63024`. Add
+  `the work infra repo` at its `main` before the impersonation build start, because its tasks
+  land there. the work monorepo is ≈18 MB per archive.
 - [x] Transcripts: copy each case's session jsonl and its subagents folder unchanged to `transcripts/<id>/`.
 - [x] Completeness check printed per case: task count at split vs the split report's task list, spec read with
   no gaps, snapshot present for each repo the tasks name. Any gap goes into the README.

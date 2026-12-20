@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `comments` rule's KEEP example uses a made-up ticket key and service name.
+
 ## [0.18.0] - 2026-12-13
 
 ### Changed
