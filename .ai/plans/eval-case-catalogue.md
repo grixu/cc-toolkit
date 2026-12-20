@@ -168,7 +168,9 @@ transcript reader as `add`. The skill is `SKILL.md` alone.
   its set was once called held-out.
 - [x] Added: `list --control` judges the whole pull request, not one entry, because one PR sits in several entries at
   different commits. With `--plugin`, only that plugin's sets count.
-- [ ] Have the user check the `tuning` / `control` split before the first push.
+- [x] Have the user check the `tuning` / `control` split before the first push. Pushed on 2026-12-20: 596 cases.
+- [x] Added on the owner's request: removing a case deletes its files in R2 at once. `push` deletes every file that
+  only removed cases named, `pull` drops them locally, and `remove <id>` does both in one call.
 - [x] Pin the experiment set that so far exists in one worktree only, through `pnpm eval:data push code-review`, before
   importing it. Its repository clones and worktrees are left out: the case table holds the commits to rebuild them.
 
@@ -209,3 +211,9 @@ Steps 1 and 2 go in one PR, with the pin and the `--control` change from step 3.
 
 1. Scan for secrets with `gitleaks` before a case is stored.
 2. Clean the current files only (step 4) and leave the git history alone.
+
+## Decided by the owner (2026-12-20)
+
+1. The `tuning` / `control` split stands as imported.
+2. Plain review runs recorded in `correctness-gt` count as `tuning`.
+3. A removed case's files are deleted from R2 straight away, so no orphans pile up.
