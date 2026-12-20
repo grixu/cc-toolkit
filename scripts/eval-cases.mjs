@@ -7,7 +7,11 @@
 //   pnpm eval:cases list [--plugin p] [--skill s] [--tag t] [--control] [--json] [--version <sha256>]
 //   pnpm eval:cases restore <id> <empty dir> [--change] [--sessions <empty dir>] [--version <sha256>]
 //   pnpm eval:cases pull [--version <sha256>]
+//   pnpm eval:cases remove <id>…                                       # drops the cases and pushes, deleting their files
 //   pnpm eval:cases push
+//
+// A push deletes from R2, and from here, every file that only removed cases named. Older catalogue versions then
+// cannot restore those cases.
 //
 // Everything lives outside the repository, in ~/.cache/cc-toolkit/eval-cases/ (EVAL_CASES_DIR moves it):
 // catalogue.json, base.json (the catalogue as last synced) and objects/<sha256>.tar.gz.
@@ -364,6 +368,21 @@ function restore([id, target], opts) {
   }
 }
 
+function push() {
+  const { hash, uploaded, removed, cases } = syncPush(DIR, objects)
+  console.log(`pushed catalogue ${hash}: ${cases} cases, ${uploaded} new files, ${removed} files deleted`)
+}
+
+function remove(ids) {
+  if (!ids.length) throw new Error('name the case ids to remove')
+  const cat = syncPull(DIR, objects)
+  const missing = ids.filter((id) => !cat.cases.some((c) => c.id === id))
+  if (missing.length) throw new Error(`not in the catalogue: ${missing.join(', ')}`)
+  cat.cases = cat.cases.filter((c) => !ids.includes(c.id))
+  writeFileSync(join(DIR, 'catalogue.json'), JSON.stringify(cat, null, 2) + '\n')
+  push()
+}
+
 const strings = (...names) => Object.fromEntries(names.map((n) => [n, { type: 'string' }]))
 const flags = (...names) => Object.fromEntries(names.map((n) => [n, { type: 'boolean' }]))
 const many = (...names) => Object.fromEntries(names.map((n) => [n, { type: 'string', multiple: true }]))
@@ -381,13 +400,8 @@ const COMMANDS = {
       console.log(`${cases.length} cases in ${DIR}`)
     },
   },
-  push: {
-    options: {},
-    run() {
-      const { hash, uploaded, cases } = syncPush(DIR, objects)
-      console.log(`pushed catalogue ${hash}: ${cases} cases, ${uploaded} new files`)
-    },
-  },
+  remove: { options: {}, run: remove },
+  push: { options: {}, run: () => push() },
 }
 
 const [name, ...rest] = process.argv.slice(2)

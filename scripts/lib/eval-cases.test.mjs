@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -75,6 +75,7 @@ function bucket() {
       return tags.get(key)
     },
     exists: (key) => existsSync(at(key)),
+    delete: (key) => rmSync(at(key), { force: true }),
     put(key, file, { expect } = {}) {
       if (key.endsWith('/catalogue.json')) {
         const hook = this.beforeCatalogue
@@ -115,6 +116,33 @@ test('a file already in R2 is not uploaded again, and files go before the catalo
   assert.equal(syncPush(dir, r2).uploaded, 1)
   assert.equal(r2.puts[0], `eval-cases/${FILE}`)
   assert.equal(syncPush(dir, r2).uploaded, 0)
+})
+
+test('a push deletes the files of a removed case, here and in R2, and keeps shared ones', () => {
+  const r2 = bucket()
+  const other = `objects/${'c'.repeat(64)}.tar.gz`
+  const dir = machine(entry(), entry({ id: 'c-00000002', snapshot: { ...entry().snapshot, file: other } }))
+  writeFileSync(join(dir, other), 'other')
+  syncPush(dir, r2)
+  writeFileSync(join(dir, 'catalogue.json'), JSON.stringify(cat(entry())))
+
+  assert.equal(syncPush(dir, r2).removed, 1)
+  assert.equal(r2.exists(`eval-cases/${other}`), false)
+  assert.equal(existsSync(join(dir, other)), false)
+  assert.equal(r2.exists(`eval-cases/${FILE}`), true)
+})
+
+test('a pull drops the local files of a case another machine removed', () => {
+  const r2 = bucket()
+  const first = machine(entry())
+  syncPush(first, r2)
+  const second = machine(entry())
+  syncPull(second, r2)
+  writeFileSync(join(first, 'catalogue.json'), JSON.stringify(cat()))
+  syncPush(first, r2)
+
+  syncPull(second, r2)
+  assert.equal(existsSync(join(second, FILE)), false)
 })
 
 test('a pushed version can be read back by its hash', () => {

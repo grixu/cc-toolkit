@@ -48,6 +48,10 @@ export const objects = {
     if (/\(404\)/.test(res.stderr)) return false
     throw new Error(`head ${key}: ${res.stderr.trim()}`)
   },
+  delete(key) {
+    const res = aws(['s3api', 'delete-object', '--bucket', process.env.R2_BUCKET, '--key', key], 'pipe')
+    if (res.status !== 0) throw new Error(`delete ${key}: ${res.stderr.trim()}`)
+  },
   // With `expect` (an ETag, or null for "must not exist yet") returns false when someone else wrote the key first.
   put(key, file, { expect } = {}) {
     const condition = expect === undefined ? [] : expect === null ? ['--if-none-match', '*'] : ['--if-match', expect]

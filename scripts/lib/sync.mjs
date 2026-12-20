@@ -8,6 +8,7 @@ const KEY = 'eval-cases/catalogue.json'
 const EMPTY = { schema: 1, cases: [] }
 
 const read = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : EMPTY)
+const filesOf = (c) => [c.snapshot.file, c.snapshot.change?.file, ...c.sessions.map((s) => s.file)].filter(Boolean)
 const write = (file, cat) => writeFileSync(file, JSON.stringify(cat, null, 2) + '\n')
 
 function fetchAndMerge(dir, objects) {
@@ -20,13 +21,14 @@ function fetchAndMerge(dir, objects) {
 }
 
 export function syncPull(dir, objects) {
+  const before = read(join(dir, 'catalogue.json')).cases.flatMap(filesOf)
   const { remote, merged } = fetchAndMerge(dir, objects)
+  const kept = new Set(merged.cases.flatMap(filesOf))
+  for (const name of before.filter((n) => !kept.has(n))) rmSync(join(dir, name), { force: true })
   write(join(dir, 'catalogue.json'), merged)
   write(join(dir, 'base.json'), remote)
   return merged
 }
-
-const filesOf = (c) => [c.snapshot.file, c.snapshot.change?.file, ...c.sessions.map((s) => s.file)].filter(Boolean)
 
 export function syncPush(dir, objects, attempts = 5) {
   let uploaded = 0
@@ -49,9 +51,16 @@ export function syncPush(dir, objects, attempts = 5) {
     const won = objects.put(KEY, tmp, { expect: etag })
     rmSync(tmp)
     if (!won) continue
+    // A file the catalogue in R2 named and the new one does not belongs to a removed case: delete it now, not later.
+    const kept = new Set(merged.cases.flatMap(filesOf))
+    const removed = [...known].filter((name) => !kept.has(name))
+    for (const name of removed) {
+      objects.delete(`eval-cases/${name}`)
+      rmSync(join(dir, name), { force: true })
+    }
     write(join(dir, 'catalogue.json'), merged)
     write(join(dir, 'base.json'), merged)
-    return { hash, uploaded, cases: merged.cases.length }
+    return { hash, uploaded, removed: removed.length, cases: merged.cases.length }
   }
   throw new Error(`the catalogue in R2 kept changing; gave up after ${attempts} attempts`)
 }

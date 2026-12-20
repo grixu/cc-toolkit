@@ -74,3 +74,6 @@ accepted. Tell them about every real credential found, so they can rotate it. As
 it sends the code and the transcripts off this machine.
 
 Finish with the ids, the catalogue hash the push printed, and what could not be recovered.
+
+To drop a case, for example one with a secret that should not have been kept, run `pnpm eval:cases remove <id>`. It
+deletes the case's files from R2 at once.
