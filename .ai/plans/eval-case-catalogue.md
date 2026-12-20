@@ -176,10 +176,13 @@ transcript reader as `add`. The skill is `SKILL.md` alone.
 
 ### 4. Remove source traces from the current tree
 
-- [ ] Keep the list of private names in the R2 cache folder, and search the tracked files with it.
-- [ ] Replace names, PR numbers, SHAs and ticket keys with neutral wording or case ids in: older plans, the code-review
-  experiment log, the suite READMEs, and the dev-kit fixture that carries a real ticket and PR description.
-- [ ] Run the affected dev-kit cases after changing that fixture and its check.
+- [x] Keep the list of private names in the R2 cache folder, and search the tracked files with it. Also kept there: the
+  map from the `pr-uNN` stand-ins to the pull requests the catalogue lacks.
+- [x] Replace names, PR numbers, SHAs and ticket keys with neutral wording or case ids in: older plans, the code-review
+  experiment log, the suite READMEs, and the dev-kit fixture that carries a real ticket and PR description. Done in #100;
+  the code-review rule example and code-story docs had real keys too.
+- [ ] Run the affected dev-kit cases after changing that fixture and its check. Not run yet: the 1Password service
+  account cannot read the eval tokens. The sandboxes rebuild with the new names.
 
 ### 5. Rules and docs
 
