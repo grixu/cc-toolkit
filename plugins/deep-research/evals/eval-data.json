@@ -3,7 +3,9 @@
   "root": "local",
   "paths": [
     "claude-code/github-actions-runners",
-    "gemini-demolab/github-actions-runners"
+    "gemini-demolab/github-actions-runners",
+    "gpt-researcher/github-actions-runners",
+    "parallel-codex/github-actions-runners"
   ],
-  "sha256": "3870f58ed9eac5a41d7c55b71f3dc813f9af237cfbbae40b5211d88e5c5c8ca8"
+  "sha256": "473c219039e72ab532a4f502ff20d3056fb3a416152fa4ecfa5a934e599d4c7c"
 }
