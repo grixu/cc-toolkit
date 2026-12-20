@@ -2,7 +2,8 @@
   "prefix": "deep-research/materials",
   "root": "local",
   "paths": [
-    "claude-code/github-actions-runners"
+    "claude-code/github-actions-runners",
+    "gemini-demolab/github-actions-runners"
   ],
-  "sha256": "5311f925551dfe3a303830754908fcede242b2fdd64838b1eb595b29269d1dbd"
+  "sha256": "3870f58ed9eac5a41d7c55b71f3dc813f9af237cfbbae40b5211d88e5c5c8ca8"
 }
