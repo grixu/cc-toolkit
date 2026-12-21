@@ -37,7 +37,8 @@ pr_risk ustala poziom ryzyka scorerem czynników (`hooks/factors.ts`), strojonym
   - Wynik (2026-12-21): `judge-v2` ocenił wszystkie 253 przypadki V5 (127 nowych; Fable i Astra zgodne w 93, reszta rozstrzygnięta). Na wszystkich 253 trafność dokładna i ważone groźne pominięcia: Jev 1.14 58.9% / 28, Gemini v1 63.2% / 38, Gemini v2 59.7% / 31. v2 wobec v1: −3.6 pp [−8.5, 0.9]. Na Twoich etykietach (widok b) bez zmian: 64.8% / 68.4% / 67.5%.
 
 ### B. Baseline na V5, obecny prompt
-- [ ] 5. Na żywo, zgoda z 2026-12-19, po wpisie w `local/models/RUNS.md`: `fe-eval.mjs --live --backend typesafe --model jev-1.14.0` (szum powtórzenia) i `--model jev-1.16.0`. Odpowiedzi Gemini v1 i v2 przenoszę z `evals/.results/` do `local/`.
+- [x] 5. Na żywo, zgoda z 2026-12-19, po wpisie w `local/models/RUNS.md`: `fe-eval.mjs --live --backend typesafe --model jev-1.14.0` (szum powtórzenia) i `--model jev-1.16.0`. Odpowiedzi Gemini v1 i v2 przenoszę z `evals/.results/` do `local/`.
+  Wynik (2026-12-21, widok judge, n 253): 1.14 na żywo 58.5% (Δ wobec nagranej −0.4 pp [−2.1, 1.8]), 1.16 58.5% (Δ wobec 1.14 0.0 [−4.3, 5.1]); dangerousW 29 → 22. Odpowiedzi Gemini były już w `local/answers/` od kroku 1.
 - [ ] 6. Tabela dla czterech modeli:
   - trafność z CI;
   - dangerous misses, over/under, koszt (b);
