@@ -148,6 +148,62 @@ describe('citations and sources', () => {
   })
 })
 
+const RENDERED_CITED_SOURCES = [1, 2, 3, 4, 5, 6, 7, 9, 10, 16, 17, 19]
+
+const renderedReportWith = ({ sourceHref = 'https://a.example/x' } = {}) =>
+  [
+    '<main>',
+    ...['answer', 'findings', 'contradictions', 'open-questions', 'follow-ups'].map(
+      (id) => '<section id="' + id + '"><h2>' + id + '</h2><p>Text <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span></a>.</p></section>',
+    ),
+    '<section id="sources"><h2>Sources</h2><ol class="dr-sources">',
+    '<li class="dr-source" id="src-1"><span class="dr-source__n" aria-hidden="true">1</span><div><a class="dr-source__title" href="' + sourceHref + '">Only page</a></div></li>',
+    '</ol></section>',
+    '<section id="method"><h2>Confidence and method</h2><p>High.</p></section>',
+    '</main>',
+  ].join('\n')
+
+describe('a report rendered by render.mjs', () => {
+  test('resolves every citation chip to its source list item', () => {
+    const report = gradeReport(fixture('rendered.html'))
+
+    assert.deepEqual(report.citations.cited, RENDERED_CITED_SOURCES)
+    assert.deepEqual(report.citations.sources, RENDERED_CITED_SOURCES)
+    assert.deepEqual(report.problems, [])
+    assert.equal(report.complete, true)
+  })
+
+  test('reports a chip whose source list item is missing as unresolved', () => {
+    const withoutSource19 = fixture('rendered.html').replace(/<li class="dr-source" id="src-19">[\s\S]*?<\/li>/, '')
+
+    const { citations, problems } = gradeReport(withoutSource19)
+
+    assert.deepEqual(citations.unresolved, [19])
+    assert.deepEqual(problems, ['unresolved-citation:[19]'])
+  })
+
+  test('does not read the contents list or other numbered lists as citations', () => {
+    const { citations } = gradeReport(fixture('rendered.html'))
+
+    assert.equal(citations.cited.includes(8), false)
+  })
+
+  test('does not count the generator footer as a cut-off ending', () => {
+    const { truncation, lastLine } = gradeReport(fixture('rendered.html'))
+
+    assert.equal(truncation.truncated, false)
+    assert.match(lastLine, /Cost is not measured\.$/)
+  })
+
+  test('keeps a source the renderer could not link as a numbered entry', () => {
+    const { citations, urls } = gradeReport(renderedReportWith({ sourceHref: '#src-1' }))
+
+    assert.deepEqual(citations.sources, [1])
+    assert.deepEqual(citations.unresolved, [])
+    assert.equal(urls, 0)
+  })
+})
+
 describe('section detection', () => {
   test('recognises Polish headings and bold-line headings', () => {
     const text = '## Odpowiedź\n\nTak.\n\n## Ustalenia\n\nTak [1].\n\n## Sprzeczności\n\nBrak.\n\n## Otwarte kwestie\n\n- Brak.\n\n**Follow-upy**\n\n- Brak.\n\n## Źródła\n\n1. Źródło. https://a.example/x\n\n## Pewność i metoda\n\nWysoka.\n'

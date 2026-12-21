@@ -458,13 +458,13 @@ function sameQuantity(a, b) {
   return a.unit === b.unit && Math.abs(a.value - b.value) <= 1e-9 * Math.max(1, Math.abs(a.value))
 }
 
-// HTML -> line-based text (headings as "#", table rows as "| a | b |", numbered sources as "[n] ...")
+// HTML -> line-based text (headings as "#", table rows as "| a | b |", citations as "[n]", numbered sources as "[n] title url")
 
 function htmlToText(html) {
   const withoutNoise = html
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(script|style|head)\b[\s\S]*?<\/\1>/gi, '')
-  const text = [markSections, markHeadings, markTables, markLists, markBlocks]
+  const text = [dropPageFooter, markCitationChips, markSourceItems, markSections, markHeadings, markTables, markLists, markBlocks]
     .reduce((current, transform) => transform(current), withoutNoise)
     .replace(/<[^>]+>/g, '')
   return decodeEntities(text)
@@ -472,6 +472,38 @@ function htmlToText(html) {
     .map((line) => line.replace(/[ \t\u00a0]+/g, ' ').trim())
     .filter((line, index, all) => line || all[index - 1])
     .join('\n')
+}
+
+// The generator's attribution line has no sentence end and is not report content.
+function dropPageFooter(html) {
+  return html.replace(/<footer\b[^>]*\bclass="[^"]*\bdr-footer\b[^"]*"[^>]*>[\s\S]*?<\/footer>/gi, '')
+}
+
+// A chip nests a tooltip with the source's title and host; only its number is the citation.
+function markCitationChips(html) {
+  return html.replace(/<a\b([^>]*\bhref\s*=\s*"#src-(\d+)"[^>]*)>[\s\S]*?<\/a>/gi, (chip, attributes, number) =>
+    hasClass(attributes, 'dr-cite') ? '[' + number + ']' : chip,
+  )
+}
+
+function markSourceItems(html) {
+  return html.replace(/<li\b([^>]*\bid\s*=\s*"src-(\d+)"[^>]*)>([\s\S]*?)<\/li>/gi, (item, attributes, number, content) =>
+    hasClass(attributes, 'dr-source') ? '\n[' + number + '] ' + sourceTitleAndUrl(content) + '\n' : item,
+  )
+}
+
+function sourceTitleAndUrl(content) {
+  const link = content.match(/<a\b[^>]*\bhref\s*=\s*"([^"]*)"[^>]*>([\s\S]*?)<\/a>/i)
+  if (!link) return content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+
+  const [, href, title] = link
+  const url = href.startsWith('#') ? '' : ' ' + href
+  return title.replace(/<[^>]+>/g, '').trim() + url
+}
+
+function hasClass(attributes, className) {
+  const classList = attributes.match(/\bclass\s*=\s*"([^"]*)"/i)?.[1] ?? ''
+  return classList.split(/\s+/).includes(className)
 }
 
 function markSections(html) {
@@ -509,7 +541,7 @@ function markLists(html) {
     if (list) list.counter += 1
     const explicit = attributes.match(/\b(?:id|data-source|data-n)\s*=\s*["'](?:src-|source-|ref-)?(\d+)["']/i)?.[1]
     if (explicit) return '\n[' + explicit + '] '
-    return list?.ordered ? '\n[' + list.counter + '] ' : '\n- '
+    return list?.ordered ? '\n' + list.counter + '. ' : '\n- '
   })
 }
 
