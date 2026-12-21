@@ -22,6 +22,10 @@ const CLAIM_DATA_RE = /<data value="([^"]*)" data-claim="([^"]+)">([^<]*)/g
 const FIGURE_KINDS = { hbar: 'chart', 'grouped-bar': 'chart', line: 'chart', 'compare-table': 'table', flow: 'flow' }
 const DEAD_STATUSES = new Set([404, 410])
 const MIN_FOLLOWUPS = 3
+const COMPUTED_RE = /\([^()]*(?:computed|obliczon|wyliczon)[^()]*\)/i
+const SENTENCE_END_RE = /(?<=[.!?])\s+(?=\S)/
+const RATE_RE = /(?:\/|per\s)\s?([a-z]+)$/i
+const PERIODS = [['month', /^(month|mies|mo$)/], ['year', /^(year|yr|rok)/]]
 
 export function checkReport(report, state, { priorReport = null } = {}) {
   const context = new Context(report, state)
@@ -319,13 +323,53 @@ function checkAppendOnly(report, priorReport) {
 
 // evals/grade.mjs reads Markdown, so its truncation and number-consistency checks run on a projection of the report.
 function checkProjection(report) {
-  const graded = gradeReport(toMarkdown(report), { kind: 'markdown' })
+  const { truncation } = gradeReport(toMarkdown(report), { kind: 'markdown' })
   return [
-    ...graded.truncation.reasons.map((reason) => problem('truncated', 'report', 'The report looks cut off (' + reason + ').', 'Finish the last section.')),
-    ...graded.numericConsistency.mismatches.map((mismatch) =>
+    ...truncation.reasons.map((reason) => problem('truncated', 'report', 'The report looks cut off (' + reason + ').', 'Finish the last section.')),
+    ...numericMismatches(report).map((mismatch) =>
       problem('numeric-mismatch', 'answer', 'The answer says "' + mismatch.answer + '" where the table row "' + mismatch.rows.join(', ') + '" says ' + mismatch.table.join(', ') + '.', 'Make the answer and the table state the same number; the verified claim decides which.'),
     ),
   ]
+}
+
+// The answer and the table must agree on a number both take from a claim. A computed total is no such number: it
+// stands beside the rates it was computed from, and a rate is not a wrong total. Nor is a monthly price a wrong
+// yearly one.
+function numericMismatches(report) {
+  const mismatchesIn = (projected) => gradeReport(toMarkdown(projected), { kind: 'markdown' }).numericConsistency.mismatches
+  // A sentence with a computed value can also hold the claimed number the answer repeats, so a number missing from
+  // the table without the computed text counts only when the whole table lacks it too.
+  const inWholeReport = new Set(mismatchesIn(report).map(mismatchKey))
+  return mismatchesIn(withoutComputed(report))
+    .filter((mismatch) => inWholeReport.has(mismatchKey(mismatch)))
+    .map((mismatch) => ({ ...mismatch, table: mismatch.table.filter((value) => samePeriod(value, mismatch.answer)) }))
+    .filter((mismatch) => mismatch.table.length > 0)
+}
+
+function mismatchKey(mismatch) {
+  return mismatch.answer + '\n' + mismatch.sentence
+}
+
+function withoutComputed(report) {
+  const answer = report.answer ?? {}
+  const compare = report.compare && {
+    ...report.compare,
+    rows: list(report.compare.rows).filter((row) => !COMPUTED_RE.test(row?.label ?? '')).map((row) => ({ ...row, cells: list(row?.cells).map(dropComputed) })),
+  }
+  return { ...report, answer: { ...answer, bottomLine: dropComputed(answer.bottomLine), points: list(answer.points).map(dropComputed) }, compare }
+}
+
+function dropComputed(prose) {
+  return stripTags(prose).split(SENTENCE_END_RE).filter((sentence) => !COMPUTED_RE.test(sentence)).join(' ')
+}
+
+function samePeriod(a, b) {
+  return !periodOf(a) || !periodOf(b) || periodOf(a) === periodOf(b)
+}
+
+function periodOf(quantity) {
+  const per = quantity.match(RATE_RE)?.[1].toLowerCase() ?? ''
+  return PERIODS.find(([, pattern]) => pattern.test(per))?.[0] ?? ''
 }
 
 export function toMarkdown(report) {

@@ -2,7 +2,7 @@
 // The run's state on disk. The workflow script has no filesystem, so it hands over ids and verdicts only; claim text,
 // URLs and dates are read here from the files the retrievers and save-page.mjs wrote.
 //
-//   node state.mjs build <outDir> <decisions.json> [--expect <fingerprint>]
+//   node state.mjs build <outDir> <partsDir> --parts <fingerprint,...> --expect <fingerprint>
 //       writes state.json and synthesis-input.json; append-only on extend
 //   node state.mjs head <state.json> [--to <outDir>/run/head.json]
 //       prints what a run extending this report needs
@@ -10,13 +10,18 @@
 // Both print one JSON object with a "fingerprint" the workflow recomputes, so a mangled relay is caught, not trusted.
 // build checks --expect before it touches anything, and a second build of decisions already committed returns the
 // first result unchanged: the workflow may retry without knowing whether its last attempt landed.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+//
+// A model copies the decisions to disk, and a long copy slips. So they arrive as small files, each a JSON object of
+// its own, found by the fingerprint of its content and never by its name: a damaged part is reported by its position
+// and written again under another name, and the rest is not copied twice.
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { findingHash, fnv1a, isSafeId } from './lib/text.mjs'
 
 export const SCHEMA_VERSION = 1
 const VERIFIED = 'verified'
+const FINGERPRINT_RE = /^[0-9a-f]{8}$/
 
 export function buildState(outDir, decisions, { expected = null } = {}) {
   const fingerprint = fnv1a(JSON.stringify(decisions))
@@ -69,6 +74,42 @@ export function buildState(outDir, decisions, { expected = null } = {}) {
     [join(outDir, 'synthesis-input.json'), synthesisInput(state, run, prior !== null)],
   ])
   return result
+}
+
+// texts: what the files of the parts folder hold, in any order. A text that is no JSON, or no wanted part, is skipped.
+export function assembleDecisions(texts, fingerprints) {
+  const found = new Map()
+  for (const text of texts) {
+    const part = parsedOrNull(text)
+    if (isRecord(part)) found.set(fnv1a(JSON.stringify(part)), part)
+  }
+
+  const missing = fingerprints.flatMap((fingerprint, index) => (found.has(fingerprint) ? [] : [index]))
+  if (missing.length) return { decisions: null, missing }
+  return { decisions: mergeParts(fingerprints.map((fingerprint) => found.get(fingerprint))), missing }
+}
+
+function parsedOrNull(text) {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+// A list cut across parts continues where the part before left it; any other field is in one part only.
+function mergeParts(parts) {
+  const decisions = {}
+  for (const part of parts) {
+    for (const [field, value] of Object.entries(part)) {
+      decisions[field] = Array.isArray(value) && Array.isArray(decisions[field]) ? [...decisions[field], ...value] : value
+    }
+  }
+  return decisions
 }
 
 export function readHead(statePath) {
@@ -278,11 +319,11 @@ function maxOf(numbers) {
   return numbers.reduce((max, n) => Math.max(max, n), 0)
 }
 
-// The decisions file is the only path a model types: it has to be the run's own file, inside the report folder.
-function decisionsFile(outDir, path) {
+// A path a model typed: it has to be the run's own, inside the report folder.
+function runPath(outDir, path) {
   const dir = resolve(outDir, 'run')
   const file = resolve(path)
-  if (!file.startsWith(dir + sep)) throw new Error('the decisions file must be in ' + dir)
+  if (!file.startsWith(dir + sep)) throw new Error('the path must be in ' + dir)
   return file
 }
 
@@ -292,18 +333,32 @@ function stashHead(statePath, target) {
   const head = readHead(statePath)
   if (!head.ok) return head
 
-  const file = decisionsFile(dirname(resolve(statePath)), target)
+  const file = runPath(dirname(resolve(statePath)), target)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify(head, null, 2) + '\n')
   return { ok: true, fingerprint: head.fingerprint }
 }
 
+function buildFromParts(outDir, partsDir, fingerprints, expected) {
+  if (![expected, ...fingerprints].every((fingerprint) => FINGERPRINT_RE.test(fingerprint))) throw new Error('a fingerprint is eight hex digits')
+
+  const { decisions, missing } = assembleDecisions(partTexts(runPath(outDir, partsDir)), fingerprints)
+  // No text of a damaged part is printed: it came from the web, and the agent that reads this holds a shell.
+  if (missing.length) return { ok: false, missing, error: missing.length + ' of ' + fingerprints.length + ' parts of the decisions are missing or damaged; nothing was written' }
+  return buildState(outDir, decisions, { expected })
+}
+
+function partTexts(dir) {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir).filter((name) => name.endsWith('.json')).map((name) => readFileSync(join(dir, name), 'utf8'))
+}
+
 function main() {
-  const [command, first, second, flag, value] = process.argv.slice(2)
+  const [command, first, second, flag, value, lastFlag, lastValue, extra] = process.argv.slice(2)
   if (command === 'head' && first && second === '--to' && flag && value === undefined) return stashHead(first, flag)
-  if (command === 'build' && first && second && (flag === undefined || (flag === '--expect' && value))) return buildState(first, readJson(decisionsFile(first, second)), { expected: value ?? null })
+  if (command === 'build' && first && second && flag === '--parts' && value && lastFlag === '--expect' && lastValue && extra === undefined) return buildFromParts(first, second, value.split(','), lastValue)
   if (command === 'head' && first && second === undefined) return readHead(first)
-  throw new Error('usage: node state.mjs build <outDir> <decisions.json> [--expect <fingerprint>] | head <state.json> [--to <file>]')
+  throw new Error('usage: node state.mjs build <outDir> <partsDir> --parts <fingerprint,...> --expect <fingerprint> | head <state.json> [--to <file>]')
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

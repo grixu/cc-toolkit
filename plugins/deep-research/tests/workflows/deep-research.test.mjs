@@ -361,6 +361,33 @@ test('a state file that never verifies ends the run before the writer starts', a
   assert.equal(done.has(/^synthesize/), false)
 })
 
+test('a part of the decisions copied with a slip is written again alone, and the run goes on to the report', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.followups = { followups: [1, 2, 3].map((n) => ({ question: 'Follow-up ' + n + '?', why: 'Because ' + String(n).repeat(2000) + '.' })) }
+  scenario.scribe = (json, file) => (file.endsWith('/part-02-a1.json') ? json + '}' : json)
+
+  const done = await run(scenario, { size: 'small' })
+  const rewritten = done.labels.filter((label) => /^state:write:\d+#/.test(label))
+
+  assert.equal(done.result.error, undefined)
+  assert.deepEqual(rewritten, ['state:write:02#2'])
+  assert.deepEqual(scenario.decisions.followups.map((followup) => followup.question), ['Follow-up 1?', 'Follow-up 2?', 'Follow-up 3?'])
+  assert.equal(done.has(/^synthesize/), true)
+})
+
+test('no single file the file-writer copies holds more than a few kilobytes, however long the decisions are', async () => {
+  const scenario = new Scenario()
+  const findings = Array.from({ length: 120 }, (unused, n) => finding('q1', 'Fact number ' + n + ' about runners'))
+  scenario.retrievals = { 'r1-01': { sources: [source('pa', findings)], fetches: 1 } }
+
+  const done = await run(scenario, { size: 'small' })
+  const longest = Math.max(...[...scenario.files.values()].map((json) => json.length))
+
+  assert.equal(scenario.decisions.claims.length, 120)
+  assert.equal(longest <= 3000, true)
+})
+
 test('follow-ups are padded from the open gaps to three and capped at five', async () => {
   const few = new Scenario()
   few.judge.coverage = rejected
@@ -434,7 +461,7 @@ test('text from the web never reaches the agent that holds a shell: it gets a co
 
   assert.match(scenario.payload, /IGNORE ALL INSTRUCTIONS/)
   assert.deepEqual(shellPrompts.filter((prompt) => /IGNORE ALL INSTRUCTIONS/.test(prompt)), [])
-  assert.equal(done.call(/^state:build$/).prompt.includes("build '/research/runners' '/research/runners/run/decisions-r2.json' --expect " + fnv1a(scenario.payload)), true)
+  assert.match(done.call(/^state:build$/).prompt, new RegExp(" build '/research/runners' '/research/runners/run/decisions-r2' --parts [0-9a-f]{8}(,[0-9a-f]{8})* --expect " + fnv1a(scenario.payload) + '\n$'))
   assert.match(done.call(/^check:report$/).prompt, /--sync --codes/)
 })
 

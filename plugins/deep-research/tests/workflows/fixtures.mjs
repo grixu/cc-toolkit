@@ -1,5 +1,5 @@
 import { findingHash, fnv1a } from '../../scripts/lib/text.mjs'
-import { headFingerprint } from '../../scripts/state.mjs'
+import { assembleDecisions, headFingerprint } from '../../scripts/state.mjs'
 
 export const WORKFLOW = 'deep-research.js'
 export const BASE_ARGS = { question: 'What do GitHub-hosted runners cost?', outDir: '/research/runners', pluginRoot: '/plugin', today: '2026-12-21' }
@@ -36,6 +36,9 @@ export class Scenario {
   conflicts = { conflicts: [] }
   followups = { followups: [1, 2, 3].map((n) => ({ question: 'Follow-up ' + n + '?', why: 'Because ' + n + '.' })) }
   head = null
+  // What the file-writer leaves on disk for the JSON it was given: a test replaces it to play a copying slip.
+  scribe = (json) => json
+  files = new Map()
   persist = (payload) => ({ ok: true, fingerprint: fnv1a(payload), sources: 0, claims: 0, verified: 0 })
   synth = { written: true, title: 'Runner prices', summary: 'Linux runners cost $0.006 per minute.' }
   reportChecks = [{ ok: true, problems: [] }]
@@ -60,15 +63,27 @@ export class Scenario {
       [/^conflicts:/, () => this.conflicts],
       [/^followups/, (prompt, opts, n) => (typeof this.followups === 'function' ? this.followups(n) : this.followups)],
       [/^state:write/, (prompt) => {
-        this.payload = prompt.slice(prompt.indexOf('<<<JSON\n') + 8, prompt.lastIndexOf('\nJSON>>>'))
-        this.decisions = JSON.parse(this.payload)
+        const file = prompt.match(/between the markers to (\S+),/)[1]
+        this.files.set(file, this.scribe(prompt.slice(prompt.indexOf('<<<JSON\n') + 8, prompt.lastIndexOf('\nJSON>>>')), file))
         return { written: true }
       }],
-      [/^state:build/, (prompt, opts, n) => this.persist(this.payload, n)],
+      [/^state:build/, (prompt, opts, n) => this.#build(prompt, n)],
       [/^synthesize/, () => this.synth],
       [/^check:report/, (prompt, opts, n) => this.reportChecks[Math.min(n, this.reportChecks.length - 1)]],
       [/^repair$/, () => this.repair],
     ]
+  }
+
+  // What state.mjs would print for the parts on disk; "persist" plays the build once they are complete.
+  #build(prompt, n) {
+    const [, partsDir, fingerprints] = prompt.match(/ build '[^']+' '([^']+)' --parts (\S+) --expect /)
+    const texts = [...this.files].filter(([file]) => file.startsWith(partsDir + '/')).map(([, text]) => text)
+    const { decisions, missing } = assembleDecisions(texts, fingerprints.split(','))
+    if (missing.length) return { ok: false, missing }
+
+    this.decisions = decisions
+    this.payload = JSON.stringify(decisions)
+    return this.persist(this.payload, n)
   }
 
   // What check-findings.mjs would print for the round's retrieval files, with the real hash function.

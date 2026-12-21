@@ -10,6 +10,9 @@ import { report, state } from './report-fixtures.mjs'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'check-report.mjs')
 
+const fixture = (name) => JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', name), 'utf8'))
+const numericMismatches = (candidate) => checkReport(candidate, state()).problems.filter((found) => found.code === 'numeric-mismatch')
+
 const codes = (candidate, against = state(), options) => checkReport(syncFromState(candidate, against), against, options).problems.map((found) => found.code)
 
 test('a report that cites verified claims in every section passes', () => {
@@ -113,6 +116,38 @@ test('a bottom line and a key figure whose number differs from the comparison ta
   }
 
   assert.deepEqual(codes(report({ compare })), ['numeric-mismatch', 'numeric-mismatch'])
+})
+
+test('rates in the answer beside monthly totals computed from them, in the points and in a "(computed)" table row, are no mismatch', () => {
+  const liveRun = fixture('computed-totals-report.json')
+
+  assert.deepEqual(numericMismatches(liveRun), [])
+})
+
+test('a claimed rate that differs from the table is still a mismatch in a report that also holds computed totals', () => {
+  const liveRun = fixture('computed-totals-report.json')
+  const [hostedRate, ...otherFigures] = liveRun.answer.figures
+  const drifted = { ...liveRun, answer: { ...liveRun.answer, figures: [{ ...hostedRate, display: '$0.008/min' }, ...otherFigures] } }
+
+  assert.deepEqual(numericMismatches(drifted).map((found) => found.path), ['answer'])
+})
+
+test('a claimed number that shares a table sentence with a computed one still counts as stated in the table', () => {
+  const liveRun = fixture('computed-totals-report.json')
+  const figures = liveRun.answer.figures.map((figure) => (figure.claim === 'C112' ? { ...figure, label: 'Linux x64 price of an AWS c7i.large' } : figure))
+
+  assert.deepEqual(numericMismatches({ ...liveRun, answer: { ...liveRun.answer, figures } }), [])
+})
+
+test('a monthly price is compared with monthly prices only, never with the yearly one in the same row', () => {
+  const teamPlan = (cell) => report({
+    answer: { ...report().answer, points: ['The Team plan costs $18 per month [1].'] },
+    compare: { caption: 'Plans', criteriaLabel: 'Plan', options: [{ name: 'Price' }, { name: 'Billing' }], rows: [{ label: 'Team plan costs', cells: [cell, 'per seat [1]'] }], notes: [] },
+  })
+
+  assert.deepEqual(codes(teamPlan('$216 per year [1]')), [])
+  assert.deepEqual(codes(teamPlan('$20 per month, or $216 per year [1]')), ['numeric-mismatch'])
+  assert.deepEqual(codes(teamPlan('$20 [1]')), ['numeric-mismatch'])
 })
 
 test('a comparison row needs one cell per option and at most one recommended option', () => {

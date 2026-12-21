@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +9,23 @@ import { buildState, readHead } from '../state.mjs'
 import { retrieval, savedPage, source, tempDir } from './helpers.mjs'
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'state.mjs')
+
+// The decisions as the workflow hands them over: small JSON objects, a list continuing from one part into the next.
+const inParts = ({ claims, conflicts, open_gaps, followups, method, ...start }) => [
+  { ...start, claims: claims.slice(0, 2) },
+  { claims: claims.slice(2), conflicts, open_gaps },
+  { followups, method },
+]
+const writeParts = (outDir, files) => {
+  mkdirSync(join(outDir, 'run', 'decisions-r1'), { recursive: true })
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(outDir, 'run', 'decisions-r1', name), text)
+}
+const buildFromParts = (outDir, decisions) => {
+  const fingerprints = inParts(decisions).map((part) => fnv1a(JSON.stringify(part))).join(',')
+  const printed = spawnSync('node', [SCRIPT, 'build', outDir, join(outDir, 'run', 'decisions-r1'), '--parts', fingerprints, '--expect', fnv1a(JSON.stringify(decisions))], { encoding: 'utf8' }).stdout
+  return { printed, result: JSON.parse(printed) }
+}
 
 const firstRun = (outDir) => {
   savedPage(outDir, 'pa', { url: 'https://docs.example.com/pricing' })
@@ -128,6 +145,35 @@ test('decisions that are not the ones the workflow fingerprinted write nothing',
   assert.equal(existsSync(join(outDir, 'synthesis-input.json')), false)
 })
 
+test('a part copied with one brace too many is named by its position, and nothing is written or quoted back', () => {
+  const outDir = tempDir()
+  const decisions = firstRun(outDir)
+  const [first, second, third] = inParts(decisions).map((part) => JSON.stringify(part))
+  writeParts(outDir, { 'part-01-a1.json': first, 'part-02-a1.json': second + '}', 'part-03-a1.json': third })
+
+  const { printed, result } = buildFromParts(outDir, decisions)
+
+  assert.equal(result.ok, false)
+  assert.deepEqual(result.missing, [1])
+  assert.equal(printed.includes('nothing verified'), false)
+  assert.equal(existsSync(join(outDir, 'state.json')), false)
+})
+
+test('a damaged part written again under another name completes the decisions, and the state is built from all of them', () => {
+  const outDir = tempDir()
+  const decisions = firstRun(outDir)
+  const [first, second, third] = inParts(decisions).map((part) => JSON.stringify(part))
+  writeParts(outDir, { 'part-01-a1.json': first, 'part-02-a1.json': second + '}', 'part-03-a1.json': third + '\n', 'part-02-a2.json': second })
+
+  const { result } = buildFromParts(outDir, decisions)
+  const written = readJson(join(outDir, 'state.json'))
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(written.claims.map((claim) => claim.id + ' ' + claim.status), ['C1 verified', 'C2 no-span', 'C3 refuted'])
+  assert.deepEqual(written.open_gaps, ['Changes? \u2014 nothing verified'])
+  assert.deepEqual(written.followups, [{ question: 'Will prices rise?', why: 'Left open.' }])
+})
+
 test('building the same extension twice returns the first result and adds nothing a second time', () => {
   const outDir = tempDir()
   buildState(outDir, firstRun(outDir))
@@ -213,8 +259,7 @@ test('the head gives an extending run its next ids, the page-to-source table and
 test('the head command with --to prints only the fingerprint and leaves the earlier text in the run folder', () => {
   const outDir = tempDir()
   buildState(outDir, firstRun(outDir))
-  const script = join(dirname(fileURLToPath(import.meta.url)), '..', 'state.mjs')
-  const headTo = (target) => JSON.parse(spawnSync('node', [script, 'head', join(outDir, 'state.json'), '--to', target], { encoding: 'utf8' }).stdout)
+  const headTo = (target) => JSON.parse(spawnSync('node', [SCRIPT, 'head', join(outDir, 'state.json'), '--to', target], { encoding: 'utf8' }).stdout)
 
   const printed = headTo(join(outDir, 'run', 'head.json'))
   const elsewhere = headTo(join(outDir, '..', 'head.json'))
