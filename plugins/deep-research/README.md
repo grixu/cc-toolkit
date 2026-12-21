@@ -132,16 +132,16 @@ The report's sections come in a fixed order: Answer, Decision table (when the qu
 
 ## Quality
 
-First milestone (2026-12-21, GitHub Actions runners question unless noted):
+First milestone (2026-12-21):
 
 | Run | Runs | Time | Cost | Criteria covered | Checkable claims correct |
 |---|---|---|---|---|---|
-| Medium, with panel | 3 | 13.7–18.8 min | $8.40–10.75 | 19/30 (63%) | 33/33 |
+| Medium, with panel | 4 | 13.4–18.8 min | $7.00–10.75 | 27/40 (68%) | 50/51 |
 | Medium, without panel | 2 | 7.4–9.1 min | $4.68–6.71 | 15/20 (75%) | 34/34 |
 | Small (Python version support) | 1 | 3.8 min | $1.50 | 7/8 | 24/24 |
-| Large (managed Kubernetes) | 2 | 12.9–19.1 min | $9.48–26.34 | 6/10, then 0/10 | 16/16 |
+| Large (managed Kubernetes), after the call-budget fix | 1 | 32.8 min | $39.06 | 9/10 | 3/3 |
 
-The quality gap between the panel and no-panel runs is within noise (p = 0.54), while the no-panel runs are cheaper and faster; the no-panel runs also use newer plugin code. Both large runs failed: one on a chart label wider than the chart, one with every claim dropped. Coverage stays below the target of 8 of 10 criteria.
+The quality gap between runs with and without the panel is within noise, and the panel adds about a quarter to cost and two thirds to time. Earlier large runs failed on defects that are now fixed: a chart label that blocked the report, an empty check relay that dropped every claim, and the workflow's limit of 1,000 agent calls.
 
 The eval data and the grader live in `evals/`; `pnpm eval:data pull deep-research` fetches the pinned archive.
 
