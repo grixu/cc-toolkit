@@ -1,0 +1,406 @@
+#!/usr/bin/env node
+// Code checks of the report the synthesizer wrote, against the run's state.json.
+//
+//   node check-report.mjs <outDir> [--sync]
+//
+// --sync first fills the parts no model should type: the source list (the cited subset, ids as in state.json), the
+// method block, the follow-ups, the question and the date. Prints { ok, problems: [{ code, path, message, fix }],
+// warnings }. --codes prints each problem as { code, path } only, for a caller that must not read report text.
+// Exit code is 0 whenever the check ran; the verdict is "ok".
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { gradeReport } from '../evals/grade.mjs'
+import { validate as validateFigure } from './figures/index.mjs'
+import { ALLOWED_TAGS, sanitizeProse } from './lib/html.mjs'
+import { squash, stripTags } from './lib/text.mjs'
+
+const VERIFIED = 'verified'
+const CITATION_RE = /\[(\d+)\]/g
+const FIGURE_MARKER_RE = /\{\{figure:([a-z0-9-]+)\}\}/g
+const CLAIM_DATA_RE = /<data value="([^"]*)" data-claim="([^"]+)">([^<]*)/g
+const FIGURE_KINDS = { hbar: 'chart', 'grouped-bar': 'chart', line: 'chart', 'compare-table': 'table', flow: 'flow' }
+const DEAD_STATUSES = new Set([404, 410])
+const MIN_FOLLOWUPS = 3
+
+export function checkReport(report, state, { priorReport = null } = {}) {
+  const context = new Context(report, state)
+  const problems = [
+    ...checkSections(report, state),
+    ...checkCitations(report, context),
+    ...checkKeyFigures(report, context),
+    ...checkCompare(report.compare),
+    ...checkMarkup(report),
+    ...checkClaimData(report, context),
+    ...checkFigureSpecs(report, context),
+    ...checkAppendOnly(report, priorReport),
+    ...checkProjection(report),
+  ]
+  return { ok: problems.length === 0, problems, warnings: warningsOf(report) }
+}
+
+// Code fills the follow-ups from the run's state, so a short list is nothing the writer or a repair pass can fix.
+function warningsOf(report) {
+  const count = list(report.followUps).length
+  return count < MIN_FOLLOWUPS ? [{ code: 'few-follow-ups', path: 'followUps', message: 'The run proposed ' + count + ' follow-up question(s); ' + MIN_FOLLOWUPS + ' are expected.' }] : []
+}
+
+export function syncFromState(report, state) {
+  const cited = citedSources(report)
+  return {
+    ...report,
+    schema_version: 1,
+    lang: state.lang,
+    question: state.question,
+    date: state.today,
+    followUps: state.followups ?? [],
+    sources: state.sources.filter((source) => cited.has(source.n)).map(({ n, title, url, tier, accessed }) => ({ n, title, url, tier, accessed })),
+    method: state.method ?? {},
+  }
+}
+
+export function citedSources(report) {
+  const cited = new Set()
+  for (const { html } of proseFields(report)) for (const match of html.matchAll(CITATION_RE)) cited.add(Number(match[1]))
+  for (const spec of report.figureSpecs ?? []) for (const n of specSourceIds(spec)) cited.add(n)
+  return cited
+}
+
+class Context {
+  constructor(report, state) {
+    this.sources = new Map(state.sources.map((source) => [source.n, source]))
+    this.claims = new Map(state.claims.map((claim) => [claim.id, claim]))
+    this.verified = state.claims.filter((claim) => claim.status === VERIFIED)
+    this.backed = new Set(this.verified.map((claim) => claim.source))
+    this.cited = citedSources(report)
+  }
+
+  verifiedClaim(id) {
+    const claim = this.claims.get(id)
+    return claim?.status === VERIFIED ? claim : null
+  }
+}
+
+function problem(code, path, message, fix) {
+  return { code, path, message, fix }
+}
+
+function proseFields(report) {
+  const fields = []
+  const add = (path, html) => typeof html === 'string' && fields.push({ path, html })
+
+  add('answer.bottomLine', report.answer?.bottomLine)
+  list(report.answer?.points).forEach((point, i) => add('answer.points[' + i + ']', point))
+  list(report.answer?.figures).forEach((figure, i) => add('answer.figures[' + i + '].note', figure?.note))
+  add('compare.intro', report.compare?.intro)
+  list(report.compare?.notes).forEach((note, i) => add('compare.notes[' + i + ']', note))
+  list(report.compare?.rows).forEach((row, i) => list(row?.cells).forEach((cell, j) => add('compare.rows[' + i + '].cells[' + j + ']', cell)))
+  list(report.findings).forEach((finding, i) => {
+    add('findings[' + i + '].short', finding?.short)
+    add('findings[' + i + '].body', finding?.body)
+  })
+  list(report.contradictions).forEach((conflict, i) => {
+    list(conflict?.claims).forEach((claim, j) => {
+      add('contradictions[' + i + '].claims[' + j + '].text', claim?.text)
+      add('contradictions[' + i + '].claims[' + j + '].attribution', claim?.attribution)
+    })
+    add('contradictions[' + i + '].resolution', conflict?.resolution)
+  })
+  list(report.openQuestions).forEach((open, i) => {
+    add('openQuestions[' + i + '].question', open?.question)
+    add('openQuestions[' + i + '].why', open?.why)
+  })
+  return fields
+}
+
+function list(value) {
+  return Array.isArray(value) ? value : []
+}
+
+function checkSections(report, state) {
+  const problems = []
+  if (!stripTags(report.title)) problems.push(problem('missing-section', 'title', 'The report has no title.', 'Add a short noun-phrase title.'))
+  if (!stripTags(report.answer?.bottomLine)) problems.push(problem('missing-section', 'answer.bottomLine', 'The answer has no bottom line.', 'Write 1-3 sentences answering the question, with [n] citations.'))
+  for (const key of ['findings', 'contradictions', 'openQuestions']) {
+    if (!Array.isArray(report[key])) problems.push(problem('missing-section', key, key + ' must be an array (empty when there is nothing to say).', 'Add "' + key + '": [].'))
+  }
+
+  const findingIds = new Set(list(report.findings).map((finding) => finding?.id))
+  for (const subQuestion of state.sub_questions) {
+    if (!findingIds.has(subQuestion.id)) problems.push(problem('missing-finding', 'findings', 'No finding for sub-question ' + subQuestion.id + ' ("' + subQuestion.question + '").', 'Add a finding with id "' + subQuestion.id + '".'))
+  }
+  const known = new Set(state.sub_questions.map((subQuestion) => subQuestion.id))
+  const seen = new Set()
+  list(report.findings).forEach((finding, i) => {
+    if (seen.has(finding?.id)) problems.push(problem('duplicate-finding', 'findings[' + i + '].id', 'Finding id "' + finding?.id + '" appears twice.', 'Merge the two findings into one.'))
+    seen.add(finding?.id)
+    if (!known.has(finding?.id)) problems.push(problem('unknown-finding', 'findings[' + i + '].id', 'Finding id "' + finding?.id + '" is not a sub-question id.', 'Use one of: ' + [...known].join(', ') + '.'))
+  })
+
+  if (list(state.open_gaps).length > 0 && list(report.openQuestions).length === 0)
+    problems.push(problem('missing-open-questions', 'openQuestions', 'The run left ' + state.open_gaps.length + ' gap(s) open, and the report lists no open question.', 'List every entry of open_gaps from synthesis-input.json under openQuestions.'))
+  return problems
+}
+
+function checkCitations(report, context) {
+  const problems = []
+  for (const { path, html } of proseFields(report)) {
+    for (const match of html.matchAll(CITATION_RE)) {
+      const n = Number(match[1])
+      if (!context.sources.has(n)) problems.push(problem('unresolved-citation', path, '[' + n + '] is not a source of this report.', 'Cite a source id from synthesis-input.json or remove the sentence.'))
+      else if (!context.backed.has(n)) problems.push(problem('cites-unverified-source', path, '[' + n + '] has no verified claim behind it.', 'Remove the statement or move it to openQuestions without the citation.'))
+      else if (DEAD_STATUSES.has(context.sources.get(n).status)) problems.push(problem('cites-dead-source', path, '[' + n + '] answered ' + context.sources.get(n).status + ' when it was fetched.', 'Cite another source for the statement or remove it.'))
+    }
+  }
+
+  if (stripTags(report.answer?.bottomLine) && !CITATION_RE.test(report.answer.bottomLine) && context.verified.length > 0)
+    problems.push(problem('uncited-answer', 'answer.bottomLine', 'The bottom line cites no source.', 'Add the [n] of the claims it rests on.'))
+  CITATION_RE.lastIndex = 0
+
+  const claimsBySubQuestion = new Set(context.verified.map((claim) => claim.sub_question))
+  list(report.findings).forEach((finding, i) => {
+    const text = (finding?.short ?? '') + (finding?.body ?? '')
+    if (claimsBySubQuestion.has(finding?.id) && !/\[\d+\]/.test(text))
+      problems.push(problem('uncited-finding', 'findings[' + i + ']', 'Finding ' + finding.id + ' has verified claims but cites none.', 'Cite the [n] of the claims it uses.'))
+  })
+  return problems
+}
+
+function checkKeyFigures(report, context) {
+  return list(report.answer?.figures).flatMap((figure, i) => {
+    const path = 'answer.figures[' + i + ']'
+    const claim = context.verifiedClaim(figure?.claim)
+    if (!claim) return [problem('unverified-figure', path, 'Key figure "' + figure?.label + '" names claim "' + figure?.claim + '", which is not a verified claim.', 'Point it at a verified claim id or drop the figure.')]
+    if (!claimStates(claim, Number(figure.value))) return [problem('figure-value-mismatch', path, 'Key figure value ' + figure.value + ' is not the number in claim ' + claim.id + ' ("' + claim.text + '").', 'Use the number the claim states.')]
+    if (!shows(figure.display ?? String(figure.value), Number(figure.value))) return [problem('figure-display-mismatch', path, 'Key figure shows "' + figure.display + '" for the value ' + figure.value + '.', 'Write "display" with the same number as "value".')]
+    return []
+  })
+}
+
+function claimStates(claim, value) {
+  if (!Number.isFinite(value)) return false
+  if (claim.value && Number.isFinite(claim.value.number)) return sameNumber(claim.value.number, value)
+  return numbersIn(claim.text + ' ' + (claim.quote ?? '')).some((stated) => sameNumber(stated, value))
+}
+
+// What the reader sees has to carry the number that was verified, whatever stands around it.
+function shows(display, value) {
+  return numbersIn(String(display)).some((shown) => sameNumber(shown, value))
+}
+
+function numbersIn(text) {
+  return readingsOfNumbers(text).flat()
+}
+
+// "1,5" is one and a half or fifteen hundred depending on the language, so each written number has both readings.
+function readingsOfNumbers(text) {
+  return (text.match(/\d[\d\s\u00a0.,]*\d|\d/g) ?? []).map((raw) => {
+    const compact = raw.replace(/[\s\u00a0]/g, '')
+    return [compact.replace(/,/g, ''), compact.replace(/\./g, '').replace(',', '.')].map(Number).filter(Number.isFinite)
+  })
+}
+
+function sameNumber(a, b) {
+  return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
+}
+
+function checkCompare(compare) {
+  if (!compare) return []
+  const problems = []
+  const options = list(compare.options)
+  if (options.length < 2) problems.push(problem('compare-shape', 'compare.options', 'A comparison needs at least two options.', 'List the options compared, or set "compare" to null.'))
+  if (options.filter((option) => option?.recommended).length > 1) problems.push(problem('compare-shape', 'compare.options', 'More than one option is marked recommended.', 'Mark at most one.'))
+  list(compare.rows).forEach((row, i) => {
+    if (list(row?.cells).length !== options.length) problems.push(problem('compare-shape', 'compare.rows[' + i + ']', 'Row "' + row?.label + '" has ' + list(row?.cells).length + ' cells for ' + options.length + ' options.', 'Give one cell per option, in option order.'))
+  })
+  return problems
+}
+
+function checkMarkup(report) {
+  const problems = []
+  const markers = new Set()
+  for (const { path, html } of proseFields(report)) {
+    for (const removed of sanitizeProse(html).removed) {
+      problems.push(problem('disallowed-html', path, removed + ' is not allowed in report prose.', 'Use only ' + ALLOWED_TAGS.join(', ') + '; a link is <a href="https://...">, and no tag takes style or event attributes.'))
+    }
+    for (const match of html.matchAll(FIGURE_MARKER_RE)) markers.add(match[1])
+    if (/\{\{|\}\}/.test(html.replace(FIGURE_MARKER_RE, ''))) problems.push(problem('stray-braces', path, 'The text holds "{{" or "}}" outside a {{figure:id}} marker.', 'Remove the braces.'))
+  }
+
+  const specIds = new Set(list(report.figureSpecs).map((spec) => spec?.id))
+  for (const id of markers) if (!specIds.has(id)) problems.push(problem('figure-without-spec', 'figureSpecs', '{{figure:' + id + '}} has no figure spec.', 'Add the spec or remove the marker.'))
+  for (const id of specIds) if (!markers.has(id)) problems.push(problem('figure-without-marker', 'figureSpecs', 'Figure spec "' + id + '" is placed nowhere.', 'Put {{figure:' + id + '}} on its own in a finding body, or drop the spec.'))
+  return problems
+}
+
+// The renderer refuses a page where one claim carries two values, so the repair pass has to hear about it first.
+function checkClaimData(report, context) {
+  const problems = []
+  for (const { path, html } of proseFields(report)) {
+    const wrapped = (html.match(/<data\b/g) ?? []).length
+    if (wrapped !== [...html.matchAll(CLAIM_DATA_RE)].length) problems.push(problem('disallowed-html', path, 'A <data> tag is not written as <data value="..." data-claim="...">.', 'Write value first, then data-claim, both in double quotes, and nothing else.'))
+    for (const [, value, id, shown] of html.matchAll(CLAIM_DATA_RE)) {
+      const claim = context.verifiedClaim(id)
+      if (!claim) problems.push(problem('unverified-figure', path, '<data> names claim "' + id + '", which is not a verified claim.', 'Use a verified claim id or drop the <data> wrapper.'))
+      else if (!claimStates(claim, Number(value))) problems.push(problem('figure-value-mismatch', path, '<data value="' + value + '"> is not the number in claim ' + claim.id + '.', 'Use the number the claim states.'))
+      else if (!shows(shown, Number(value))) problems.push(problem('figure-display-mismatch', path, '<data value="' + value + '"> shows "' + shown + '".', 'Write the same number inside the tag as in "value".'))
+    }
+  }
+  return problems
+}
+
+function checkFigureSpecs(report, context) {
+  return list(report.figureSpecs).flatMap((spec, i) => specProblems(spec ?? {}, context).map(([code, message, fix]) => problem(code, 'figureSpecs[' + i + ']', message, fix)))
+}
+
+// Shape, caps and layout are the figure generator's own rules, asked from the generator so the repair pass hears what
+// the renderer would refuse; which claim and source a number may come from is checked here.
+function specProblems(spec, context) {
+  const found = []
+  const add = (code, message, fix) => found.push([code, message, fix])
+
+  const shapeErrors = validateFigure(spec).errors.filter((error) => !error.code.startsWith('source/'))
+  // The generator reports some fields once per rule that reads them.
+  const said = new Map(shapeErrors.map((error) => [(error.path ? error.path + ': ' : '') + error.message + '.', error.hint]))
+  for (const [message, hint] of said) add('figure-shape', message, hint)
+
+  const declared = new Set(specDeclaredSources(spec))
+  for (const n of declared) if (!context.backed.has(n)) add('figure-source', 'Figure source ' + n + ' is not a source with a verified claim.', 'Use source ids from synthesis-input.json.')
+
+  const shape = FIGURE_KINDS[spec.kind]
+  if (shape === 'chart') list(spec.data).forEach((datum) => datumProblems(datum ?? {}, datum?.label, declared, context, add))
+  if (shape === 'table') list(spec.rows).forEach((row) => list(row?.cells).forEach((cell) => datumProblems(cell ?? {}, row?.label, declared, context, add)))
+  return found
+}
+
+function datumProblems(datum, label, declared, context, add) {
+  const claim = context.verifiedClaim(datum.claim_id)
+  if (!claim) add('unverified-figure', 'Figure value "' + label + '" names claim "' + datum.claim_id + '", which is not a verified claim.', 'Use a verified claim id or drop the value.')
+  else if (!statesEvery(claim, datum.value)) add('figure-value-mismatch', 'Figure value ' + datum.value + ' for "' + label + '" is not the number in claim ' + claim.id + '.', 'Use the number the claim states.')
+
+  const cited = list(datum.source_ids).map(sourceNumber)
+  const undeclared = cited.filter((n) => !declared.has(n))
+  for (const n of undeclared) add('figure-source', 'Value "' + label + '" cites source ' + n + ', missing from the figure\'s source_ids.', 'Add it to the spec\'s source_ids.')
+  if (claim && undeclared.length === 0 && !cited.includes(claim.source)) add('figure-source', 'Value "' + label + '" comes from claim ' + claim.id + ' of source ' + claim.source + ' but cites ' + (cited.join(', ') || 'nothing') + '.', 'Cite "S' + claim.source + '" on the value.')
+}
+
+// A table cell may hold text; every number in it still has to be the claim's.
+function statesEvery(claim, value) {
+  if (typeof value === 'number') return claimStates(claim, value)
+  return readingsOfNumbers(String(value ?? '')).every((readings) => readings.some((stated) => claimStates(claim, stated)))
+}
+
+function specDeclaredSources(spec) {
+  return list(spec.source_ids).map(sourceNumber).filter(Number.isFinite)
+}
+
+function specSourceIds(spec) {
+  const nested = [...list(spec?.data), ...list(spec?.nodes), ...list(spec?.rows).flatMap((row) => list(row?.cells))].flatMap((item) => list(item?.source_ids))
+  return [...list(spec?.source_ids), ...nested].map(sourceNumber).filter(Number.isFinite)
+}
+
+// Figure specs write a source as "S3"; prose writes it as [3]. Both are source 3.
+function sourceNumber(id) {
+  return Number(String(id).replace(/^s/i, ''))
+}
+
+// An extended report only adds: every earlier finding is still there and still says what it said.
+function checkAppendOnly(report, priorReport) {
+  if (!priorReport) return []
+  const current = new Map(list(report.findings).map((finding) => [finding?.id, finding]))
+
+  return list(priorReport.findings).flatMap((earlier) => {
+    const kept = current.get(earlier?.id)
+    if (!kept) return [problem('dropped-prior-finding', 'findings', 'The earlier report\'s finding "' + earlier.id + '" is gone.', 'Restore it: an extended report only adds.')]
+    if (!squash(stripTags(kept.body)).includes(squash(stripTags(earlier.body)))) return [problem('changed-prior-finding', 'findings', 'The body of the earlier finding "' + earlier.id + '" was rewritten.', 'Restore its earlier text from snapshots/ and add the new material after it.')]
+    return []
+  })
+}
+
+// evals/grade.mjs reads Markdown, so its truncation and number-consistency checks run on a projection of the report.
+function checkProjection(report) {
+  const graded = gradeReport(toMarkdown(report), { kind: 'markdown' })
+  return [
+    ...graded.truncation.reasons.map((reason) => problem('truncated', 'report', 'The report looks cut off (' + reason + ').', 'Finish the last section.')),
+    ...graded.numericConsistency.mismatches.map((mismatch) =>
+      problem('numeric-mismatch', 'answer', 'The answer says "' + mismatch.answer + '" where the table row "' + mismatch.rows.join(', ') + '" says ' + mismatch.table.join(', ') + '.', 'Make the answer and the table state the same number; the verified claim decides which.'),
+    ),
+  ]
+}
+
+export function toMarkdown(report) {
+  const text = (html) => stripTags(html)
+  const bullets = (items) => (items.length ? items.map((item) => '- ' + item) : ['None.'])
+  const lines = ['# ' + text(report.title), '', '## Answer', text(report.answer?.bottomLine)]
+  lines.push(...list(report.answer?.figures).map((figure) => '- ' + text(figure?.label) + ': ' + text(figure?.display)))
+  lines.push(...list(report.answer?.points).map((point) => '- ' + text(point)))
+
+  if (report.compare) {
+    const options = list(report.compare.options)
+    lines.push('', '## Comparison', '', tableRow([report.compare.criteriaLabel ?? '', ...options.map((option) => option?.name ?? '')]), tableRow(['---', ...options.map(() => '---')]))
+    lines.push(...list(report.compare.rows).map((row) => tableRow([row?.label ?? '', ...list(row?.cells).map(text)])), '')
+  }
+  for (const spec of list(report.figureSpecs).filter((candidate) => candidate?.kind === 'compare-table')) {
+    lines.push('', tableRow(['', ...list(spec.columns)]), tableRow(['---', ...list(spec.columns).map(() => '---')]))
+    lines.push(...list(spec.rows).map((row) => tableRow([row?.label ?? '', ...list(row?.cells).map((cell) => String(cell?.value ?? '') + (cell?.unit ? ' ' + cell.unit : ''))])), '')
+  }
+
+  lines.push('', '## Findings')
+  for (const finding of list(report.findings)) lines.push('', text(finding?.question), '', text(finding?.short), '', text(finding?.body))
+  lines.push('', '## Contradictions', ...bullets(list(report.contradictions).map((conflict) => text(conflict?.topic) + ': ' + text(conflict?.resolution))))
+  lines.push('', '## Open questions', ...bullets(list(report.openQuestions).map((open) => text(open?.question))))
+  lines.push('', '## Follow-ups', ...bullets(list(report.followUps).map((followUp) => text(followUp?.question))))
+  lines.push('', '## Sources', ...list(report.sources).map((source) => '[' + source.n + '] ' + text(source.title) + ' ' + source.url))
+  lines.push('', '## Confidence and method', 'Size: ' + (report.method?.size ?? 'unknown') + '.')
+  return lines.join('\n')
+}
+
+function tableRow(cells) {
+  return '| ' + cells.map((cell) => String(cell).replace(/\|/g, '/')).join(' | ') + ' |'
+}
+
+function latestSnapshot(outDir) {
+  const dir = join(outDir, 'snapshots')
+  if (!existsSync(dir)) return null
+  const runs = readdirSync(dir).map((name) => name.match(/^report-run(\d+)\.json$/)).filter(Boolean).sort((a, b) => Number(b[1]) - Number(a[1]))
+  return runs.length ? JSON.parse(readFileSync(join(dir, runs[0][0]), 'utf8')) : null
+}
+
+function main() {
+  const [outDir, ...flags] = process.argv.slice(2)
+  if (!outDir) throw new Error('usage: node check-report.mjs <outDir> [--sync] [--codes]')
+  const reportPath = join(outDir, 'report.json')
+  const state = JSON.parse(readFileSync(join(outDir, 'state.json'), 'utf8'))
+
+  let report
+  try {
+    report = JSON.parse(readFileSync(reportPath, 'utf8'))
+  } catch (error) {
+    const unreadable = { ok: false, problems: [problem('invalid-json', 'report.json', 'report.json is missing or not valid JSON: ' + error.message, 'Rewrite the file as one complete JSON object.')], warnings: [] }
+    return flags.includes('--codes') ? codesOnly(unreadable) : unreadable
+  }
+
+  if (flags.includes('--sync')) {
+    report = syncFromState(report, state)
+    writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n')
+  }
+  const checked = checkReport(report, state, { priorReport: latestSnapshot(outDir) })
+  // The repair agent has no shell: it reads the problems, with their messages and fixes, from this file.
+  mkdirSync(join(outDir, 'checks'), { recursive: true })
+  writeFileSync(join(outDir, 'checks', 'report.json'), JSON.stringify(checked, null, 2) + '\n')
+  return flags.includes('--codes') ? codesOnly(checked) : checked
+}
+
+// Messages quote the report and its claims, which is text from the web: a caller that holds a shell gets none of it.
+function codesOnly({ ok, problems }) {
+  return { ok, problems: problems.map(({ code, path }) => ({ code, path })) }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    process.stdout.write(JSON.stringify(main(), null, 2) + '\n')
+  } catch (error) {
+    process.stderr.write(error.message + '\n')
+    process.exit(2)
+  }
+}

@@ -95,9 +95,9 @@
   {{/findings}}
 </section>
 
-{{#hasContradictions}}
 <section id="contradictions" class="dr-section" aria-labelledby="contradictions-h">
   <h2 id="contradictions-h">{{labels.contradictions}}</h2>
+  {{^contradictions}}<p class="dr-section__intro">{{labels.none}}</p>{{/contradictions}}
   <ol class="dr-conflicts">
     {{#contradictions}}
     <li class="dr-conflict">
@@ -115,30 +115,27 @@
     {{/contradictions}}
   </ol>
 </section>
-{{/hasContradictions}}
 
-{{#hasOpenQuestions}}
 <section id="open-questions" class="dr-section" aria-labelledby="open-questions-h">
   <h2 id="open-questions-h">{{labels.openQuestions}}</h2>
+  {{^openQuestions}}<p class="dr-section__intro">{{labels.none}}</p>{{/openQuestions}}
   <ul class="dr-open">
     {{#openQuestions}}
     <li><p>{{{question}}}</p>{{#why}}<p class="dr-item__why">{{{.}}}</p>{{/why}}</li>
     {{/openQuestions}}
   </ul>
 </section>
-{{/hasOpenQuestions}}
 
-{{#hasFollowUps}}
 <section id="follow-ups" class="dr-section" aria-labelledby="follow-ups-h">
   <h2 id="follow-ups-h">{{labels.followUps}}</h2>
   {{#labels.followUpsIntro}}<p class="dr-section__intro">{{.}}</p>{{/labels.followUpsIntro}}
+  {{^followUps}}<p class="dr-section__intro">{{labels.none}}</p>{{/followUps}}
   <ol class="dr-followups">
     {{#followUps}}
     <li><p class="dr-followup__q">{{question}}</p><p class="dr-item__why">{{why}}</p></li>
     {{/followUps}}
   </ol>
 </section>
-{{/hasFollowUps}}
 
 <section id="sources" class="dr-section" aria-labelledby="sources-h">
   <h2 id="sources-h">{{labels.sources}}</h2>

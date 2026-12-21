@@ -1,0 +1,91 @@
+import { findingHash, fnv1a } from '../../scripts/lib/text.mjs'
+import { headFingerprint } from '../../scripts/state.mjs'
+
+export const WORKFLOW = 'deep-research.js'
+export const BASE_ARGS = { question: 'What do GitHub-hosted runners cost?', outDir: '/research/runners', pluginRoot: '/plugin', today: '2026-12-21' }
+
+export const finding = (subQuestion, claim, extra = {}) => ({ sub_question: subQuestion, claim, quote: 'The page says: ' + claim, ...extra })
+export const source = (pageId, findings, extra = {}) => ({ page_id: pageId, url: 'https://example.com/' + pageId, title: 'Page ' + pageId, trust_tier: 'primary', findings, ...extra })
+export const subQuestion = (n) => ({ question: 'Sub-question ' + n + '?', closed_when: 'Fact ' + n + ' is stated.', query: 'query ' + n, recency_query: 'recent ' + n })
+
+export const accepted = (call) => ({ verdict: 'agree', decision: 'accepted', claim_id: call.claim_id })
+export const rejected = (call) => ({ verdict: 'agree', decision: 'rejected', claim_id: call.claim_id })
+export const undecided = (call) => ({ verdict: 'disagree', decision: 'undecided', claim_id: call.claim_id })
+export const noPanel = () => ({ verdict: 'none', decision: 'undecided', error: 'no backend has a key' })
+
+export const judgeCall = (prompt) => JSON.parse(prompt.slice(prompt.indexOf('{"kind"')))
+
+export const headOf = (fields) => {
+  const head = { ok: true, question: 'Original question?', lang: 'en', size: 'small', runs: 1, sub_questions: [], open_gaps: [], ...fields }
+  return { ...head, fingerprint: headFingerprint(head) }
+}
+
+// A scripted run: every agent the workflow can start has a default reply that lets the run pass, and a test replaces
+// only the replies its behaviour depends on.
+export class Scenario {
+  plan = { sub_questions: [subQuestion(1), subQuestion(2)] }
+  // By retriever file stem ("r1-01"). A stem with no entry found nothing.
+  retrievals = {}
+  spans = {}
+  links = {}
+  hashes = {}
+  duplicates = {}
+  judge = { size: (call) => ({ verdict: 'agree', decision: 'choice', choice: 'small', claim_id: call.claim_id }), support: accepted, coverage: accepted, completeness: accepted, consistency: accepted }
+  refuter = () => ({ refuted: false, reason: 'The page states it.' })
+  coverage = (prompt) => ({ sub_questions: [...new Set([...prompt.matchAll(/^\[(q\d+)\]/gm)].map((match) => match[1]))].map((id) => ({ id, closed: true })), completeness: 3 })
+  conflicts = { conflicts: [] }
+  followups = { followups: [1, 2, 3].map((n) => ({ question: 'Follow-up ' + n + '?', why: 'Because ' + n + '.' })) }
+  head = null
+  persist = (payload) => ({ ok: true, fingerprint: fnv1a(payload), sources: 0, claims: 0, verified: 0 })
+  synth = { written: true, title: 'Runner prices', summary: 'Linux runners cost $0.006 per minute.' }
+  reportChecks = [{ ok: true, problems: [] }]
+  repair = { fixed: true }
+  decisions = null
+  payload = null
+
+  rules() {
+    return [
+      [/^state:head/, () => this.head && (this.head.ok ? { ok: true, fingerprint: this.head.fingerprint } : this.head)],
+      [/^head:read/, () => this.head],
+      [/^plan$/, () => this.plan],
+      [/^retrieve:/, (prompt, opts) => this.retrievals[opts.label.slice('retrieve:'.length)] ?? { sources: [], fetches: 1 }],
+      [/^check:r\d+/, (prompt, opts) => this.#codeCheck(Number(opts.label.match(/^check:r(\d+)/)[1]))],
+      [/^judge:/, (prompt) => {
+        const call = judgeCall(prompt)
+        // The tool echoes the kind of every call it answered; a reply may override it to play a courier's mistake.
+        return { kind: call.kind, ...this.judge[call.kind](call) }
+      }],
+      [/^refute:/, (prompt, opts) => this.refuter(opts.label)],
+      [/^coverage:/, (prompt) => this.coverage(prompt)],
+      [/^conflicts:/, () => this.conflicts],
+      [/^followups/, (prompt, opts, n) => (typeof this.followups === 'function' ? this.followups(n) : this.followups)],
+      [/^state:write/, (prompt) => {
+        this.payload = prompt.slice(prompt.indexOf('<<<JSON\n') + 8, prompt.lastIndexOf('\nJSON>>>'))
+        this.decisions = JSON.parse(this.payload)
+        return { written: true }
+      }],
+      [/^state:build/, (prompt, opts, n) => this.persist(this.payload, n)],
+      [/^synthesize/, () => this.synth],
+      [/^check:report/, (prompt, opts, n) => this.reportChecks[Math.min(n, this.reportChecks.length - 1)]],
+      [/^repair$/, () => this.repair],
+    ]
+  }
+
+  // What check-findings.mjs would print for the round's retrieval files, with the real hash function.
+  #codeCheck(round) {
+    const stems = Object.keys(this.retrievals).filter((stem) => stem.startsWith('r' + round + '-')).sort()
+    const sources = []
+    const findings = []
+    for (const stem of stems) {
+      this.retrievals[stem].sources.forEach((listed, sourceIndex) => {
+        const sourceKey = stem + '/' + sourceIndex
+        sources.push({ key: sourceKey, page_id: listed.page_id, link: this.links[sourceKey] ?? 'ok' })
+        listed.findings.forEach((found, findingIndex) => {
+          const key = sourceKey + '/' + findingIndex
+          findings.push({ key, span: this.spans[key] ?? 'page', hash: this.hashes[key] ?? findingHash(found, listed.page_id), ...(this.duplicates[key] ? { duplicate_of: this.duplicates[key] } : {}) })
+        })
+      })
+    }
+    return { round, sources, findings }
+  }
+}

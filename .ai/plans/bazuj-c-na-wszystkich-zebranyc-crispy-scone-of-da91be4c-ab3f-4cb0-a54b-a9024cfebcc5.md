@@ -214,7 +214,7 @@ Subagenci dostają w briefie: ścieżkę tego planu i numer kroku, pliki do prze
   - judge claimów z rubryki `quality-eval/grades/*.md`;
   - oznaczyć ok. 100 claimów ręcznie lub panelem modeli (wzór z memory: różne modele przez Collegium, spory rozstrzyga Fable), żeby zwalidować judge (TPR/TNR ≥ 0,9).
 - [x] 2. Mod `research_judge`: (gotowe: `hooks/panel.ts` + register, `agents/judge-caller.md`, userConfig, 21 testów; koszt per backend niedostępny z providerów, zwracamy `input_chars`; wywołanie przez judge-caller nieprzetestowane na żywo) skopiować decision i providers, dodać register i compare log, napisać testy (`claude plugin test`).
-- [ ] 3. Workflow:
+- [x] 3. Workflow (gotowe: workflow + skrypty + 8 typów agentów, 212 testów; przegląd Astra + agent-reviewer, poprawione H1–H5 i medium; rezydualne: retriever ma Bash/Write — ograniczenie „tylko node scripts” jest w prompcie, bo `tools:` nie wspiera specyfikatora; dispatch agentType niezweryfikowany na żywo):
   - stałe per rozmiar, plan, retrieval ze spanami, weryfikacja (kod, panel, refuter), bramka, runda domykająca, synteza, kontrola artefaktu, `state.json`;
   - testy workflow na wzór `plugins/fd3/tests/workflows/harness.mjs`.
 - [ ] 4. Skill `skills/research/SKILL.md`: brief, start workflow, publikacja według `artifact_target`, checkpoint follow-upów, rozszerzanie raportu.

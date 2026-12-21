@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { checkReport, syncFromState } from '../check-report.mjs'
+import { tempDir, writeJson } from './helpers.mjs'
+import { report, state } from './report-fixtures.mjs'
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'check-report.mjs')
+
+const codes = (candidate, against = state(), options) => checkReport(syncFromState(candidate, against), against, options).problems.map((found) => found.code)
+
+test('a report that cites verified claims in every section passes', () => {
+  assert.deepEqual(checkReport(syncFromState(report(), state()), state()), { ok: true, problems: [], warnings: [] })
+})
+
+test('sync lists only the cited sources, under their ids from the state, and fills method, follow-ups and date', () => {
+  const synced = syncFromState(report({ sources: [{ n: 9, url: 'https://made-up.example' }], method: { size: 'huge' } }), state())
+
+  assert.deepEqual(synced.sources.map((source) => [source.n, source.url]), [[1, 'https://docs.github.com/en/billing/pricing'], [2, 'https://github.blog/changelog/pricing']])
+  assert.equal(synced.method.size, 'small')
+  assert.deepEqual(synced.followUps.map((followUp) => followUp.question), ['What do larger runners cost?', 'What do ARM runners cost?', 'How is storage billed?'])
+  assert.equal(synced.date, '2026-12-21')
+  assert.equal(synced.question, 'What do GitHub-hosted runners cost?')
+})
+
+test('a citation of an unknown source, or of a source with no verified claim, is a problem', () => {
+  const unknown = report({ answer: { ...report().answer, points: ['Larger runners cost more [7].'] } })
+  const unverified = report({ answer: { ...report().answer, points: ['Prices will double in 2027 [3].'] } })
+
+  assert.deepEqual(codes(unknown), ['unresolved-citation'])
+  assert.deepEqual(codes(unverified), ['cites-unverified-source'])
+})
+
+test('a sub-question without a finding, a finding for no sub-question and an uncited finding are problems', () => {
+  const missing = report({ findings: [report().findings[0]] })
+  const extra = report({ findings: [...report().findings, { id: 'q9', question: 'Extra?', short: 'Yes [1].', body: '' }] })
+  const uncited = report({ findings: [report().findings[0], { ...report().findings[1], short: 'Prices dropped.', body: '<p>In January.</p>' }] })
+
+  assert.deepEqual(codes(missing), ['missing-finding'])
+  assert.deepEqual(codes(extra), ['unknown-finding'])
+  assert.deepEqual(codes(uncited), ['uncited-finding'])
+})
+
+test('a key figure must name a verified claim and state that claim\'s number', () => {
+  const figure = report().answer.figures[0]
+  const withFigure = (changes) => report({ answer: { ...report().answer, figures: [{ ...figure, ...changes }] } })
+
+  assert.deepEqual(codes(withFigure({ claim: 'C4' })), ['unverified-figure'])
+  assert.deepEqual(codes(withFigure({ value: 0.008 })), ['figure-value-mismatch'])
+  assert.deepEqual(codes(withFigure({ claim: 'C2', value: 0.01, display: '$0.010/min' })), [])
+})
+
+test('a key figure and a wrapped number must show the reader the number that was verified', () => {
+  const figure = report().answer.figures[0]
+  const shown = (display) => report({ answer: { ...report().answer, figures: [{ ...figure, display }] } })
+  const wrapped = report({ answer: { ...report().answer, points: ['Linux costs <data value="0.006" data-claim="C1">$0.06</data> per minute [1].'] } })
+
+  assert.deepEqual(codes(shown('$0.06/min')), ['figure-display-mismatch'])
+  assert.deepEqual(codes(shown('about half a cent')), ['figure-display-mismatch'])
+  assert.deepEqual(codes(wrapped), ['figure-display-mismatch'])
+})
+
+test('a link that runs script, an event handler and a style attribute are refused in prose', () => {
+  const withBody = (body) => report({ findings: [{ ...report().findings[0], body }, report().findings[1]] })
+
+  assert.deepEqual(codes(withBody('<p>See <a href="javascript:alert(1)">the price</a> [1].</p>')), ['disallowed-html'])
+  assert.deepEqual(codes(withBody('<p>See <a href="java&#9;script:alert(1)">the price</a> [1].</p>')), ['disallowed-html'])
+  assert.deepEqual(codes(withBody('<p onclick="alert(1)">Price [1].</p>')), ['disallowed-html'])
+  assert.deepEqual(codes(withBody('<p style="position:fixed">Price [1].</p>')), ['disallowed-html'])
+  assert.deepEqual(codes(withBody('<p>See <a href=https://example.com>the price</a> [1].</p>')), ['disallowed-html'])
+  assert.deepEqual(codes(withBody('<p>See <a href="https://docs.github.com/pricing">the price</a> [1].</p>')), [])
+})
+
+test('a source that answered 404 or 410 cannot be cited', () => {
+  const gone = state({ sources: state().sources.map((listed) => (listed.n === 2 ? { ...listed, status: 410 } : { ...listed, status: 200 })) })
+
+  assert.deepEqual([...new Set(codes(report(), gone))], ['cites-dead-source'])
+})
+
+test('fewer than three follow-ups is a warning, not a problem the writer could fix', () => {
+  const short = state({ followups: [{ question: 'What do larger runners cost?', why: 'Not covered.' }] })
+
+  const checked = checkReport(syncFromState(report(), short), short)
+
+  assert.equal(checked.ok, true)
+  assert.deepEqual(checked.warnings.map((warning) => warning.code), ['few-follow-ups'])
+})
+
+test('a number wrapped as a claim\'s value in prose must be that verified claim\'s number', () => {
+  const cell = (value, claim) => report({ answer: { ...report().answer, points: ['Linux costs <data value="' + value + '" data-claim="' + claim + '">$' + value + '</data> per minute [1].'] } })
+
+  assert.deepEqual(codes(cell('0.006', 'C1')), [])
+  assert.deepEqual(codes(cell('0.008', 'C1')), ['figure-value-mismatch'])
+  assert.deepEqual(codes(cell('2', 'C4')), ['unverified-figure'])
+  assert.deepEqual(codes(report({ answer: { ...report().answer, points: ['Linux costs <data data-claim="C1" value="0.008">$0.008</data> [1].'] } })), ['disallowed-html'])
+})
+
+test('gaps the run left open must show up as open questions', () => {
+  const open = state({ open_gaps: ['What changed recently? \u2014 nothing verified'] })
+
+  assert.deepEqual(codes(report(), open), ['missing-open-questions'])
+  assert.deepEqual(codes(report({ openQuestions: [{ question: 'What changed recently?', why: 'No primary source found.' }] }), open), [])
+})
+
+test('a bottom line and a key figure whose number differs from the comparison table are each a numeric mismatch', () => {
+  const compare = {
+    caption: 'Prices', criteriaLabel: 'Runner', options: [{ name: 'Price per minute' }, { name: 'Billing' }],
+    rows: [{ label: 'Linux 2-core runner', cells: ['$0.008 per minute [1]', 'per minute [1]'] }, { label: 'Windows', cells: ['$0.010 per minute [1]', 'per minute [1]'] }],
+    notes: [],
+  }
+
+  assert.deepEqual(codes(report({ compare })), ['numeric-mismatch', 'numeric-mismatch'])
+})
+
+test('a comparison row needs one cell per option and at most one recommended option', () => {
+  const compare = { caption: 'Prices', criteriaLabel: 'Runner', options: [{ name: 'Linux', recommended: true }, { name: 'Windows', recommended: true }], rows: [{ label: 'Price', cells: ['$0.006 per minute [1]'] }], notes: [] }
+
+  assert.deepEqual(codes(report({ compare })), ['compare-shape', 'compare-shape'])
+})
+
+test('prose may hold only the allowed tags and no braces outside a figure marker', () => {
+  const scripted = report({ findings: [{ ...report().findings[0], body: '<p>Price [1].</p><script>alert(1)</script><table></table>' }, report().findings[1]] })
+  const braces = report({ findings: [{ ...report().findings[0], body: '<p>Price {{price}} [1].</p>' }, report().findings[1]] })
+
+  assert.deepEqual(codes(scripted), ['disallowed-html', 'disallowed-html'])
+  assert.deepEqual(codes(braces), ['stray-braces'])
+})
+
+test('a figure draws only verified numbers, from its listed sources, and is placed in a finding', () => {
+  const spec = { id: 'runner-price', kind: 'hbar', title: 'Runner price per minute', unit: 'USD/min', accent: 'Linux', source_ids: ['S1'], data: [{ label: 'Linux', value: 0.006, claim_id: 'C1', source_ids: ['S1'] }, { label: 'Windows', value: 0.01, claim_id: 'C2', source_ids: ['S1'] }] }
+  const placed = (changes) => report({ figureSpecs: [{ ...spec, ...changes }], findings: [{ ...report().findings[0], body: '<p>Prices [1].</p><p>{{figure:runner-price}}</p>' }, report().findings[1]] })
+
+  assert.deepEqual(codes(placed({})), [])
+  assert.deepEqual(codes(report({ figureSpecs: [spec] })), ['figure-without-marker'])
+  assert.deepEqual(codes(placed({ data: [{ ...spec.data[0], value: 0.6 }] })), ['figure-value-mismatch'])
+  assert.deepEqual(codes(placed({ data: [{ ...spec.data[0], claim_id: 'C4' }] })), ['unverified-figure'])
+  assert.deepEqual(codes(placed({ data: [{ ...spec.data[0], source_ids: ['S2'] }] })), ['figure-source'])
+  assert.deepEqual(codes(placed({ source_ids: ['S3'] })), ['figure-source', 'figure-source', 'figure-source'])
+  assert.deepEqual(codes(placed({ unit: '' })), ['figure-shape'])
+  assert.deepEqual(codes(placed({ source_ids: ['S1', 'S2'], data: [{ ...spec.data[0], source_ids: ['S2'] }] })), ['figure-source'])
+  assert.deepEqual(codes(placed({ kind: 'flow', nodes: [{ id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'b' }], accent: undefined })), ['figure-shape'])
+})
+
+test('a table cell written as text still has to state its claim\'s number', () => {
+  const table = (value) => ({ id: 'price-table', kind: 'compare-table', title: 'Prices', source_ids: ['S1'], columns: ['Linux', 'Windows'], rows: [{ label: 'Price', cells: [{ value, claim_id: 'C1', source_ids: ['S1'] }, { value: 0.01, claim_id: 'C2', source_ids: ['S1'] }] }] })
+  const placed = (value) => report({ figureSpecs: [table(value)], findings: [{ ...report().findings[0], body: '<p>Prices [1].</p><p>{{figure:price-table}}</p>' }, report().findings[1]] })
+
+  assert.deepEqual(codes(placed('$0.006')), [])
+  assert.deepEqual(codes(placed('$0.06')), ['figure-value-mismatch'])
+})
+
+test('an extended report keeps every earlier finding and what it said, and lists no finding twice', () => {
+  const kept = report().findings[0]
+  const dropped = { findings: [kept, { id: 'q0', body: '<p>Gone.</p>' }] }
+  const rewritten = { findings: [{ ...kept, body: '<p>Linux 2-core runners cost $0.008 per minute [1].</p>' }] }
+  const extended = report({ findings: [{ ...kept, body: kept.body + '<p>ARM is cheaper [1].</p>' }, report().findings[1]] })
+  const twice = report({ findings: [...report().findings, report().findings[1]] })
+
+  assert.deepEqual(codes(report(), state(), { priorReport: dropped }), ['dropped-prior-finding'])
+  assert.deepEqual(codes(report(), state(), { priorReport: rewritten }), ['changed-prior-finding'])
+  assert.deepEqual(codes(extended, state(), { priorReport: { findings: [kept] } }), [])
+  assert.deepEqual(codes(twice), ['duplicate-finding'])
+})
+
+test('a report without a bottom line or with a body cut mid-sentence is incomplete', () => {
+  const noAnswer = report({ answer: { bottomLine: '', figures: [], points: [] } })
+
+  assert.deepEqual(codes(noAnswer), ['missing-section'])
+})
+
+test('the command prints codes and paths only when asked, and leaves the messages in a file for the repair', () => {
+  const outDir = tempDir()
+  writeJson(join(outDir, 'state.json'), state())
+  writeJson(join(outDir, 'report.json'), report({ answer: { ...report().answer, points: ['Prices will double in 2027 [3].'] } }))
+
+  const printed = JSON.parse(execFileSync('node', [SCRIPT, outDir, '--sync', '--codes'], { encoding: 'utf8' }))
+  const recorded = JSON.parse(readFileSync(join(outDir, 'checks', 'report.json'), 'utf8'))
+
+  assert.deepEqual(printed, { ok: false, problems: [{ code: 'cites-unverified-source', path: 'answer.points[0]' }] })
+  assert.equal(recorded.problems[0].code, 'cites-unverified-source')
+  assert.equal(typeof recorded.problems[0].fix, 'string')
+})
