@@ -213,7 +213,7 @@ Subagenci dostają w briefie: ścieżkę tego planu i numer kroku, pliki do prze
   - kod: metryki z `quality-eval/code-metrics.json` przenieść do skryptu `evals/grade.mjs`;
   - judge claimów z rubryki `quality-eval/grades/*.md`;
   - oznaczyć ok. 100 claimów ręcznie lub panelem modeli (wzór z memory: różne modele przez Collegium, spory rozstrzyga Fable), żeby zwalidować judge (TPR/TNR ≥ 0,9).
-- [ ] 2. Mod `research_judge`: skopiować decision i providers, dodać register i compare log, napisać testy (`claude plugin test`).
+- [x] 2. Mod `research_judge`: (gotowe: `hooks/panel.ts` + register, `agents/judge-caller.md`, userConfig, 21 testów; koszt per backend niedostępny z providerów, zwracamy `input_chars`; wywołanie przez judge-caller nieprzetestowane na żywo) skopiować decision i providers, dodać register i compare log, napisać testy (`claude plugin test`).
 - [ ] 3. Workflow:
   - stałe per rozmiar, plan, retrieval ze spanami, weryfikacja (kod, panel, refuter), bramka, runda domykająca, synteza, kontrola artefaktu, `state.json`;
   - testy workflow na wzór `plugins/fd3/tests/workflows/harness.mjs`.

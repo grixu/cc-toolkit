@@ -1,0 +1,6 @@
+{
+  "description": "deep-research mod: the research_judge tool, which asks a decision panel (TypeSafe Jev and Gemini Decision side by side) to size and score one claim",
+  "modules": [
+    "./register.ts"
+  ]
+}

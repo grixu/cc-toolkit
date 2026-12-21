@@ -12,5 +12,29 @@
     "research",
     "web",
     "workflow"
-  ]
+  ],
+  "userConfig": {
+    "artifact_target": {
+      "type": "string",
+      "title": "Report target",
+      "description": "Where the finished report goes: claude-artifacts publishes it as a private artifact, html writes a standalone HTML file.",
+      "options": [
+        "claude-artifacts",
+        "html"
+      ],
+      "default": "claude-artifacts"
+    },
+    "typesafe_api_key": {
+      "type": "string",
+      "title": "TypeSafe API key",
+      "description": "Key for the TypeSafe Jev decision model. Leave empty to read TYPESAFE_API_KEY. Claims and their source excerpts are sent to it.",
+      "sensitive": true
+    },
+    "gemini_api_key": {
+      "type": "string",
+      "title": "Gemini API key",
+      "description": "Gemini Developer API key for Gemini Decision. Leave empty to read GEMINI_DECISIONS_API_KEY, then GEMINI_API_KEY.",
+      "sensitive": true
+    }
+  }
 }
