@@ -136,12 +136,13 @@ First milestone (2026-12-21):
 
 | Run | Runs | Time | Cost | Criteria covered | Checkable claims correct |
 |---|---|---|---|---|---|
-| Medium, with panel | 4 | 13.4–18.8 min | $7.00–10.75 | 27/40 (68%) | 50/51 |
+| Medium, with panel, after the coverage fixes | 3 | 24.5–33.3 min | $18.15–28.22 | 25/30 (83%) | 20/21 |
+| Medium, with panel, before | 4 | 13.4–18.8 min | $7.00–10.75 | 27/40 (68%) | 50/51 |
 | Medium, without panel | 2 | 7.4–9.1 min | $4.68–6.71 | 15/20 (75%) | 34/34 |
 | Small (Python version support) | 1 | 3.8 min | $1.50 | 7/8 | 24/24 |
 | Large (managed Kubernetes), after the call-budget fix | 1 | 32.8 min | $39.06 | 9/10 | 3/3 |
 
-The quality gap between runs with and without the panel is within noise, and the panel adds about a quarter to cost and two thirds to time. Earlier large runs failed on defects that are now fixed: a chart label that blocked the report, an empty check relay that dropped every claim, and the workflow's limit of 1,000 agent calls.
+The coverage fixes brought every medium run to at least 8 of 10 criteria, at about 2.6 times the cost. The quality gap between runs with and without the panel is within noise, and the panel adds about a quarter to cost and two thirds to time. Earlier large runs failed on defects that are now fixed: a chart label that blocked the report, an empty check relay that dropped every claim, and the workflow's limit of 1,000 agent calls.
 
 The eval data and the grader live in `evals/`; `pnpm eval:data pull deep-research` fetches the pinned archive.
 
