@@ -189,7 +189,27 @@
     "local/tests-lens-ab/guard-h5.sh",
     "local/tests-lens-ab/run-h5.sh",
     "local/tests-lens-ab/check-usage.sh",
-    "local/tests-lens-ab/step0-refactor-tests-hits.json"
+    "local/tests-lens-ab/step0-refactor-tests-hits.json",
+    "local/correctness-lens/RUNS.md",
+    "local/correctness-lens/aggregate.mjs",
+    "local/correctness-lens/blind",
+    "local/correctness-lens/cases.tsv",
+    "local/correctness-lens/ctx",
+    "local/correctness-lens/judge",
+    "local/correctness-lens/judge-brief.md",
+    "local/correctness-lens/labels",
+    "local/correctness-lens/logs",
+    "local/correctness-lens/out",
+    "local/correctness-lens/results-b1.json",
+    "local/correctness-lens/results-smoke.json",
+    "local/correctness-lens/run-judge.sh",
+    "local/correctness-lens/run-judges.sh",
+    "local/correctness-lens/run-matrix.sh",
+    "local/correctness-lens/run-prepare.sh",
+    "local/correctness-lens/run-scan.sh",
+    "local/correctness-lens/variants",
+    "local/correctness-lens/with-token.sh",
+    "local/correctness-lens/write-tokens.sh"
   ],
-  "sha256": "e3b64ce9beb3222e929801c2b898d8628eaf45b67e5a9430fbf2bdb3efab49d5"
+  "sha256": "c536ba89dcf28a89739a33e7ae0e9c4900425bca5743234ce255b7586365cab9"
 }
