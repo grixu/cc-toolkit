@@ -131,18 +131,16 @@ The report's sections come in a fixed order: Answer, Decision table (when the qu
 
 ## Quality
 
-First milestone (2026-12-21, medium runs on a GitHub Actions runners question):
+First milestone (2026-12-21, GitHub Actions runners question unless noted):
 
-| Measure | Result |
-|---|---|
-| Runs with the decision panel | 3 (two before and one after the first live-run fixes) |
-| Wall time per run | 16.8 min on average |
-| Cost per run | $9.51 on average |
-| Question criteria covered | 19 of 30, 63% (95% CI 46–78%) |
-| Checkable claims correct | 33 of 33 (95% CI 0.90–1.00) |
-| Sections, citations, links | all present, all resolved, none broken |
+| Run | Runs | Time | Cost | Criteria covered | Checkable claims correct |
+|---|---|---|---|---|---|
+| Medium, with panel | 3 | 13.7–18.8 min | $8.40–10.75 | 19/30 (63%) | 33/33 |
+| Medium, without panel | 2 | 7.4–9.1 min | $4.68–6.71 | 15/20 (75%) | 34/34 |
+| Small (Python version support) | 1 | 3.8 min | $1.50 | 7/8 | 24/24 |
+| Large (managed Kubernetes) | 2 | 12.9–19.1 min | $9.48–26.34 | 6/10, then 0/10 | 16/16 |
 
-Coverage is below the target of 8 of 10 criteria. The runs without the panel, and the small and large cases, have no result yet: the no-panel runs ended on a defect that is fixed since.
+The quality gap between the panel and no-panel runs is within noise (p = 0.54), while the no-panel runs are cheaper and faster; the no-panel runs also use newer plugin code. Both large runs failed: one on a chart label wider than the chart, one with every claim dropped. Coverage stays below the target of 8 of 10 criteria.
 
 The eval data and the grader live in `evals/`; `pnpm eval:data pull deep-research` fetches the pinned archive.
 
