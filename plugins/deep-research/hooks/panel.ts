@@ -10,15 +10,25 @@ export const INPUT_CHAR_LIMIT = 200_000
 export const TRUNCATION_MARKER = '\n[truncated]'
 
 const QUESTION_KEY = 'answer'
+// The support cutoffs were fitted on Jev 1.16; the shared provider still defaults to an older Jev.
+export const JEV_MODEL = 'jev-1.16.0'
 const COMPARE_LOG = '.cache/deep-research/compare.jsonl'
 
 type Cutoffs = { center: number; band: number; singleBand: number }
 
 // Gemini Decision reads criteria literally, so its numbers are calibrated apart from Jev's. A lone backend has nobody to
-// check it, hence the wider band.
-export const THRESHOLDS: Record<ProviderName, Cutoffs> = {
-  typesafe: { center: 0.5, band: 0.15, singleBand: 0.25 },
-  gemini: { center: 0.5, band: 0.15, singleBand: 0.25 },
+// check it, hence the wider band. Support cutoffs come from 216 labelled claims (jev-1.16.0, gemini-decision-2): true
+// claims whose quote needs arithmetic or another page score near 0 like false ones, so support never auto-rejects
+// (reject stays below 0, which Jev answers exactly) and only accepts. The other kinds are not calibrated yet.
+export const THRESHOLDS: Record<'support' | 'default', Record<ProviderName, Cutoffs>> = {
+  support: {
+    typesafe: { center: 0.16, band: 0.19, singleBand: 0.19 },
+    gemini: { center: 0.0375, band: 0.0625, singleBand: 0.275 },
+  },
+  default: {
+    typesafe: { center: 0.5, band: 0.15, singleBand: 0.25 },
+    gemini: { center: 0.5, band: 0.15, singleBand: 0.25 },
+  },
 }
 
 export type Call = { kind: Kind; claimId?: string; input: string; question: Question }
@@ -91,7 +101,7 @@ export async function judge($, call: Call, options, limits: Record<ProviderName,
     names.map(async (name) => {
       const begun = Date.now()
       try {
-        const response = await ask($, createProvider(name, keys, options), request, limits[name])
+        const response = await ask($, createProvider(name, keys, { ...options, typesafe_model: options?.typesafe_model || JEV_MODEL }), request, limits[name])
         const reading = readAnswer(call.question, response.answers[QUESTION_KEY])
         return { name, reading, result: present(call.question, response.answers[QUESTION_KEY], response.model, Date.now() - begun) }
       } catch (error) {
@@ -127,12 +137,12 @@ export async function judge($, call: Call, options, limits: Record<ProviderName,
 export function decide(call: Call, readings: Readings): Panel {
   const names = PROVIDER_NAMES.filter((name) => readings[name])
   if (!names.length) return { verdict: 'none', decision: 'undecided', thresholds: {} }
-  return call.question.type === 'choice' ? decideChoice(call, readings, names) : decideScore(readings, names)
+  return call.question.type === 'choice' ? decideChoice(call, readings, names) : decideScore(call.kind, readings, names)
 }
 
-function decideScore(readings: Readings, names: ProviderName[]): Panel {
+function decideScore(kind: Kind, readings: Readings, names: ProviderName[]): Panel {
   const single = names.length === 1
-  const thresholds = Object.fromEntries(names.map((name) => [name, cutoffs(name, single)]))
+  const thresholds = Object.fromEntries(names.map((name) => [name, cutoffs(kind, name, single)]))
   const sides = names.map((name) => sideOf(readings[name].score, thresholds[name]))
   const settled = sides.every((side) => side !== 'band') ? sides[0] : 'band'
   const unanimous = sides.every((side) => side === settled)
@@ -155,8 +165,8 @@ function decideChoice(call: Call, readings: Readings, names: ProviderName[]): Pa
   return { verdict: 'disagree', decision: 'choice', choice: larger, thresholds: {} }
 }
 
-function cutoffs(name: ProviderName, single: boolean) {
-  const { center, band, singleBand } = THRESHOLDS[name]
+function cutoffs(kind: Kind, name: ProviderName, single: boolean) {
+  const { center, band, singleBand } = (kind === 'support' ? THRESHOLDS.support : THRESHOLDS.default)[name]
   const width = single ? singleBand : band
   return { reject: center - width, accept: center + width }
 }

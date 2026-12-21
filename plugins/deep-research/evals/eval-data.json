@@ -10,7 +10,8 @@
     "quality-eval/github-actions-runners",
     "dataset",
     "labels",
-    "judge-validation"
+    "judge-validation",
+    "panel-calibration"
   ],
-  "sha256": "dbec4ea9d111dd698e167661c834fe6841dcbbbce0396ed26e8e37c02ba8efb1"
+  "sha256": "6d722cef7673c8ca945a2fbec752585ae3260c2e58738ac3783122f67c136d41"
 }
