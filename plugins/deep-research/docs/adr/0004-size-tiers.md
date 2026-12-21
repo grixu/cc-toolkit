@@ -20,7 +20,7 @@ Questions differ in breadth. "What is the current LTS of Node.js" needs three so
 | Every critical claim refuted | no | yes | yes |
 | Refuters per critical claim | 1 | 1 | 3 |
 
-The fetch budget is retrievers × fetches × (rounds + closing rounds). A run also stops when the gate passes, when no gap is left that another search could close, when the fetch budget is spent, or when the token reserve for the writer (40,000 tokens) is about to be spent. `maxRounds` and `fetchBudget` args can only tighten these limits.
+The fetch budget is retrievers × fetches × (rounds + closing rounds). A run also stops when the gate passes, when no gap is left that another search could close, when the fetch budget is spent, or when the token reserve for the writer (40,000 tokens) is about to be spent. `maxRounds`, `fetchBudget` and `callBudget` args can only tighten these limits.
 
 **The size comes from the panel, not from an LLM and not from the user.** The workflow asks the panel one `choice` question, "How large is the research needed to answer this question well?", with each tier described literally: small is a narrow factual question with at most 3 sub-questions; medium is several facets or a comparison of 2–3 options; large is a broad survey or 4 or more options. The criteria tell it to pick the smallest size that fits.
 
@@ -33,6 +33,8 @@ The fetch budget is retrievers × fetches × (rounds + closing rounds). A run al
 - An extension run keeps the report's own size and language.
 
 **The tier also sets how hard claims are checked.** Small refutes only what the panel could not settle. Medium and large send every critical claim (digits, prices, dates, security words) to a refuter, and large uses three and takes a majority.
+
+**An agent-call budget overrides the tier.** The workflow runtime stops a script at 1,000 `agent()` calls, and two large runs ended there with no report: about 300 claims a round, three refuters for each critical one. The run now counts its calls and plans each round against 800, keeping back the calls the gate, the later rounds and the writing of the report need. When a round's claims do not fit, it steps down in a fixed order and records each step in the method block: (1) merge near-duplicate claims and cap claims per sub-question by trust tier (10 primary, 5 reputable-secondary, 2 community), (2) one refuter for a critical claim, (3) refuters only for claims the panel did not accept or code could not check, (4) no closing round, (5) the claims of lowest trust left unchecked. Steps 2 to 5 are decided after the panel has answered, on the refuter calls actually needed. In practice three refuters survive only on a large run with few claims. The panel's support questions travel eight to a courier agent, still one claim per `research_judge` call.
 
 ## Consequences
 

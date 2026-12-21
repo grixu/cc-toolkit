@@ -49,7 +49,7 @@ ADR 0001 settled how the workflow reaches them: the mod tool `research_judge`, c
 - The panel is a filter, not a proof: it reads a quote, not the web. That is why disputed and critical claims still go to refuters with "refuted" as the default.
 - Page excerpts leave the machine for two more APIs. The README and the docs page say so, and the keys are optional.
 - Providers do not report cost per call. The tool returns `input_chars`, and the report states the number of calls instead of a price.
-- Each call costs a courier turn (ADR 0001). A run with hundreds of claims makes hundreds of such turns; the concurrency pool bounds the wall time, not the count.
+- Support calls travel eight to a courier agent (ADR 0001), each still its own `research_judge` call with one claim, so a round of 300 claims costs about 38 agent calls instead of 300. An answer is matched to its call by the id, kind and input length the tool echoes, and a call whose answer is missing is asked again alone. The other kinds keep one courier per call.
 - Cutoffs for kinds with no labelled data are starting values until the calibration step has run.
 
 ## Considered options

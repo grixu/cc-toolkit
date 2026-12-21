@@ -15,6 +15,8 @@ export const undecided = (call) => ({ verdict: 'disagree', decision: 'undecided'
 export const noPanel = () => ({ verdict: 'none', decision: 'undecided', error: 'no backend has a key' })
 
 export const judgeCall = (prompt) => JSON.parse(prompt.slice(prompt.indexOf('{"kind"')))
+// A courier that carries several calls gets one argument object per line.
+export const judgeCalls = (prompt) => prompt.split('\n').filter((line) => line.startsWith('{"kind"')).map((line) => JSON.parse(line))
 
 export const headOf = (fields) => {
   const head = { ok: true, question: 'Original question?', lang: 'en', size: 'small', runs: 1, sub_questions: [], open_gaps: [], ...fields }
@@ -36,6 +38,8 @@ export class Scenario {
   hashes = {}
   duplicates = {}
   judge = { size: (call) => ({ verdict: 'agree', decision: 'choice', choice: 'small', claim_id: call.claim_id }), support: accepted, coverage: accepted, completeness: accepted, consistency: accepted }
+  // What a courier with several panel calls returns for the tool's answers: a test replaces it to play a lost answer.
+  courier = (results) => ({ results })
   refuter = () => ({ refuted: false, reason: 'The page states it.' })
   coverage = (prompt) => ({ sub_questions: [...new Set([...prompt.matchAll(/^\[(q\d+)\]/gm)].map((match) => match[1]))].map((id) => ({ id, closed: true })), completeness: 3 })
   conflicts = { conflicts: [] }
@@ -61,10 +65,10 @@ export class Scenario {
         const [, round, page] = prompt.match(/ --round (\d+) --page (\d+)\n/)
         return this.relay(pagesOf(this.#codeCheck(Number(round)))[Number(page) - 1], opts.label, n)
       }],
-      [/^judge:/, (prompt) => {
-        const call = judgeCall(prompt)
+      [/^judge:/, (prompt, opts) => {
         // The tool echoes the kind of every call it answered; a reply may override it to play a courier's mistake.
-        return { kind: call.kind, ...this.judge[call.kind](call) }
+        const answer = (call) => ({ kind: call.kind, ...this.judge[call.kind](call) })
+        return opts.schema.required.includes('results') ? this.courier(judgeCalls(prompt).map(answer), opts.label) : answer(judgeCall(prompt))
       }],
       [/^refute:/, (prompt, opts) => this.refuter(opts.label)],
       [/^coverage:/, (prompt) => this.coverage(prompt)],

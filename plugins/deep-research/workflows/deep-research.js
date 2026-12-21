@@ -27,6 +27,7 @@ export const meta = {
 //   panel       (optional) false to skip the decision panel; the run then says "no panel"
 //   setup       (optional) false when /deep-research:setup has not run in this repository
 //   maxRounds, fetchBudget  (optional) tighter bounds than the size tier's
+//   callBudget  (optional) a tighter bound on agent calls than AGENT_CALL_BUDGET
 
 const input = typeof args === 'string' ? JSON.parse(args) : args || {}
 
@@ -86,14 +87,37 @@ const COMPLETENESS_LEVELS = [
   'The claims answer the question; minor details are missing.',
   'The claims answer every facet of the question.',
 ]
-// The mod holds each backend to 4 requests in flight; more couriers than that only queue behind it.
+// Refuters, or single panel calls, in flight at once.
 const PANEL_CONCURRENCY = 8
+// The mod holds each backend to 4 requests in flight and a courier carries JUDGE_BATCH calls, so more couriers at once
+// only lengthen the queue inside the tool.
+const COURIER_CONCURRENCY = 4
 // The tool clips its input at this length and judges the prefix: a longer list of claims goes to an agent instead.
 const PANEL_INPUT_CHARS = 200000
 // Only the surrounding text is cut; the claim and its quote always reach the panel whole.
 const SUPPORT_CONTEXT_CHARS = 1200
 // "none" is also what one failed call looks like, so the panel is given up only when its first calls all come back so.
 const PANEL_GIVE_UP_AFTER = 3
+// The runtime stops a script at 1,000 agent() calls and the run then leaves no report, so the research loop plans
+// against a budget well under it. The overdraft is for the steps after the loop only: once the claims are checked,
+// writing the report matters more than the headroom.
+const AGENT_CALL_BUDGET = 800
+const CLOSING_CALL_OVERDRAFT = 150
+// Support questions per courier. Each is still its own research_judge call, so no model query holds two claims; the
+// courier re-types every input, which is why the batch stays small.
+const JUDGE_BATCH = 8
+// Follow-ups, the state build, the writer, the report checks, the consistency judge and the repair, with their retries.
+const CLOSING_FIXED_CALLS = 16
+// Completeness, the conflict scout, the audit and the agent that describes what is missing.
+const GATE_FIXED_CALLS = 4
+const CHECK_CALLS_PER_ROUND = 4
+const PERSISTED_CLAIM_CHARS = 160
+const PERSISTED_BASE_CHARS = 6000
+const PART_REWRITE_MARGIN = 1.25
+// Kept per sub-question and round when a round's claims cannot all be checked within the call budget.
+const CLAIMS_PER_SUB_QUESTION = { primary: 10, 'reputable-secondary': 5, community: 2 }
+// Share of words two claims of one sub-question must have in common, with the same numbers, to count as one claim.
+const NEAR_DUPLICATE_OVERLAP = 0.8
 const MIN_FETCHES_PER_RETRIEVER = 2
 const SAFE_ID_RE = /^[\w-]+$/
 // Absolute, and free of what a shell or a prompt could read as more than a path.
@@ -132,6 +156,11 @@ const JUDGE_RESULT = {
     backends: { type: 'object' },
     error: { type: 'string' },
   },
+}
+const JUDGE_BATCH_RESULT = {
+  type: 'object',
+  required: ['results'],
+  properties: { results: { type: 'array', items: JUDGE_RESULT, description: 'the JSON result of every call, unchanged' } },
 }
 const HEAD_STAMP = {
   type: 'object',
@@ -326,6 +355,10 @@ const models = resolveModels(input.models)
 const searchTools = Array.isArray(input.tools) && input.tools.length ? input.tools.map(squash).filter(Boolean) : DEFAULT_TOOLS
 const panel = { available: input.panel !== false, proven: false, unanswered: 0, calls: 0, verdicts: { agree: 0, disagree: 0, band: 0, single: 0, none: 0, unscored: 0 } }
 const notes = []
+const callBudget = Math.min(AGENT_CALL_BUDGET, positiveInt(input.callBudget) || AGENT_CALL_BUDGET)
+const degradations = []
+let agentCalls = 0
+let researching = true
 if (input.setup === false) notes.push('/deep-research:setup has not been run in this repository; defaults were used.')
 if (input.panel === false) notes.push('The decision panel was switched off for this run.')
 const uncallable = [...new Set(searchTools.flatMap((tool) => tool.match(NAMED_TOOL_RE) || []))].filter((name) => !AGENT_TOOL_RE.test(name))
@@ -346,6 +379,7 @@ const claims = []
 const attemptedGaps = new Set()
 let conflicts = []
 let verificationCutShort = false
+let callsCutShort = false
 let completeness = null
 let fetchesUsed = 0
 const trouble = { retrievers: 0, failedTools: new Map(), unreadPages: 0 }
@@ -358,7 +392,7 @@ const plan = await planCoverage(sized.size)
 const size = sized.size || plan.size
 const tier = SIZES[size]
 const subQuestions = plan.subQuestions
-const maxRounds = Math.min(tier.rounds + tier.closingRounds, positiveInt(input.maxRounds) || Infinity)
+let maxRounds = Math.min(tier.rounds + tier.closingRounds, positiveInt(input.maxRounds) || Infinity)
 const fetchBudget = positiveInt(input.fetchBudget) || tier.retrievers * tier.fetches * maxRounds
 log('Size ' + size + ' (' + sized.source + '): ' + subQuestions.length + ' sub-question(s), up to ' + maxRounds + ' round(s), ' + fetchBudget + ' fetches')
 
@@ -374,7 +408,7 @@ while (!stopReason) {
     // sources had held nothing.
     return { error: 'code-check-failed', message: 'The code check of round ' + (firstRound + round - 1) + ' did not come back intact in ' + CHECK_ATTEMPTS + ' attempts, so ' + fresh.length + ' claim(s) could not be checked. The run stopped instead of dropping them and wrote no report; the whole check is in ' + outDir + '/checks/r' + (firstRound + round - 1) + '.json. Start the research again.', outDir }
   }
-  await verifyClaims(fresh.filter((claim) => claim.status === 'candidate'))
+  await verifyClaims(round, fresh.filter((claim) => claim.status === 'candidate'))
   gate = await evaluateGate(round)
   stopReason = gate.pass ? 'gate passed' : whyStop(round, gate)
   if (!stopReason) {
@@ -383,10 +417,11 @@ while (!stopReason) {
     log('Gate failed after round ' + round + ': gap round on ' + tasks.length + ' gap(s)')
   }
 }
-log('Research stopped after ' + round + ' round(s): ' + stopReason)
+log('Research stopped after ' + round + ' round(s): ' + stopReason + ', ' + agentCalls + ' of ' + callBudget + ' agent calls used')
+researching = false
 
 const openGaps = openGapTexts(gate)
-notes.push(...troubleNotes())
+notes.push(...troubleNotes(), ...degradationNotes())
 if (!gate.pass) notes.push('The completeness gate did not pass (' + stopReason + '); what stayed open is under open questions.')
 
 phase('Synthesize')
@@ -761,15 +796,11 @@ function codeCheckStatus(claim, check, link) {
   return 'candidate'
 }
 
-async function verifyClaims(candidates) {
-  for (let from = 0; from < candidates.length; from += PANEL_CONCURRENCY) {
-    // The writer's reserve is checked before each batch: verification is what spends it on a large round.
-    if (tokensLeft() < SYNTHESIS_TOKEN_RESERVE) {
-      verificationCutShort = true
-      break
-    }
-    await parallel(candidates.slice(from, from + PANEL_CONCURRENCY).map((claim) => () => verifyClaim(claim)))
-  }
+async function verifyClaims(localRound, candidates) {
+  const checked = withinCallBudget(localRound, candidates)
+  const judged = await panelVerdicts(checked)
+  await refute(refutersWithinBudget(localRound, judged))
+
   // A claim whose verification died or never started is not a verified claim.
   const unscored = candidates.filter((claim) => claim.status === 'candidate')
   for (const claim of unscored) claim.status = 'unscored'
@@ -777,25 +808,225 @@ async function verifyClaims(candidates) {
   if (candidates.length) log('Verified ' + candidates.filter((claim) => claim.status === 'verified').length + ' of ' + candidates.length + ' checked claim(s)')
 }
 
-async function verifyClaim(claim) {
-  const verdict = panel.available ? await askPanel({ kind: 'support', id: claim.id, text: supportInput(claim), question: SUPPORT_QUESTION, phaseTitle: 'Verify' }) : null
-  claim.panel = verdict ? verdict.verdict : 'none'
+// First step down when a round's claims cannot all be checked: fewer claims, each still checked in full.
+function withinCallBudget(localRound, candidates) {
+  if (projectedCalls(candidates) <= verificationAllowance(localRound)) return candidates
 
-  const route = routeClaim({ size, critical: claim.critical, decision: verdict ? verdict.decision : null, anchored: claim.anchored })
-  claim.status = route.outcome === 'refute' ? ((await survivesRefuters(claim, route.refuters)) ? 'verified' : 'refuted') : route.outcome
+  const distinct = mergeNearDuplicates(candidates)
+  const kept = capPerSubQuestion(distinct)
+  degrade('fewer-claims', localRound, { merged: candidates.length - distinct.length, capped: distinct.length - kept.length })
+  skipForBudget(distinct.filter((claim) => !kept.includes(claim)))
+  return kept
+}
+
+// Before the panel has answered, every claim counts as disputed: the most refuters the round can ask for.
+function projectedCalls(candidates) {
+  const couriers = panel.available ? Math.ceil(candidates.length / JUDGE_BATCH) : 0
+  return couriers + refuterCalls(candidates.map((claim) => routeClaim({ rules: tier, critical: claim.critical, decision: null, anchored: claim.anchored })))
+}
+
+function refuterCalls(routes) {
+  return routes.reduce((sum, route) => sum + (route.outcome === 'refute' ? route.refuters : 0), 0)
+}
+
+// Half of what is free while later rounds remain, so that round 1 cannot spend the gap rounds; all of it in the last.
+function verificationAllowance(localRound) {
+  const laterRounds = Math.max(0, maxRounds - localRound)
+  const free = verificationCallsLeft() - laterRounds * roundOverheadCalls()
+  return Math.max(0, Math.floor(free / (laterRounds > 0 ? 2 : 1)))
+}
+
+// What verification may still spend: the round's own gate and everything after the loop stay affordable.
+function verificationCallsLeft() {
+  return callBudget - agentCalls - closingReserve() - gateCalls()
+}
+
+// state.json is copied to disk one small part per agent, so the calls after the loop grow with the claims.
+function closingReserve() {
+  const persistedChars = PERSISTED_BASE_CHARS + claims.length * PERSISTED_CLAIM_CHARS
+  return CLOSING_FIXED_CALLS + Math.ceil((persistedChars / MAX_PART_CHARS) * PART_REWRITE_MARGIN)
+}
+
+function gateCalls() {
+  return subQuestions.length + GATE_FIXED_CALLS
+}
+
+function roundOverheadCalls() {
+  return tier.retrievers + CHECK_CALLS_PER_ROUND + gateCalls()
+}
+
+// The best-sourced claim of each group stays; the rest take the status the code check gives an exact repeat.
+function mergeNearDuplicates(candidates) {
+  const kept = []
+  for (const claim of byPriority(candidates)) {
+    const terms = termsOf(claim.text)
+    const twin = kept.find((other) => other.claim.subQuestion === claim.subQuestion && sameClaim(other.terms, terms))
+    if (twin) claim.status = 'duplicate'
+    else kept.push({ claim, terms })
+  }
+  const distinct = new Set(kept.map((entry) => entry.claim))
+  return candidates.filter((claim) => distinct.has(claim))
+}
+
+function termsOf(text) {
+  const tokens = text.toLowerCase().match(/\d+(?:[.,]\d+)*|\p{L}+/gu) || []
+  return { numbers: tokens.filter((token) => /^\d/.test(token)).sort().join(' '), words: new Set(tokens.filter((token) => !/^\d/.test(token))) }
+}
+
+// "5 USD" and "6 USD" are two claims however alike the sentences are.
+function sameClaim(one, other) {
+  if (one.numbers !== other.numbers) return false
+  const shared = [...one.words].filter((word) => other.words.has(word)).length
+  const all = one.words.size + other.words.size - shared
+  return all > 0 && shared / all >= NEAR_DUPLICATE_OVERLAP
+}
+
+function capPerSubQuestion(candidates) {
+  const taken = new Map()
+  const kept = new Set()
+  for (const claim of byPriority(candidates)) {
+    const slot = claim.subQuestion + '|' + claim.tier
+    const count = taken.get(slot) || 0
+    if (count >= CLAIMS_PER_SUB_QUESTION[claim.tier]) continue
+    taken.set(slot, count + 1)
+    kept.add(claim)
+  }
+  return candidates.filter((claim) => kept.has(claim))
+}
+
+// Higher trust first, then a reported recent change, then a critical claim, then the order found.
+function byPriority(listed) {
+  const rank = (claim) => TRUST_TIERS.indexOf(claim.tier) * 4 + (claim.recency ? 0 : 2) + (claim.critical ? 0 : 1)
+  return listed.map((claim, index) => ({ claim, index })).sort((one, other) => rank(one.claim) - rank(other.claim) || one.index - other.index).map((entry) => entry.claim)
+}
+
+// Returns [{ claim, verdict }] for every claim whose panel step ran; verdict is null when there is no panel.
+async function panelVerdicts(checked) {
+  const batches = []
+  for (let from = 0; from < checked.length; from += JUDGE_BATCH) batches.push(checked.slice(from, from + JUDGE_BATCH))
+
+  const judged = []
+  for (let from = 0; from < batches.length; from += COURIER_CONCURRENCY) {
+    const wave = batches.slice(from, from + COURIER_CONCURRENCY)
+    if (!mayVerify(panel.available ? wave.length : 0)) break
+    const answers = await parallel(wave.map((batch) => () => (panel.available ? askPanelBatch(batch.map(supportCall), 'Verify') : null)))
+    wave.forEach((batch, batchIndex) => batch.forEach((claim, index) => {
+      const verdict = answers[batchIndex] ? answers[batchIndex][index] : null
+      claim.panel = verdict ? verdict.verdict : 'none'
+      judged.push({ claim, verdict })
+    }))
+  }
+  return judged
+}
+
+// The writer's reserve of tokens and of agent calls is checked before each wave: verification is what spends both on
+// a large round.
+function mayVerify(calls) {
+  if (tokensLeft() < SYNTHESIS_TOKEN_RESERVE) verificationCutShort = true
+  else if (calls > verificationCallsLeft()) callsCutShort = true
+  else return true
+  return false
+}
+
+function supportCall(claim) {
+  return { kind: 'support', claim_id: claim.id, input: supportInput(claim), question: SUPPORT_QUESTION }
+}
+
+// The later steps down, taken on the refuter calls the panel's verdicts actually ask for: one refuter for a critical
+// claim, then refuters only where the panel did not accept or code could not check the quote, then no closing round,
+// and last the claims of lowest priority left unchecked.
+function refutersWithinBudget(localRound, judged) {
+  const routedBy = (rules) => judged.map(({ claim, verdict }) => ({ claim, route: routeClaim({ rules, critical: claim.critical, decision: verdict ? verdict.decision : null, anchored: claim.anchored }) }))
+  const callsOf = (routed) => refuterCalls(routed.map((entry) => entry.route))
+  const cheaperRungs = [
+    { rules: { ...tier, criticalRefuters: 1 }, step: 'one-refuter' },
+    { rules: { ...tier, criticalRefuters: 1, refuteCritical: false }, step: 'disputed-only' },
+  ]
+
+  let routed = routedBy(tier)
+  for (const rung of cheaperRungs) {
+    if (callsOf(routed) <= verificationAllowance(localRound)) return routed
+    const cheaper = routedBy(rung.rules)
+    const spared = routed.filter((entry, index) => refuterCalls([entry.route]) > refuterCalls([cheaper[index].route])).length
+    if (spared) degrade(rung.step, localRound, { claims: spared })
+    routed = cheaper
+  }
+  if (callsOf(routed) > verificationAllowance(localRound)) skipClosingRound(localRound)
+  return callsOf(routed) > verificationAllowance(localRound) ? leaveUncheckedBeyond(verificationAllowance(localRound), routed, localRound) : routed
+}
+
+function skipClosingRound(localRound) {
+  const shortened = Math.max(localRound, maxRounds - tier.closingRounds)
+  if (shortened === maxRounds || degradations.some((entry) => entry.step === 'no-closing-round')) return
+  maxRounds = shortened
+  degrade('no-closing-round', localRound, {})
+}
+
+function leaveUncheckedBeyond(allowance, routed, localRound) {
+  const affordable = new Set()
+  let spent = 0
+  for (const claim of byPriority(routed.filter((entry) => entry.route.outcome === 'refute').map((entry) => entry.claim))) {
+    if (spent + 1 > allowance) break
+    spent++
+    affordable.add(claim)
+  }
+  const kept = routed.filter((entry) => entry.route.outcome !== 'refute' || affordable.has(entry.claim))
+  degrade('unchecked', localRound, { claims: routed.length - kept.length })
+  skipForBudget(routed.filter((entry) => !kept.includes(entry)).map((entry) => entry.claim))
+  return kept
+}
+
+// Not evidence that fell through: a recent change among these is no gap to search for again, the method names them.
+function skipForBudget(skipped) {
+  for (const claim of skipped) claim.overBudget = true
+}
+
+async function refute(routed) {
+  for (const { claim, route } of routed.filter((entry) => entry.route.outcome !== 'refute')) claim.status = route.outcome
+
+  const disputed = routed.filter((entry) => entry.route.outcome === 'refute')
+  for (let from = 0; from < disputed.length; from += PANEL_CONCURRENCY) {
+    const wave = disputed.slice(from, from + PANEL_CONCURRENCY)
+    if (!mayVerify(refuterCalls(wave.map((entry) => entry.route)))) break
+    await parallel(wave.map(({ claim, route }) => async () => {
+      claim.status = (await survivesRefuters(claim, route.refuters)) ? 'verified' : 'refuted'
+    }))
+  }
 }
 
 // The plan's verification table as one function: an agreeing rejection drops the claim; anything short of an agreeing
-// acceptance, a quote code could not find in a page that answered 2xx, and (from medium up) every critical claim go to
-// refuters.
-function routeClaim({ size: sizeName, critical, decision, anchored }) {
-  const rules = SIZES[sizeName]
+// acceptance, a quote code could not find in a page that answered 2xx, and (where the rules say so) every critical
+// claim go to refuters.
+function routeClaim({ rules, critical, decision, anchored }) {
   if (decision === 'rejected') return { outcome: 'rejected', refuters: 0 }
 
   const disputed = decision !== 'accepted'
   const alwaysRefuted = critical && rules.refuteCritical
   if (!disputed && anchored && !alwaysRefuted) return { outcome: 'verified', refuters: 0 }
   return { outcome: 'refute', refuters: critical ? rules.criticalRefuters : 1 }
+}
+
+function degrade(step, localRound, counts) {
+  degradations.push({ step, round: localRound, ...counts })
+  log('Agent-call budget, round ' + localRound + ': ' + step + ' ' + JSON.stringify(counts))
+}
+
+function degradationNotes() {
+  const of = (step) => degradations.filter((entry) => entry.step === step)
+  const rounds = (entries) => 'round(s) ' + entries.map((entry) => entry.round).join(', ')
+  const total = (entries, field) => entries.reduce((sum, entry) => sum + (entry[field] || 0), 0)
+  const caps = TRUST_TIERS.map((name) => CLAIMS_PER_SUB_QUESTION[name] + ' ' + name).join(', ')
+  const prefix = 'To stay within ' + callBudget + ' agent calls, '
+  const texts = {
+    'fewer-claims': (entries) => 'near-duplicate claims were merged and each sub-question kept at most ' + caps + ' claim(s) per round (' + rounds(entries) + '): ' + total(entries, 'merged') + ' merged, ' + total(entries, 'capped') + ' left unchecked.',
+    'one-refuter': (entries) => 'critical claims were checked by one refuter instead of ' + tier.criticalRefuters + ' (' + rounds(entries) + ', ' + total(entries, 'claims') + ' claim(s)).',
+    'disputed-only': (entries) => 'refuters checked only claims the panel did not accept or whose quote code could not check (' + rounds(entries) + '): ' + total(entries, 'claims') + ' critical claim(s) stand on the panel alone.',
+    'no-closing-round': () => 'the closing round was skipped; what it would have searched for is under open questions.',
+    unchecked: (entries) => total(entries, 'claims') + ' claim(s) of the lowest trust were left unchecked (' + rounds(entries) + ').',
+  }
+  const stepNotes = Object.keys(texts).filter((step) => of(step).length).map((step) => prefix + texts[step](of(step)))
+  const cut = callsCutShort ? [prefix + 'verification stopped early; the claims it did not reach were left unchecked.'] : []
+  return [...stepNotes, ...cut]
 }
 
 function supportInput(claim) {
@@ -844,12 +1075,36 @@ function livePageBrief(claim) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Decision panel
 
-async function askPanel({ kind, id, text, question: asked, phaseTitle }) {
-  const call = { kind, claim_id: id, input: text, question: asked }
+function askPanel({ kind, id, text, question: asked, phaseTitle }) {
+  return askPanelFrom(1, false, { kind, claim_id: id, input: text, question: asked }, phaseTitle)
+}
+
+// One courier carries several calls, each its own research_judge call with one claim. Returns the verdicts in the
+// order of the calls. An answer is matched to its call by what the tool echoed, never by position, and a call whose
+// answer is missing or not the tool's is asked again alone.
+async function askPanelBatch(calls, phaseTitle) {
+  const ids = calls.length > 1 ? calls[0].claim_id + '+' + (calls.length - 1) : calls[0].claim_id
+  const prompt = 'Call ' + JUDGE_TOOL + ' once for each of the ' + calls.length + ' argument object(s) below, one object per line: one call per object, with exactly its arguments. Never put two objects into one call. Then return "results": the JSON result of every call, with its fields unchanged. Do not judge anything yourself.\n\n' + calls.map((call) => JSON.stringify(call)).join('\n')
+  const carried = await step('judge', prompt, { schema: JUDGE_BATCH_RESULT, label: 'judge:' + calls[0].kind + ':' + ids, phase: phaseTitle })
+  const results = listOf(carried && carried.results).filter(Boolean)
+  // The courier's own answer for a tool it could not call carries no id: it then stands for every call.
+  const noTool = results.length > 0 && results.every((result) => result.verdict === 'none')
+
+  return parallel(calls.map((call) => () => {
+    if (noTool) return countVerdict({ verdict: 'none', decision: 'undecided' })
+    const echoed = results.filter((result) => result.claim_id === call.claim_id)
+    const answer = echoed.find((result) => result.verdict === 'none' || isPanelAnswer(result, call))
+    if (answer) return countVerdict(answer.verdict === 'none' ? { verdict: 'none', decision: 'undecided' } : answer)
+    return askPanelFrom(2, echoed.length > 0, call, phaseTitle)
+  }))
+}
+
+async function askPanelFrom(firstAttempt, alreadyMisrouted, call, phaseTitle) {
+  const { kind, claim_id: id } = call
   const prompt = 'Call ' + JUDGE_TOOL + ' exactly once with exactly these arguments, then return the fields of its JSON result unchanged. Do not judge anything yourself.\n\n' + JSON.stringify(call)
 
-  let misrouted = false
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  let misrouted = alreadyMisrouted
+  for (let attempt = firstAttempt; attempt <= 2; attempt++) {
     const answer = await step('judge', prompt, { schema: JUDGE_RESULT, label: attemptLabel('judge:' + kind + ':' + id, attempt), phase: phaseTitle })
     // "none" is the tool's own answer for no backend: asking again costs a turn and changes nothing.
     if (answer && answer.verdict === 'none') return countVerdict({ verdict: 'none', decision: 'undecided' })
@@ -1043,7 +1298,7 @@ function recencyGap(claim) {
 
 function lostRecencyClaims() {
   const lost = new Set(['no-span', 'drift', 'unchecked', 'dead-link', 'refuted', 'rejected', 'unscored'])
-  return claims.filter((claim) => claim.recency && lost.has(claim.status) && !confirmedSince(claim))
+  return claims.filter((claim) => claim.recency && lost.has(claim.status) && !claim.overBudget && !confirmedSince(claim))
 }
 
 // The issue is settled when the same change, or a later round's recent change on the same sub-question, was verified.
@@ -1056,10 +1311,11 @@ function uniqueByKey(gaps) {
 }
 
 function whyStop(localRound, failed) {
-  if (localRound >= maxRounds) return 'round limit of ' + maxRounds + ' reached'
+  if (localRound >= maxRounds) return 'round limit of ' + maxRounds + ' reached' + (degradations.some((entry) => entry.step === 'no-closing-round') ? ' (closing round skipped for the agent-call budget)' : '')
   if (!failed.gaps.length) return 'no gap left that another search could close'
   if (fetchBudget - fetchesUsed < MIN_FETCHES_PER_RETRIEVER) return 'fetch budget of ' + fetchBudget + ' spent'
   if (verificationCutShort || tokensLeft() < SYNTHESIS_TOKEN_RESERVE) return 'token budget nearly spent'
+  if (callsCutShort || verificationCallsLeft() < roundOverheadCalls()) return 'agent-call budget of ' + callBudget + ' nearly spent'
   return null
 }
 
@@ -1119,6 +1375,9 @@ function buildMethod() {
       completeness: completeness ? completeness.decision : null,
     },
     fetches: { used: fetchesUsed, budget: fetchBudget },
+    // Counted up to the writing of state.json, like the tokens below.
+    agent_calls: { used: agentCalls, budget: callBudget },
+    degradations,
     models,
     // The budget exposes no cost and no per-step split, and the writer, the check and the repair run after this is saved.
     tokens: { output: tokensSpent(), scope: 'output tokens of the run up to the writing of the report' },
@@ -1336,6 +1595,12 @@ function repairPrompt(contradicts) {
 async function step(name, prompt, options) {
   const choice = models[name]
   if (!choice || !STEP_AGENTS[name]) throw new Error('STEP_MODELS or STEP_AGENTS has no entry for step "' + name + '"')
+  // Past this the runtime's own limit is near, and it ends the run with nothing written.
+  if (agentCalls >= callBudget + (researching ? 0 : CLOSING_CALL_OVERDRAFT)) {
+    log(options.label + ' not started: ' + agentCalls + ' agent calls made')
+    return null
+  }
+  agentCalls++
   try {
     return await agent(prompt, { ...options, agentType: STEP_AGENTS[name], model: choice.model, effort: choice.effort })
   } catch (error) {

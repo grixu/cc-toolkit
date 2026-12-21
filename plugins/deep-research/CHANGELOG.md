@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Report template with a fixed section order (Confidence & method last), design tokens, light and dark themes, print styles and number-consistency checks, plus a dependency-free SVG generator for bar, grouped-bar and line charts, comparison tables and flow diagrams
 - `/deep-research:setup`: maps a repository's `DESIGN.md` and tokens onto the report, chooses search tools and their fallback order, picks an optional diagram skill, checks the panel, and writes `.claude/deep-research.json`
 - Settings `artifact_target`, `typesafe_api_key` and `gemini_api_key`
+- Agent-call budget of 800 per run, under the workflow runtime's limit of 1,000: a round whose claims need more calls keeps fewer claims, then fewer refuters, then skips the closing round, and the report's method section lists each step taken
+- Panel support questions are carried eight to an agent, each still one claim per model query
 - Eval set of 24 questions with fact-sheets, a claim grader and judges (`evals/`), with data in R2
 - ADRs 0003 (decision panel), 0004 (size tiers) and 0005 (report template)
 - CI step that runs the plugin's Node tests
