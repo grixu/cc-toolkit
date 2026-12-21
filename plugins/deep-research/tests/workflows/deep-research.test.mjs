@@ -365,7 +365,7 @@ test('a part of the decisions copied with a slip is written again alone, and the
   const scenario = new Scenario()
   scenario.retrievals = twoPlainClaims()
   scenario.followups = { followups: [1, 2, 3].map((n) => ({ question: 'Follow-up ' + n + '?', why: 'Because ' + String(n).repeat(2000) + '.' })) }
-  scenario.scribe = (json, file) => (file.endsWith('/part-02-a1.json') ? json + '}' : json)
+  scenario.scribe = (json, file) => (file.endsWith('/part-02-a1.json') ? json.replace('Follow-up', 'Followup') : json)
 
   const done = await run(scenario, { size: 'small' })
   const rewritten = done.labels.filter((label) => /^state:write:\d+#/.test(label))
@@ -373,6 +373,19 @@ test('a part of the decisions copied with a slip is written again alone, and the
   assert.equal(done.result.error, undefined)
   assert.deepEqual(rewritten, ['state:write:02#2'])
   assert.deepEqual(scenario.decisions.followups.map((followup) => followup.question), ['Follow-up 1?', 'Follow-up 2?', 'Follow-up 3?'])
+  assert.equal(done.has(/^synthesize/), true)
+})
+
+test('a file-writer that closes every part once too often costs the run no retry and no report', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.scribe = (json) => json + '}'
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.equal(done.result.error, undefined)
+  assert.equal(done.callsMatching(/^state:build/).length, 1)
+  assert.deepEqual(scenario.decisions.claims.map((claim) => claim.status), ['verified', 'verified'])
   assert.equal(done.has(/^synthesize/), true)
 })
 
@@ -883,6 +896,87 @@ test('the writer is asked to compute totals from verified inputs in prose, marke
   assert.match(done.call(/^synthesize$/).prompt, /mark the result "\(computed\)"/)
   assert.match(done.call(/^synthesize$/).prompt, /A computed value never goes into answer\.figures/)
   assert.match(done.call(/^judge:consistency/).prompt, /neither is a value the summary marks as computed/)
+})
+
+const askedPlan = () => ({ asks: [{ ask: 'maintenance burden of each option', kind: 'fact' }, { ask: 'when each option makes sense', kind: 'derived' }], sub_questions: [subQuestion(1), subQuestion(2)] })
+
+test('the planner lists what the question asks for and plans every asked aspect for every option', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.match(done.call(/^plan$/).prompt, /Start with "asks": every separate thing the question explicitly asks for/)
+  assert.match(done.call(/^plan$/).prompt, /every aspect needs its facts for every option/)
+  assert.match(done.call(/^plan$/).prompt, /name the reason the source gives for it as a fact of its own/)
+})
+
+test('the writer is held to every ask of the question: open ones with what is known, derived ones worked out from the claims', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.plan = askedPlan()
+
+  const done = await run(scenario, { size: 'small' })
+  const prompt = done.call(/^synthesize$/).prompt
+
+  assert.match(prompt, /- maintenance burden of each option\n- when each option makes sense \(derived\)/)
+  assert.match(prompt, /Never leave an ask out because its sub-question stayed open/)
+  assert.match(prompt, /give the conditions under which each option fits, and say whether dividing the work between options fits better than any single one/)
+  assert.match(prompt, /reported with the reason and the conditions the claims give for it/)
+  assert.match(prompt, /when the sub-question is not closed, ends with what is still missing/)
+})
+
+test('the completeness judge reads the claims against the asks of the question', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.plan = askedPlan()
+
+  const done = await run(scenario, { size: 'small' })
+  const asked = judgeCall(done.call(/^judge:completeness/).prompt)
+
+  assert.match(asked.input, /THE QUESTION ASKS FOR:\n- maintenance burden of each option \(fact\)\n- when each option makes sense \(derived/)
+  assert.match(asked.question.text, /missing for another is a gap/)
+})
+
+test('an ask the claims leave without facts for one option sends a gap round after what is missing', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.plan = askedPlan()
+  scenario.coverage = () => ({ sub_questions: [{ id: 'q1', closed: true }, { id: 'q2', closed: false, missing: 'maintenance burden of the third option', query: 'third option maintenance' }], completeness: 1 })
+
+  const done = await run(scenario, { size: 'small', panel: false })
+
+  assert.match(done.call(/^coverage:r1$/).prompt, /THE QUESTION ASKS FOR:\n- maintenance burden of each option \(fact\)/)
+  assert.match(done.call(/^coverage:r1$/).prompt, /is not closed, whatever its closing criterion says/)
+  assert.match(done.call(/^retrieve:r2-01$/).prompt, /Still missing: maintenance burden of the third option/)
+})
+
+test('a plan that lists no asks leaves the writer and the judges with the question alone', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.doesNotMatch(done.call(/^synthesize$/).prompt, /THE QUESTION'S ASKS/)
+  assert.doesNotMatch(done.call(/^judge:completeness/).prompt, /THE QUESTION ASKS FOR/)
+})
+
+test('a retriever extracts the reason a page gives for a warning or a requirement, not only the rule', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.match(done.callsMatching(/^retrieve:r1-/)[0].prompt, /extract the rule as one finding and the reason or condition the page gives for it/)
+})
+
+test('the writer may give a date or a version as a key figure, written the way the report check reads it', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.match(done.call(/^synthesize$/).prompt, /a date as "YYYY-MM-DD" or "YYYY-MM", a version or name exactly as the claim writes it/)
 })
 
 test('every shell command a retriever is given is one node script of the plugin, and page search and file edits go through tools', async () => {

@@ -22,6 +22,9 @@ import { findingHash, fnv1a, isSafeId } from './lib/text.mjs'
 export const SCHEMA_VERSION = 1
 const VERIFIED = 'verified'
 const FINGERPRINT_RE = /^[0-9a-f]{8}$/
+const MAX_CLOSER_SLIPS = 3
+const CLOSERS_RE = /^[\]}\s]+$/
+const MISSING_CLOSERS = ['}', ']}', '}}', ']}}']
 
 export function buildState(outDir, decisions, { expected = null } = {}) {
   const fingerprint = fnv1a(JSON.stringify(decisions))
@@ -78,15 +81,31 @@ export function buildState(outDir, decisions, { expected = null } = {}) {
 
 // texts: what the files of the parts folder hold, in any order. A text that is no JSON, or no wanted part, is skipped.
 export function assembleDecisions(texts, fingerprints) {
+  const wanted = new Set(fingerprints)
   const found = new Map()
   for (const text of texts) {
-    const part = parsedOrNull(text)
-    if (isRecord(part)) found.set(fnv1a(JSON.stringify(part)), part)
+    const part = wantedPart(text, wanted)
+    if (part) found.set(fnv1a(JSON.stringify(part)), part)
   }
 
   const missing = fingerprints.flatMap((fingerprint, index) => (found.has(fingerprint) ? [] : [index]))
   if (missing.length) return { decisions: null, missing }
   return { decisions: mergeParts(fingerprints.map((fingerprint) => found.get(fingerprint))), missing }
+}
+
+// A copy that closes the object once more than the original did, or once less, is the same part with a slip at its
+// end, and the copier repeats that slip on every retry. The fingerprint decides: a reading is taken only when it is
+// exactly a part the workflow sent.
+function wantedPart(text, wanted) {
+  const copied = text.trim()
+  const readings = [copied, ...closerSlips(copied)]
+  return readings.map(parsedOrNull).find((part) => isRecord(part) && wanted.has(fnv1a(JSON.stringify(part)))) ?? null
+}
+
+function closerSlips(copied) {
+  const dropped = Array.from({ length: MAX_CLOSER_SLIPS }, (unused, n) => copied.slice(0, copied.length - n - 1)).filter((shorter) => CLOSERS_RE.test(copied.slice(shorter.length)))
+  const added = MISSING_CLOSERS.map((closers) => copied + closers)
+  return [...dropped, ...added]
 }
 
 function parsedOrNull(text) {

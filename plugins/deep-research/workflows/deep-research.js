@@ -69,6 +69,8 @@ const SIZES = {
   large: { minSubQuestions: 7, maxSubQuestions: 12, rounds: 3, closingRounds: 1, retrievers: 8, fetches: 12, refuteCritical: true, criticalRefuters: 3 },
 }
 const SIZE_ORDER = ['small', 'medium', 'large']
+const ASK_KINDS = ['fact', 'derived']
+const MAX_ASKS = 12
 const SIZE_OPTIONS = {
   small: 'A narrow factual question: one subject, at most 3 sub-questions, answerable from a handful of sources.',
   medium: 'A question with several facets or a comparison of 2-3 options: 4-6 sub-questions.',
@@ -193,6 +195,11 @@ const PLAN_RESULT = {
   properties: {
     interpretation: { type: 'string', description: 'one line: how you read the question' },
     size: { type: 'string', enum: SIZE_ORDER, description: 'only when the prompt asks you to pick the size' },
+    asks: {
+      type: 'array',
+      description: 'every separate thing the question explicitly asks for, one per entry',
+      items: { type: 'object', required: ['ask', 'kind'], properties: { ask: { type: 'string' }, kind: { type: 'string', enum: ASK_KINDS, description: '"fact" when a page can state it, "derived" when the writer works it out from facts' } } },
+    },
     sub_questions: {
       type: 'array',
       items: {
@@ -334,6 +341,7 @@ const REPAIR_RESULT = {
   properties: { fixed: { type: 'boolean' }, summary: { type: 'string', description: 'answer.bottomLine and answer.points as plain text, as they stand in the file after your edits' } },
 }
 
+const UNCOVERED_ASK = 'An ask counts as answered only when the claims cover it for every option the question names: an aspect stated for some of the options and missing for another is a gap.'
 const DERIVED_COUNTS = 'A total, a comparison or a recommendation the question asks for counts as answered when the claims state the facts it follows from: the writer derives it afterwards.'
 const COVERAGE_BRIEF = 'You are the coverage checker of a research run. For each sub-question decide whether its verified claims meet its closing criterion. closed = true when the listed claims state every sourced fact the criterion names. A part of the criterion that is derived (a computed total or cost, a comparison, a break-even point, a recommendation) is met once the claims state the inputs it is derived from: the writer does the arithmetic and the weighing afterwards, and no claim ever carries them. Use only the claims listed; do not search and do not add what you know.'
 const COVERAGE_ASK = 'For each sub-question that is not closed, say in "missing" what a retriever should still find, as a specific search task, and give in "query" a search query for it that differs from the one searched so far. Ask only for facts a page can state, never for a calculation, a comparison or a recommendation. Also return "completeness", 0-3, for the whole answer. ' + DERIVED_COUNTS + '\n' + COMPLETENESS_LEVELS.map((level, index) => index + ' = ' + level).join('\n')
@@ -392,6 +400,7 @@ const plan = await planCoverage(sized.size)
 const size = sized.size || plan.size
 const tier = SIZES[size]
 const subQuestions = plan.subQuestions
+const asks = plan.asks
 let maxRounds = Math.min(tier.rounds + tier.closingRounds, positiveInt(input.maxRounds) || Infinity)
 const fetchBudget = positiveInt(input.fetchBudget) || tier.retrievers * tier.fetches * maxRounds
 log('Size ' + size + ' (' + sized.source + '): ' + subQuestions.length + ' sub-question(s), up to ' + maxRounds + ' round(s), ' + fetchBudget + ' fetches')
@@ -531,6 +540,7 @@ async function planCoverage(knownSize) {
 
   return {
     size: plannedSize,
+    asks: asksOf(planned),
     subQuestions: kept.map((item) => ({
       id: 'q' + ids.subQuestion++,
       question: squash(item.question),
@@ -543,6 +553,13 @@ async function planCoverage(knownSize) {
       nextQuery: '',
     })),
   }
+}
+
+function asksOf(planned) {
+  return listOf(planned && planned.asks)
+    .filter((item) => item && squash(item.ask))
+    .slice(0, MAX_ASKS)
+    .map((item) => ({ ask: squash(item.ask), derived: item.kind === 'derived' }))
 }
 
 function planPrompt(knownSize) {
@@ -560,9 +577,11 @@ Report language: ${lang}. Today is ${input.today || 'unknown'}.${extending}
 
 ${sizing}
 
-The sub-questions are the run's coverage list: together they must cover everything a complete answer needs, and none may overlap another. When the question names products, vendors or standards, give each named one its own sub-question pointed at its own official documentation. For each sub-question return:
+Start with "asks": every separate thing the question explicitly asks for, one per entry and in the question's own words: each aspect it wants stated or compared, and each decision it wants made (which option to choose, when each option fits). Give each a kind: "fact" when a page can state it, "derived" when the writer works it out from facts (a total, a comparison, a recommendation).
+
+The sub-questions are the run's coverage list: together they must cover every ask and everything else a complete answer needs, and none may overlap another. When the question names products, vendors or standards, give each named one its own sub-question pointed at its own official documentation. When the question asks about several aspects of several options, every aspect needs its facts for every option: before you return, go through the asks one by one and check that some closed_when names the facts of that ask for each option, because an aspect planned for two options out of three leaves a hole the report cannot fill. For each sub-question return:
 - question: one specific question.
-- closed_when: the sourced facts that must be present for it to count as answered, e.g. "the per-minute price of each runner size and the included minutes of each plan are stated from the vendor's pricing page". A checker compares this with the verified claims, and a claim is one statement a page makes in its own words. So name only facts a page can state, two to four of them, the ones the answer cannot do without. Never ask for a computed total, a cost at the question's volume, a comparison, a break-even point, a recommendation or "when each option makes sense": the writer derives those from the verified facts, so name their inputs instead (the unit price, the allowance, the hourly rate).
+- closed_when: the sourced facts that must be present for it to count as answered, e.g. "the per-minute price of each runner size and the included minutes of each plan are stated from the vendor's pricing page". A checker compares this with the verified claims, and a claim is one statement a page makes in its own words. So name only facts a page can state, the ones the answer cannot do without: usually two to four, more only when the sub-question carries an asked aspect for several options. Never ask for a computed total, a cost at the question's volume, a comparison, a break-even point, a recommendation or "when each option makes sense": the writer derives those from the verified facts, so name their inputs instead (the unit price, the allowance, the hourly rate; for a recommendation, what each vendor's own documentation says the option is meant for, requires and warns against). Where the question touches a risk, a warning or a restriction, name the reason the source gives for it as a fact of its own, not only the rule.
 - query: a search query to start from.
 - recency_query: a search query for changes, deprecations and announcements of the last 12 months that would change the answer.`
 }
@@ -723,6 +742,7 @@ A FINDING is one discrete factual claim plus:
 - critical: true for a number, price, limit, date or security statement.
 - recency_change: true when the claim is a change, deprecation or announcement of the last 12 months.
 - value: { number, unit } when the claim states one number.
+When a page gives a warning, a recommendation, a requirement or a restriction, extract the rule as one finding and the reason or condition the page gives for it (what goes wrong, for whom, from when) as another: the report has to explain the rule, not only repeat it.
 Give each source a trust_tier: "primary" (official documentation, standards, the actor's own statement), "reputable-secondary" (established press, well-known organisations) or "community" (forums, personal blogs). One claim per finding; a few well-supported findings beat many thin ones.
 
 BEFORE YOU RETURN:
@@ -1214,7 +1234,10 @@ function coverageInput(item) {
 // ran is false when the agent returned nothing usable: its empty list then means "not judged", never "nothing to reopen".
 async function agentCoverage(asked, label) {
   const listed = asked.map((item) => '[' + item.id + '] ' + item.question + '\n  Closed when: ' + item.closed_when + '\n  Searched so far: ' + (item.nextQuery || item.query) + '\n  Verified claims:\n' + (claimLines(verifiedFor(item.id)) || '  (none)')).join('\n\n')
-  const judged = await step('coverage', COVERAGE_BRIEF + '\n\n' + QUOTED_DATA + '\n\nQUESTION: ' + runQuestion + '\n\n' + listed + '\n\n' + COVERAGE_ASK, { schema: COVERAGE_RESULT, label, phase: 'Gate' })
+  // Only a call that lists every sub-question shows the agent all the claims, so only then can it tell an ask no claim covers.
+  const seesEveryClaim = asked.length === subQuestions.length
+  const askCheck = seesEveryClaim && asks.length ? '\n\n' + asksBlock() + '\n' + UNCOVERED_ASK + ' When a "fact" ask is left with such a gap, the sub-question it belongs to is not closed, whatever its closing criterion says: name the ask and the option in its "missing".' : ''
+  const judged = await step('coverage', COVERAGE_BRIEF + '\n\n' + QUOTED_DATA + '\n\nQUESTION: ' + runQuestion + '\n\n' + listed + '\n\n' + COVERAGE_ASK + askCheck, { schema: COVERAGE_RESULT, label, phase: 'Gate' })
 
   const ran = Boolean(judged) && Array.isArray(judged.sub_questions)
   const level = ran && Number.isInteger(judged.completeness) ? judged.completeness : null
@@ -1236,13 +1259,13 @@ function applyCoverage(results, mayReopen) {
 }
 
 async function judgeCompleteness(localRound) {
-  const text = 'QUESTION: ' + runQuestion + '\n\nVERIFIED CLAIMS:\n' + claimLines(verifiedClaims())
+  const text = 'QUESTION: ' + runQuestion + (asks.length ? '\n\n' + asksBlock() : '') + '\n\nVERIFIED CLAIMS:\n' + claimLines(verifiedClaims())
   if (!panel.available || !verifiedClaims().length || !fitsPanel(text)) return null
   const verdict = await askPanel({
     kind: 'completeness',
     id: 'completeness-r' + localRound,
     text,
-    question: { type: 'scale', text: 'How completely do the verified claims answer the question? ' + DERIVED_COUNTS, options: COMPLETENESS_LEVELS },
+    question: { type: 'scale', text: 'How completely do the verified claims answer the question? ' + (asks.length ? UNCOVERED_ASK + ' ' : '') + DERIVED_COUNTS, options: COMPLETENESS_LEVELS },
     phaseTitle: 'Gate',
   })
   return ['none', 'unscored'].includes(verdict.verdict) ? null : { source: 'panel', decision: verdict.decision, verdict: verdict.verdict }
@@ -1481,23 +1504,33 @@ function synthPrompt() {
 THIS RUN EXTENDS AN EXISTING REPORT. ${outDir}/report.json holds it. Keep every existing finding (same id, text kept; you may add to it), add a finding for each new sub-question, and revise the answer, comparison, contradictions and open questions so the report reads as one. Never renumber a source: [n] means the same source as before.`
     : ''
 
+  const asked = asks.length
+    ? `
+THE QUESTION'S ASKS. The report answers each of them where a reader will look for it (the answer, the comparison or a finding), for every option the question names:
+${asks.map((item) => '- ' + item.ask + (item.derived ? ' (derived)' : '')).join('\n')}
+- An ask the claims settle only in part still gets its answer: say what the claims establish, say for which option or detail they establish nothing, and list that part under openQuestions. Never leave an ask out because its sub-question stayed open.
+- A derived ask (a recommendation, which option to choose, when each option fits) is yours to work out, and the report is incomplete without it. Reason from the cited claims, give the conditions under which each option fits, and say whether dividing the work between options fits better than any single one. Present it as the report's reading of the cited facts, with the [n] of the claims behind each condition.
+- A warning, a restriction or a recommendation of a source is reported with the reason and the conditions the claims give for it, and with what the source says to do instead.
+`
+    : ''
+
   return `You are the writer of a research report. Read ${outDir}/synthesis-input.json and write the report to ${outDir}/report.json as one JSON object. Write it once, with the Write tool. Language: ${lang}.
 ${extending}
 ${QUOTED_DATA}
 
 THE INPUT holds the question, the sub-questions, the verified claims (each with its source number, date and quote), the sources, the contradictions the scout found and the gaps left open. It is everything you may state: every factual sentence rests on listed claims and cites their sources as [n], with n the claim's "source". Do not add facts from memory, do not search, and do not cite a number that is not a listed source. What the claims do not establish goes to openQuestions, never into the answer or the findings as fact. Prefer the newer claim and the primary source when two disagree, and say so under contradictions.
-
+${asked}
 THE OBJECT, keys in this order:
 {
   "title": short noun phrase,
   "searchSummary": 2-4 plain sentences saying what the report covers,
   "answer": {
     "bottomLine": 1-3 sentences that answer the question, with the numbers and their [n],
-    "figures": 2-4 key numbers, each { "label", "value": the number, "display": as a reader sees it ("$0.006/min"), "claim": the claim id it comes from, "note": short html },
+    "figures": 2-4 key values, each { "label", "value": the number the claim states (a date as "YYYY-MM-DD" or "YYYY-MM", a version or name exactly as the claim writes it), "display": the same value as a reader sees it ("$0.006/min", "8 Dec 2026"), "claim": the claim id it comes from, "note": short html },
     "points": 2-4 html strings, the points a reader must take away
   },
-  "compare": null, or when the question compares options: { "intro", "caption", "criteriaLabel", "options": [{ "name", "recommended": true on at most one }], "rows": [{ "label", "cells": one html string per option, in option order; a cell that repeats a key figure wraps the number as <data value="<the figure's value>" data-claim="<its claim id>">$0.006</data> }], "notes": [] },
-  "findings": one per sub-question, in input order: { "id": the sub-question id, "question", "short": one-sentence answer, "body": html prose },
+  "compare": null, or when the question compares options: { "intro", "caption", "criteriaLabel", "options": [{ "name", "recommended": true on at most one }], "rows": one for each aspect the question asks to compare: [{ "label", "cells": one html string per option, in option order, each saying what the claims establish for that option or that they establish nothing; a cell that repeats a key figure wraps the number as <data value="<the figure's value>" data-claim="<its claim id>">$0.006</data> }], "notes": [] },
+  "findings": one per sub-question, in input order, closed or not: { "id": the sub-question id, "question", "short": one-sentence answer from what the claims establish, "body": html prose that uses every verified claim of the sub-question that bears on the question and, when the sub-question is not closed, ends with what is still missing },
   "contradictions": [{ "topic", "status": "resolved" | "open", "claims": [{ "text", "attribution": who says it, with [n] }], "resolution" }],
   "openQuestions": [{ "question", "why" }] covering every entry of open_gaps and every sub-question that is not closed,
   "figureSpecs": []
@@ -1634,6 +1667,10 @@ function listOf(value) {
 
 function attemptLabel(label, attempt) {
   return attempt === 1 ? label : label + '#' + attempt
+}
+
+function asksBlock() {
+  return 'THE QUESTION ASKS FOR:\n' + asks.map((item) => '- ' + item.ask + (item.derived ? ' (derived: the writer works it out from the facts)' : ' (fact)')).join('\n')
 }
 
 function verifiedClaims() {

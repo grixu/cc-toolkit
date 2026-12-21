@@ -25,6 +25,19 @@ const MIN_FOLLOWUPS = 3
 const LABEL_OVERFLOW = 'text/overflow'
 const COMPUTED_RE = /\([^()]*(?:computed|obliczon|wyliczon)[^()]*\)/i
 const SENTENCE_END_RE = /(?<=[.!?])\s+(?=\S)/
+const ISO_DATE_RE = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/
+const ISO_DATES_RE = /(?<!\d)(\d{4})-(\d{2})(?:-(\d{2}))?(?!\d)/g
+const MONTH_WORD = '(\\p{L}{3,12})\\.?'
+const DAY_MONTH_YEAR_RE = new RegExp('(?<!\\d)(\\d{1,2})(?:st|nd|rd|th)?\\.?\\s+' + MONTH_WORD + ',?\\s+(\\d{4})(?!\\d)', 'gu')
+const MONTH_DAY_YEAR_RE = new RegExp('(?<!\\p{L})' + MONTH_WORD + '\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})(?!\\d)', 'gu')
+const MONTH_YEAR_RE = new RegExp('(?<!\\p{L})' + MONTH_WORD + ',?\\s+(\\d{4})(?!\\d)', 'gu')
+const MONTH_PREFIX_CHARS = 3
+// English and Polish month names, told apart by their first three letters.
+const MONTH_PREFIXES = [['jan', 'sty'], ['feb', 'lut'], ['mar'], ['apr', 'kwi'], ['may', 'maj'], ['jun', 'cze'], ['jul', 'lip'], ['aug', 'sie'], ['sep', 'wrz'], ['oct', 'pa\u017a', 'paz'], ['nov', 'lis'], ['dec', 'gru']]
+const WORD_RUNS_ON_BEFORE_RE = /[\p{L}\d]$/u
+// One letter may lead a number in: "v3.15.3" states 3.15.3.
+const NUMBER_RUNS_ON_BEFORE_RE = /(?:\d\.?|\p{L}{2})$/u
+const TOKEN_RUNS_ON_AFTER_RE = /^(?:[\p{L}\d]|\.\d)/u
 const RATE_RE = /(?:\/|per\s)\s?([a-z]+)$/i
 const PERIODS = [['month', /^(month|mies|mo$)/], ['year', /^(year|yr|rok)/]]
 
@@ -191,33 +204,88 @@ function checkKeyFigures(report, context) {
     const path = 'answer.figures[' + i + ']'
     const claim = context.verifiedClaim(figure?.claim)
     if (!claim) return [problem('unverified-figure', path, 'Key figure "' + figure?.label + '" names claim "' + figure?.claim + '", which is not a verified claim.', 'Point it at a verified claim id or drop the figure.')]
-    if (!claimStates(claim, Number(figure.value))) return [problem('figure-value-mismatch', path, 'Key figure value ' + figure.value + ' is not the number in claim ' + claim.id + ' ("' + claim.text + '").', 'Use the number the claim states.')]
-    if (!shows(figure.display ?? String(figure.value), Number(figure.value))) return [problem('figure-display-mismatch', path, 'Key figure shows "' + figure.display + '" for the value ' + figure.value + '.', 'Write "display" with the same number as "value".')]
+    if (!claimStates(claim, figure.value)) return [problem('figure-value-mismatch', path, 'Key figure value ' + figure.value + ' is not the number in claim ' + claim.id + ' ("' + claim.text + '").', 'Use the number the claim states.')]
+    if (!shows(figure.display ?? String(figure.value), figure.value)) return [problem('figure-display-mismatch', path, 'Key figure shows "' + figure.display + '" for the value ' + figure.value + '.', 'Write "display" with the same number as "value".')]
     return []
   })
 }
 
+// A figure's value is a number, a date written YYYY-MM or YYYY-MM-DD, or a name the claim spells out, such as a version.
 function claimStates(claim, value) {
-  if (!Number.isFinite(value)) return false
-  if (claim.value && Number.isFinite(claim.value.number)) return sameNumber(claim.value.number, value)
-  return numbersIn(claim.text + ' ' + (claim.quote ?? '')).some((stated) => sameNumber(stated, value))
+  const wording = claim.text + ' ' + (claim.quote ?? '')
+  const date = isoDate(value)
+  if (date) return datesIn(wording).some((stated) => isSameDate(date, stated))
+  if (!isNumeric(value)) return namesToken(wording, value)
+
+  const number = Number(value)
+  if (claim.value && Number.isFinite(claim.value.number)) return sameNumber(claim.value.number, number)
+  return numbersIn(wording).some((stated) => sameNumber(stated, number))
 }
 
-// What the reader sees has to carry the number that was verified, whatever stands around it.
+// What the reader sees has to carry the value that was verified, whatever stands around it.
 function shows(display, value) {
-  return numbersIn(String(display)).some((shown) => sameNumber(shown, value))
+  const date = isoDate(value)
+  if (date) return datesIn(String(display)).some((shown) => isSameDate(date, shown))
+  if (!isNumeric(value)) return namesToken(String(display), value)
+  return numbersIn(String(display)).some((shown) => sameNumber(shown, Number(value)))
+}
+
+function isNumeric(value) {
+  return typeof value === 'number' ? Number.isFinite(value) : typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))
+}
+
+function isoDate(value) {
+  const written = typeof value === 'string' ? value.trim().match(ISO_DATE_RE) : null
+  return written ? { year: Number(written[1]), month: Number(written[2]), day: written[3] ? Number(written[3]) : null } : null
+}
+
+// "December 2026" states the month of 2026-12-08 but not the day, so a wanted day needs a stated day.
+function isSameDate(wanted, stated) {
+  return wanted.year === stated.year && wanted.month === stated.month && (wanted.day === null || wanted.day === stated.day)
+}
+
+function datesIn(text) {
+  const dates = []
+  const add = (year, month, day) => {
+    if (month >= 1 && month <= 12) dates.push({ year: Number(year), month, day: day ? Number(day) : null })
+  }
+  for (const [, year, month, day] of text.matchAll(ISO_DATES_RE)) add(year, Number(month), day)
+  for (const [, day, month, year] of text.matchAll(DAY_MONTH_YEAR_RE)) add(year, monthNumber(month), day)
+  for (const [, month, day, year] of text.matchAll(MONTH_DAY_YEAR_RE)) add(year, monthNumber(month), day)
+  for (const [, month, year] of text.matchAll(MONTH_YEAR_RE)) add(year, monthNumber(month), null)
+  return dates
+}
+
+function monthNumber(name) {
+  return MONTH_PREFIXES.findIndex((prefixes) => prefixes.includes(name.slice(0, MONTH_PREFIX_CHARS).toLowerCase())) + 1
+}
+
+// Whole tokens only: "3.15.3" is not stated by "3.15.30" or "13.15.3".
+function namesToken(text, value) {
+  const token = squash(value).toLowerCase()
+  if (!token) return false
+  const haystack = text.toLowerCase()
+  const runsOnBefore = /^\d/.test(token) ? NUMBER_RUNS_ON_BEFORE_RE : WORD_RUNS_ON_BEFORE_RE
+  for (let at = haystack.indexOf(token); at !== -1; at = haystack.indexOf(token, at + 1)) {
+    const before = haystack.slice(0, at)
+    const after = haystack.slice(at + token.length)
+    if (!runsOnBefore.test(before) && !TOKEN_RUNS_ON_AFTER_RE.test(after)) return true
+  }
+  return false
 }
 
 function numbersIn(text) {
-  return readingsOfNumbers(text).flat()
+  return writtenNumbers(text).flatMap(readingsOf)
+}
+
+function writtenNumbers(text) {
+  return text.match(/\d[\d\s\u00a0.,]*\d|\d/g) ?? []
 }
 
 // "1,5" is one and a half or fifteen hundred depending on the language, so each written number has both readings.
-function readingsOfNumbers(text) {
-  return (text.match(/\d[\d\s\u00a0.,]*\d|\d/g) ?? []).map((raw) => {
-    const compact = raw.replace(/[\s\u00a0]/g, '')
-    return [compact.replace(/,/g, ''), compact.replace(/\./g, '').replace(',', '.')].map(Number).filter(Number.isFinite)
-  })
+function readingsOf(written) {
+  const compact = written.replace(/[\s\u00a0]/g, '')
+  return [compact.replace(/,/g, ''), compact.replace(/\./g, '').replace(',', '.')].map(Number).filter(Number.isFinite)
 }
 
 function sameNumber(a, b) {
@@ -262,8 +330,8 @@ function checkClaimData(report, context) {
     for (const [, value, id, shown] of html.matchAll(CLAIM_DATA_RE)) {
       const claim = context.verifiedClaim(id)
       if (!claim) problems.push(problem('unverified-figure', path, '<data> names claim "' + id + '", which is not a verified claim.', 'Use a verified claim id or drop the <data> wrapper.'))
-      else if (!claimStates(claim, Number(value))) problems.push(problem('figure-value-mismatch', path, '<data value="' + value + '"> is not the number in claim ' + claim.id + '.', 'Use the number the claim states.'))
-      else if (!shows(shown, Number(value))) problems.push(problem('figure-display-mismatch', path, '<data value="' + value + '"> shows "' + shown + '".', 'Write the same number inside the tag as in "value".'))
+      else if (!claimStates(claim, value)) problems.push(problem('figure-value-mismatch', path, '<data value="' + value + '"> is not the number in claim ' + claim.id + '.', 'Use the number the claim states.'))
+      else if (!shows(shown, value)) problems.push(problem('figure-display-mismatch', path, '<data value="' + value + '"> shows "' + shown + '".', 'Write the same number inside the tag as in "value".'))
     }
   }
   return problems
@@ -304,10 +372,11 @@ function datumProblems(datum, label, declared, context, add) {
   if (claim && undeclared.length === 0 && !cited.includes(claim.source)) add('figure-source', 'Value "' + label + '" comes from claim ' + claim.id + ' of source ' + claim.source + ' but cites ' + (cited.join(', ') || 'nothing') + '.', 'Cite "S' + claim.source + '" on the value.')
 }
 
-// A table cell may hold text; every number in it still has to be the claim's.
+// A table cell may hold text; every number in it still has to be the claim's, as a number or as the claim writes it
+// (a version such as "3.15.3" has no reading as a number).
 function statesEvery(claim, value) {
   if (typeof value === 'number') return claimStates(claim, value)
-  return readingsOfNumbers(String(value ?? '')).every((readings) => readings.some((stated) => claimStates(claim, stated)))
+  return writtenNumbers(String(value ?? '')).every((written) => readingsOf(written).some((stated) => claimStates(claim, stated)) || claimStates(claim, written.trim()))
 }
 
 function specDeclaredSources(spec) {

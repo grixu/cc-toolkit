@@ -145,17 +145,19 @@ test('decisions that are not the ones the workflow fingerprinted write nothing',
   assert.equal(existsSync(join(outDir, 'synthesis-input.json')), false)
 })
 
-test('a part copied with one brace too many is named by its position, and nothing is written or quoted back', () => {
+const miscopied = (json) => json.replace('nothing verified', 'nothing verifed')
+
+test('a part copied with a changed word is named by its position, and nothing is written or quoted back', () => {
   const outDir = tempDir()
   const decisions = firstRun(outDir)
   const [first, second, third] = inParts(decisions).map((part) => JSON.stringify(part))
-  writeParts(outDir, { 'part-01-a1.json': first, 'part-02-a1.json': second + '}', 'part-03-a1.json': third })
+  writeParts(outDir, { 'part-01-a1.json': first, 'part-02-a1.json': miscopied(second), 'part-03-a1.json': third })
 
   const { printed, result } = buildFromParts(outDir, decisions)
 
   assert.equal(result.ok, false)
   assert.deepEqual(result.missing, [1])
-  assert.equal(printed.includes('nothing verified'), false)
+  assert.equal(printed.includes('nothing verifed'), false)
   assert.equal(existsSync(join(outDir, 'state.json')), false)
 })
 
@@ -163,7 +165,7 @@ test('a damaged part written again under another name completes the decisions, a
   const outDir = tempDir()
   const decisions = firstRun(outDir)
   const [first, second, third] = inParts(decisions).map((part) => JSON.stringify(part))
-  writeParts(outDir, { 'part-01-a1.json': first, 'part-02-a1.json': second + '}', 'part-03-a1.json': third + '\n', 'part-02-a2.json': second })
+  writeParts(outDir, { 'part-01-a1.json': first, 'part-02-a1.json': miscopied(second), 'part-03-a1.json': third + '\n', 'part-02-a2.json': second })
 
   const { result } = buildFromParts(outDir, decisions)
   const written = readJson(join(outDir, 'state.json'))
@@ -172,6 +174,20 @@ test('a damaged part written again under another name completes the decisions, a
   assert.deepEqual(written.claims.map((claim) => claim.id + ' ' + claim.status), ['C1 verified', 'C2 no-span', 'C3 refuted'])
   assert.deepEqual(written.open_gaps, ['Changes? \u2014 nothing verified'])
   assert.deepEqual(written.followups, [{ question: 'Will prices rise?', why: 'Left open.' }])
+})
+
+test('a part copied with one closing brace too many, or one too few, is still the part the workflow sent', () => {
+  const outDir = tempDir()
+  const decisions = firstRun(outDir)
+  const [first, second, third] = inParts(decisions).map((part) => JSON.stringify(part))
+  writeParts(outDir, { 'part-01-a1.json': first, 'part-02-a1.json': second.slice(0, -1), 'part-03-a1.json': third + '}' })
+
+  const { result } = buildFromParts(outDir, decisions)
+  const written = readJson(join(outDir, 'state.json'))
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(written.open_gaps, ['Changes? \u2014 nothing verified'])
+  assert.deepEqual(written.method.size, 'small')
 })
 
 test('building the same extension twice returns the first result and adds nothing a second time', () => {

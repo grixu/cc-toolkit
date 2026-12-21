@@ -56,6 +56,42 @@ test('a key figure must name a verified claim and state that claim\'s number', (
   assert.deepEqual(codes(withFigure({ claim: 'C2', value: 0.01, display: '$0.010/min' })), [])
 })
 
+const releaseState = () => state({ claims: [...state().claims, { id: 'C5', sub_question: 'q2', source: 2, status: 'verified', text: 'Runner version 2.331.0 was released on 8 December 2026; support for the 2.33 line ends 2031-10.', quote: 'v2.331.0, released December 8, 2026' }] })
+const releaseFigure = (value, display) => report({ answer: { ...report().answer, figures: [{ label: 'Release', value, display, claim: 'C5', note: 'From the changelog [2].' }] } })
+
+test('a key figure may be a date its claim states, however the claim and the display write it', () => {
+  assert.deepEqual(codes(releaseFigure('2026-12-08', '8 Dec 2026'), releaseState()), [])
+  assert.deepEqual(codes(releaseFigure('2026-12-08', 'Dec. 8, 2026'), releaseState()), [])
+  assert.deepEqual(codes(releaseFigure('2026-12', 'December 2026'), releaseState()), [])
+  assert.deepEqual(codes(releaseFigure('2031-10', 'Oct 2031'), releaseState()), [])
+})
+
+test('a date figure with another day or month than its claim, or shown as something else, is a mismatch', () => {
+  assert.deepEqual(codes(releaseFigure('2026-12-09', '9 Dec 2026'), releaseState()), ['figure-value-mismatch'])
+  assert.deepEqual(codes(releaseFigure('2031-11', 'Nov 2031'), releaseState()), ['figure-value-mismatch'])
+  assert.deepEqual(codes(releaseFigure('2031-10-01', '1 Oct 2031'), releaseState()), ['figure-value-mismatch'])
+  assert.deepEqual(codes(releaseFigure('2026-12-08', '18 Dec 2026'), releaseState()), ['figure-display-mismatch'])
+  assert.deepEqual(codes(releaseFigure('2026-12-08', 'Runner 2.331.0'), releaseState()), ['figure-display-mismatch'])
+})
+
+test('a key figure may be a version its claim names, as a whole and nothing shorter or longer', () => {
+  assert.deepEqual(codes(releaseFigure('2.331.0', 'Runner 2.331.0'), releaseState()), [])
+  assert.deepEqual(codes(releaseFigure('2.331.1', 'Runner 2.331.1'), releaseState()), ['figure-value-mismatch'])
+  assert.deepEqual(codes(releaseFigure('2.331', 'Runner 2.331'), releaseState()), ['figure-value-mismatch'])
+  assert.deepEqual(codes(releaseFigure('2.331.0', 'Runner 2.331.01'), releaseState()), ['figure-display-mismatch'])
+})
+
+test('a date or a version wrapped as a claim\'s value in prose, or set in a table cell, is checked like a key figure', () => {
+  const wrapped = (value, shown) => report({ answer: { ...report().answer, points: ['Support ends <data value="' + value + '" data-claim="C5">' + shown + '</data> [2].'] } })
+  const table = (value) => ({ id: 'release-table', kind: 'compare-table', title: 'Releases', source_ids: ['S2'], columns: ['Newest', 'Dropped'], rows: [{ label: 'Version', cells: [{ value, claim_id: 'C5', source_ids: ['S2'] }, { value: 'January 2026', claim_id: 'C3', source_ids: ['S2'] }] }] })
+  const placed = (value) => report({ figureSpecs: [table(value)], findings: [report().findings[0], { ...report().findings[1], body: '<p>Releases [2].</p><p>{{figure:release-table}}</p>' }] })
+
+  assert.deepEqual(codes(wrapped('2031-10', 'October 2031'), releaseState()), [])
+  assert.deepEqual(codes(wrapped('2031-12', 'December 2031'), releaseState()), ['figure-value-mismatch'])
+  assert.deepEqual(codes(placed('2.331.0'), releaseState()), [])
+  assert.deepEqual(codes(placed('2.331.4'), releaseState()), ['figure-value-mismatch'])
+})
+
 test('a key figure and a wrapped number must show the reader the number that was verified', () => {
   const figure = report().answer.figures[0]
   const shown = (display) => report({ answer: { ...report().answer, figures: [{ ...figure, display }] } })
