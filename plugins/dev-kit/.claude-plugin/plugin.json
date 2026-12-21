@@ -1,7 +1,7 @@
 {
   "name": "dev-kit",
   "description": "Fixes failed CI runs, keeps fixing a pull request until CI is green and review is resolved, and checks dependency upgrades against your code. Also opens pull requests labelled with how risky the change is, and merges the base branch into your branch and resolves the conflicts.",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "author": {
     "name": "Mateusz Gostański",
     "email": "mg@grixu.dev"
@@ -114,6 +114,12 @@
       "title": "Proof label name",
       "description": "Name of the proof label",
       "default": "proof"
+    },
+    "pr_artifacts": {
+      "type": "boolean",
+      "title": "Pull request artifacts",
+      "description": "pr-open puts the proof and the code story in the pull request's Artifacts tab and keeps a summary with links in the description. Needs the github/gh-pr-artifact extension for gh; readers need GitHub's feature preview to see the tab.",
+      "default": false
     },
     "merge_auto_push": {
       "type": "boolean",

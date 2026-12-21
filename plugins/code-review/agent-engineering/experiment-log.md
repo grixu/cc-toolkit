@@ -654,3 +654,80 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
   the 4669 calibration fps are on text only `a4nh` carries, so they stand.
 - Decision: do not promote a4n; `tests.md` stays at rd2. A4 is closed unless a new case shows
   call-argument-only tests the owner removed that the current clearance protects.
+
+## 2026-12-10 — bb1 / gd1 / sm1: black-box tests over helper-test spam
+
+- Source: a post arguing that agents unit-test every helper and that black-box tests through the
+  entry point, with golden files, guard better
+  (https://x.com/paoloanzn/status/2124559290468110347). The gaps: the (a) new-module exemption and
+  rd2's cross-unit clause let helper specs through when an entry-point test already pins them; no
+  rule read rewritten golden files; `style-mix` sent helpers out for a test of their own. Plan
+  `.ai/plans/tests-lens-black-box.md`.
+- Change: `variants/bb1.diff` (`unwarranted-test` (e), its calibration and a routing line in
+  `redundant-test`), `variants/gd1.diff` (read protocol: *Rewritten expectations*, `HANDOFF` to
+  `regressions`), `variants/sm1.diff` (`naming-module` · style-mix).
+- Measure: new promptfoo evals 61 (recall) and 62 (calibration) on `cases/tests-black-box/`, plus
+  54/55 as the existing gate, k=2, Opus 5.5, `scripts/run-evals.sh`. Baseline: HEAD rules on 61/62,
+  k=2. Two checker selectors were too broad (a finding's evidence named the entry-point test; a
+  handoff about the source file matched `orders-report`). Both were narrowed and all saved outputs
+  re-graded.
+- Result: `head` → bb1+gd1+sm1 (re-graded): eval-61 0/2 → 2/2 (the (e) finding 0/2 → 2/2, the
+  golden handoff 1/2 → 2/2); eval-62 2/2 → 2/2; eval-54 2/2 and eval-55 2/2 on the new rules.
+  Target cost $4.79 for the 8 new-rule runs.
+- Not measured: real PRs. No GT batch exists for helper specs below an entry-point test, and
+  `4654-ratelimited` is the only labelled owner deletion. The fixture shows the rule can fire, not
+  that it stays quiet on owner-kept helper specs. sm1 has no eval: no `module` eval covers
+  `style-mix`.
+- Decision: owner. Next: a held-out batch with helper-spec deletions and keeps (plan step "V1 GT").
+  Owner, 2026-12-12: gd1 and sm1 promoted (`tests.md` *Rewritten expectations*,
+  `naming-module.md` style-mix); bb1 not (see the held-out-5 entry below).
+
+## 2026-12-11 — bb1 on held-out-5 (real PRs)
+
+- Measure: `tests-lens-ab` harness, held-out-5 (7 console-monorepo PRs: 4513 with the owner's
+  helper-spec deletion as the one recall item, 6 PRs whose helper specs the owner kept as
+  calibration), `head` vs `bb1`, k=3, trial-major, eval tokens. Blind judges on both rule texts
+  (`judge-rules/bb1/`, Sonnet 5.5 subagents), `agg-rd.mjs bb1-h5`.
+- Result (42/42 scans, $59.39 scans + $6.59 prepares): recall 0/3 → 0/3 (4513 missed by every
+  run of both), calibration fp 0 → 0, valid extras 44 → 47, invalid extras 2 → 6, unsure 7 → 10,
+  redundancy invalid 1 → 3, cost $29.68 → $29.71.
+- Failure modes: on 4513 the (a) new-module calibration clears the helper spec before (e) is
+  asked, and bb1 runs then clear (e) by counting importer *files* (two files of the same
+  `audits/` module) as other modules. bb1's extra invalid items are (e)/`unwarranted-test`
+  candidates on owner-kept helper specs (4762 ×2, 3882 ×1, 4547 ×1); none reached a primary
+  finding.
+- Cross-family judges (Collegium, omp, same brief): GPT-6.2 Astra 7/7 PRs, invalid extras
+  head 1 → bb1 13 (unkillable 0 → 1); GLM-5.4 6/7 (4061 failed twice, unparsable final
+  message), invalid 3 → 10. Without 4061 the Sonnet panel reads 1 → 5. Every panel: recall 0/3
+  both, calibration fp 0 both. MiniMax M4: 7/7 failed at start (429, Token Plan rate limit).
+  Directories `judge-bb1-h5-gpt/`, `judge-bb1-h5-glm/`.
+- Verdict: bb1 does not confirm on real PRs. It stays quiet on kept specs as a primary rule, but
+  finds nothing on the one real deletion and adds candidate noise. "Module" in (e) is read as
+  "file".
+- Decision (owner, 2026-12-11): (e) not promoted and removed from `tests.md`, the CHANGELOG, ADR
+  0008 and eval-61's assertions. A retry would need a module definition the scanner
+  can check (a directory or package boundary) and the (a) new-module exemption ordered after (e).
+
+## 2026-12-12 — refactor-tests plan, step 0 (base rate)
+
+- Data: 40 PRs from prs*.tsv (dev, h1–h5; PR "1" has no commits), `git diff base..sha` over test
+  files in `wt/4513/.git`; survival checked against origin/main `836d072126`; extras
+  from 184 judge JSON files. Raw hits: `step0-refactor-tests-hits.json`.
+- V1 lv1 (slow-test cases varying only a pure input): 9 new e2e/integration/component files; none
+  has such cases (4342 cases differ in status/cache/validation, 4570 in behaviour, 4569 is a
+  component test). 0 instances.
+- V2 wa1 (loose matcher on a known value): 269 added lines (objectContaining 116, toMatchObject
+  106, expect.any 29, toBeTruthy 15, toBeDefined 3); 221 kept on main, 48 changed or file gone,
+  almost all with a later feature change. One owner tightening (4268 lease `expect.any(String)` →
+  `POD_ID`), which `test-fidelity` already flags (judges: ok ×7).
+- V3 ra1 (read asserted beside outcomes): 101 added lines, 84 kept on main; the removed ones went
+  with refactors (#4490, #4650, #4678). Where the read is the only assertion, `implementation-mirror`
+  already flags it (4598 getContractTerms, judged valid).
+- Verdict: no variant has a base rate of owner action. The owner keeps loose matchers and read
+  assertions as house style, and the cases the owner did fix are caught by existing rules.
+  Promoting V2 or V3 would flag what the owner keeps: the bb1 failure mode.
+- Other owner (2026-12-12): another team's private repo (57 merged PRs with test changes). V2:
+  622 loose-matcher lines merged, 599 still on main; of 721 such lines dropped inside a PR, none was
+  replaced by `toEqual`/`toBe` on the same subject. V3: no read-call assertions (no mocked reads).
+  Same verdict: no base rate of owner action.
+- Decision: all three stop at step 0 (`.ai/plans/tests-lens-refactor-tests.md`); no rule change.

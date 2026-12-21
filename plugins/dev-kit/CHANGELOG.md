@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-17
+
+### Added
+
+- `pr-open` can publish the proof and the code story in the pull request's **Artifacts** tab, a GitHub public preview. With the **Pull request artifacts** option (`pr_artifacts`, off by default), the description keeps the proof's claims and a link to each artifact, and the story is no longer published on claude.ai. It needs the `github/gh-pr-artifact` extension; without it, `pr-open` works as before and says so.
+
 ## [0.14.0] - 2026-12-04
 
 ### Added

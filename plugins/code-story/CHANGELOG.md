@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+### Added
+
+- `pr-artifact` argument: builds `story-static.html`, a page that switches chapters and languages without JavaScript, and leaves publishing to the caller. `dev-kit:pr-open` uses it for a pull request's **Artifacts** tab.
+- An update also finds its story through a pull request artifact link.
+
 ## [0.2.0] - 2026-11-17
 
 ### Changed

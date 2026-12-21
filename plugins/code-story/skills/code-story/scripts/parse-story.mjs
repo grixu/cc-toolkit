@@ -1,5 +1,6 @@
 // Reads a published story page back into the inputs assemble.mjs builds from.
 // Kept free of Node imports so the plugin's test runner can load it.
+import { stripStatic } from './static-page.mjs'
 
 export function parseStory(html, builtInUi) {
   const meta = {}
@@ -18,7 +19,7 @@ export function parseStory(html, builtInUi) {
 
   const main = html.slice(html.indexOf('<main>') + '<main>'.length, html.lastIndexOf('</main>'))
   const chapters = [...main.matchAll(/<article\b[\s\S]*?<\/article>/g)].map((m) =>
-    m[0]
+    stripStatic(m[0])
       .replace(/<code class="cf">[\s\S]*?<\/code> <span class="st">[^<]*<\/span> /g, '')
       .replace(/(<span class="k" data-stat="[^"]+">)[^<]*<\/span>/g, '$1</span>')
       .replace(/ data-missing/g, ''),
