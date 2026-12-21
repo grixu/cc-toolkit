@@ -84,6 +84,17 @@ test('the writer\'s input holds verified claims and their sources only', () => {
   assert.equal(given.extending, false)
 })
 
+test('a claim verified without its code check keeps that mark in the state and in the writer\'s input', () => {
+  const outDir = tempDir()
+  const decisions = firstRun(outDir)
+  decisions.claims[0].code_checked = false
+
+  buildState(outDir, decisions)
+
+  assert.equal(readJson(join(outDir, 'state.json')).claims[0].code_checked, false)
+  assert.equal(readJson(join(outDir, 'synthesis-input.json')).claims[0].code_checked, false)
+})
+
 const extension = (overrides = {}) => ({
   question: 'What do runners cost?', run_question: 'And on ARM?', lang: 'en', size: 'small', today: '2026-12-22', extend: true, rounds: 1,
   sub_questions: [{ id: 'q3', question: 'ARM?', closed_when: 'An ARM price is stated.', closed: true }],

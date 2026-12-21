@@ -549,22 +549,87 @@ test('a code check relayed one finding short is asked for again', async () => {
   assert.equal(done.result.claims.verified, 2)
 })
 
-test('a code check that comes back empty twice stops the run instead of dropping every claim', async () => {
+const emptied = (printed) => ({ ...printed, sources: [], findings: [] })
+const twentyFindings = (pageId) => source(pageId, Array.from({ length: 20 }, (_, index) => finding('q1', 'Fact ' + pageId + ' ' + index + ' holds')))
+// Two pages of 40 findings: C1 to C40 on the first, C41 to C80 on the second.
+const twoCheckPages = () => ({ 'r1-01': { sources: ['pa', 'pb', 'pc', 'pd'].map(twentyFindings), fetches: 4 } })
+const withoutCodeCheck = (scenario) => scenario.decisions.claims.filter((claim) => claim.code_checked === false).map((claim) => claim.id)
+const claimIds = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => 'C' + (from + index))
+
+test('a code check that never comes back costs no claim and no report: refuters read the claims, and the run says so', async () => {
   const scenario = new Scenario()
   scenario.retrievals = twoPlainClaims()
-  scenario.relay = (printed) => ({ ...printed, sources: [], findings: [] })
+  // Asked for a page the round does not have, the script prints no page and the runner has nothing to return.
+  scenario.relay = (printed) => (printed ? emptied(printed) : null)
 
   const done = await run(scenario, { size: 'small' })
 
-  assert.equal(done.result.error, 'code-check-failed')
-  assert.deepEqual(done.callsMatching(/^check:r1/).map((call) => call.label), ['check:r1', 'check:r1#2'])
-  assert.equal(done.has(/^(judge:support|state:build|synthesize)/), false)
+  assert.equal(done.result.error, undefined)
+  assert.equal(done.result.reportPath, '/research/runners/report.json')
+  assert.deepEqual(scenario.decisions.claims.map((claim) => [claim.id, claim.status, claim.code_checked]), [['C1', 'verified', false], ['C2', 'verified', false]])
+  assert.deepEqual(done.callsMatching(/^refute:/).map((call) => call.label), ['refute:C1:1', 'refute:C2:1'])
+  assert.deepEqual(scenario.decisions.method.degradations, [{ step: 'not-code-checked', round: 1, claims: 2 }])
+  assert.equal(scenario.decisions.method.notes.filter((note) => /code check/.test(note)).length, 1)
+  assert.equal(scenario.decisions.open_gaps.filter((gap) => /code check/.test(gap)).length, 1)
+})
+
+test('one page of a code check that comes back empty every time leaves only its own claims without the check', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoCheckPages()
+  scenario.relay = (printed, label) => (label.startsWith('check:r1:p2') ? emptied(printed) : printed)
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.equal(done.result.error, undefined)
+  assert.equal(done.result.claims.verified, 80)
+  assert.deepEqual(withoutCodeCheck(scenario), claimIds(41, 80))
+  assert.equal(done.callsMatching(/^refute:/).length, 40)
+  assert.deepEqual(scenario.decisions.method.degradations, [{ step: 'not-code-checked', round: 1, claims: 40 }])
+  assert.equal(scenario.decisions.open_gaps.filter((gap) => /code check/.test(gap)).length, 1)
+})
+
+test('a claim without its code check that the refuter rejects is not verified', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoCheckPages()
+  scenario.relay = (printed, label) => (label.startsWith('check:r1:p2') ? emptied(printed) : printed)
+  scenario.refuter = (label) => ({ refuted: label === 'refute:C41:1', reason: 'The passage is not in the page.' })
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.equal(statusOf(scenario, 'C41'), 'refuted')
+  assert.equal(done.result.claims.verified, 79)
+  assert.equal(scenario.decisions.open_gaps.filter((gap) => /code check/.test(gap)).length, 1)
+})
+
+test('the third attempt at a code-check page runs on a stronger model, and the page it brings back is checked like any other', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.relay = (printed, label) => (label === 'check:r1#3' ? printed : emptied(printed))
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.deepEqual(done.callsMatching(/^check:r1/).map((call) => [call.label, call.model, call.agentType]), [['check:r1', 'haiku', 'deep-research:script-runner'], ['check:r1#2', 'haiku', 'deep-research:script-runner'], ['check:r1#3', 'sonnet', 'deep-research:script-runner']])
+  assert.equal(done.result.claims.verified, 2)
+  assert.deepEqual(withoutCodeCheck(scenario), [])
+  assert.deepEqual(scenario.decisions.method.degradations, [])
+  assert.equal(done.has(/^refute:/), false)
+})
+
+test('a first page that never comes back does not hide the others: the second one says how many pages there are', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoCheckPages()
+  scenario.relay = (printed, label) => (/^check:r1(#\d)?$/.test(label) ? emptied(printed) : printed)
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.deepEqual(done.callsMatching(/^check:r1/).map((call) => call.label), ['check:r1', 'check:r1#2', 'check:r1#3', 'check:r1:p2'])
+  assert.equal(done.result.claims.verified, 80)
+  assert.deepEqual(withoutCodeCheck(scenario), claimIds(1, 40))
 })
 
 test('a round with more findings than one page holds is checked page by page, and no claim is lost', async () => {
   const scenario = new Scenario()
-  const twentyFindings = (pageId) => source(pageId, Array.from({ length: 20 }, (_, index) => finding('q1', 'Fact ' + pageId + ' ' + index + ' holds')))
-  scenario.retrievals = { 'r1-01': { sources: ['pa', 'pb', 'pc', 'pd'].map(twentyFindings), fetches: 4 } }
+  scenario.retrievals = twoCheckPages()
 
   const done = await run(scenario, { size: 'small' })
 

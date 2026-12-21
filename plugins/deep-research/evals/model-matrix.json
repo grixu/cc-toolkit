@@ -43,6 +43,10 @@
         "model": "haiku",
         "effort": "low"
       },
+      "escalatedRunner": {
+        "model": "sonnet",
+        "effort": "low"
+      },
       "scribe": {
         "model": "haiku",
         "effort": "low"

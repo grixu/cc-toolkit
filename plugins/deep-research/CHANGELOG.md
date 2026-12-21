@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Retrievers extract the reason a source gives for a warning, requirement or restriction, not only the rule
 - Key figures may be dates and versions as well as numbers, checked against the wording of their claim
 - A state part copied with one closing brace too many or too few is still accepted when it matches the fingerprint the workflow sent
+- A code-check page that comes back without its findings is asked for up to three times, the last on Sonnet. If it still does not arrive, the run goes on: refuters read that page's claims against their sources, the ones that pass are marked as not code-checked, and the report's method section and open questions say so. A run no longer stops with `code-check-failed`
 - Eval set of 24 questions with fact-sheets, a claim grader and judges (`evals/`), with data in R2
 - ADRs 0003 (decision panel), 0004 (size tiers) and 0005 (report template)
 - CI step that runs the plugin's Node tests

@@ -244,6 +244,7 @@ function newClaims(decisions, prior, retrieval, nByPage, run) {
       date: finding.date ?? '',
       ...(finding.value ? { value: finding.value } : {}),
       ...(finding.recency_change ? { recency_change: true } : {}),
+      ...(decided.code_checked === false ? { code_checked: false } : {}),
     })
   }
   return { claims, skipped }
@@ -318,7 +319,7 @@ function synthesisInput(state, run, extending) {
     extending,
     run,
     sub_questions: state.sub_questions,
-    claims: claims.map(({ id, run: claimRun, sub_question, source, text, quote, date, value, critical }) => ({ id, new: claimRun === run, sub_question, source, text, quote, date, value, critical })),
+    claims: claims.map(({ id, run: claimRun, sub_question, source, text, quote, date, value, critical, code_checked }) => ({ id, new: claimRun === run, sub_question, source, text, quote, date, value, critical, code_checked })),
     sources: state.sources.filter((source) => cited.has(source.n)).map(({ n, title, url, tier, accessed, published }) => ({ n, title, url, tier, accessed, published })),
     conflicts: state.conflicts,
     open_gaps: state.open_gaps,
