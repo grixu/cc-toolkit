@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { decideArm, mulberry32, planConfigs, problemCount, runRecord, validateMatrix } from '../sweep.mjs'
+import { decideArm, expectedRuns, mulberry32, planConfigs, problemCount, runRecord, validateMatrix } from '../sweep.mjs'
 
 const EVALS = join(dirname(fileURLToPath(import.meta.url)), '..')
 const matrix = JSON.parse(readFileSync(join(EVALS, 'model-matrix.json'), 'utf8'))
@@ -137,6 +137,27 @@ describe('the sweep plan', () => {
     assert.deepEqual(planConfigs(small).map((config) => config.id), ['baseline', 'a-effort'])
     assert.deepEqual(planConfigs(small, { decisions: { 'a-effort': { verdict: 'reject' } }, attempted: new Set(['baseline', 'a-effort']) }), [])
     assert.deepEqual(planConfigs(small, { decisions: { 'a-effort': { verdict: 'accept' } }, attempted: new Set(['baseline', 'a-effort']) }).map((config) => config.id), ['a-model'])
+  })
+})
+
+describe('the runs a sweep expects', () => {
+  const listed = { cases: [{ id: 'tls', size: 'small' }, { id: 'runners', size: 'medium' }] }
+
+  test('takes the matrix cases at their own size, one run per trial', () => {
+    assert.deepEqual(expectedRuns(listed, { trials: 2 }), [
+      { case: 'tls', size: 'small', trial: 1 }, { case: 'tls', size: 'small', trial: 2 },
+      { case: 'runners', size: 'medium', trial: 1 }, { case: 'runners', size: 'medium', trial: 2 },
+    ])
+  })
+
+  test('runs a dataset case the matrix does not list at the size given', () => {
+    const runs = expectedRuns(listed, { cases: ['tls', 'python-version-support'], size: 'small', trials: 1 })
+
+    assert.deepEqual(runs, [{ case: 'tls', size: 'small', trial: 1 }, { case: 'python-version-support', size: 'small', trial: 1 }])
+  })
+
+  test('refuses a case outside the matrix when no size is given', () => {
+    assert.throws(() => expectedRuns(listed, { cases: ['python-version-support'], trials: 1 }), /pass --size/)
   })
 })
 

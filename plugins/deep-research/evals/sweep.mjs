@@ -3,11 +3,13 @@
 // (the workflow's STEP_MODELS) and arms that each change one step; every run goes through the milestone harness
 // (evals/local/milestone, git-ignored), is graded by grade-run.mjs and compared with the baseline run of the same case and trial.
 //
-//   node sweep.mjs --dry-run [--arms a,b] [--cases id,id] [--k n]   print the plan and the estimate, launch nothing
+//   node sweep.mjs --dry-run [--arms a,b] [--cases id,id] [--size s] [--k n]   print the plan and the estimate, launch nothing
 //   node sweep.mjs --token <work|work2|work3> --grade-token <work|work2|work3> [--tag v1] [--parallel n] [...]
 //                                                                   run, grade and decide, stage by stage
 //   node sweep.mjs --report [--tag v1]                              collect finished runs, print the table and decisions
 //
+// --size small|medium|large forces one size on every chosen case and lets --cases name dataset cases the matrix does not list;
+// --ignore-ladder runs model arms without their effort arm.
 // An arm's override reaches the workflow through ./.claude/deep-research.json in the run's workspace (key "models",
 // forwarded by the research skill as args.models); a run counts only when state.json shows the models the arm asked for.
 import { execFileSync, spawn } from 'node:child_process'
@@ -23,7 +25,7 @@ const MATRIX_PATH = join(HERE, 'model-matrix.json')
 const WORKFLOW_PATH = join(PLUGIN, 'workflows/deep-research.js')
 const SKILL_PATH = join(PLUGIN, 'skills/research/SKILL.md')
 const MILESTONE = join(HERE, 'local/milestone')
-const SWEEP_DIR = join(HERE, 'local/model-sweep')
+const SWEEP_DIR = join(HERE, 'local/sweep')
 const RUNS_LOG = join(SWEEP_DIR, 'RUNS.md')
 const SKILL_FORWARDS_MODELS = /`models`/
 const SAFE_PATH = /^[\w/.-]+$/
@@ -74,9 +76,19 @@ export function planConfigs(matrix, { arms, ignoreLadder = false, decisions = {}
   return eligible.filter((config) => !attempted.has(config.id))
 }
 
-export function expectedRuns(matrix, { cases, trials }) {
-  const chosen = matrix.cases.filter((item) => !cases || cases.includes(item.id))
+export function expectedRuns(matrix, { cases, trials, size }) {
+  const chosen = chosenCases(matrix, cases, size)
   return chosen.flatMap((item) => Array.from({ length: trials }, (_, i) => ({ case: item.id, size: item.size, trial: i + 1 })))
+}
+
+function chosenCases(matrix, cases, size) {
+  const listed = matrix.cases.map((item) => ({ ...item, size: size ?? item.size }))
+  if (!cases) return listed
+  return cases.map((id) => {
+    const item = listed.find((candidate) => candidate.id === id) ?? { id, size }
+    if (!item.size) throw new Error('case ' + id + ' is not in the matrix: pass --size')
+    return item
+  })
 }
 
 export function mulberry32(seed) {
@@ -457,6 +469,7 @@ function parseArgs(argv, matrix) {
     if (flags[arg]) options[flags[arg]] = true
     else if (arg === '--arms') options.arms = argv[++i].split(',')
     else if (arg === '--cases') options.cases = argv[++i].split(',')
+    else if (arg === '--size') options.size = argv[++i]
     else if (arg === '--k') options.trials = Number(argv[++i])
     else if (arg === '--parallel') options.parallel = Number(argv[++i])
     else if (arg === '--tag') options.tag = argv[++i]
