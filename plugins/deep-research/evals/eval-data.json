@@ -7,7 +7,10 @@
     "gpt-researcher/github-actions-runners",
     "parallel-codex/github-actions-runners",
     "analysis/github-actions-runners",
-    "quality-eval/github-actions-runners"
+    "quality-eval/github-actions-runners",
+    "dataset",
+    "labels",
+    "judge-validation"
   ],
-  "sha256": "4634d5659b0e90cb3254bd3982f599963046ebfd1017b4210e84cb15bc4b0892"
+  "sha256": "dbec4ea9d111dd698e167661c834fe6841dcbbbce0396ed26e8e37c02ba8efb1"
 }

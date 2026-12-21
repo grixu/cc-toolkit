@@ -207,7 +207,7 @@ Subagenci dostają w briefie: ścieżkę tego planu i numer kroku, pliki do prze
   - czy skrypt workflow ma bezpośredni dostęp do narzędzi.
 
   Jeśli żadne nie działa, panel wywołuje mały agent haiku, który robi tylko tool call. Wynik zapisać jako ADR.
-- [ ] 1. Eval przed implementacją:
+- [x] 1. Eval przed implementacją (gotowe: 24 pytania + 23 fact-sheety, `grade.mjs` + sędziowie, 216 etykiet Fable+Astra (zgodność 207/216, 11 rozstrzygniętych); sędzia sonnet na TEST: TNR 0,947, TPR 0,614 ogółem / 0,896 na claimach pokrytych fact-sheetem — przyjęta metryka: trafność na claimach sprawdzalnych, „unverifiable” raportowane osobno; dane w R2):
   - `plugins/deep-research/evals/` dostaje zbiór 20–30 pytań: ok. 8 small, 12 medium, 8 large, z różnych domen. Na każde pytanie fact-sheet i checklista kryteriów; pytanie o runnery jest pierwszym przypadkiem;
   - dane trzymamy w R2 przez `eval-data.json`;
   - kod: metryki z `quality-eval/code-metrics.json` przenieść do skryptu `evals/grade.mjs`;
