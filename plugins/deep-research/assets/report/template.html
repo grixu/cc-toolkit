@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<!--
+  deep-research report template. Mustache syntax: {{x}} is escaped text, {{{x}}} is trusted
+  HTML the renderer built (prose with citation chips, SVG), {{#x}}…{{/x}} repeats over a list
+  or shows a block when x is truthy, {{^x}}…{{/x}} shows a block when x is empty or false.
+  The full placeholder contract is in README.md. Every user-facing word comes from data
+  (labels.*), so a report in any language uses the same template.
+-->
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="claude:search" content="{{searchSummary}}">
+<style>
+{{{css}}}
+</style>
+</head>
+<body class="dr">
+<a class="dr-skip" href="#answer">{{labels.skip}}</a>
+<div class="dr-page">
+
+<header class="dr-masthead">
+  <p class="dr-eyebrow">{{labels.kind}} · <time datetime="{{date.iso}}">{{date.display}}</time></p>
+  <h1 class="dr-title">{{title}}</h1>
+  <p class="dr-question">{{question}}</p>
+  <ul class="dr-meta">
+    {{#meta}}<li><span class="dr-meta__label">{{label}}</span> <span class="dr-meta__value">{{value}}</span></li>
+    {{/meta}}
+  </ul>
+</header>
+
+<nav class="dr-toc" aria-label="{{labels.contents}}">
+  <p class="dr-toc__title">{{labels.contents}}</p>
+  <ol>
+    {{#toc}}<li><a href="#{{id}}">{{label}}</a></li>
+    {{/toc}}
+  </ol>
+</nav>
+
+<main class="dr-main">
+
+<section id="answer" class="dr-section dr-answer" aria-labelledby="answer-h">
+  <h2 id="answer-h">{{labels.answer}}</h2>
+  <p class="dr-bottomline">{{{answer.bottomLine}}}</p>
+  {{#answer.hasFigures}}
+  <dl class="dr-keyfigs">
+    {{#answer.figures}}
+    <div class="dr-keyfig">
+      <dt>{{label}}</dt>
+      <dd class="dr-keyfig__value"><data value="{{value}}" data-claim="{{claim}}">{{display}}</data></dd>
+      <dd class="dr-keyfig__note">{{{note}}}</dd>
+    </div>
+    {{/answer.figures}}
+  </dl>
+  {{/answer.hasFigures}}
+  <ul class="dr-points">
+    {{#answer.points}}<li>{{{.}}}</li>
+    {{/answer.points}}
+  </ul>
+</section>
+
+{{#compare}}
+<section id="compare" class="dr-section dr-comparison" aria-labelledby="compare-h">
+  <h2 id="compare-h">{{labels.compare}}</h2>
+  {{#intro}}<p class="dr-section__intro">{{{.}}}</p>{{/intro}}
+  <div class="dr-table-wrap" role="region" aria-labelledby="compare-cap" tabindex="0">
+    <table class="dr-compare" style="--dr-columns: {{columnCount}}">
+      <caption id="compare-cap" class="dr-visually-hidden">{{caption}}</caption>
+      <colgroup><col>{{#options}}<col{{#recommended}} class="dr-compare__rec"{{/recommended}}>{{/options}}</colgroup>
+      <thead>
+        <tr><th scope="col">{{criteriaLabel}}</th>{{#options}}<th scope="col"{{#recommended}} data-recommended{{/recommended}}>{{#recommended}}<span class="dr-rec-flag">{{labels.recommended}}</span>{{/recommended}}{{name}}</th>{{/options}}</tr>
+      </thead>
+      <tbody>
+        {{#rows}}<tr><th scope="row">{{label}}</th>{{#cells}}<td{{#recommended}} data-recommended{{/recommended}}>{{{html}}}</td>{{/cells}}</tr>
+        {{/rows}}
+      </tbody>
+    </table>
+  </div>
+  {{#notes}}<p class="dr-table-note">{{{.}}}</p>
+  {{/notes}}
+</section>
+{{/compare}}
+
+<section id="findings" class="dr-section dr-findings" aria-labelledby="findings-h">
+  <h2 id="findings-h">{{labels.findings}}</h2>
+  {{#findings}}
+  <article class="dr-finding" id="{{id}}" aria-labelledby="{{id}}-h">
+    <h3 id="{{id}}-h">{{question}}</h3>
+    <p class="dr-finding__answer">{{{short}}}</p>
+    <div class="dr-prose">
+      {{{body}}}
+    </div>
+  </article>
+  {{/findings}}
+</section>
+
+{{#hasContradictions}}
+<section id="contradictions" class="dr-section" aria-labelledby="contradictions-h">
+  <h2 id="contradictions-h">{{labels.contradictions}}</h2>
+  <ol class="dr-conflicts">
+    {{#contradictions}}
+    <li class="dr-conflict">
+      <p class="dr-conflict__topic"><span>{{topic}}</span> <span class="dr-status" data-status="{{status}}">{{statusLabel}}</span></p>
+      <div class="dr-conflict__claims">
+        {{#claims}}
+        <blockquote class="dr-claim">
+          <p>{{{text}}}</p>
+          <footer>{{{attribution}}}</footer>
+        </blockquote>
+        {{/claims}}
+      </div>
+      <p class="dr-conflict__resolution"><span class="dr-label">{{labels.resolution}}</span> {{{resolution}}}</p>
+    </li>
+    {{/contradictions}}
+  </ol>
+</section>
+{{/hasContradictions}}
+
+{{#hasOpenQuestions}}
+<section id="open-questions" class="dr-section" aria-labelledby="open-questions-h">
+  <h2 id="open-questions-h">{{labels.openQuestions}}</h2>
+  <ul class="dr-open">
+    {{#openQuestions}}
+    <li><p>{{{question}}}</p>{{#why}}<p class="dr-item__why">{{{.}}}</p>{{/why}}</li>
+    {{/openQuestions}}
+  </ul>
+</section>
+{{/hasOpenQuestions}}
+
+{{#hasFollowUps}}
+<section id="follow-ups" class="dr-section" aria-labelledby="follow-ups-h">
+  <h2 id="follow-ups-h">{{labels.followUps}}</h2>
+  {{#labels.followUpsIntro}}<p class="dr-section__intro">{{.}}</p>{{/labels.followUpsIntro}}
+  <ol class="dr-followups">
+    {{#followUps}}
+    <li><p class="dr-followup__q">{{question}}</p><p class="dr-item__why">{{why}}</p></li>
+    {{/followUps}}
+  </ol>
+</section>
+{{/hasFollowUps}}
+
+<section id="sources" class="dr-section" aria-labelledby="sources-h">
+  <h2 id="sources-h">{{labels.sources}}</h2>
+  <ol class="dr-sources">
+    {{#sources}}
+    <li class="dr-source" id="src-{{n}}">
+      <span class="dr-source__n" aria-hidden="true">{{n}}</span>
+      <div>
+        <a class="dr-source__title" href="{{url}}">{{title}}</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="{{tier}}">{{tierLabel}}</span>
+          <span class="dr-source__host">{{host}}</span>
+          <span>{{labels.accessed}} <time datetime="{{accessed.iso}}">{{accessed.display}}</time></span>
+        </p>
+      </div>
+    </li>
+    {{/sources}}
+  </ol>
+</section>
+
+<section id="method" class="dr-section dr-method" aria-labelledby="method-h">
+  <h2 id="method-h">{{labels.method}}</h2>
+  <div class="dr-method__panel">
+    <dl class="dr-stats">
+      {{#method.stats}}
+      <div class="dr-stat"{{#empty}} data-empty{{/empty}}>
+        <dt>{{label}}</dt>
+        <dd class="dr-stat__value">{{value}}</dd>
+        {{#meter}}<dd class="dr-meter" role="img" aria-label="{{label}}: {{value}}"><span style="--dr-fill: {{.}}%"></span></dd>{{/meter}}
+        {{#detail}}<dd class="dr-stat__detail">{{.}}</dd>{{/detail}}
+      </div>
+      {{/method.stats}}
+    </dl>
+    <div class="dr-models-wrap" role="region" aria-labelledby="models-cap" tabindex="0">
+      <table class="dr-models" role="table">
+        <caption id="models-cap" class="dr-label">{{labels.modelsCaption}}</caption>
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{{labels.step}}</th><th role="columnheader" scope="col">{{labels.model}}</th><th role="columnheader" scope="col" class="dr-num-col">{{labels.tokens}}</th><th role="columnheader" scope="col" class="dr-num-col">{{labels.cost}}</th></tr></thead>
+        <tbody role="rowgroup">
+          {{#method.steps}}<tr role="row"><td role="cell">{{step}}</td><td role="cell">{{#models}}<span class="dr-model">{{.}}</span>{{/models}}</td><td role="cell" class="dr-num-col">{{tokens}}</td><td role="cell" class="dr-num-col">{{cost}}</td></tr>
+          {{/method.steps}}
+        </tbody>
+        <tfoot role="rowgroup"><tr role="row"><td role="cell">{{labels.total}}</td><td role="cell"></td><td role="cell" class="dr-num-col">{{method.totalTokens}}</td><td role="cell" class="dr-num-col">{{method.totalCost}}</td></tr></tfoot>
+      </table>
+    </div>
+    {{#method.hasNotes}}
+    <ul class="dr-method__notes">
+      {{#method.notes}}<li>{{{.}}}</li>
+      {{/method.notes}}
+    </ul>
+    {{/method.hasNotes}}
+  </div>
+</section>
+
+</main>
+
+<footer class="dr-footer">
+  <p>{{{footer}}}</p>
+</footer>
+
+</div>
+</body>
+</html>
