@@ -11,7 +11,8 @@
     "dataset",
     "labels",
     "judge-validation",
-    "panel-calibration"
+    "panel-calibration",
+    "milestone"
   ],
-  "sha256": "6d722cef7673c8ca945a2fbec752585ae3260c2e58738ac3783122f67c136d41"
+  "sha256": "66b44ebda5aed0c4811e6987ac9043d162b354bf2a0aa3b7e7df35d7ff5c99d7"
 }
