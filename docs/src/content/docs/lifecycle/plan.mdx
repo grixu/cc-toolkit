@@ -40,9 +40,10 @@ Most changes need only [`/fd3:build-spec`](/plugins/fd3/build-spec/), which runs
 4. **Write.** A sub-agent writes the spec from the confirmed notes. Each piece to build gets a permanent code, such as `API-2`.
 5. **Validate.** A second sub-agent checks every load-bearing claim against the code and appends a verdict. It runs again, up to three passes, while the verdict is `not ready` or the last pass edited the spec.
 
-Two supporting plugins help when a decision needs more than the code:
+Three supporting plugins help when a decision needs more than the code:
 
 - [researcher](/plugins/researcher/) answers a question the code can't, with a report in which every claim cites a source.
+- [deep-research](/plugins/deep-research/) researches a bigger question in rounds, checks each claim against its source and lists what it could not settle.
 - [codex-plan-improver](/plugins/codex-plan-improver/) has OpenAI Codex review a plan and argue with it, up to five rounds.
 
 To argue an idea through without writing a spec, run only the interview with [`/fd3:grill-topic`](/plugins/fd3/grill-topic/).

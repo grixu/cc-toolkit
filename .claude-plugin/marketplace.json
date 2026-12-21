@@ -84,7 +84,7 @@
     {
       "name": "deep-research",
       "source": "./plugins/deep-research",
-      "description": "Deep Research is under development and does not provide commands yet.",
+      "description": "Researches a question on the web and writes a cited report in which each claim is checked against its source page. Narrow questions take minutes and broad ones up to an hour; you choose between a private Claude artifact and an HTML file for the report.",
       "version": "0.0.0",
       "author": {
         "name": "Mateusz Gostański",
@@ -94,7 +94,10 @@
       "tags": [
         "research",
         "web",
-        "workflow"
+        "workflow",
+        "citations",
+        "verification",
+        "report"
       ]
     },
     {

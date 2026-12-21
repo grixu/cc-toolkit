@@ -1,0 +1,92 @@
+---
+title: deep-research
+description: Researches a question on the web and returns a cited report in which every claim was checked against the page it came from.
+group: start
+sidebar:
+  order: 1
+---
+
+import Strip from '~/components/Strip.astro'
+
+Some decisions rest on a fact your code can't answer: what a vendor charges, which rule applies from which date, how two options compare.
+deep-research answers that kind of question with one HTML report.
+Every claim in it cites a numbered source, and every claim was checked against the text of the page it came from before the report was written.
+
+## Where it works
+
+deep-research is a supporting plugin in [Plan](/lifecycle/plan/).
+Reach for it before you write a spec, when a decision rests on something outside the repository.
+
+## Run it
+
+Set it up once per repository, then type the command with your question:
+
+<Strip cmd='/deep-research:setup' />
+
+<Strip cmd='/deep-research:research "How do GitHub-hosted and self-hosted Actions runners compare on cost?"' />
+
+The skill runs only when you type the command.
+The report uses the language of your question; to change that, say so in the question ("…in English").
+Add `--size small`, `--size medium` or `--size large` to choose the size yourself.
+Otherwise the run picks one.
+
+A run aims to finish in about 10 minutes at small size, 25 at medium and 60 at large, and uses many tokens.
+Those tokens stay inside a background workflow, not in your session.
+
+## What setup does
+
+`/deep-research:setup` is optional and safe to run again.
+It asks before it decides anything:
+
+- Design: reads your `DESIGN.md` and the token files it names, and gives the report your colours and fonts. Without one, the report keeps its own look.
+- Search tools: lists the search and fetch tools your session has and lets you set their order. The next tool is tried when the first one fails or finds nothing.
+- Diagrams: lets you pick an installed diagram skill for flow diagrams. Charts and tables always come from the built-in generator.
+- Decision panel: reports whether the panel tool is loaded, allowed and keyed, and changes nothing.
+
+It writes `.claude/deep-research.json`. Commit it so the report looks the same for everyone on the repository.
+
+## How a claim gets checked
+
+Every finding is a claim plus a quote taken word for word from a page the run saved.
+A claim reaches the report only after these checks:
+
+1. Code: the quote is on the saved page, the link answered, and duplicates are merged.
+2. Panel: two decision models each answer one yes-or-no question about one claim: does the quote directly support it? The panel can accept a claim but never drops one alone; a claim it is unsure about goes to the refuters.
+3. Refuters: agents that start from "this claim is wrong" take the claims the panel could not settle, and at medium and large size every claim with a number, a price, a date or a security statement.
+
+Then a completeness gate asks, for each sub-question, whether the verified claims answer it.
+A failed gate starts a gap round that searches only for what is missing, contradicted or recently changed.
+What stays open goes under "Open questions", never into the text as fact.
+
+## What you get
+
+The report is written once, from verified claims only, and checked by code before it is published.
+It lives in `research/<slug>/` under your current directory and opens as a private Claude artifact or as `report.html`, depending on the `artifact_target` setting.
+
+The sections always come in this order: Answer, a decision table when the question compares options, Findings, Contradictions, Open questions, Follow-ups, Sources, and Confidence & method last.
+Each `[n]` citation is coloured by the source's trust tier.
+The report loads nothing from the network, follows light and dark mode, and prints cleanly.
+
+After the run, the skill offers three to five follow-up questions.
+Pick any and the same report grows: citation numbers stay valid and verified findings stay as they were.
+
+## Before you start
+
+- Dynamic workflows must be on. Without the `Workflow` tool, the skill stops and tells you to enable it in `/config`.
+- You need a web search and fetch tool: the firecrawl MCP server, or `WebSearch` and `WebFetch`.
+- Allow `mcp__deep-research__research_judge`, your search tools, `Bash(node:*)` and writes under `research/` in `permissions.allow`. The workflow's agents follow your rules, and a permission prompt pauses the whole run. The [README](https://github.com/grixu/cc-toolkit/blob/main/plugins/deep-research/README.md) has the exact rules.
+- Add a TypeSafe key, a Gemini key or both in the plugin's settings to turn the panel on. With one key the panel has one voice and nobody to disagree with it. With none, refuters do all the checking and the report says "no panel".
+
+:::caution
+Your question goes to the search engines behind your search tools and, when keys are set, to the decision-model APIs.
+Excerpts of the pages the run reads go to the decision models too.
+Keep confidential details out of the question.
+:::
+
+A verified claim means the saved source says it, not that it is true.
+Read the quote behind a number before you build on it.
+
+## Next steps
+
+- [researcher](/plugins/researcher/): the lighter option, a cited report without per-claim checks.
+- [`/fd3:build-spec`](/plugins/fd3/build-spec/): turn what you learned into a spec checked against your code.

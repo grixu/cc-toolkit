@@ -1,0 +1,31 @@
+name: deep-research tests
+
+# Model-free: the workflow script against scripted agents, the report scripts, the figure generator,
+# the setup token extractor and the eval grader. No token and no dependencies.
+on:
+  pull_request:
+    paths:
+      - 'plugins/deep-research/**'
+      - '.github/workflows/deep-research-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'plugins/deep-research/**'
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Globs, not directories: Node 22's --test does not accept a directory argument.
+      - name: Run node tests
+        run: |
+          node --test \
+            'plugins/deep-research/tests/workflows/*.test.mjs' \
+            'plugins/deep-research/scripts/tests/*.test.mjs' \
+            'plugins/deep-research/scripts/figures/test/*.test.mjs' \
+            'plugins/deep-research/scripts/setup/test/*.test.mjs' \
+            'plugins/deep-research/evals/tests/*.test.mjs'

@@ -40,9 +40,10 @@ Większości zmian wystarcza [`/fd3:build-spec`](/pl/plugins/fd3/build-spec/), k
 4. **Zapis.** Subagent pisze spec z potwierdzonych notatek. Każdy element do zbudowania dostaje stały kod, na przykład `API-2`.
 5. **Walidacja.** Drugi subagent weryfikuje względem kodu każde kluczowe twierdzenie i dopisuje werdykt. Uruchamia się ponownie, do trzech przebiegów, dopóki werdykt brzmi `not ready` albo poprzedni przebieg zmienił spec.
 
-Dwa pluginy pomocnicze przydają się, gdy decyzja potrzebuje czegoś więcej niż kod:
+Trzy pluginy pomocnicze przydają się, gdy decyzja potrzebuje czegoś więcej niż kod:
 
 - [researcher](/pl/plugins/researcher/) odpowiada na pytanie, na które kod nie odpowie, raportem, w którym każde twierdzenie ma źródło.
+- [deep-research](/pl/plugins/deep-research/) bada większe pytanie w rundach, sprawdza każde twierdzenie ze źródłem i wypisuje, czego nie udało się ustalić.
 - [codex-plan-improver](/pl/plugins/codex-plan-improver/) daje plan do przeglądu OpenAI Codex, który z nim dyskutuje, do pięciu rund.
 
 Żeby przegadać pomysł bez pisania specu, uruchom sam wywiad: [`/fd3:grill-topic`](/pl/plugins/fd3/grill-topic/).

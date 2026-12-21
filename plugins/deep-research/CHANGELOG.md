@@ -9,4 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Initial Deep Research plugin structure and a local location for research workflow references.
+- Initial Deep Research plugin structure and a local location for research workflow references
+- `/deep-research:research` runs a Dynamic Workflow that plans a coverage list, retrieves findings with verbatim evidence, checks every claim, closes gaps in bounded rounds, writes the report once and checks it. The report is published as a private Claude artifact or saved as HTML, and follow-up questions extend the same report
+- Size tiers (small, medium, large) picked by the decision panel, with `--size` to override; the larger size is taken when the two models disagree
+- Claim verification in layers: code checks of each quote and link, a one-claim decision panel (TypeSafe and Gemini, with separate cutoffs per backend that can accept a claim but never reject one on support alone), then refuter agents for disputed and critical claims. With one key the panel is a panel of one; with none the run says "no panel"
+- `research_judge` mod tool and `judge-caller` agent that carry panel calls from the workflow, with a log of scores at `~/.cache/deep-research/compare.jsonl` that holds no page text
+- Completeness gate per sub-question and for the whole answer, a conflict scout, and gap rounds that search only for what is missing, contradicted or recently changed
+- Report template with a fixed section order (Confidence & method last), design tokens, light and dark themes, print styles and number-consistency checks, plus a dependency-free SVG generator for bar, grouped-bar and line charts, comparison tables and flow diagrams
+- `/deep-research:setup`: maps a repository's `DESIGN.md` and tokens onto the report, chooses search tools and their fallback order, picks an optional diagram skill, checks the panel, and writes `.claude/deep-research.json`
+- Settings `artifact_target`, `typesafe_api_key` and `gemini_api_key`
+- Eval set of 24 questions with fact-sheets, a claim grader and judges (`evals/`), with data in R2
+- ADRs 0003 (decision panel), 0004 (size tiers) and 0005 (report template)
+- CI step that runs the plugin's Node tests
