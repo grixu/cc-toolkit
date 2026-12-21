@@ -12,7 +12,8 @@
     "labels",
     "judge-validation",
     "panel-calibration",
-    "milestone"
+    "milestone",
+    "sweep"
   ],
-  "sha256": "b4eacfc966e1249e264191d39be84a0168a572a095c1d94cd18c2d5da2c4ada7"
+  "sha256": "a44e28d11eddabd1abd537bd64fa100bcb977f796337b8b591f2318745ce19e5"
 }
