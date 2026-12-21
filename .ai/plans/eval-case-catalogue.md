@@ -173,6 +173,10 @@ transcript reader as `add`. The skill is `SKILL.md` alone.
   only removed cases named, `pull` drops them locally, and `remove <id>` does both in one call.
 - [x] Pin the experiment set that so far exists in one worktree only, through `pnpm eval:data push code-review`, before
   importing it. Its repository clones and worktrees are left out: the case table holds the commits to rebuild them.
+- [x] Added after merging main on 2026-12-21: the fifth held-out batch of the tests lens, as 7 `control` cases (it
+  rejected one rule change and shaped none). Its rows are also appended to the set's first table, so the import skips
+  them there. Its mined candidate file and triage table hold no unscanned labelled change, so they add no case. The
+  hand-written evals that came with it live in git and have no private source, so the catalogue does not list them.
 
 ### 4. Remove source traces from the current tree
 
