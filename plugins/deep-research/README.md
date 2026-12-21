@@ -131,17 +131,18 @@ The report's sections come in a fixed order: Answer, Decision table (when the qu
 
 ## Quality
 
-First milestone (2026-12-21, two medium runs on a GitHub Actions runners question, decision panel on):
+First milestone (2026-12-21, medium runs on a GitHub Actions runners question):
 
 | Measure | Result |
 |---|---|
-| Wall time per run | 18.8 and 17.8 min |
-| Cost per run | $9.38 and $10.75 |
-| Question criteria covered | 6 of 10 in both runs |
-| Sampled claims contradicted by the fact sheet | 0 of 19 (accuracy 95% CI 0.83–1.00) |
+| Runs with the decision panel | 3 (two before and one after the first live-run fixes) |
+| Wall time per run | 16.8 min on average |
+| Cost per run | $9.51 on average |
+| Question criteria covered | 19 of 30, 63% (95% CI 46–78%) |
+| Checkable claims correct | 33 of 33 (95% CI 0.90–1.00) |
 | Sections, citations, links | all present, all resolved, none broken |
 
-Coverage is below the 8-of-10 target, and two runs are too few for a firm number. The no-panel comparison and the small and large cases have not run yet.
+Coverage is below the target of 8 of 10 criteria. The runs without the panel, and the small and large cases, have no result yet: the no-panel runs ended on a defect that is fixed since.
 
 The eval data and the grader live in `evals/`; `pnpm eval:data pull deep-research` fetches the pinned archive.
 
