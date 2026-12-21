@@ -183,3 +183,14 @@ test('the command prints codes and paths only when asked, and leaves the message
   assert.equal(recorded.problems[0].code, 'cites-unverified-source')
   assert.equal(typeof recorded.problems[0].fix, 'string')
 })
+
+test('a total computed from verified numbers passes in a point, a finding body and a plain compare cell', () => {
+  const computed = '10,000 minutes \u00d7 $0.006 = $60 per month (computed) [1].'
+  const candidate = report({
+    answer: { ...report().answer, points: ['On Linux, ' + computed] },
+    compare: { intro: 'Monthly cost at 10,000 minutes.', caption: 'Cost', criteriaLabel: 'Criterion', options: [{ name: 'Linux' }, { name: 'Windows' }], rows: [{ label: 'Monthly cost', cells: ['$60 (computed) [1]', '$100 (computed) [1]'] }], notes: [] },
+    findings: [{ ...report().findings[0], body: '<p>' + computed + '</p>' }, report().findings[1]],
+  })
+
+  assert.deepEqual(codes(candidate), [])
+})
