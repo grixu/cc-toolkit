@@ -502,18 +502,61 @@ test('a page that was never saved gives the run no source, and a claim the code 
   assert.match(done.result.notes.join('\n'), /source without a saved page/)
 })
 
-test('a source the code check did not report a link for is not evidence', async () => {
+test('a source the retriever returned but never wrote to its file is not evidence', async () => {
   const scenario = new Scenario()
   scenario.retrievals = twoPlainClaims()
-  scenario.links = { 'r1-01/0': undefined }
-  const real = scenario.rules()
-  const rules = [[/^check:r\d+/, async (prompt, opts, n) => ({ findings: (await real[3][1](prompt, opts, n)).findings })], ...real]
+  scenario.disk = { 'r1-01': { sources: [] } }
 
-  const done = await runWorkflow(WORKFLOW, { ...BASE_ARGS, size: 'small' }, rules)
+  const done = await run(scenario, { size: 'small' })
 
   assert.equal(done.has(/^judge:support/), false)
   assert.equal(done.result.claims.verified, 0)
   assert.equal(done.result.gate.passed, false)
+})
+
+test('a code check relayed with its lists emptied is asked for again, and the claims it covers are verified', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.relay = (printed, label, n) => (n === 0 ? { ...printed, sources: [], findings: [] } : printed)
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.deepEqual(done.callsMatching(/^check:r1/).map((call) => call.label), ['check:r1', 'check:r1#2'])
+  assert.equal(done.result.claims.verified, 2)
+})
+
+test('a code check relayed one finding short is asked for again', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.relay = (printed, label, n) => (n === 0 ? { ...printed, findings: printed.findings.slice(1) } : printed)
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.deepEqual(done.callsMatching(/^check:r1/).map((call) => call.label), ['check:r1', 'check:r1#2'])
+  assert.equal(done.result.claims.verified, 2)
+})
+
+test('a code check that comes back empty twice stops the run instead of dropping every claim', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.relay = (printed) => ({ ...printed, sources: [], findings: [] })
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.equal(done.result.error, 'code-check-failed')
+  assert.deepEqual(done.callsMatching(/^check:r1/).map((call) => call.label), ['check:r1', 'check:r1#2'])
+  assert.equal(done.has(/^(judge:support|state:build|synthesize)/), false)
+})
+
+test('a round with more findings than one page holds is checked page by page, and no claim is lost', async () => {
+  const scenario = new Scenario()
+  const twentyFindings = (pageId) => source(pageId, Array.from({ length: 20 }, (_, index) => finding('q1', 'Fact ' + pageId + ' ' + index + ' holds')))
+  scenario.retrievals = { 'r1-01': { sources: ['pa', 'pb', 'pc', 'pd'].map(twentyFindings), fetches: 4 } }
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.deepEqual(done.callsMatching(/^check:r1/).map((call) => call.label), ['check:r1', 'check:r1:p2'])
+  assert.equal(done.result.claims.verified, 80)
 })
 
 test('a quote code could not check against a fetched page goes to a refuter that fetches the page itself', async () => {

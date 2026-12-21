@@ -137,17 +137,31 @@ test('a long label widens the label column and every bar still starts at the axi
   assert.match(long, />Linux 2-core x64 \(GitHub-hosted\)<\/text>/)
 })
 
-test('a label that cannot fit is refused with a hint instead of being cut', () => {
-  const spec = hbarSpec({ accent: undefined, data: [
-    { label: 'A very long runner description that goes on and on past any sensible axis label', value: 0.006, claim_id: 'C3', source_ids: ['S1'] },
+test('a bar label wider than the label column is drawn shortened, with its whole text kept as the tooltip and in the description', () => {
+  const long = 'AKS Standard/Premium with availability zones'
+  const spec = hbarSpec({ accent: long, data: [
+    { label: long, value: 0.006, claim_id: 'C3', source_ids: ['S1'] },
+    { label: 'Linux', value: 0.008, claim_id: 'C4', source_ids: ['S1'] },
   ] })
-  const { ok, errors } = validate(spec)
+
+  const { ok, errors, warnings } = validate(spec)
+  const svg = render(spec)
+
+  assert.deepEqual([ok, errors], [true, []])
+  assert.deepEqual(warnings.map((warning) => [warning.code, warning.path]), [['text/shortened', 'data[0].label']])
+  assert.match(svg, /<text class="dr-chart__label dr-chart__label--accent"[^>]*><title>AKS Standard\/Premium with availability zones<\/title>AKS Standard\/Premium[^<]*\u2026<\/text>/)
+  assert.match(svg, /<desc[^>]*>[^<]*AKS Standard\/Premium with availability zones: 0\.006/)
+  assert.equal(svg.match(/dr-chart__bar--accent/g).length, 1)
+  assert.ok(rects(svg, 'dr-chart__bar').every((bar) => bar.x <= 8 + 240 + 10 && bar.x + bar.width <= 640))
+})
+
+test('a line chart label that cannot fit is still refused with a hint, since only bar labels are shortened', () => {
+  const data = lineSpec().data.map((datum) => ({ ...datum, label: datum.label + ' of a very long and wordy fiscal reporting period' }))
+  const { ok, errors } = validate(lineSpec({ data }))
 
   assert.equal(ok, false)
   assert.equal(errors[0].code, 'text/overflow')
-  assert.equal(errors[0].path, 'data[0].label')
   assert.match(errors[0].hint, /shorten the label to about \d+ characters/)
-  assert.throws(() => render(spec), { code: 'spec/invalid' })
 })
 
 test('two figures inlined into one page share no id and every reference resolves', () => {

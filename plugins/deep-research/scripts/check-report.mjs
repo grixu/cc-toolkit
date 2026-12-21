@@ -22,6 +22,7 @@ const CLAIM_DATA_RE = /<data value="([^"]*)" data-claim="([^"]+)">([^<]*)/g
 const FIGURE_KINDS = { hbar: 'chart', 'grouped-bar': 'chart', line: 'chart', 'compare-table': 'table', flow: 'flow' }
 const DEAD_STATUSES = new Set([404, 410])
 const MIN_FOLLOWUPS = 3
+const LABEL_OVERFLOW = 'text/overflow'
 const COMPUTED_RE = /\([^()]*(?:computed|obliczon|wyliczon)[^()]*\)/i
 const SENTENCE_END_RE = /(?<=[.!?])\s+(?=\S)/
 const RATE_RE = /(?:\/|per\s)\s?([a-z]+)$/i
@@ -43,10 +44,25 @@ export function checkReport(report, state, { priorReport = null } = {}) {
   return { ok: problems.length === 0, problems, warnings: warningsOf(report) }
 }
 
-// Code fills the follow-ups from the run's state, so a short list is nothing the writer or a repair pass can fix.
 function warningsOf(report) {
+  return [...followUpWarnings(report), ...list(report.figureSpecs).flatMap((spec, i) => labelWarnings(spec ?? {}, 'figureSpecs[' + i + ']'))]
+}
+
+// Code fills the follow-ups from the run's state, so a short list is nothing the writer or a repair pass can fix.
+function followUpWarnings(report) {
   const count = list(report.followUps).length
   return count < MIN_FOLLOWUPS ? [{ code: 'few-follow-ups', path: 'followUps', message: 'The run proposed ' + count + ' follow-up question(s); ' + MIN_FOLLOWUPS + ' are expected.' }] : []
+}
+
+// Text too wide for a figure is cosmetic: a bar label is drawn shortened and any other figure is left out with a note
+// in the method block, and neither is a reason to hold the report back.
+function labelWarnings(spec, path) {
+  const { errors, warnings } = validateFigure(spec)
+  return [...errors.filter(isLabelOverflow), ...warnings].map((found) => ({ code: 'figure-label', path, message: (found.path ? found.path + ': ' : '') + found.message + '.' }))
+}
+
+function isLabelOverflow(error) {
+  return error.code === LABEL_OVERFLOW
 }
 
 export function syncFromState(report, state) {
@@ -258,12 +274,12 @@ function checkFigureSpecs(report, context) {
 }
 
 // Shape, caps and layout are the figure generator's own rules, asked from the generator so the repair pass hears what
-// the renderer would refuse; which claim and source a number may come from is checked here.
+// the renderer would refuse, apart from text that is only too wide; which claim and source a number may come from is checked here.
 function specProblems(spec, context) {
   const found = []
   const add = (code, message, fix) => found.push([code, message, fix])
 
-  const shapeErrors = validateFigure(spec).errors.filter((error) => !error.code.startsWith('source/'))
+  const shapeErrors = validateFigure(spec).errors.filter((error) => !error.code.startsWith('source/') && !isLabelOverflow(error))
   // The generator reports some fields once per rule that reads them.
   const said = new Map(shapeErrors.map((error) => [(error.path ? error.path + ': ' : '') + error.message + '.', error.hint]))
   for (const [message, hint] of said) add('figure-shape', message, hint)

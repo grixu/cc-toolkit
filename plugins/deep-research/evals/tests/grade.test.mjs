@@ -108,6 +108,15 @@ describe('numeric consistency between the answer and the tables', () => {
     assert.deepEqual(gradeReport(text).numericConsistency.mismatches, [])
   })
 
+  test('compares a sentence that names one column\'s subject with that column only', () => {
+    const table = (aksWindow) => '\n| Criterion | Amazon EKS | Azure AKS |\n|---|---|---|\n| Version support window | 14 months | ' + aksWindow + ' |\n'
+    const answer = 'For the version support window, AKS supports each version for 12 months.'
+    const mismatchesWith = (aksWindow) => gradeReport(reportWith({ answer }) + table(aksWindow)).numericConsistency.mismatches.map(({ answer: stated, table: listed }) => ({ answer: stated, table: listed }))
+
+    assert.deepEqual(mismatchesWith('one year per version'), [])
+    assert.deepEqual(mismatchesWith('18 months'), [{ answer: '12 months', table: ['18 months'] }])
+  })
+
   test('ignores answer figures that no table row describes', () => {
     const text = reportWith({ answer: 'Storage grows to 20 GB.' }) + '\n| Option | Size |\n|---|---|\n| Queue A | 5 GB |\n'
 

@@ -1,4 +1,5 @@
 import { findingHash, fnv1a } from '../../scripts/lib/text.mjs'
+import { pagesOf } from '../../scripts/check-findings.mjs'
 import { assembleDecisions, headFingerprint } from '../../scripts/state.mjs'
 
 export const WORKFLOW = 'deep-research.js'
@@ -26,6 +27,10 @@ export class Scenario {
   plan = { sub_questions: [subQuestion(1), subQuestion(2)] }
   // By retriever file stem ("r1-01"). A stem with no entry found nothing.
   retrievals = {}
+  // What the retrievers left in their files, when it differs from what they returned.
+  disk = null
+  // What the script runner returns for the page check-findings.mjs printed: a test replaces it to play a lossy relay.
+  relay = (printed) => printed
   spans = {}
   links = {}
   hashes = {}
@@ -52,7 +57,10 @@ export class Scenario {
       [/^head:read/, () => this.head],
       [/^plan$/, () => this.plan],
       [/^retrieve:/, (prompt, opts) => this.retrievals[opts.label.slice('retrieve:'.length)] ?? { sources: [], fetches: 1 }],
-      [/^check:r\d+/, (prompt, opts) => this.#codeCheck(Number(opts.label.match(/^check:r(\d+)/)[1]))],
+      [/^check:r\d+/, (prompt, opts, n) => {
+        const [, round, page] = prompt.match(/ --round (\d+) --page (\d+)\n/)
+        return this.relay(pagesOf(this.#codeCheck(Number(round)))[Number(page) - 1], opts.label, n)
+      }],
       [/^judge:/, (prompt) => {
         const call = judgeCall(prompt)
         // The tool echoes the kind of every call it answered; a reply may override it to play a courier's mistake.
@@ -88,11 +96,12 @@ export class Scenario {
 
   // What check-findings.mjs would print for the round's retrieval files, with the real hash function.
   #codeCheck(round) {
-    const stems = Object.keys(this.retrievals).filter((stem) => stem.startsWith('r' + round + '-')).sort()
+    const files = this.disk ?? this.retrievals
+    const stems = Object.keys(files).filter((stem) => stem.startsWith('r' + round + '-')).sort()
     const sources = []
     const findings = []
     for (const stem of stems) {
-      this.retrievals[stem].sources.forEach((listed, sourceIndex) => {
+      files[stem].sources.forEach((listed, sourceIndex) => {
         const sourceKey = stem + '/' + sourceIndex
         sources.push({ key: sourceKey, page_id: listed.page_id, link: this.links[sourceKey] ?? 'ok' })
         listed.findings.forEach((found, findingIndex) => {

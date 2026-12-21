@@ -33,6 +33,14 @@ export function findingHash(finding, pageId) {
 }
 
 // Ids become file names (pages/<id>.json, retrieval/<stem>.json), so nothing with a separator or a dot passes.
+// Everything of a printed check page the workflow acts on. A model relays the page, so the workflow recomputes this
+// from what arrived: a list that came back empty, short or altered no longer matches.
+export function checkFingerprint({ round, page, pages, sources, findings }) {
+  const links = sources.map((source) => source.key + '|' + source.link)
+  const spans = findings.map((finding) => finding.key + '|' + finding.span + '|' + finding.hash + '|' + (finding.duplicate_of ?? ''))
+  return fnv1a([round, page, pages, ...links.sort(), ...spans.sort()].join('\n'))
+}
+
 export function isSafeId(id) {
   return typeof id === 'string' && SAFE_ID_RE.test(id)
 }

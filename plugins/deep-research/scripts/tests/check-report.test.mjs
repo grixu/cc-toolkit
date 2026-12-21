@@ -139,6 +139,20 @@ test('a claimed number that shares a table sentence with a computed one still co
   assert.deepEqual(numericMismatches({ ...liveRun, answer: { ...liveRun.answer, figures } }), [])
 })
 
+test('a support window stated for one product is not held against another product\'s window in the same row', () => {
+  const windows = (aksCell) => report({
+    answer: { ...report().answer, points: ['EKS standard support lasts 14 months [1].', 'For the support window, AKS supports each GA version for 12 months [1].'] },
+    compare: {
+      caption: 'Managed Kubernetes', criteriaLabel: 'Criterion', options: [{ name: 'Amazon EKS' }, { name: 'Azure AKS' }],
+      rows: [{ label: 'Versions and support window', cells: ['Standard support lasts 14 months and extended support 12 more [1].', aksCell] }],
+      notes: [],
+    },
+  })
+
+  assert.deepEqual(codes(windows('12 months per GA version [1].')), [])
+  assert.deepEqual(codes(windows('Each GA version is supported for 18 months [1].')), ['numeric-mismatch'])
+})
+
 test('a monthly price is compared with monthly prices only, never with the yearly one in the same row', () => {
   const teamPlan = (cell) => report({
     answer: { ...report().answer, points: ['The Team plan costs $18 per month [1].'] },
@@ -177,6 +191,17 @@ test('a figure draws only verified numbers, from its listed sources, and is plac
   assert.deepEqual(codes(placed({ unit: '' })), ['figure-shape'])
   assert.deepEqual(codes(placed({ source_ids: ['S1', 'S2'], data: [{ ...spec.data[0], source_ids: ['S2'] }] })), ['figure-source'])
   assert.deepEqual(codes(placed({ kind: 'flow', nodes: [{ id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'b' }], accent: undefined })), ['figure-shape'])
+})
+
+test('a chart label too wide for its figure is a warning, and the report still passes', () => {
+  const data = [{ label: 'AKS Standard/Premium with availability zones', value: 0.006, claim_id: 'C1', source_ids: ['S1'] }, { label: 'Windows', value: 0.01, claim_id: 'C2', source_ids: ['S1'] }]
+  const bars = { id: 'runner-price', kind: 'hbar', title: 'Runner price per minute', unit: 'USD/min', source_ids: ['S1'], data }
+  const months = ['Jan', 'Feb'].map((month, index) => ({ ...data[index], label: month + ' of a very long and wordy fiscal reporting period', series: 'Linux' }))
+  const line = { ...bars, kind: 'line', data: months, series: ['Linux'] }
+  const checked = (spec) => checkReport(syncFromState(report({ figureSpecs: [spec], findings: [{ ...report().findings[0], body: '<p>Prices [1].</p><p>{{figure:runner-price}}</p>' }, report().findings[1]] }), state()), state())
+
+  assert.deepEqual([checked(bars).ok, checked(bars).problems, checked(bars).warnings.map((warning) => [warning.code, warning.path])], [true, [], [['figure-label', 'figureSpecs[0]']]])
+  assert.deepEqual([checked(line).ok, checked(line).problems, checked(line).warnings.map((warning) => warning.code)], [true, [], ['figure-label']])
 })
 
 test('a table cell written as text still has to state its claim\'s number', () => {

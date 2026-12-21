@@ -7,7 +7,7 @@ const firstError = (spec) => validate(spec).errors[0]
 
 test('every kind accepts a well-formed runner spec', () => {
   for (const spec of [hbarSpec(), groupedSpec(), lineSpec(), tableSpec(), flowSpec()]) {
-    assert.deepEqual(validate(spec), { ok: true, errors: [] })
+    assert.deepEqual(validate(spec), { ok: true, errors: [], warnings: [] })
   }
 })
 

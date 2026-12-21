@@ -2,10 +2,12 @@
 // Code check of what the retrievers wrote: is each quoted span in the saved page, does the source still answer, is the
 // claim a repeat. No model judges anything here and nothing is fetched: page status comes from save-page.mjs.
 //
-//   node check-findings.mjs <outDir> --round <n>     every retrieval/r<n>-*.json, written to checks/r<n>.json
-//   node check-findings.mjs <outDir> --file <path>   one retriever's own file, before it hands its findings in
+//   node check-findings.mjs <outDir> --round <n> [--page <k>]   every retrieval/r<n>-*.json, written whole to
+//                                                               checks/r<n>.json; prints page k (default 1)
+//   node check-findings.mjs <outDir> --file <path>              one retriever's own file, before it hands its findings in
 //
-// Prints { round, sources: [{ key, page_id, link }], findings: [{ key, span, hash, duplicate_of? }] }.
+// Prints { round, sources: [{ key, page_id, link }], findings: [{ key, span, hash, duplicate_of? }] }; with --round
+// also { page, pages, fingerprint }, the fingerprint covering that page's entries.
 //   key   "<file stem>/<source index>" and "<file stem>/<source index>/<finding index>"
 //   link  ok | blocked (answered, not 2xx, or no answer) | dead (404, 410) | unsaved (no page was saved)
 //   span  page (in the fetched page) | excerpt (only in the retriever's own excerpt, and only when the fetch gave no
@@ -13,7 +15,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { containsSpan, findingHash, isSafeId, squash } from './lib/text.mjs'
+import { checkFingerprint, containsSpan, findingHash, isSafeId, squash } from './lib/text.mjs'
 
 const DEAD_STATUSES = new Set([404, 410])
 const RETRIEVAL_FILE_RE = /^r(\d+)-\d+\.json$/
@@ -21,6 +23,9 @@ const RETRIEVAL_FILE_RE = /^r(\d+)-\d+\.json$/
 const MIN_PAGE_CHARS = 200
 const USABLE_SPANS = new Set(['page', 'excerpt'])
 const LOST_LINKS = new Set(['dead', 'unsaved'])
+// A model relays each page to the workflow, and a long list comes back empty or cut more often than a short one.
+const PAGE_FINDINGS = 30
+const USAGE = 'usage: node check-findings.mjs <outDir> (--round <n> [--page <k>] | --file <path>)'
 
 export function checkRound(outDir, round) {
   const files = retrievalFiles(outDir)
@@ -29,6 +34,20 @@ export function checkRound(outDir, round) {
 
   const checked = files.filter((file) => file.round === round).map((file) => checkFile(outDir, file.path, seen))
   return { round, sources: checked.flatMap((result) => result.sources), findings: checked.flatMap((result) => result.findings) }
+}
+
+// Sources stay whole: a page closes once it holds PAGE_FINDINGS findings or more.
+export function pagesOf({ round, sources, findings }, pageFindings = PAGE_FINDINGS) {
+  const groups = [{ sources: [], findings: [] }]
+  for (const source of sources) {
+    if (groups.at(-1).findings.length >= pageFindings) groups.push({ sources: [], findings: [] })
+    groups.at(-1).sources.push(source)
+    groups.at(-1).findings.push(...findings.filter((finding) => finding.key.startsWith(source.key + '/')))
+  }
+  return groups.map((group, index) => {
+    const page = { round, page: index + 1, pages: groups.length, ...group }
+    return { ...page, fingerprint: checkFingerprint(page) }
+  })
 }
 
 export function checkFile(outDir, path, seen = new Map()) {
@@ -102,10 +121,16 @@ function spanOf(finding, page) {
 }
 
 function parseArgs(argv) {
-  const [outDir, mode, value] = argv
-  if (outDir && mode === '--round' && /^\d+$/.test(value ?? '')) return { outDir, round: Number(value) }
+  const [outDir, mode, value, ...rest] = argv
+  if (outDir && mode === '--round' && /^\d+$/.test(value ?? '')) return { outDir, round: Number(value), page: pageNumber(rest) }
   if (outDir && mode === '--file' && value) return { outDir, file: retrievalFile(outDir, value) }
-  throw new Error('usage: node check-findings.mjs <outDir> (--round <n> | --file <path>)')
+  throw new Error(USAGE)
+}
+
+function pageNumber([flag, value]) {
+  if (flag === undefined) return 1
+  if (flag === '--page' && /^[1-9]\d*$/.test(value ?? '')) return Number(value)
+  throw new Error(USAGE)
 }
 
 function retrievalFile(outDir, path) {
@@ -116,7 +141,7 @@ function retrievalFile(outDir, path) {
 }
 
 function main() {
-  const { outDir, round, file } = parseArgs(process.argv.slice(2))
+  const { outDir, round, page, file } = parseArgs(process.argv.slice(2))
   if (file) {
     process.stdout.write(JSON.stringify(checkFile(outDir, file)) + '\n')
     return
@@ -124,7 +149,9 @@ function main() {
   const result = checkRound(outDir, round)
   mkdirSync(join(outDir, 'checks'), { recursive: true })
   writeFileSync(join(outDir, 'checks', 'r' + round + '.json'), JSON.stringify(result, null, 2) + '\n')
-  process.stdout.write(JSON.stringify(result) + '\n')
+  const pages = pagesOf(result)
+  if (page > pages.length) throw new Error('round ' + round + ' has ' + pages.length + ' page(s); --page ' + page + ' is past the last')
+  process.stdout.write(JSON.stringify(pages[page - 1]) + '\n')
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

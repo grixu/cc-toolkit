@@ -1,4 +1,4 @@
-import { drawBars } from './lib/bars.mjs'
+import { drawBars, shortenedLabels } from './lib/bars.mjs'
 import { FigureError } from './lib/core.mjs'
 import { runSkill } from './lib/adapter.mjs'
 import { drawFlow } from './lib/flow.mjs'
@@ -12,8 +12,10 @@ export { FigureError, sanitize }
 const PREFIX_PATTERN = /^[a-z][a-z0-9-]*$/
 const DRAWERS = { hbar: drawBars, 'grouped-bar': drawBars, line: drawLine, flow: drawFlow, 'compare-table': drawTable }
 
+// errors: the figure cannot be drawn. warnings: it is drawn, with a cosmetic compromise.
 export function validate(spec) {
   const errors = validateSpec(spec)
+  const warnings = errors.length === 0 && DRAWERS[spec.kind] === drawBars ? shortenedLabels(spec) : []
   if (errors.length === 0) {
     try {
       draw(spec, 'fig-check')
@@ -22,7 +24,7 @@ export function validate(spec) {
       errors.push(error.toEntry())
     }
   }
-  return { ok: errors.length === 0, errors }
+  return { ok: errors.length === 0, errors, warnings }
 }
 
 export function render(spec, { idPrefix } = {}) {

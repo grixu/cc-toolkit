@@ -1,4 +1,4 @@
-import { FONT, FigureError, VIEW_WIDTH, classes, decimalsOf, el, ensureFits, escapeXml, figureRoot, formatNumber, niceScale, textWidth, unique } from './core.mjs'
+import { FONT, FigureError, VIEW_WIDTH, classes, decimalsOf, el, escapeXml, figureRoot, formatNumber, niceScale, textWidth, truncateToFit, unique } from './core.mjs'
 
 const PAD = 8
 const LABEL_CAP = 240
@@ -23,7 +23,7 @@ export function drawBars(spec, prefix) {
   const format = (value) => formatNumber(value, decimals)
   const valueOf = (label, series) => spec.data.find((datum) => datum.label === label && (series === null || datum.series === series))
 
-  const labelWidth = measureLabels(spec)
+  const labelWidth = Math.ceil(Math.max(...categories.map((label) => textWidth(drawnLabel(label), FONT.label))))
   const valueRoom = Math.max(...spec.data.map((datum) => textWidth(format(datum.value), FONT.label))) + VALUE_GAP + PAD
   const plot = { left: PAD + labelWidth + LABEL_GAP, right: VIEW_WIDTH - PAD - valueRoom }
   if (plot.right - plot.left < MIN_PLOT_WIDTH) {
@@ -47,7 +47,7 @@ export function drawBars(spec, prefix) {
         + el('text', { class: 'dr-chart__value', x: plot.left + width + VALUE_GAP, y: baseline(y + barHeight / 2, FONT.label), 'font-size': FONT.label }, escapeXml(format(datum.value)))
     })
     const labelY = baseline(groupTop + groupHeight / 2, FONT.label)
-    const text = el('text', { class: classes('dr-chart__label', !grouped && label === spec.accent && 'dr-chart__label--accent'), x: plot.left - LABEL_GAP, y: labelY, 'text-anchor': 'end', 'font-size': FONT.label }, escapeXml(label))
+    const text = el('text', { class: classes('dr-chart__label', !grouped && label === spec.accent && 'dr-chart__label--accent'), x: plot.left - LABEL_GAP, y: labelY, 'text-anchor': 'end', 'font-size': FONT.label }, labelText(label))
     return text + bars.join('')
   })
 
@@ -69,10 +69,26 @@ export function drawBars(spec, prefix) {
   })
 }
 
-function measureLabels(spec) {
-  const labels = unique(spec.data.map((datum) => datum.label))
-  spec.data.forEach((datum, index) => ensureFits(datum.label, FONT.label, LABEL_CAP, { path: `data[${index}].label` }))
-  return Math.ceil(Math.max(...labels.map((label) => textWidth(label, FONT.label))))
+// One warning per label drawn shortened, at the first datum that carries it.
+export function shortenedLabels(spec) {
+  const firstIndexOf = new Map()
+  spec.data.forEach((datum, index) => firstIndexOf.has(datum.label) || firstIndexOf.set(datum.label, index))
+  return [...firstIndexOf]
+    .filter(([label]) => drawnLabel(label) !== label)
+    .map(([label, index]) => ({
+      code: 'text/shortened',
+      path: `data[${index}].label`,
+      message: `label "${label}" is wider than the ${LABEL_CAP}px available and is drawn shortened`,
+      hint: `shorten the label to about ${Array.from(drawnLabel(label)).length - 1} characters to show it whole`,
+    }))
+}
+
+const drawnLabel = (label) => truncateToFit(label, FONT.label, LABEL_CAP)
+
+// A shortened label keeps its whole text as the tooltip; the figure's description states it too.
+function labelText(label) {
+  const drawn = drawnLabel(label)
+  return drawn === label ? escapeXml(label) : el('title', {}, escapeXml(label)) + escapeXml(drawn)
 }
 
 const baseline = (center, fontSize) => center + fontSize * 0.35

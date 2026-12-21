@@ -43,6 +43,8 @@ export function el(name, attrs = {}, children = '') {
   return children === null ? `<${name}${rendered}/>` : `<${name}${rendered}>${children}</${name}>`
 }
 
+const ELLIPSIS = '\u2026'
+
 export const classes = (...names) => names.filter(Boolean).join(' ')
 
 export function textWidth(text, fontSize) {
@@ -64,6 +66,14 @@ export function ensureFits(text, fontSize, maxWidth, { path, what = 'label' }) {
     path,
     hint: `shorten the ${what} to about ${allowed} characters; the generator never truncates text`,
   })
+}
+
+// Cuts on a code point and ends in an ellipsis; a caller that draws the result keeps the whole text in a <title>.
+export function truncateToFit(text, fontSize, maxWidth) {
+  if (textWidth(text, fontSize) <= maxWidth) return String(text)
+  const kept = Array.from(String(text))
+  while (kept.length > 1 && textWidth(kept.join('').trimEnd() + ELLIPSIS, fontSize) > maxWidth) kept.pop()
+  return kept.join('').trimEnd() + ELLIPSIS
 }
 
 export function wrapWords(text, fontSize, maxWidth, { path, maxLines, what = 'label' }) {

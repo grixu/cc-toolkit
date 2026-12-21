@@ -330,20 +330,21 @@ function endingProblem(text) {
 function checkNumericConsistency(answerSection, tables) {
   if (!answerSection) return { quantities: 0, mismatches: [] }
 
-  const rows = tables.flatMap((table) => table.slice(1)).map(toTableRow)
+  const rows = tables.flatMap(([headers, ...body]) => body.map((cells) => toTableRow(cells, headers)))
   const answerQuantities = answerSentences(answerSection.lines).flatMap((sentence) =>
     withContext(sentence).map((quantity) => ({ ...quantity, sentence })),
   )
   const mismatches = answerQuantities.flatMap((quantity) => {
     if (rows.some((row) => row.quantities.some((candidate) => sameQuantity(quantity, candidate)))) return []
     const described = rowsDescribing(rows, quantity.segment)
-    const matching = (described.length ? described : rowsDescribing(rows, quantity.sentence)).filter((row) => row.quantities.some((candidate) => candidate.unit === quantity.unit))
+    const comparable = (row) => quantitiesAbout(row, quantity.sentence).filter((candidate) => candidate.unit === quantity.unit)
+    const matching = (described.length ? described : rowsDescribing(rows, quantity.sentence)).filter((row) => comparable(row).length > 0)
     if (!matching.length) return []
     return [{
       answer: quantity.raw,
       sentence: quantity.sentence.slice(0, 160),
       rows: matching.map((row) => row.label),
-      table: matching.flatMap((row) => row.quantities.filter((candidate) => candidate.unit === quantity.unit).map((candidate) => candidate.raw)),
+      table: matching.flatMap((row) => comparable(row).map((candidate) => candidate.raw)),
     }]
   })
   return { quantities: answerQuantities.length, mismatches }
@@ -379,8 +380,18 @@ function splitRow(line) {
   return line.trim().replace(/^\|/, '').replace(/\|\s*$/, '').split(/(?<!\\)\|/).map((cell) => cell.trim())
 }
 
-function toTableRow(cells) {
-  return { label: cells[0], tokens: tokens(cells[0]), quantities: cells.flatMap(extractQuantities) }
+function toTableRow(cells, headers) {
+  const columns = cells.slice(1).map((cell, index) => ({ subject: tokens(headers[index + 1] ?? ''), quantities: extractQuantities(cell) }))
+  return { label: cells[0], tokens: tokens(cells[0]), quantities: cells.flatMap(extractQuantities), columns }
+}
+
+// A row holds one value per column, and each column is a subject of its own (a product, a plan): a sentence that
+// names some of them is compared with their cells only, so one product's 12 months is not another's 14.
+function quantitiesAbout(row, sentence) {
+  const sentenceTokens = new Set(tokens(sentence))
+  const sharedBySeveral = (token) => row.columns.filter((column) => column.subject.includes(token)).length > 1
+  const named = row.columns.filter((column) => column.subject.some((token) => sentenceTokens.has(token) && !sharedBySeveral(token)))
+  return named.length ? named.flatMap((column) => column.quantities) : row.quantities
 }
 
 function answerSentences(lines) {

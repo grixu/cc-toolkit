@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { checkRound } from '../check-findings.mjs'
-import { fnv1a } from '../lib/text.mjs'
+import { execFileSync } from 'node:child_process'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { checkRound, pagesOf } from '../check-findings.mjs'
+import { checkFingerprint, fnv1a } from '../lib/text.mjs'
 import { retrieval, savedPage, source, tempDir } from './helpers.mjs'
 
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'check-findings.mjs')
 const PRICE = { sub_question: 'q1', claim: 'Linux runners cost $0.006 per minute', quote: 'Linux costs $0.006 per minute.' }
 
 test('a span is "page" when the fetched page holds it, "excerpt" when only the retriever\'s excerpt does, else "missing"', () => {
@@ -94,4 +98,39 @@ test('a retrieval file that is not JSON yields no findings instead of failing th
   retrieval(outDir, 'r1-02', 'not a list')
 
   assert.equal(checkRound(outDir, 1).findings.length, 1)
+})
+
+const roundOf = (findingsPerSource) => ({
+  round: 1,
+  sources: findingsPerSource.map((_, sourceIndex) => ({ key: 'r1-01/' + sourceIndex, page_id: 'p' + sourceIndex, link: 'ok' })),
+  findings: findingsPerSource.flatMap((count, sourceIndex) => Array.from({ length: count }, (_, index) => ({ key: 'r1-01/' + sourceIndex + '/' + index, span: 'page', hash: 'h' + sourceIndex + index }))),
+})
+
+test('a long round is printed in pages of whole sources that together hold every source and finding once', () => {
+  const pages = pagesOf(roundOf([20, 15, 0, 40, 5]))
+
+  assert.deepEqual(pages.map((page) => [page.page, page.pages, page.sources.length, page.findings.length]), [[1, 3, 2, 35], [2, 3, 2, 40], [3, 3, 1, 5]])
+  assert.deepEqual(pages.flatMap((page) => page.findings.map((finding) => finding.key)), roundOf([20, 15, 0, 40, 5]).findings.map((finding) => finding.key))
+})
+
+test('a page\'s fingerprint no longer matches once a finding is dropped, a list is emptied or a span is altered', () => {
+  const [page] = pagesOf(roundOf([3]))
+  const altered = { ...page.findings[0], span: 'missing' }
+
+  assert.equal(checkFingerprint(page), page.fingerprint)
+  assert.notEqual(checkFingerprint({ ...page, findings: page.findings.slice(1) }), page.fingerprint)
+  assert.notEqual(checkFingerprint({ ...page, findings: [], sources: [] }), page.fingerprint)
+  assert.notEqual(checkFingerprint({ ...page, findings: [altered, ...page.findings.slice(1)] }), page.fingerprint)
+})
+
+test('the command prints the page asked for and refuses a page past the last', () => {
+  const outDir = tempDir()
+  savedPage(outDir, 'pa', { text: 'Linux costs $0.006 per minute.' })
+  retrieval(outDir, 'r1-01', [source('pa', [PRICE])])
+
+  const printed = JSON.parse(execFileSync('node', [SCRIPT, outDir, '--round', '1', '--page', '1'], { encoding: 'utf8' }))
+
+  assert.deepEqual([printed.page, printed.pages, printed.findings.length], [1, 1, 1])
+  assert.equal(printed.fingerprint, checkFingerprint(printed))
+  assert.throws(() => execFileSync('node', [SCRIPT, outDir, '--round', '1', '--page', '2'], { stdio: 'pipe' }))
 })
