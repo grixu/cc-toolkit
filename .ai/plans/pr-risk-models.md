@@ -45,11 +45,12 @@ pr_risk ustala poziom ryzyka scorerem czynników (`hooks/factors.ts`), strojonym
   - żądania, błędy, tokeny, opóźnienie;
   - Δ wobec bazy i szum Jev.
   Wynik (2026-12-21, widok judge, trafność / dangerousW): Jev 1.14 58.9% / 28, Jev 1.16 58.5% / 22, Gemini v1 63.2% / 38, Gemini v2 59.7% / 31; tabela w `local/models/RUNS.md`.
-- [ ] 7. Rozjazdy w parach (1.16 wobec 1.14, v2 wobec v1): przesunięcie skali p na każdym pytaniu czynnikowym i przypadki, w których poziomy się różnią. Analiza błędów tylko na rozjazdach, tryby z liczbami w `local/models/error-analysis.md`, do zatwierdzenia przez właściciela.
-  Analiza gotowa (2026-12-21, `local/models/error-analysis.md`), czeka na zatwierdzenie trybów. Wspólne tryby: wpływ zmian samego narzędzia zespołu zawyżony (Jev 1.16 najbardziej), podbicia wersji, severe z guardem trafne w 14 z 25, granica feature/core.
+- [x] 7. Rozjazdy w parach (1.16 wobec 1.14, v2 wobec v1): przesunięcie skali p na każdym pytaniu czynnikowym i przypadki, w których poziomy się różnią. Analiza błędów tylko na rozjazdach, tryby z liczbami w `local/models/error-analysis.md`, do zatwierdzenia przez właściciela.
+  Analiza gotowa (2026-12-21, `local/models/error-analysis.md`), tryby zatwierdzone przez właściciela 2026-12-21. Wspólne tryby: wpływ zmian samego narzędzia zespołu zawyżony (Jev 1.16 najbardziej), podbicia wersji, severe z guardem trafne w 14 z 25, granica feature/core.
 
 ### C. Strojenie na dev
-- [ ] 8. Wrażliwość: które stałe ruszają poziom przy skali p danego modelu. Chodzi o `CONFIDENT_NEED`, `PLAUSIBLE_NEED`, `UNTESTABLE`, odcięcia mediany w `median`/`factorGroup` i `FACTOR_REPEATS` (dla deterministycznego v2 powtórka niczego nie mierzy, więc wystarczy 1). Potem stałe per backend, strojone na V5 z walidacją krzyżową po repo.
+- [x] 8. Wrażliwość: które stałe ruszają poziom przy skali p danego modelu. Chodzi o `CONFIDENT_NEED`, `PLAUSIBLE_NEED`, `UNTESTABLE`, odcięcia mediany w `median`/`factorGroup` i `FACTOR_REPEATS` (dla deterministycznego v2 powtórka niczego nie mierzy, więc wystarczy 1). Potem stałe per backend, strojone na V5 z walidacją krzyżową po repo.
+  Wynik (2026-12-21): na V5 poziom ruszają tylko kwantyle odczytu `defect_impact` i `complexity` (dziś mediana 0.5); `CONFIDENT_NEED`, `PLAUSIBLE_NEED`, `UNTESTABLE`, kwantyl `behaviour_change` i guard nie zmieniają żadnego poziomu. Jev 1.16 przy 0.35/0.35: 69.2% i 66.0% w dwóch przebiegach (baza 58.9%), dangerousW 23 ≤ 28. Gemini v2 nawet po strojeniu poniżej v1 (Δ −4.0 pp), więc stałe Gemini wracają po kroku 9. Gemini wystarcza 1 powtórzenie.
 - [ ] 9. `variants` per backend, do 3 rund na model, każda runda jako ramię z wpisem w RUNS.md. Jev dostaje rundy tylko wtedy, gdy 1.16 na obecnym prompcie nie przekracza poprzeczki. Jev nigdy nie dostaje sformułowań pisanych pod Gemini.
 - [ ] 10. Zamrożenie promptu i stałych dla każdego modelu.
 
