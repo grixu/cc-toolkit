@@ -875,6 +875,23 @@ test('a call the tool refuses twice as malformed goes to a refuter unscored, and
   assert.equal(done.result.panel.mode, 'panel')
 })
 
+test('a coverage call the tool refuses as malformed is sent once more, and its answer decides the gate', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  let refused = false
+  scenario.judge.coverage = (call) => {
+    if (call.claim_id !== 'q1' || refused) return accepted(call)
+    refused = true
+    return { verdict: 'none', decision: 'undecided', error: '`question.text` is required', claim_id: call.claim_id }
+  }
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.deepEqual(done.callsMatching(/^judge:coverage:q1/).map((call) => call.label), ['judge:coverage:q1', 'judge:coverage:q1#2'])
+  assert.equal(done.has(/^coverage:r1$/), false)
+  assert.equal(done.result.gate.passed, true)
+})
+
 test('an answer a courier lost on the way is asked for again alone, and the other claims keep theirs', async () => {
   const scenario = new Scenario()
   scenario.retrievals = threeClaims()
