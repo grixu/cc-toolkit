@@ -1,0 +1,126 @@
+{
+  "title": "GitHub Actions runner options in December 2026: hosted, managed and ephemeral self-hosted",
+  "answer": {
+    "bottomLine": "GitHub-hosted standard Linux runners are billed per minute at the 2-core rate [1]. They are the safest default for untrusted pull requests because GitHub runs each job in an ephemeral, clean, isolated VM, and GitHub says self-hosted runners should almost never be used for public repositories [4]. Managed services such as Blacksmith (a lower per-minute rate after 3,000 free minutes [11]) and ephemeral self-hosted EC2 VMs (a c7i.large has a listed on-demand hourly price [22]) cost less per minute, and GitHub's planned $0.002 per minute self-hosted charge has been postponed [3][8]. At 10,000 minutes a month, though, the cost gap is small next to the extra setup, security and maintenance work.",
+    "figures": [
+      {
+        "label": "GitHub-hosted standard Linux 2-core x64 rate",
+        "value": 0.006,
+        "display": "$0.006/min",
+        "claim": "C20",
+        "note": "<p>Per job, rounded up to the whole minute [1]. Free in public repositories [2].</p>"
+      },
+      {
+        "label": "Included compute value on GitHub Team",
+        "value": 18,
+        "display": "$18/month",
+        "claim": "C120",
+        "note": "<p>Free gets $12 and Enterprise Cloud gets $300, which covers 50,000 standard Linux minutes [2].</p>"
+      },
+      {
+        "label": "Blacksmith Ubuntu x64 (2 vCPU) rate",
+        "value": 0.004,
+        "display": "$0.004/min",
+        "claim": "C34",
+        "note": "<p>Comes with 3,000 free minutes per month [11].</p>"
+      },
+      {
+        "label": "AWS c7i.large (2 vCPU) on-demand, lowest listed price",
+        "value": 0.08925,
+        "display": "$0.08925/hour",
+        "claim": "C112",
+        "note": "<p>From Vantage, not AWS's own pricing page [22].</p>"
+      }
+    ],
+    "points": [
+      "<strong>Cost at 10,000 minutes on GitHub-hosted standard Linux:</strong> 10,000 × $0.006 [1] = $60 gross (computed). After the included monthly value of $12 on Free, $18 on Team and $300 on Enterprise Cloud [2], you pay $48, $42 and $0 extra (computed). Assumptions: every minute is a private-repository job on the 2-core runner, and nothing else draws on the included value. Standard runners are free in public repositories [2].",
+      "<strong>Alternatives at the same volume:</strong> Blacksmith costs (10,000 − 3,000 free) × $0.004 [11] = $28 (computed). Depot Developer costs $20 + (10,000 − 2,000) × $0.006 [16] = $68 (computed). Self-hosting on an on-demand c7i.large costs 10,000 ÷ 60 = 166.67 hours × $0.08925 [22] = $14.88 (computed). GitHub adds no charge for this while the $0.002/min self-hosted fee stays postponed [3][8]. RunsOn adds a $350/year license [12], which is $350 ÷ 12 = $29.17/month (computed). Assumptions: no idle, boot, storage, network or engineering costs, and Vantage list prices rather than official AWS prices.",
+      "<strong>Untrusted pull requests:</strong> GitHub-hosted runners run each job in an ephemeral, clean, isolated VM that cannot be persistently compromised. Self-hosted runners have no such guarantee and should almost never serve public repositories [4]. If you self-host, use just-in-time runners, which perform at most one job, and avoid pull_request_target and workflow_run with untrusted code [4]. Blacksmith, Depot and RunsOn say they give each job a fresh microVM or EC2 instance [13][17][18], but these are the vendors' own statements.",
+      "<strong>Maintenance:</strong> GitHub maintains the hosted machines and updates the image software weekly [21]. With self-hosted runners, the OS, the installed software and the machine costs are yours [5]. If you turn off auto-update, you must update the runner within 63 days of a new release or it stops receiving jobs [10]. For ephemeral autoscaling, GitHub offers ARC on Kubernetes or its Scale Set Client [10]."
+    ]
+  },
+  "compare": {
+    "intro": "<p>The four options at 10,000 Linux x64 minutes a month. GitHub-hosted standard runners are marked as the default. The cost differences at this volume are small, and they are the only option that GitHub's security docs describe as ephemeral and impossible to compromise persistently [4]. The other options pay off when you need specific hardware, networking, caching or lower unit cost, and when someone can own the isolation and upkeep.</p>",
+    "caption": "Where to run GitHub Actions Linux x64 jobs, December 2026",
+    "criteriaLabel": "Criterion",
+    "options": [
+      {
+        "name": "GitHub-hosted standard Linux (2-core)",
+        "recommended": true
+      },
+      {
+        "name": "GitHub larger runners (GitHub-managed)",
+        "recommended": false
+      },
+      {
+        "name": "Third-party managed runners (Blacksmith, Depot, Namespace)",
+        "recommended": false
+      },
+      {
+        "name": "Ephemeral self-hosted cloud VMs (DIY, ARC or RunsOn)",
+        "recommended": false
+      }
+    ],
+    "rows": [
+      {
+        "label": "Linux x64 price",
+        "cells": [
+          "<data value=\"0.006\" data-claim=\"C20\">$0.006</data> per minute, rounded up per job [1]",
+          "4-core $0.012, 8-core $0.022, up to 96-core $0.252 per minute [1]",
+          "Blacksmith <data value=\"0.004\" data-claim=\"C34\">$0.004</data>/min for 2 vCPU [11]. Depot $0.006/min beyond included minutes [16]. Namespace sells plans of unit minutes, where one unit is 1 vCPU and 2 GB for one minute [14]",
+          "c7i.large from <data value=\"0.08925\" data-claim=\"C112\">$0.08925</data>/hour [22], about $0.0015/min (computed: ÷ 60). c7i.xlarge from $0.1785/hour [20]. No GitHub charge currently in effect [3][8]"
+        ]
+      },
+      {
+        "label": "Included allowance",
+        "cells": [
+          "Included monthly value: Free $12, Team <data value=\"18\" data-claim=\"C120\">$18</data>, Enterprise Cloud $300 [2]. Free in public repositories [2]",
+          "Can draw from the same included value on Team and Enterprise Cloud. Not free in public repositories [1][9]",
+          "Blacksmith: 3,000 free minutes/month [11]. Depot: Developer $20/mo with 2,000 minutes, Startup $200/mo with 20,000 [16]. Namespace: Team $100/mo with 100,000 unit minutes [14]",
+          "Self-hosted use is free to GitHub and does not reduce included compute [2][5]. RunsOn: $350/year license for under 50,000 launches/month [12]"
+        ]
+      },
+      {
+        "label": "Cost at 10,000 min/month (computed)",
+        "cells": [
+          "10,000 × standard rate [1] = $60 gross. After the plan's included value [2]: $48 on Free, $42 on Team, $0 extra on Enterprise Cloud (computed)",
+          "4-core: 10,000 × $0.012 [1] = $120 gross, or $102 on Team after its included value [2] (computed)",
+          "Blacksmith: 7,000 billable minutes × its rate [11] = $28. Depot: $68 on Developer or $200 flat on Startup [16]. Namespace: $100 on Team, assuming a 2 vCPU/4 GB runner uses 20,000 unit minutes [14] (all computed)",
+          "On-demand c7i.large: 166.67 instance-hours × its rate [22] = $14.88. On-demand c7i.xlarge: $29.75 [20]. RunsOn adds $29.17/month in license [12] (all computed; excludes idle, storage, network and engineering time)"
+        ]
+      },
+      {
+        "label": "Isolation for untrusted PRs",
+        "cells": [
+          "Ephemeral, clean, isolated VM per job, with no way to compromise it persistently [4]",
+          "GitHub-managed VMs with more resources than standard runners [9]",
+          "Blacksmith: Firecracker microVM destroyed after each job [18]. Depot: ephemeral single-tenant EC2 instance per job [17]. Namespace: ephemeral environments [14]. All vendor statements",
+          "GitHub gives no guarantee of ephemeral clean VMs, and self-hosted runners should almost never be used for public repositories [4]. JIT runners perform at most one job [4]. RunsOn uses one terminated EC2 instance per job [13]"
+        ]
+      },
+      {
+        "label": "Maintenance",
+        "cells": [
+          "GitHub handles maintenance and upgrades, and image software is updated weekly [21]",
+          "GitHub-managed, with autoscaling, runner groups, static IPs and Azure private networking [9]",
+          "The vendor runs the infrastructure. Add-ons such as Blacksmith caching ($0.50/GB/mo) and shared static IPs ($250/org/mo) cost extra [11]",
+          "You maintain the OS, software and machines [5]. Runner updates are due within 63 days if auto-update is off [10]. Autoscaling is built with ARC, the Scale Set Client or workflow_job webhooks [10]"
+        ]
+      },
+      {
+        "label": "When it makes sense",
+        "cells": [
+          "Public repositories, untrusted fork PRs, and teams that want no runner operations. Enterprise Cloud's included value covers this volume [2]",
+          "Team or Enterprise Cloud orgs that need more cores, static IPs at no extra cost [1], private networking or GPUs [9]",
+          "Teams that want lower per-minute cost or build caching without running infrastructure, and accept a third party's isolation model",
+          "Private, trusted repositories that need the lowest raw compute cost, their own VPC, or custom hardware, with staff to run it"
+        ]
+      }
+    ],
+    "notes": [
+      "Computed costs assume private-repository usage on runners of comparable size, with no other usage drawing on included allowances.",
+      "EC2 prices are Vantage's lowest listed on-demand prices [15][20][22], not figures from AWS's own pricing page. Self-hosted totals leave out idle time, boot time, storage, NAT, data transfer and engineering time.",
+      "Namespace's per-minute Linux x64 runner rate was not extracted, so its figure depends on the assumed runner size."
+    ]
+  }
+}

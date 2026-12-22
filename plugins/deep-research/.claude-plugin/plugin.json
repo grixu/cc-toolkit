@@ -1,0 +1,43 @@
+{
+  "name": "deep-research",
+  "displayName": "Deep Research",
+  "version": "0.0.0",
+  "description": "Researches a question on the web and writes a cited report in which each claim is checked against its source page. Narrow questions take minutes and broad ones up to an hour; you choose between a private Claude artifact and an HTML file for the report.",
+  "author": {
+    "name": "Mateusz Gostański",
+    "email": "mg@grixu.dev"
+  },
+  "repository": "https://github.com/grixu/cc-toolkit",
+  "keywords": [
+    "research",
+    "web",
+    "workflow",
+    "citations",
+    "verification",
+    "report"
+  ],
+  "userConfig": {
+    "artifact_target": {
+      "type": "string",
+      "title": "Report target",
+      "description": "Where the finished report goes: claude-artifacts publishes it as a private artifact, html writes a standalone HTML file.",
+      "options": [
+        "claude-artifacts",
+        "html"
+      ],
+      "default": "claude-artifacts"
+    },
+    "typesafe_api_key": {
+      "type": "string",
+      "title": "TypeSafe API key",
+      "description": "Key for the TypeSafe Jev decision model. Leave empty to read TYPESAFE_API_KEY. Claims and their source excerpts are sent to it.",
+      "sensitive": true
+    },
+    "gemini_api_key": {
+      "type": "string",
+      "title": "Gemini API key",
+      "description": "Gemini Developer API key for Gemini Decision 2 (gemini-decision-2). Leave empty to read GEMINI_DECISIONS_API_KEY, then GEMINI_API_KEY.",
+      "sensitive": true
+    }
+  }
+}

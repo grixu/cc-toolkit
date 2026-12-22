@@ -1,0 +1,20 @@
+{
+  "prefix": "deep-research/materials",
+  "root": "local",
+  "paths": [
+    "claude-code/github-actions-runners",
+    "gemini-demolab/github-actions-runners",
+    "gpt-researcher/github-actions-runners",
+    "parallel-codex/github-actions-runners",
+    "analysis/github-actions-runners",
+    "quality-eval/github-actions-runners",
+    "dataset",
+    "labels",
+    "judge-validation",
+    "panel-calibration",
+    "milestone",
+    "sweep",
+    "panel-prompts"
+  ],
+  "sha256": "b04675ea7d43aecebf8aaaf62787683872016f9430dca7fcb26cc09c465d4d04"
+}

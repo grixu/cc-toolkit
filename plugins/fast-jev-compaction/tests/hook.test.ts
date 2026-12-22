@@ -210,7 +210,7 @@ describe('compactSession', () => {
     expect(requests[0]!.url).toBe('https://generativelanguage.googleapis.com/v1beta/decisions');
     expect(requests[0]!.headers?.['x-goog-api-key']).toBe('g');
     const body = JSON.parse(requests[0]!.body);
-    expect(body.model).toBe('gemini-decision-1');
+    expect(body.model).toBe('gemini-decision-2');
     expect(JSON.parse(body.input).history.length).toBeGreaterThan(0);
     expect(body.questions.call_t1).toMatchObject({ type: 'noul' });
     expect(output.decisions.map((d) => d.action)).toEqual(['drop_call', 'keep']);

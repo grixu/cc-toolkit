@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where to run GitHub Actions runners</title>
+<meta name="claude:search" content="A deep-research report comparing GitHub-hosted, managed and ephemeral self-hosted runners for GitHub Actions at 10,000 Linux minutes a month. It reads like a briefing: answer and key figures first, a decision table, cited findings, contradictions, open questions and sources with trust tiers.">
+<style>
+/* deep-research report tokens: the default look.
+   report.css reads only these custom properties, so a repo design maps onto the report by
+   redefining them (see README.md). Colours are light-dark() pairs: the page follows
+   prefers-color-scheme through color-scheme, and print forces the light half. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Neutrals, H 250 at near-zero chroma: a cool paper that stays out of the accent's way. */
+  --dr-canvas:         light-dark(oklch(0.985 0.002 250), oklch(0.165 0.006 250));
+  --dr-surface:        light-dark(oklch(1 0 0),           oklch(0.2 0.007 250));
+  --dr-surface-sunken: light-dark(oklch(0.963 0.003 250), oklch(0.142 0.005 250));
+  --dr-border:         light-dark(oklch(0.905 0.005 250), oklch(0.29 0.008 250));
+  --dr-border-strong:  light-dark(oklch(0.8 0.008 250),   oklch(0.4 0.01 250));
+
+  --dr-text-heading:   light-dark(oklch(0.19 0.01 250),   oklch(0.965 0.004 250));
+  --dr-text-body:      light-dark(oklch(0.28 0.01 250),   oklch(0.875 0.006 250));
+  --dr-text-muted:     light-dark(oklch(0.48 0.012 250),  oklch(0.72 0.01 250));
+
+  /* Accent: ink teal. Links, citation chips, the recommended column, focus. */
+  --dr-accent:         light-dark(oklch(0.47 0.085 205),  oklch(0.79 0.095 205));
+  --dr-accent-strong:  light-dark(oklch(0.38 0.075 205),  oklch(0.87 0.08 205));
+  --dr-accent-tint:    light-dark(oklch(0.958 0.02 205),  oklch(0.25 0.035 205));
+  --dr-accent-line:    light-dark(oklch(0.8 0.05 205),    oklch(0.45 0.06 205));
+  --dr-on-accent:      light-dark(oklch(1 0 0),           oklch(0.165 0.006 250));
+  --dr-selection:      light-dark(oklch(0.9 0.045 205),   oklch(0.36 0.06 205));
+  --dr-focus:          var(--dr-accent);
+
+  /* Callouts. Each text tone clears 4.5:1 on its own tint. */
+  --dr-note:           var(--dr-accent-strong);
+  --dr-note-tint:      var(--dr-accent-tint);
+  --dr-note-line:      var(--dr-accent-line);
+  --dr-warning:        light-dark(oklch(0.47 0.1 65),     oklch(0.84 0.11 75));
+  --dr-warning-tint:   light-dark(oklch(0.965 0.03 80),   oklch(0.245 0.035 70));
+  --dr-warning-line:   light-dark(oklch(0.82 0.09 75),    oklch(0.48 0.07 70));
+
+  /* Trust tiers and claim status. Every badge also carries a text label and a shape. */
+  --dr-tier-primary:   var(--dr-accent-strong);
+  --dr-tier-primary-tint: var(--dr-accent-tint);
+  --dr-tier-secondary: var(--dr-text-body);
+  --dr-tier-secondary-tint: var(--dr-surface-sunken);
+  --dr-tier-community: light-dark(oklch(0.48 0.1 45),     oklch(0.82 0.08 50));
+  --dr-tier-community-tint: light-dark(oklch(0.96 0.022 50), oklch(0.25 0.03 45));
+  --dr-positive:       light-dark(oklch(0.46 0.1 150),    oklch(0.8 0.12 150));
+  --dr-positive-tint:  light-dark(oklch(0.955 0.03 150),  oklch(0.25 0.04 150));
+
+  /* Type. System faces only: the report must render offline and inside a claude.ai artifact. */
+  --dr-font-reading: Charter, "Bitstream Charter", "Iowan Old Style", "Sitka Text", Cambria, Georgia, serif;
+  --dr-font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --dr-font-heading: var(--dr-font-reading);
+  --dr-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  --dr-size-title: clamp(1.75rem, 1.35rem + 1.6vw, 2.375rem);
+  --dr-size-h2: 1.5rem;
+  --dr-size-h3: 1.1875rem;
+  --dr-size-lead: clamp(1.0625rem, 1rem + 0.4vw, 1.25rem);
+  --dr-size-body: 1.0625rem;
+  --dr-size-ui: 0.9375rem;
+  --dr-size-small: 0.8125rem;
+  --dr-size-label: 0.6875rem;
+  --dr-size-figure: 1.875rem;
+  --dr-size-code: 0.88em;
+  --dr-size-print: 10.5pt;
+
+  --dr-leading-title: 1.12;
+  --dr-leading-heading: 1.25;
+  --dr-leading-lead: 1.45;
+  --dr-leading-body: 1.6;
+  --dr-leading-ui: 1.45;
+
+  --dr-weight-regular: 400;
+  --dr-weight-medium: 550;
+  --dr-weight-bold: 650;
+
+  --dr-tracking-title: -0.018em;
+  --dr-tracking-label: 0.07em;
+
+  --dr-underline-thickness: 0.08em;
+  --dr-underline-offset: 0.2em;
+
+  /* Space, shape, depth, motion. */
+  --dr-space-1: 0.25rem;
+  --dr-space-2: 0.5rem;
+  --dr-space-3: 0.75rem;
+  --dr-space-4: 1rem;
+  --dr-space-5: 1.5rem;
+  --dr-space-6: 2rem;
+  --dr-space-7: 3rem;
+  --dr-space-8: 4.5rem;
+
+  --dr-radius-sm: 3px;
+  --dr-radius-md: 6px;
+  --dr-radius-pill: 999px;
+
+  --dr-rule: 1px;
+  --dr-rule-strong: 2px;
+
+  --dr-shadow-pop: 0 0 0 1px var(--dr-border), 0 6px 20px oklch(0 0 0 / 0.14);
+
+  --dr-duration-fast: 120ms;
+  --dr-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Layout. */
+  --dr-measure: 40rem;
+  --dr-page-max: 75rem;
+  --dr-rail: 12.5rem;
+  --dr-gutter: clamp(1rem, 0.5rem + 2.5vw, 3rem);
+  --dr-section-gap: clamp(2rem, 1.25rem + 2.5vw, 3rem);
+  --dr-table-column-min: 10rem;
+  --dr-table-label-width: 22%;
+  --dr-keyfig-min: 11rem;
+  --dr-stat-min: 8rem;
+  --dr-claim-min: 14rem;
+  --dr-figure-pending-height: 12rem;
+
+  /* Citation chip and badge geometry, relative to the surrounding text. */
+  --dr-chip-size: max(0.72em, 0.6875rem);
+  --dr-chip-min: 1.6em;
+  --dr-chip-pad: 0.35em;
+  --dr-chip-gap: 0.08em;
+  --dr-chip-lift: 0.18em;
+  --dr-chip-leading: 1.5;
+  --dr-badge-leading: 1.7;
+  --dr-badge-dot: 0.6em;
+  --dr-preview-offset: 1.9em;
+  --dr-preview-max: 26rem;
+  --dr-preview-min: 14rem;
+}
+
+/* Bigger, further-apart chips where the pointer is a finger. */
+@media (pointer: coarse) {
+  :root {
+    --dr-chip-gap: 0.5em;
+    --dr-chip-min: 2em;
+    --dr-chip-leading: 1.9;
+  }
+}
+
+/* A printed page is narrow enough to orphan the fourth key figure at the screen minimum. */
+@media print {
+  :root { --dr-keyfig-min: 7rem; }
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* deep-research report components. Every visual value comes from tokens.css. Raw values left
+   here: 0, 100%, fr/minmax fractions, unitless counts (columns, grid lines, flex, z-index),
+   the 1px + inset(50%) visually-hidden pattern, and the two breakpoints (48rem, 70rem),
+   because custom properties cannot be used in media conditions. */
+
+/* Base */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: var(--dr-space-5);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:focus-within { scroll-behavior: smooth; }
+}
+
+body.dr {
+  margin: 0;
+  background: var(--dr-canvas);
+  color: var(--dr-text-body);
+  font-family: var(--dr-font-reading);
+  font-size: var(--dr-size-body);
+  line-height: var(--dr-leading-body);
+  font-synthesis: none;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.dr ::selection { background: var(--dr-selection); color: var(--dr-text-heading); }
+
+.dr :where(h1, h2, h3) {
+  margin: 0;
+  font-family: var(--dr-font-heading);
+  color: var(--dr-text-heading);
+  font-weight: var(--dr-weight-bold);
+  line-height: var(--dr-leading-heading);
+  text-wrap: balance;
+}
+
+.dr :where(p, ul, ol, dl, dd, figure, blockquote) { margin: 0; }
+
+.dr :where(p, li) { text-wrap: pretty; overflow-wrap: break-word; }
+
+.dr :where(a) {
+  color: var(--dr-accent);
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--dr-underline-thickness);
+  text-underline-offset: var(--dr-underline-offset);
+  text-decoration-skip-ink: auto;
+  text-decoration-color: var(--dr-accent-line);
+  transition: text-decoration-color var(--dr-duration-fast) var(--dr-ease-out);
+}
+
+@media (hover: hover) {
+  .dr :where(a):hover { text-decoration-color: currentColor; }
+}
+
+.dr :focus-visible {
+  outline: var(--dr-rule-strong) solid var(--dr-focus);
+  outline-offset: var(--dr-rule-strong);
+  border-radius: var(--dr-radius-sm);
+}
+
+.dr :where(strong) { font-weight: var(--dr-weight-bold); color: var(--dr-text-heading); }
+
+.dr :where(code) {
+  font-family: var(--dr-font-mono);
+  font-size: var(--dr-size-code);
+  padding: 0 var(--dr-space-1);
+  border-radius: var(--dr-radius-sm);
+  background: var(--dr-surface-sunken);
+  overflow-wrap: anywhere;
+}
+
+.dr-num, .dr data { font-variant-numeric: tabular-nums; }
+
+.dr-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dr-skip {
+  position: absolute;
+  left: var(--dr-space-3);
+  top: var(--dr-space-3);
+  z-index: 2;
+  padding: var(--dr-space-2) var(--dr-space-3);
+  background: var(--dr-surface);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-ui);
+  translate: 0 calc(-1 * var(--dr-space-8));
+}
+
+.dr-skip:focus-visible { translate: none; }
+
+/* Page layout: one column, and from 70rem a contents rail beside the report. */
+
+.dr-page {
+  max-width: var(--dr-page-max);
+  margin: 0 auto;
+  padding: var(--dr-space-6) var(--dr-gutter) var(--dr-space-8);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "masthead" "toc" "main" "footer";
+  column-gap: var(--dr-space-7);
+}
+
+.dr-masthead { grid-area: masthead; }
+.dr-toc { grid-area: toc; }
+.dr-main { grid-area: main; min-width: 0; }
+.dr-footer { grid-area: footer; }
+
+@media (min-width: 70rem) {
+  .dr-page {
+    grid-template-columns: var(--dr-rail) minmax(0, 1fr);
+    grid-template-areas: "toc masthead" "toc main" "toc footer";
+    padding-top: var(--dr-space-8);
+  }
+
+  .dr-toc {
+    position: sticky;
+    top: var(--dr-space-6);
+    align-self: start;
+    margin: 0;
+    padding-top: var(--dr-space-1);
+  }
+}
+
+/* Masthead */
+
+.dr-masthead {
+  max-width: var(--dr-measure);
+  padding-bottom: var(--dr-space-5);
+}
+
+.dr-keyfig dt,
+.dr-stat dt {
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-small);
+  font-weight: var(--dr-weight-medium);
+  line-height: var(--dr-leading-ui);
+  color: var(--dr-text-muted);
+}
+
+.dr-eyebrow,
+.dr-label,
+.dr-toc__title {
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-label);
+  font-weight: var(--dr-weight-medium);
+  letter-spacing: var(--dr-tracking-label);
+  line-height: var(--dr-leading-ui);
+  text-transform: uppercase;
+  color: var(--dr-text-muted);
+}
+
+.dr-title {
+  margin-top: var(--dr-space-2);
+  font-size: var(--dr-size-title);
+  line-height: var(--dr-leading-title);
+  letter-spacing: var(--dr-tracking-title);
+}
+
+.dr-question {
+  margin-top: var(--dr-space-4);
+  font-size: var(--dr-size-lead);
+  line-height: var(--dr-leading-lead);
+  color: var(--dr-text-muted);
+}
+
+.dr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dr-space-2) var(--dr-space-5);
+  margin-top: var(--dr-space-5);
+  padding: var(--dr-space-3) 0 0;
+  border-top: var(--dr-rule) solid var(--dr-border);
+  list-style: none;
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-small);
+  line-height: var(--dr-leading-ui);
+}
+
+.dr-meta__label { color: var(--dr-text-muted); }
+.dr-meta__value { color: var(--dr-text-heading); font-weight: var(--dr-weight-medium); font-variant-numeric: tabular-nums; }
+
+/* Contents */
+
+.dr-toc {
+  margin-bottom: var(--dr-space-6);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-small);
+  line-height: var(--dr-leading-ui);
+}
+
+.dr-toc ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--dr-space-4);
+  margin-top: var(--dr-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.dr-toc a {
+  display: inline-block;
+  padding: var(--dr-space-1) 0;
+  color: var(--dr-text-muted);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .dr-toc a:hover { color: var(--dr-text-heading); }
+}
+
+@media (min-width: 70rem) {
+  .dr-toc ol { flex-direction: column; border-left: var(--dr-rule) solid var(--dr-border); }
+  .dr-toc a {
+    display: block;
+    margin-left: calc(-1 * var(--dr-rule));
+    padding: var(--dr-space-1) 0 var(--dr-space-1) var(--dr-space-3);
+    border-left: var(--dr-rule) solid transparent;
+  }
+}
+
+@media (min-width: 70rem) and (hover: hover) {
+  .dr-toc a:hover { border-left-color: var(--dr-border-strong); }
+}
+
+/* After the wide-screen block, so a touch laptop keeps the taller rows. */
+@media (pointer: coarse) {
+  .dr-toc a { padding-block: var(--dr-space-3); }
+}
+
+/* Sections */
+
+.dr-section {
+  padding-top: var(--dr-section-gap);
+}
+
+.dr-section > h2 {
+  max-width: var(--dr-measure);
+  padding-bottom: var(--dr-space-2);
+  font-size: var(--dr-size-h2);
+}
+
+.dr-section__intro {
+  max-width: var(--dr-measure);
+  margin-top: var(--dr-space-2);
+  color: var(--dr-text-muted);
+}
+
+.dr-section > h2 + *, .dr-section__intro + * { margin-top: var(--dr-space-4); }
+
+/* Answer */
+
+.dr-bottomline {
+  max-width: var(--dr-measure);
+  font-size: var(--dr-size-lead);
+  line-height: var(--dr-leading-lead);
+  color: var(--dr-text-heading);
+}
+
+.dr-keyfigs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--dr-keyfig-min)), 1fr));
+  margin-top: var(--dr-space-5);
+  border-top: var(--dr-rule-strong) solid var(--dr-text-heading);
+  border-bottom: var(--dr-rule) solid var(--dr-border);
+}
+
+.dr-keyfig {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dr-space-1);
+  padding: var(--dr-space-4) var(--dr-space-4) var(--dr-space-4) 0;
+}
+
+.dr-keyfig + .dr-keyfig {
+  padding-left: var(--dr-space-4);
+  border-left: var(--dr-rule) solid var(--dr-border);
+}
+
+.dr-keyfig dt { order: 2; }
+
+.dr-keyfig__value {
+  order: 1;
+  margin: 0;
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-figure);
+  font-weight: var(--dr-weight-medium);
+  line-height: var(--dr-leading-title);
+  letter-spacing: var(--dr-tracking-title);
+  color: var(--dr-text-heading);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dr-keyfig__note {
+  order: 3;
+  margin: 0;
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-small);
+  line-height: var(--dr-leading-ui);
+  color: var(--dr-text-muted);
+}
+
+@media (max-width: 47.99rem) {
+  .dr-keyfigs { column-gap: var(--dr-space-4); border-bottom: 0; }
+  .dr-keyfig, .dr-keyfig + .dr-keyfig {
+    padding: var(--dr-space-3) 0;
+    border-left: 0;
+    border-bottom: var(--dr-rule) solid var(--dr-border);
+  }
+}
+
+.dr-points {
+  max-width: var(--dr-measure);
+  margin-top: var(--dr-space-5);
+  padding-left: var(--dr-space-5);
+}
+
+.dr-points li + li { margin-top: var(--dr-space-3); }
+.dr-points li::marker { color: var(--dr-text-muted); }
+
+/* Comparison table */
+
+.dr-table-wrap {
+  margin-top: var(--dr-space-4);
+  overflow-x: auto;
+  border-top: var(--dr-rule-strong) solid var(--dr-text-heading);
+}
+
+/* From 48rem the table shrinks to the column instead of scrolling: a scroll container would
+   clip citation previews. */
+@media (min-width: 48rem) {
+  .dr-table-wrap { overflow: visible; }
+  .dr-table-wrap .dr-compare { min-width: 0; }
+}
+
+@media (max-width: 47.99rem) {
+  .dr-compare tbody th, .dr-compare thead th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--dr-canvas);
+    box-shadow: inset calc(-1 * var(--dr-rule)) 0 0 var(--dr-border);
+  }
+}
+
+.dr-compare {
+  width: 100%;
+  min-width: calc(var(--dr-table-column-min) * var(--dr-columns, 4));
+  border-collapse: collapse;
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-ui);
+  line-height: var(--dr-leading-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.dr-compare th, .dr-compare td {
+  padding: var(--dr-space-3) var(--dr-space-4);
+  text-align: start;
+  vertical-align: top;
+  border-bottom: var(--dr-rule) solid var(--dr-border);
+}
+
+.dr-compare thead th {
+  vertical-align: bottom;
+  font-weight: var(--dr-weight-bold);
+  color: var(--dr-text-heading);
+  border-bottom-color: var(--dr-border-strong);
+}
+
+.dr-compare tbody th {
+  width: var(--dr-table-label-width);
+  font-weight: var(--dr-weight-medium);
+  color: var(--dr-text-muted);
+}
+
+.dr-compare tbody tr:last-child > * { border-bottom-color: var(--dr-border-strong); }
+
+.dr-table-wrap + .dr-table-note { margin-top: var(--dr-space-3); }
+
+.dr-compare__rec { background: var(--dr-accent-tint); }
+
+.dr-compare [data-recommended] {
+  box-shadow: inset var(--dr-rule-strong) 0 0 var(--dr-accent), inset calc(-1 * var(--dr-rule-strong)) 0 0 var(--dr-accent);
+}
+
+.dr-compare thead [data-recommended] {
+  box-shadow: inset var(--dr-rule-strong) 0 0 var(--dr-accent), inset calc(-1 * var(--dr-rule-strong)) 0 0 var(--dr-accent), inset 0 var(--dr-space-1) 0 var(--dr-accent);
+}
+
+.dr-rec-flag {
+  display: block;
+  margin-bottom: var(--dr-space-1);
+  font-size: var(--dr-size-label);
+  font-weight: var(--dr-weight-medium);
+  letter-spacing: var(--dr-tracking-label);
+  text-transform: uppercase;
+  color: var(--dr-accent-strong);
+}
+
+.dr-compare .dr-num-cell { white-space: nowrap; }
+.dr-compare strong { font-weight: var(--dr-weight-bold); }
+
+.dr-table-note {
+  max-width: var(--dr-measure);
+  margin-top: var(--dr-space-2);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-small);
+  line-height: var(--dr-leading-ui);
+  color: var(--dr-text-muted);
+}
+
+/* Findings */
+
+.dr-finding { max-width: var(--dr-measure); }
+.dr-finding + .dr-finding {
+  margin-top: var(--dr-space-6);
+  padding-top: var(--dr-space-6);
+  border-top: var(--dr-rule) solid var(--dr-border);
+}
+
+.dr-finding > h3 {
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-ui);
+  font-weight: var(--dr-weight-bold);
+  line-height: var(--dr-leading-ui);
+  color: var(--dr-text-muted);
+}
+
+.dr-finding__answer {
+  margin-top: var(--dr-space-2);
+  font-family: var(--dr-font-heading);
+  font-size: var(--dr-size-h3);
+  font-weight: var(--dr-weight-bold);
+  line-height: var(--dr-leading-heading);
+  color: var(--dr-text-heading);
+  text-wrap: balance;
+}
+
+.dr-prose { margin-top: var(--dr-space-3); }
+.dr-prose > * + * { margin-top: var(--dr-space-4); }
+.dr-prose ul, .dr-prose ol { padding-left: var(--dr-space-5); }
+.dr-prose li + li { margin-top: var(--dr-space-2); }
+.dr-prose li::marker { color: var(--dr-text-muted); }
+
+/* Citation chip with a hover and focus preview. The preview is positioned against the
+   enclosing block, not the chip, so it never runs off a 375px screen. */
+
+.dr-prose > p, .dr-prose li, .dr-points li, .dr-bottomline, .dr-keyfig, .dr-compare td,
+.dr-conflict__resolution, .dr-claim, .dr-figure figcaption, .dr-callout {
+  position: relative;
+}
+
+.dr-cite {
+  display: inline-block;
+  min-width: var(--dr-chip-min);
+  margin: 0 var(--dr-chip-gap);
+  padding: 0 var(--dr-chip-pad);
+  border-radius: var(--dr-radius-sm);
+  background: var(--dr-accent-tint);
+  color: var(--dr-accent-strong);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-chip-size);
+  font-weight: var(--dr-weight-medium);
+  line-height: var(--dr-chip-leading);
+  text-align: center;
+  text-decoration: none;
+  vertical-align: var(--dr-chip-lift);
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 var(--dr-rule) var(--dr-accent-line);
+  transition: background-color var(--dr-duration-fast) var(--dr-ease-out), color var(--dr-duration-fast) var(--dr-ease-out);
+}
+
+.dr-cite[data-tier="community"] {
+  background: var(--dr-tier-community-tint);
+  color: var(--dr-tier-community);
+  box-shadow: inset 0 0 0 var(--dr-rule) currentColor;
+}
+
+.dr-cite[data-tier="reputable-secondary"] {
+  background: var(--dr-surface-sunken);
+  color: var(--dr-text-body);
+  box-shadow: inset 0 0 0 var(--dr-rule) var(--dr-border-strong);
+}
+
+@media (hover: hover) {
+  .dr-cite:hover { background: var(--dr-accent); color: var(--dr-on-accent); }
+}
+
+.dr-cite:focus-visible { background: var(--dr-accent); color: var(--dr-on-accent); }
+
+/* Hidden state is the screen-reader-only pattern, so the preview text stays in the link's name. */
+.dr-cite__preview {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dr-cite:focus-visible .dr-cite__preview {
+  z-index: 1;
+  left: 0;
+  right: auto;
+  width: auto;
+  max-width: min(var(--dr-preview-max), 100%);
+  height: auto;
+  margin-top: var(--dr-preview-offset);
+  padding: var(--dr-space-2) var(--dr-space-3);
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  display: flex;
+  flex-direction: column;
+  gap: var(--dr-space-1);
+  border-radius: var(--dr-radius-md);
+  background: var(--dr-surface);
+  box-shadow: var(--dr-shadow-pop);
+  color: var(--dr-text-body);
+  font-size: var(--dr-size-small);
+  font-weight: var(--dr-weight-regular);
+  line-height: var(--dr-leading-ui);
+  text-align: start;
+  pointer-events: none;
+}
+
+.dr-compare .dr-cite:focus-visible .dr-cite__preview { min-width: var(--dr-preview-min); }
+
+@media (hover: hover) {
+  .dr-cite:hover .dr-cite__preview {
+    z-index: 1;
+    left: 0;
+    right: auto;
+    width: auto;
+    max-width: min(var(--dr-preview-max), 100%);
+    height: auto;
+    margin-top: var(--dr-preview-offset);
+    padding: var(--dr-space-2) var(--dr-space-3);
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    display: flex;
+    flex-direction: column;
+    gap: var(--dr-space-1);
+    border-radius: var(--dr-radius-md);
+    background: var(--dr-surface);
+    box-shadow: var(--dr-shadow-pop);
+    color: var(--dr-text-body);
+    font-size: var(--dr-size-small);
+    font-weight: var(--dr-weight-regular);
+    line-height: var(--dr-leading-ui);
+    text-align: start;
+    pointer-events: none;
+  }
+  .dr-compare .dr-cite:hover .dr-cite__preview { min-width: var(--dr-preview-min); }
+}
+
+.dr-cite-run { white-space: nowrap; }
+.dr-cite__title { color: var(--dr-text-heading); font-weight: var(--dr-weight-medium); }
+.dr-cite__where { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dr-space-2); color: var(--dr-text-muted); }
+
+/* Trust tier badge: label, colour and a shape (filled, ring, dashed ring), so tier never
+   rests on colour alone. */
+
+.dr-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dr-space-1);
+  padding: 0 var(--dr-space-2);
+  border-radius: var(--dr-radius-pill);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-label);
+  font-weight: var(--dr-weight-medium);
+  letter-spacing: var(--dr-tracking-label);
+  line-height: var(--dr-badge-leading);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--dr-tier-secondary);
+  background: var(--dr-tier-secondary-tint);
+}
+
+.dr-tier::before {
+  content: "";
+  width: var(--dr-badge-dot);
+  height: var(--dr-badge-dot);
+  border-radius: var(--dr-radius-pill);
+  border: var(--dr-rule-strong) solid currentColor;
+}
+
+.dr-tier[data-tier="primary"] { color: var(--dr-tier-primary); background: var(--dr-tier-primary-tint); }
+.dr-tier[data-tier="primary"]::before { background: currentColor; }
+.dr-tier[data-tier="community"] { color: var(--dr-tier-community); background: var(--dr-tier-community-tint); }
+.dr-tier[data-tier="community"]::before { border-radius: 0; }
+
+@media (forced-colors: active) {
+  .dr-tier[data-tier="primary"]::before, .dr-meter > span { background: CanvasText; }
+}
+
+/* Callouts */
+
+.dr-callout {
+  padding: var(--dr-space-3) var(--dr-space-4);
+  border-left: var(--dr-rule-strong) solid var(--dr-note-line);
+  border-radius: 0 var(--dr-radius-md) var(--dr-radius-md) 0;
+  background: var(--dr-note-tint);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-ui);
+  line-height: var(--dr-leading-ui);
+}
+
+.dr-callout > * + * { margin-top: var(--dr-space-2); }
+
+.dr-callout__title {
+  font-weight: var(--dr-weight-bold);
+  color: var(--dr-note);
+}
+
+.dr-callout[data-tone="warning"] {
+  border-left-color: var(--dr-warning-line);
+  background: var(--dr-warning-tint);
+}
+
+.dr-callout[data-tone="warning"] .dr-callout__title { color: var(--dr-warning); }
+
+/* Figure slot: charts and diagrams are rendered into it by a separate step. */
+
+.dr-figure {
+  padding: var(--dr-space-4);
+  border: var(--dr-rule) solid var(--dr-border);
+  border-radius: var(--dr-radius-md);
+  background: var(--dr-surface);
+}
+
+.dr-figure__body svg { display: block; width: 100%; height: auto; }
+
+.dr-figure figcaption {
+  margin-top: var(--dr-space-3);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-small);
+  line-height: var(--dr-leading-ui);
+  color: var(--dr-text-muted);
+}
+
+.dr-figure__title { color: var(--dr-text-heading); font-weight: var(--dr-weight-medium); }
+
+.dr-figure[data-state="pending"] .dr-figure__body {
+  display: grid;
+  place-items: center;
+  min-height: var(--dr-figure-pending-height);
+  border: var(--dr-rule) dashed var(--dr-border-strong);
+  border-radius: var(--dr-radius-sm);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-small);
+  color: var(--dr-text-muted);
+}
+
+/* Contradictions */
+
+.dr-conflicts { max-width: var(--dr-measure); padding: 0; list-style: none; }
+
+.dr-conflict + .dr-conflict {
+  margin-top: var(--dr-space-5);
+  padding-top: var(--dr-space-5);
+  border-top: var(--dr-rule) solid var(--dr-border);
+}
+
+.dr-conflict__topic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--dr-space-2) var(--dr-space-4);
+  font-weight: var(--dr-weight-bold);
+  color: var(--dr-text-heading);
+}
+
+.dr-status {
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-label);
+  font-weight: var(--dr-weight-medium);
+  letter-spacing: var(--dr-tracking-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--dr-positive);
+}
+
+.dr-status[data-status="open"] { color: var(--dr-warning); }
+
+.dr-conflict__claims {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--dr-claim-min)), 1fr));
+  gap: var(--dr-space-3);
+  margin-top: var(--dr-space-3);
+}
+
+.dr-claim {
+  padding: var(--dr-space-3) var(--dr-space-4);
+  border: var(--dr-rule) solid var(--dr-border);
+  border-radius: var(--dr-radius-md);
+  background: var(--dr-surface-sunken);
+  font-size: var(--dr-size-ui);
+  line-height: var(--dr-leading-ui);
+}
+
+.dr-claim footer {
+  margin-top: var(--dr-space-2);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-small);
+  color: var(--dr-text-muted);
+}
+
+.dr-conflict__resolution { margin-top: var(--dr-space-3); }
+.dr-conflict__resolution .dr-label { margin-right: var(--dr-space-2); }
+
+/* Open questions and follow-ups */
+
+.dr-open, .dr-followups { max-width: var(--dr-measure); padding: 0; list-style: none; }
+
+.dr-open li, .dr-followups li {
+  padding: var(--dr-space-3) 0;
+  border-bottom: var(--dr-rule) solid var(--dr-border);
+}
+
+.dr-open li:first-child, .dr-followups li:first-child { padding-top: 0; }
+
+.dr-item__why {
+  margin-top: var(--dr-space-1);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-small);
+  line-height: var(--dr-leading-ui);
+  color: var(--dr-text-muted);
+}
+
+.dr-followups { counter-reset: dr-followup; }
+
+.dr-followups li {
+  display: grid;
+  grid-template-columns: var(--dr-space-6) minmax(0, 1fr);
+  counter-increment: dr-followup;
+}
+
+.dr-followups li::before {
+  content: counter(dr-followup);
+  grid-row: span 2;
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-small);
+  font-weight: var(--dr-weight-medium);
+  line-height: calc(var(--dr-size-body) * var(--dr-leading-body));
+  color: var(--dr-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.dr-followup__q { color: var(--dr-text-heading); }
+
+/* Sources */
+
+.dr-sources { padding: 0; list-style: none; font-family: var(--dr-font-ui); font-size: var(--dr-size-ui); line-height: var(--dr-leading-ui); }
+
+.dr-source {
+  display: grid;
+  grid-template-columns: var(--dr-space-6) minmax(0, 1fr);
+  gap: var(--dr-space-1) 0;
+  padding: var(--dr-space-3) var(--dr-space-2) var(--dr-space-3) 0;
+  border-bottom: var(--dr-rule) solid var(--dr-border);
+}
+
+.dr-source:first-child { border-top: var(--dr-rule) solid var(--dr-border); }
+
+.dr-source__n {
+  color: var(--dr-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  padding-right: var(--dr-space-3);
+}
+
+.dr-source__title { font-weight: var(--dr-weight-medium); overflow-wrap: anywhere; }
+
+.dr-source__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dr-space-1) var(--dr-space-3);
+  margin-top: var(--dr-space-1);
+  font-size: var(--dr-size-small);
+  color: var(--dr-text-muted);
+}
+
+.dr-source__host { overflow-wrap: anywhere; }
+
+.dr-source:target {
+  border-radius: var(--dr-radius-sm);
+  background: var(--dr-accent-tint);
+  box-shadow: inset var(--dr-rule-strong) 0 0 var(--dr-accent);
+}
+
+@media (min-width: 48rem) {
+  .dr-sources { columns: 2; column-gap: var(--dr-space-6); }
+  .dr-source { break-inside: avoid; }
+  .dr-source:first-child { border-top: 0; }
+}
+
+/* Confidence and method */
+
+.dr-method__panel {
+  padding: var(--dr-space-5);
+  border: var(--dr-rule) solid var(--dr-border);
+  border-radius: var(--dr-radius-md);
+  background: var(--dr-surface);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-ui);
+  line-height: var(--dr-leading-ui);
+}
+
+.dr-method__panel > * + * { margin-top: var(--dr-space-5); }
+
+.dr-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--dr-stat-min)), 1fr));
+  gap: var(--dr-space-4) var(--dr-space-5);
+}
+
+.dr-stat { display: flex; flex-direction: column; gap: var(--dr-space-1); }
+.dr-stat dd { margin: 0; }
+
+.dr-stat__value {
+  font-size: var(--dr-size-h3);
+  font-weight: var(--dr-weight-medium);
+  color: var(--dr-text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.dr-stat__detail { font-size: var(--dr-size-small); color: var(--dr-text-muted); }
+
+.dr-stat[data-empty] .dr-stat__value { color: var(--dr-text-muted); font-weight: var(--dr-weight-regular); }
+
+.dr-meter {
+  height: var(--dr-space-1);
+  margin-top: var(--dr-space-1);
+  border-radius: var(--dr-radius-pill);
+  background: var(--dr-surface-sunken);
+  box-shadow: inset 0 0 0 var(--dr-rule) var(--dr-border);
+  overflow: hidden;
+}
+
+.dr-meter > span {
+  display: block;
+  width: var(--dr-fill);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dr-positive);
+}
+
+.dr-models-wrap { overflow-x: auto; }
+
+.dr-models {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--dr-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.dr-models caption {
+  padding-bottom: var(--dr-space-2);
+  text-align: start;
+}
+
+.dr-models th, .dr-models td {
+  padding: var(--dr-space-2) var(--dr-space-3) var(--dr-space-2) 0;
+  text-align: start;
+  border-bottom: var(--dr-rule) solid var(--dr-border);
+  white-space: nowrap;
+}
+
+.dr-models thead th { font-weight: var(--dr-weight-medium); color: var(--dr-text-muted); }
+.dr-models td:first-child { white-space: normal; color: var(--dr-text-heading); }
+.dr-models td:nth-child(2) { white-space: normal; }
+.dr-model { display: block; white-space: nowrap; }
+
+/* A phone cannot fit four columns, so the model ids drop under their step. Grid rows lose
+   table semantics in WebKit, which is why the template sets explicit ARIA table roles. */
+@media (max-width: 47.99rem) {
+  .dr-models tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    border-bottom: var(--dr-rule) solid var(--dr-border);
+  }
+  .dr-models tfoot tr { border-bottom: 0; }
+  .dr-models th, .dr-models td { border-bottom: 0; }
+  .dr-models :is(th, td):nth-child(2) { grid-row: 2; grid-column: 1 / -1; padding-top: 0; color: var(--dr-text-muted); }
+  .dr-models :is(th, td):nth-child(3) { grid-row: 1; grid-column: 2; }
+  .dr-models :is(th, td):nth-child(4) { grid-row: 1; grid-column: 3; }
+  .dr-models thead th:nth-child(2), .dr-models tfoot td:nth-child(2) { display: none; }
+}
+.dr-models .dr-num-col { text-align: end; padding-right: 0; padding-left: var(--dr-space-3); }
+.dr-models tfoot td { border-bottom: 0; font-weight: var(--dr-weight-medium); color: var(--dr-text-heading); }
+
+.dr-method__notes { padding: 0; list-style: none; color: var(--dr-text-muted); font-size: var(--dr-size-small); }
+.dr-method__notes li + li { margin-top: var(--dr-space-1); }
+
+/* Footer */
+
+.dr-footer {
+  margin-top: var(--dr-space-7);
+  padding-top: var(--dr-space-4);
+  border-top: var(--dr-rule) solid var(--dr-border);
+  font-family: var(--dr-font-ui);
+  font-size: var(--dr-size-small);
+  line-height: var(--dr-leading-ui);
+  color: var(--dr-text-muted);
+}
+
+/* Print: light theme, no rail, URLs written out, nothing interactive. */
+
+@media print {
+  :root, :root[data-theme] { color-scheme: light; }
+  body.dr { background: none; font-size: var(--dr-size-print); }
+  .dr-page { display: block; max-width: none; padding: 0; }
+  .dr-toc, .dr-skip { display: none; }
+  .dr-section { padding-top: var(--dr-space-5); }
+  .dr-section > h2, .dr-section__intro, .dr-finding > h3, .dr-conflict__topic { break-after: avoid; }
+  .dr-meter > span, .dr-compare col, .dr-compare [data-recommended], .dr-callout, .dr-tier, .dr-claim, .dr-status { print-color-adjust: exact; }
+  .dr-section__intro, .dr-keyfigs, .dr-compare tr, .dr-figure, .dr-callout, .dr-claim, .dr-source, .dr-method__panel { break-inside: avoid; }
+  .dr-table-wrap, .dr-models-wrap { overflow: visible; }
+  .dr-compare { min-width: 0; }
+  .dr-cite { box-shadow: none; background: none; padding: 0; vertical-align: super; font-size: var(--dr-chip-size); line-height: 0; }
+  .dr-cite::before { content: "["; }
+  .dr-cite::after { content: "]"; }
+  .dr-cite .dr-cite__preview { display: none; }
+  .dr-source__title::after { content: attr(href); display: block; font-weight: var(--dr-weight-regular); color: var(--dr-text-muted); overflow-wrap: anywhere; }
+  .dr a { text-decoration: none; }
+}
+
+</style>
+</head>
+<body class="dr">
+<a class="dr-skip" href="#answer">Skip to the answer</a>
+<div class="dr-page">
+
+<header class="dr-masthead">
+  <p class="dr-eyebrow">Deep research · <time datetime="2026-12-21">21 December 2026</time></p>
+  <h1 class="dr-title">Where to run GitHub Actions runners</h1>
+  <p class="dr-question">Compare GitHub-hosted Linux, managed runners and ephemeral self-hosted cloud VMs in December 2026: effective cost at 10,000 Linux x64 minutes a month, isolation for untrusted pull requests, maintenance, and when each option makes sense.</p>
+  <ul class="dr-meta">
+    <li><span class="dr-meta__label">Size</span> <span class="dr-meta__value">Medium</span></li>
+    <li><span class="dr-meta__label">Sources</span> <span class="dr-meta__value">16</span></li>
+    <li><span class="dr-meta__label">Claims verified</span> <span class="dr-meta__value">35 of 36</span></li>
+    <li><span class="dr-meta__label">Confidence</span> <span class="dr-meta__value">High</span></li>
+    
+  </ul>
+</header>
+
+<nav class="dr-toc" aria-label="Contents">
+  <p class="dr-toc__title">Contents</p>
+  <ol>
+    <li><a href="#answer">Answer</a></li>
+    <li><a href="#compare">Decision table</a></li>
+    <li><a href="#findings">Findings</a></li>
+    <li><a href="#contradictions">Contradictions</a></li>
+    <li><a href="#open-questions">Open questions</a></li>
+    <li><a href="#follow-ups">Follow-ups</a></li>
+    <li><a href="#sources">Sources</a></li>
+    <li><a href="#method">Confidence and method</a></li>
+    
+  </ol>
+</nav>
+
+<main class="dr-main">
+
+<section id="answer" class="dr-section dr-answer" aria-labelledby="answer-h">
+  <h2 id="answer-h">Answer</h2>
+  <p class="dr-bottomline">Keep untrusted public pull requests on <strong>GitHub-hosted runners</strong>: they cost nothing on public repositories and start every job in a fresh <span class="dr-cite-run">VM <a class="dr-cite" href="#src-9" data-tier="primary"><span class="dr-cite__n">9</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub-hosted runners reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a> <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span> For private CI, a managed runner is the cheapest low-effort option at this volume; own-cloud VMs win on raw compute but only pay off once a platform team already runs the <span class="dr-cite-run">fleet <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a> <a class="dr-cite" href="#src-10" data-tier="primary"><span class="dr-cite__n">10</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Self-hosted runners reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span></p>
+  
+  <dl class="dr-keyfigs">
+    
+    <div class="dr-keyfig">
+      <dt>GitHub-hosted, private, Free plan</dt>
+      <dd class="dr-keyfig__value"><data value="48" data-claim="c-gh-free">$48</data></dd>
+      <dd class="dr-keyfig__note">10,000 min × $0.006, less the $12 <span class="dr-cite-run">allowance <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a> <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></span></dd>
+    </div>
+    
+    <div class="dr-keyfig">
+      <dt>Managed runner, Blacksmith</dt>
+      <dd class="dr-keyfig__value"><data value="28" data-claim="c-bs">$28</data></dd>
+      <dd class="dr-keyfig__note">7,000 billed min × $0.004 after 3,000 <span class="dr-cite-run">free <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a></span></dd>
+    </div>
+    
+    <div class="dr-keyfig">
+      <dt>Own-cloud VMs, compute only</dt>
+      <dd class="dr-keyfig__value"><data value="16.80" data-claim="c-aws">$16.80</data></dd>
+      <dd class="dr-keyfig__note">m7i.large, no storage, egress or staff <span class="dr-cite-run">time <a class="dr-cite" href="#src-8" data-tier="community"><span class="dr-cite__n">8</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">AWS EC2 pricing calculator by instance type</span><span class="dr-cite__where"><span class="dr-tier" data-tier="community">Community</span>tools.getfinops.cloud</span></span></a> <a class="dr-cite" href="#src-11" data-tier="primary"><span class="dr-cite__n">11</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">EC2 On-Demand Instance Pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>aws.amazon.com</span></span></a></span></dd>
+    </div>
+    
+    <div class="dr-keyfig">
+      <dt>Public repository, GitHub-hosted</dt>
+      <dd class="dr-keyfig__value"><data value="0" data-claim="c-gh-public">$0</data></dd>
+      <dd class="dr-keyfig__note">Standard runners are free on public <span class="dr-cite-run">repos <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></span></dd>
+    </div>
+    
+  </dl>
+  
+  <ul class="dr-points">
+    <li>GitHub’s included usage is now a <strong>dollar credit</strong> shared across the account ($12 Free, $18 Pro and Team, $300 Enterprise Cloud), not a pool of minutes reserved for this <span class="dr-cite-run">workload <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span></li>
+    <li>A one-job VM limits what persists between jobs, but it does not protect the secrets or network access a malicious job can reach while it <span class="dr-cite-run">runs <a class="dr-cite" href="#src-6" data-tier="primary"><span class="dr-cite__n">6</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Secure use reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span></li>
+    <li>Since 2 December 2026 GitHub blocks <code>pull_request_target</code> by default in public repositories unless an event policy allows <span class="dr-cite-run">it <a class="dr-cite" href="#src-12" data-tier="primary"><span class="dr-cite__n">12</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions will block pull_request_target by default in affected public repositories</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>github.blog</span></span></a> <a class="dr-cite" href="#src-7" data-tier="primary"><span class="dr-cite__n">7</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Securely using pull_request_target</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span></li>
+    
+  </ul>
+</section>
+
+
+<section id="compare" class="dr-section dr-comparison" aria-labelledby="compare-h">
+  <h2 id="compare-h">Decision table</h2>
+  <p class="dr-section__intro">Monthly runner cost at 10,000 metered Linux x64 minutes on a roughly 2 vCPU / 8 GB machine, December 2026 list prices, allowances unused by anything else.</p>
+  <div class="dr-table-wrap" role="region" aria-labelledby="compare-cap" tabindex="0">
+    <table class="dr-compare" style="--dr-columns: 4">
+      <caption id="compare-cap" class="dr-visually-hidden">Monthly cost, isolation and upkeep of each runner option</caption>
+      <colgroup><col><col class="dr-compare__rec"><col><col></colgroup>
+      <thead>
+        <tr><th scope="col">Criterion</th><th scope="col" data-recommended><span class="dr-rec-flag">Recommended</span>GitHub-hosted</th><th scope="col">Managed (Blacksmith)</th><th scope="col">Ephemeral own-cloud VMs</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Private repo, monthly</th><td data-recommended><span class="dr-num-cell"><strong><data value="48" data-claim="c-gh-free">$48</data></strong></span> Free · $42 Team · $0 <span class="dr-cite-run">Enterprise <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a> <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></span></td><td><span class="dr-num-cell"><strong><data value="28" data-claim="c-bs">$28</data></strong></span>, $40 once the free 3,000 min are <span class="dr-cite-run">spent <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a></span></td><td><span class="dr-num-cell"><strong><data value="16.80" data-claim="c-aws">$16.80</data>–$21</strong></span> compute <span class="dr-cite-run">only <a class="dr-cite" href="#src-8" data-tier="community"><span class="dr-cite__n">8</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">AWS EC2 pricing calculator by instance type</span><span class="dr-cite__where"><span class="dr-tier" data-tier="community">Community</span>tools.getfinops.cloud</span></span></a> <a class="dr-cite" href="#src-11" data-tier="primary"><span class="dr-cite__n">11</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">EC2 On-Demand Instance Pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>aws.amazon.com</span></span></a></span></td></tr>
+        <tr><th scope="row">Public repo, monthly</th><td data-recommended><strong><data value="0" data-claim="c-gh-public">$0</data></strong> on standard runners (4 cores, 16 <span class="dr-cite-run">GB) <a class="dr-cite" href="#src-9" data-tier="primary"><span class="dr-cite__n">9</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub-hosted runners reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></span></td><td>Billed as <span class="dr-cite-run">private <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a></span></td><td>Not advised for public <span class="dr-cite-run">repos <a class="dr-cite" href="#src-6" data-tier="primary"><span class="dr-cite__n">6</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Secure use reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></span></td></tr>
+        <tr><th scope="row">Untrusted PRs</th><td data-recommended>Fresh VM per job; fork PRs get a read-only <span class="dr-cite-run">token <a class="dr-cite" href="#src-7" data-tier="primary"><span class="dr-cite__n">7</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Securely using pull_request_target</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></span></td><td>Firecracker microVM per job, per the <span class="dr-cite-run">vendor <a class="dr-cite" href="#src-5" data-tier="primary"><span class="dr-cite__n">5</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Secure GitHub Actions | Blacksmith</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a></span></td><td>Safe only with JIT registration, egress limits and no standing <span class="dr-cite-run">credentials <a class="dr-cite" href="#src-6" data-tier="primary"><span class="dr-cite__n">6</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Secure use reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a> <a class="dr-cite" href="#src-10" data-tier="primary"><span class="dr-cite__n">10</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Self-hosted runners reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></span></td></tr>
+        <tr><th scope="row">You maintain</th><td data-recommended>Workflows and permissions</td><td>Workflows, vendor review, GitHub App scope</td><td>Images, patching, autoscaling, runner updates within 63 <span class="dr-cite-run">days <a class="dr-cite" href="#src-10" data-tier="primary"><span class="dr-cite__n">10</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Self-hosted runners reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></span></td></tr>
+        <tr><th scope="row">Makes sense when</th><td data-recommended>Public projects, small or spiky private CI</td><td>Private CI where low upkeep matters more than control</td><td>A platform team already runs the infrastructure, or data must stay in your network</td></tr>
+        
+      </tbody>
+    </table>
+  </div>
+  <p class="dr-table-note">Costs exclude taxes, plan seats and add-ons. GitHub rounds each job up to a whole minute, so many short jobs bill more than 10,000 <span class="dr-cite-run">minutes <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span></p>
+  <p class="dr-table-note">Recommended for the question as asked, which weighs untrusted pull requests. For private-only CI the managed column is the cheaper default.</p>
+  
+</section>
+
+
+<section id="findings" class="dr-section dr-findings" aria-labelledby="findings-h">
+  <h2 id="findings-h">Findings</h2>
+  
+  <article class="dr-finding" id="cost" aria-labelledby="cost-h">
+    <h3 id="cost-h">What does 10,000 Linux minutes a month actually cost?</h3>
+    <p class="dr-finding__answer">Between $0 and $60 on GitHub, $28 on Blacksmith, and about $17–21 in raw AWS compute.</p>
+    <div class="dr-prose">
+      <p>GitHub bills the standard 2-core Linux x64 runner at <strong>$0.006 a minute</strong>, so 10,000 minutes list at $60 before included <span class="dr-cite-run">usage <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span> The included usage is a monetary credit: $12 on Free, $18 on Pro and Team, $300 on Enterprise <span class="dr-cite-run">Cloud <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span> If nothing else draws on it, the bill is $48, $42 or $0.</p>
+<p>Blacksmith’s 2 vCPU x64 runner costs <strong>$0.004 a minute</strong> with 3,000 free minutes per organization, which gives $28 for this <span class="dr-cite-run">workload <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a> <a class="dr-cite" href="#src-4" data-tier="primary"><span class="dr-cite__n">4</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith instance types</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.blacksmith.sh</span></span></a>.</span> Depot’s base runner is $0.006 a minute on top of a $20 plan that includes 2,000 minutes, so the same month comes to <span class="dr-cite-run">$68 <a class="dr-cite" href="#src-13" data-tier="primary"><span class="dr-cite__n">13</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Depot pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>depot.dev</span></span></a>.</span></p>
+<figure class="dr-figure" data-kind="chart" id="fig-cost">
+  <div class="dr-figure__body"><svg viewBox="0 0 400 204" role="img" aria-label="Monthly cost: Depot $68, GitHub-hosted Free $48, GitHub-hosted Pro or Team $42, Blacksmith $28, own-cloud VM compute $21" style="max-width:25rem"><text x="0" y="12" style="fill:var(--dr-text-body);font:12px var(--dr-font-ui)">Depot, Developer plan</text><rect x="0" y="18" width="334" height="12" rx="2" style="fill:var(--dr-border-strong)"/><text x="340" y="28.5" style="fill:var(--dr-text-heading);font:600 12px var(--dr-font-ui);font-variant-numeric:tabular-nums">$68</text><text x="0" y="54" style="fill:var(--dr-text-body);font:12px var(--dr-font-ui)">GitHub-hosted, Free</text><rect x="0" y="60" width="236" height="12" rx="2" style="fill:var(--dr-accent)"/><text x="242" y="70.5" style="fill:var(--dr-text-heading);font:600 12px var(--dr-font-ui);font-variant-numeric:tabular-nums">$48</text><text x="0" y="96" style="fill:var(--dr-text-body);font:12px var(--dr-font-ui)">GitHub-hosted, Pro or Team</text><rect x="0" y="102" width="206" height="12" rx="2" style="fill:var(--dr-accent)"/><text x="212" y="112.5" style="fill:var(--dr-text-heading);font:600 12px var(--dr-font-ui);font-variant-numeric:tabular-nums">$42</text><text x="0" y="138" style="fill:var(--dr-text-body);font:12px var(--dr-font-ui)">Blacksmith</text><rect x="0" y="144" width="138" height="12" rx="2" style="fill:var(--dr-border-strong)"/><text x="144" y="154.5" style="fill:var(--dr-text-heading);font:600 12px var(--dr-font-ui);font-variant-numeric:tabular-nums">$28</text><text x="0" y="180" style="fill:var(--dr-text-body);font:12px var(--dr-font-ui)">Own-cloud VMs, compute</text><rect x="0" y="186" width="103" height="12" rx="2" style="fill:var(--dr-border-strong)"/><text x="109" y="196.5" style="fill:var(--dr-text-heading);font:600 12px var(--dr-font-ui);font-variant-numeric:tabular-nums">$21</text></svg></div>
+  <figcaption><span class="dr-figure__title">Monthly cost at 10,000 minutes.</span> Private repositories, allowances unused elsewhere. AWS shows compute at 80% utilization <span class="dr-cite-run">only <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a> <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a> <a class="dr-cite" href="#src-8" data-tier="community"><span class="dr-cite__n">8</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">AWS EC2 pricing calculator by instance type</span><span class="dr-cite__where"><span class="dr-tier" data-tier="community">Community</span>tools.getfinops.cloud</span></span></a>.</span></figcaption>
+</figure>
+<p>An AWS <code>m7i.large</code> costs $0.1008 an hour in us-east-1, or <strong>$16.80</strong> for exactly 10,000 running <span class="dr-cite-run">minutes <a class="dr-cite" href="#src-11" data-tier="primary"><span class="dr-cite__n">11</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">EC2 On-Demand Instance Pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>aws.amazon.com</span></span></a>.</span> At 80% utilization of paid VM time the figure rises to $21, before EBS, egress, NAT, logging and engineering <span class="dr-cite-run">time <a class="dr-cite" href="#src-8" data-tier="community"><span class="dr-cite__n">8</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">AWS EC2 pricing calculator by instance type</span><span class="dr-cite__where"><span class="dr-tier" data-tier="community">Community</span>tools.getfinops.cloud</span></span></a>.</span></p>
+<div class="dr-callout" data-tone="note" role="note"><p class="dr-callout__title">Compare cost per successful build</p><p>A faster machine can use fewer minutes, while start-up time, cache misses, failed jobs and per-minute rounding can reverse a list-price comparison.</p></div>
+    </div>
+  </article>
+  
+  <article class="dr-finding" id="isolation" aria-labelledby="isolation-h">
+    <h3 id="isolation-h">How well does each option isolate untrusted pull requests?</h3>
+    <p class="dr-finding__answer">A fresh machine per job is necessary but not enough: what the job can reach while it runs matters as much.</p>
+    <div class="dr-prose">
+      <p>GitHub provisions a clean VM for each standard Linux job and decommissions it <span class="dr-cite-run">afterwards <a class="dr-cite" href="#src-9" data-tier="primary"><span class="dr-cite__n">9</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub-hosted runners reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span> Fork pull requests under <code>pull_request</code> get a read-only <code>GITHUB_TOKEN</code> and no other <span class="dr-cite-run">secrets <a class="dr-cite" href="#src-7" data-tier="primary"><span class="dr-cite__n">7</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Securely using pull_request_target</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span></p>
+<p>Blacksmith states that each job runs in its own Firecracker microVM that is destroyed after the job, with cache and artifacts in separate <span class="dr-cite-run">storage <a class="dr-cite" href="#src-5" data-tier="primary"><span class="dr-cite__n">5</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Secure GitHub Actions | Blacksmith</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a>.</span> That is a vendor claim, and it adds the vendor as a party trusted with your code and data.</p>
+<p>For self-hosted runners GitHub advises against public repositories “in almost all cases” and recommends just-in-time registration for one job per <span class="dr-cite-run">runner <a class="dr-cite" href="#src-6" data-tier="primary"><span class="dr-cite__n">6</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Secure use reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a> <a class="dr-cite" href="#src-10" data-tier="primary"><span class="dr-cite__n">10</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Self-hosted runners reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span> Registration alone is not a wipe: reused hardware can expose earlier data.</p>
+<div class="dr-callout" data-tone="warning" role="note"><p class="dr-callout__title">Never run fork code in a privileged context</p><p>Checking out and executing pull request code under <code>pull_request_target</code> or <code>workflow_run</code> hands it the base repository’s token and secrets. Destroying the VM afterwards cannot undo an exfiltrated <span class="dr-cite-run">secret <a class="dr-cite" href="#src-7" data-tier="primary"><span class="dr-cite__n">7</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Securely using pull_request_target</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span></p></div>
+    </div>
+  </article>
+  
+  <article class="dr-finding" id="operations" aria-labelledby="operations-h">
+    <h3 id="operations-h">How much maintenance does each option need?</h3>
+    <p class="dr-finding__answer">Upkeep rises as control moves from GitHub to you.</p>
+    <div class="dr-prose">
+      <p>On GitHub-hosted runners GitHub maintains the machines and updates the images; you still own workflows, permissions and the effects of image <span class="dr-cite-run">changes <a class="dr-cite" href="#src-9" data-tier="primary"><span class="dr-cite__n">9</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub-hosted runners reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span> A managed runner keeps GitHub Actions as the control plane and moves provisioning to the vendor, usually by changing the <code>runs-on</code> <span class="dr-cite-run">label <a class="dr-cite" href="#src-4" data-tier="primary"><span class="dr-cite__n">4</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith instance types</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.blacksmith.sh</span></span></a>.</span></p>
+<p>With your own VMs you own the image pipeline, patching, autoscaling, JIT registration, network policy, log forwarding and incident <span class="dr-cite-run">response <a class="dr-cite" href="#src-10" data-tier="primary"><span class="dr-cite__n">10</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Self-hosted runners reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span> If you turn off automatic runner updates, GitHub stops assigning jobs to a runner that is more than <strong>63 days</strong> behind the latest <span class="dr-cite-run">release <a class="dr-cite" href="#src-10" data-tier="primary"><span class="dr-cite__n">10</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Self-hosted runners reference</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span></p>
+    </div>
+  </article>
+  
+</section>
+
+
+<section id="contradictions" class="dr-section" aria-labelledby="contradictions-h">
+  <h2 id="contradictions-h">Contradictions</h2>
+  <ol class="dr-conflicts">
+    
+    <li class="dr-conflict">
+      <p class="dr-conflict__topic"><span>How much cheaper is Blacksmith than GitHub?</span> <span class="dr-status" data-status="open">Unresolved</span></p>
+      <div class="dr-conflict__claims">
+        
+        <blockquote class="dr-claim">
+          <p>“We are 33% cheaper than GitHub per-minute pricing.”</p>
+          <footer>Blacksmith pricing <span class="dr-cite-run">page <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a></span></footer>
+        </blockquote>
+        
+        <blockquote class="dr-claim">
+          <p>“Exactly half the cost of GitHub.”</p>
+          <footer>Blacksmith docs <span class="dr-cite-run">FAQ <a class="dr-cite" href="#src-4" data-tier="primary"><span class="dr-cite__n">4</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith instance types</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.blacksmith.sh</span></span></a></span></footer>
+        </blockquote>
+        
+      </div>
+      <p class="dr-conflict__resolution"><span class="dr-label">Resolution</span> Not resolved. $0.004 against GitHub’s $0.006 is 33% less, so the pricing page matches current list <span class="dr-cite-run">prices <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a> <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a>;</span> the FAQ line carries no date, so the report uses the pricing page and leaves the FAQ figure unexplained.</p>
+    </li>
+    
+    <li class="dr-conflict">
+      <p class="dr-conflict__topic"><span>Does the pull_request_target block cover all public repositories?</span> <span class="dr-status" data-status="open">Unresolved</span></p>
+      <div class="dr-conflict__claims">
+        
+        <blockquote class="dr-claim">
+          <p>“…block pull_request_target events by default in <em>all</em> public repositories.”</p>
+          <footer>GitHub changelog, 2 November <span class="dr-cite-run">2026 <a class="dr-cite" href="#src-16" data-tier="primary"><span class="dr-cite__n">16</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">pull_request_target blocked by default from December 2</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>github.blog</span></span></a></span></footer>
+        </blockquote>
+        
+        <blockquote class="dr-claim">
+          <p>“…block pull_request_target workflows by default in <em>affected</em> public repositories.”</p>
+          <footer>GitHub changelog, 2 December <span class="dr-cite-run">2026 <a class="dr-cite" href="#src-12" data-tier="primary"><span class="dr-cite__n">12</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions will block pull_request_target by default in affected public repositories</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>github.blog</span></span></a></span></footer>
+        </blockquote>
+        
+      </div>
+      <p class="dr-conflict__resolution"><span class="dr-label">Resolution</span> Not resolved. The current docs describe the default policy for public repositories without saying which are “affected”, so the report treats every public repository as <span class="dr-cite-run">covered <a class="dr-cite" href="#src-7" data-tier="primary"><span class="dr-cite__n">7</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Securely using pull_request_target</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</span></p>
+    </li>
+    
+  </ol>
+</section>
+
+
+
+<section id="open-questions" class="dr-section" aria-labelledby="open-questions-h">
+  <h2 id="open-questions-h">Open questions</h2>
+  <ul class="dr-open">
+    
+    <li><p>Will GitHub reintroduce the $0.002 per-minute platform charge for self-hosted runners?</p><p class="dr-item__why">Announced for March 2026 and postponed; no 2026 re-announcement was found, only a vendor blog saying it is still <span class="dr-cite-run">suspended <a class="dr-cite" href="#src-14" data-tier="reputable-secondary"><span class="dr-cite__n">14</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">The GitHub self-hosted runner fee in 2026</span><span class="dr-cite__where"><span class="dr-tier" data-tier="reputable-secondary">Reputable secondary</span>runs-on.com</span></span></a>.</span></p></li>
+    
+    <li><p>What is Ubicloud’s current 2 vCPU price?</p><p class="dr-item__why">Its docs give $0.00125 (standard) and $0.002 (premium); its marketing page shows three other figures for the same <span class="dr-cite-run">size <a class="dr-cite" href="#src-15" data-tier="primary"><span class="dr-cite__n">15</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Ubicloud pricing (marketing page)</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>ubicloud.com</span></span></a>.</span></p></li>
+    
+    <li><p>How long do jobs take on each option for a real workload?</p><p class="dr-item__why">No source measured build time on matched hardware, so cost per successful build could not be computed.</p></li>
+    
+  </ul>
+</section>
+
+
+
+<section id="follow-ups" class="dr-section" aria-labelledby="follow-ups-h">
+  <h2 id="follow-ups-h">Follow-ups</h2>
+  <p class="dr-section__intro">Questions a next run could answer. Pick one to extend this report.</p>
+  <ol class="dr-followups">
+    
+    <li><p class="dr-followup__q">Price the same 10,000 minutes on Depot, Namespace, Ubicloud and WarpBuild.</p><p class="dr-item__why">This report priced one managed provider in depth; the others differ by up to 3× per minute.</p></li>
+    
+    <li><p class="dr-followup__q">What does a production ephemeral-runner setup on AWS cost in full, including NAT, storage and an autoscaler?</p><p class="dr-item__why">The $16.80 figure is compute only.</p></li>
+    
+    <li><p class="dr-followup__q">Which GitHub Actions event policies should a public repository set after the December 2026 change?</p><p class="dr-item__why">The default block changes what is safe without any change to the workflow files.</p></li>
+    
+  </ol>
+</section>
+
+
+<section id="sources" class="dr-section" aria-labelledby="sources-h">
+  <h2 id="sources-h">Sources</h2>
+  <ol class="dr-sources">
+    
+    <li class="dr-source" id="src-1">
+      <span class="dr-source__n" aria-hidden="true">1</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/en/billing/reference/actions-runner-pricing">Actions runner pricing</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-2">
+      <span class="dr-source__n" aria-hidden="true">2</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/en/billing/concepts/product-billing/github-actions">GitHub Actions billing</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-3">
+      <span class="dr-source__n" aria-hidden="true">3</span>
+      <div>
+        <a class="dr-source__title" href="https://www.blacksmith.sh/pricing">Blacksmith pricing</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">blacksmith.sh</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-4">
+      <span class="dr-source__n" aria-hidden="true">4</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.blacksmith.sh/blacksmith-runners/overview">Blacksmith instance types</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.blacksmith.sh</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-5">
+      <span class="dr-source__n" aria-hidden="true">5</span>
+      <div>
+        <a class="dr-source__title" href="https://www.blacksmith.sh/security">Secure GitHub Actions | Blacksmith</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">blacksmith.sh</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-6">
+      <span class="dr-source__n" aria-hidden="true">6</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/en/actions/reference/security/secure-use">Secure use reference</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-7">
+      <span class="dr-source__n" aria-hidden="true">7</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target">Securely using pull_request_target</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-8">
+      <span class="dr-source__n" aria-hidden="true">8</span>
+      <div>
+        <a class="dr-source__title" href="https://tools.getfinops.cloud/ec2-cost-calculator/">AWS EC2 pricing calculator by instance type</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="community">Community</span>
+          <span class="dr-source__host">tools.getfinops.cloud</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-9">
+      <span class="dr-source__n" aria-hidden="true">9</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/en/actions/reference/runners/github-hosted-runners">GitHub-hosted runners reference</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-10">
+      <span class="dr-source__n" aria-hidden="true">10</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/actions/reference/runners/self-hosted-runners">Self-hosted runners reference</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-11">
+      <span class="dr-source__n" aria-hidden="true">11</span>
+      <div>
+        <a class="dr-source__title" href="https://aws.amazon.com/ec2/pricing/on-demand/">EC2 On-Demand Instance Pricing</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">aws.amazon.com</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-12">
+      <span class="dr-source__n" aria-hidden="true">12</span>
+      <div>
+        <a class="dr-source__title" href="https://github.blog/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/">GitHub Actions will block pull_request_target by default in affected public repositories</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">github.blog</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-13">
+      <span class="dr-source__n" aria-hidden="true">13</span>
+      <div>
+        <a class="dr-source__title" href="https://depot.dev/pricing">Depot pricing</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">depot.dev</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-14">
+      <span class="dr-source__n" aria-hidden="true">14</span>
+      <div>
+        <a class="dr-source__title" href="https://runs-on.com/blog/github-self-hosted-runner-fee-2026/">The GitHub self-hosted runner fee in 2026</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="reputable-secondary">Reputable secondary</span>
+          <span class="dr-source__host">runs-on.com</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-15">
+      <span class="dr-source__n" aria-hidden="true">15</span>
+      <div>
+        <a class="dr-source__title" href="https://www.ubicloud.com/pricing">Ubicloud pricing (marketing page)</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">ubicloud.com</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-16">
+      <span class="dr-source__n" aria-hidden="true">16</span>
+      <div>
+        <a class="dr-source__title" href="https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/">pull_request_target blocked by default from December 2</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">github.blog</span>
+          <span>accessed <time datetime="2026-12-20">20 Dec 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+  </ol>
+</section>
+
+<section id="method" class="dr-section dr-method" aria-labelledby="method-h">
+  <h2 id="method-h">Confidence and method</h2>
+  <div class="dr-method__panel">
+    <dl class="dr-stats">
+      
+      <div class="dr-stat">
+        <dt>Size</dt>
+        <dd class="dr-stat__value">Medium</dd>
+        
+        <dd class="dr-stat__detail">3 sub-questions, 1 comparison</dd>
+      </div>
+      
+      <div class="dr-stat">
+        <dt>Rounds</dt>
+        <dd class="dr-stat__value">2</dd>
+        
+        <dd class="dr-stat__detail">second round filled 3 gaps</dd>
+      </div>
+      
+      <div class="dr-stat">
+        <dt>Claims verified</dt>
+        <dd class="dr-stat__value">97%</dd>
+        <dd class="dr-meter" role="img" aria-label="Claims verified: 97%"><span style="--dr-fill: 97%"></span></dd>
+        <dd class="dr-stat__detail">35 of 36 confirmed against sources</dd>
+      </div>
+      
+      <div class="dr-stat">
+        <dt>Panel agreement</dt>
+        <dd class="dr-stat__value">0.91</dd>
+        <dd class="dr-meter" role="img" aria-label="Panel agreement: 0.91"><span style="--dr-fill: 91%"></span></dd>
+        <dd class="dr-stat__detail">3 judges, 36 claims</dd>
+      </div>
+      
+      <div class="dr-stat">
+        <dt>Primary sources</dt>
+        <dd class="dr-stat__value">88%</dd>
+        <dd class="dr-meter" role="img" aria-label="Primary sources: 88%"><span style="--dr-fill: 88%"></span></dd>
+        <dd class="dr-stat__detail">14 of 16</dd>
+      </div>
+      
+      <div class="dr-stat">
+        <dt>Duration</dt>
+        <dd class="dr-stat__value">18 min</dd>
+        
+        
+      </div>
+      
+    </dl>
+    <div class="dr-models-wrap" role="region" aria-labelledby="models-cap" tabindex="0">
+      <table class="dr-models" role="table">
+        <caption id="models-cap" class="dr-label">Models and spend per step</caption>
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Step</th><th role="columnheader" scope="col">Model</th><th role="columnheader" scope="col" class="dr-num-col">Tokens</th><th role="columnheader" scope="col" class="dr-num-col">Cost</th></tr></thead>
+        <tbody role="rowgroup">
+          <tr role="row"><td role="cell">Brief and plan</td><td role="cell"><span class="dr-model">claude-opus-5-5</span></td><td role="cell" class="dr-num-col">41k</td><td role="cell" class="dr-num-col">$0.62</td></tr>
+          <tr role="row"><td role="cell">Retrieval (×6)</td><td role="cell"><span class="dr-model">claude-sonnet-5-5</span></td><td role="cell" class="dr-num-col">612k</td><td role="cell" class="dr-num-col">$2.31</td></tr>
+          <tr role="row"><td role="cell">Claim extraction</td><td role="cell"><span class="dr-model">claude-haiku-5-5</span></td><td role="cell" class="dr-num-col">188k</td><td role="cell" class="dr-num-col">$0.19</td></tr>
+          <tr role="row"><td role="cell">Verification panel</td><td role="cell"><span class="dr-model">gemini-3-pro</span><span class="dr-model">gpt-5.5</span><span class="dr-model">claude-sonnet-5-5</span></td><td role="cell" class="dr-num-col">264k</td><td role="cell" class="dr-num-col">$1.44</td></tr>
+          <tr role="row"><td role="cell">Writing</td><td role="cell"><span class="dr-model">claude-opus-5-5</span></td><td role="cell" class="dr-num-col">96k</td><td role="cell" class="dr-num-col">$1.38</td></tr>
+          
+        </tbody>
+        <tfoot role="rowgroup"><tr role="row"><td role="cell">Total</td><td role="cell"></td><td role="cell" class="dr-num-col">1.20M</td><td role="cell" class="dr-num-col">$5.94</td></tr></tfoot>
+      </table>
+    </div>
+    
+    <ul class="dr-method__notes">
+      <li>One claim stayed unverified: Blacksmith’s Firecracker isolation is stated only on the vendor’s own <span class="dr-cite-run">page <a class="dr-cite" href="#src-5" data-tier="primary"><span class="dr-cite__n">5</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Secure GitHub Actions | Blacksmith</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a>.</span></li>
+      <li><code>/deep-research:setup</code> was not run in this repository, so the report uses the default design.</li>
+      
+    </ul>
+    
+  </div>
+</section>
+
+</main>
+
+<footer class="dr-footer">
+  <p>Generated by deep-research 0.1.0 on 21 December 2026. Sample report: the models, tokens, cost and panel figures above are illustrative.</p>
+</footer>
+
+</div>
+</body>
+</html>

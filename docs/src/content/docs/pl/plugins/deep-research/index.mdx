@@ -1,0 +1,92 @@
+---
+title: deep-research
+description: Bada pytanie w sieci i zwraca raport ze źródłami, w którym każde twierdzenie sprawdzono z treścią strony, z której pochodzi.
+group: start
+sidebar:
+  order: 1
+---
+
+import Strip from '~/components/Strip.astro'
+
+Niektóre decyzje zależą od faktu, na który kod nie odpowie: ile dostawca bierze za usługę, od kiedy obowiązuje dana reguła, jak wypadają dwie opcje obok siebie.
+deep-research odpowiada na takie pytanie jednym raportem HTML.
+Każde twierdzenie ma w nim numerowane źródło i zostało sprawdzone z treścią strony, z której pochodzi, zanim powstał raport.
+
+## Gdzie działa
+
+deep-research to plugin pomocniczy w etapie [Planowanie](/pl/lifecycle/plan/).
+Sięgnij po niego przed napisaniem specu, gdy decyzja zależy od czegoś spoza repozytorium.
+
+## Uruchom
+
+Skonfiguruj go raz dla repozytorium, potem wpisz komendę z pytaniem:
+
+<Strip cmd='/deep-research:setup' />
+
+<Strip cmd='/deep-research:research "Porównaj koszt runnerów GitHub Actions: hostowanych i własnych"' />
+
+Skill działa tylko wtedy, gdy wpiszesz komendę.
+Raport powstaje w języku pytania; żeby to zmienić, napisz to w pytaniu („…in English”).
+Dodaj `--size small`, `--size medium` albo `--size large`, żeby wybrać rozmiar samemu.
+Bez tego przebieg wybiera go sam.
+
+Przebieg ma się zmieścić w około 10 minutach przy małym rozmiarze, 25 przy średnim i 60 przy dużym, i zużywa dużo tokenów.
+Te tokeny zostają w workflow działającym w tle, a nie w twojej sesji.
+
+## Co robi setup
+
+`/deep-research:setup` jest opcjonalny i można go uruchamiać ponownie.
+Zanim cokolwiek zdecyduje, pyta:
+
+- Wygląd: czyta twój `DESIGN.md` i pliki tokenów, które ten wskazuje, i nadaje raportowi twoje kolory i fonty. Bez niego raport zostaje przy własnym wyglądzie.
+- Narzędzia wyszukiwania: wypisuje narzędzia do wyszukiwania i pobierania stron, które ma twoja sesja, i pozwala ustawić ich kolejność. Następne narzędzie wchodzi, gdy pierwsze zawiedzie albo nic nie znajdzie.
+- Diagramy: pozwala wybrać zainstalowany skill do diagramów przepływu. Wykresy i tabele zawsze rysuje wbudowany generator.
+- Panel decyzyjny: sprawdza, czy narzędzie panelu jest załadowane, dozwolone i ma klucz. Niczego nie zmienia.
+
+Zapisuje `.claude/deep-research.json`. Zatwierdź go w repozytorium, żeby raport wyglądał tak samo u wszystkich.
+
+## Jak sprawdzane jest twierdzenie
+
+Każde ustalenie to twierdzenie plus cytat wzięty słowo w słowo ze strony, którą przebieg zapisał.
+Do raportu trafia dopiero po tych kontrolach:
+
+1. Kod: cytat jest na zapisanej stronie, link odpowiada, duplikaty są scalone.
+2. Panel: dwa modele decyzyjne odpowiadają osobno na jedno pytanie tak lub nie o jedno twierdzenie: czy cytat wprost je potwierdza? Panel może twierdzenie przyjąć, ale samodzielnie go nie odrzuca; twierdzenie, w którym nie jest pewny, idzie do refuterów.
+3. Refuterzy: agenci, którzy zakładają, że „twierdzenie jest błędne”, biorą tylko twierdzenia, których panel nie rozstrzygnął: oba modele się nie zgadzają albo nie są pewne, albo odpowiedź nie wróciła. Gdy oba się zgadzają, ich werdykt jest ostateczny, także dla twierdzenia z liczbą, ceną, datą albo informacją o bezpieczeństwie. Przebieg mieści się w 800 wywołaniach agentów: gdy twierdzenia z rundy wymagają więcej, zostawia mniej twierdzeń na podpytanie, potem używa mniej refuterów, potem pomija ostatnią rundę, a sekcja o metodzie w raporcie wymienia każdy taki krok.
+
+Potem bramka kompletności pyta dla każdego pod-pytania, czy sprawdzone twierdzenia na nie odpowiadają.
+Niezaliczona bramka uruchamia rundę luk, która szuka tylko tego, czego brakuje, co jest sprzeczne albo niedawno się zmieniło.
+To, co zostaje otwarte, trafia do „Otwartych kwestii”, nigdy do tekstu jako fakt.
+
+## Co dostajesz
+
+Raport powstaje raz, wyłącznie ze sprawdzonych twierdzeń, i kod sprawdza go przed publikacją.
+Leży w `research/<slug>/` pod bieżącym katalogiem i otwiera się jako prywatny artefakt Claude albo jako `report.html`, zależnie od ustawienia `artifact_target`.
+
+Sekcje zawsze idą w tej kolejności: Odpowiedź, tabela decyzyjna (gdy pytanie porównuje opcje), Ustalenia, Sprzeczności, Otwarte kwestie, Dalsze pytania, Źródła, a na końcu Pewność i metoda.
+Każdy przypis `[n]` ma kolor zależny od poziomu zaufania do źródła.
+Raport niczego nie ładuje z sieci, podąża za jasnym i ciemnym motywem i dobrze się drukuje.
+
+Po przebiegu skill proponuje od trzech do pięciu dalszych pytań.
+Wybierz dowolne, a ten sam raport urośnie: numery przypisów zostają ważne, a sprawdzone ustalenia zostają bez zmian.
+
+## Zanim zaczniesz
+
+- Dynamic workflows muszą być włączone. Bez narzędzia `Workflow` skill zatrzyma się i poprosi o włączenie ich w `/config`.
+- Potrzebne jest narzędzie do wyszukiwania i pobierania stron: serwer MCP firecrawl albo `WebSearch` i `WebFetch`.
+- Zezwól w `permissions.allow` na `mcp__deep-research__research_judge`, swoje narzędzia wyszukiwania, `Bash(node:*)` i zapisy w `research/`. Agenci workflow stosują twoje reguły, a pytanie o zgodę zatrzymuje cały przebieg. Dokładne reguły podaje [README](https://github.com/grixu/cc-toolkit/blob/main/plugins/deep-research/README.md).
+- Dodaj klucz TypeSafe, klucz Gemini albo oba w ustawieniach pluginu, żeby włączyć panel. Z jednym kluczem panel ma jeden głos i nikogo, kto mógłby mu się sprzeciwić. Bez kluczy całą kontrolę robią refuterzy, a raport pisze „bez panelu”.
+
+:::caution
+Twoje pytanie trafia do wyszukiwarek, które stoją za twoimi narzędziami, a gdy ustawisz klucze, także do API modeli decyzyjnych.
+Fragmenty czytanych stron również trafiają do modeli decyzyjnych.
+Nie wpisuj w pytaniu poufnych szczegółów.
+:::
+
+Sprawdzone twierdzenie znaczy, że zapisane źródło tak mówi, a nie że to prawda.
+Przeczytaj cytat za liczbą, zanim oprzesz na niej decyzję.
+
+## Dalsze kroki
+
+- [researcher](/pl/plugins/researcher/): lżejsza opcja, raport ze źródłami bez kontroli każdego twierdzenia.
+- [`/fd3:build-spec`](/pl/plugins/fd3/build-spec/): zamień to, czego się dowiedziałeś, w spec sprawdzony z twoim kodem.

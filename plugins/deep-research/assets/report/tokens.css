@@ -1,0 +1,145 @@
+/* deep-research report tokens: the default look.
+   report.css reads only these custom properties, so a repo design maps onto the report by
+   redefining them (see README.md). Colours are light-dark() pairs: the page follows
+   prefers-color-scheme through color-scheme, and print forces the light half. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Neutrals, H 250 at near-zero chroma: a cool paper that stays out of the accent's way. */
+  --dr-canvas:         light-dark(oklch(0.985 0.002 250), oklch(0.165 0.006 250));
+  --dr-surface:        light-dark(oklch(1 0 0),           oklch(0.2 0.007 250));
+  --dr-surface-sunken: light-dark(oklch(0.963 0.003 250), oklch(0.142 0.005 250));
+  --dr-border:         light-dark(oklch(0.905 0.005 250), oklch(0.29 0.008 250));
+  --dr-border-strong:  light-dark(oklch(0.8 0.008 250),   oklch(0.4 0.01 250));
+
+  --dr-text-heading:   light-dark(oklch(0.19 0.01 250),   oklch(0.965 0.004 250));
+  --dr-text-body:      light-dark(oklch(0.28 0.01 250),   oklch(0.875 0.006 250));
+  --dr-text-muted:     light-dark(oklch(0.48 0.012 250),  oklch(0.72 0.01 250));
+
+  /* Accent: ink teal. Links, citation chips, the recommended column, focus. */
+  --dr-accent:         light-dark(oklch(0.47 0.085 205),  oklch(0.79 0.095 205));
+  --dr-accent-strong:  light-dark(oklch(0.38 0.075 205),  oklch(0.87 0.08 205));
+  --dr-accent-tint:    light-dark(oklch(0.958 0.02 205),  oklch(0.25 0.035 205));
+  --dr-accent-line:    light-dark(oklch(0.8 0.05 205),    oklch(0.45 0.06 205));
+  --dr-on-accent:      light-dark(oklch(1 0 0),           oklch(0.165 0.006 250));
+  --dr-selection:      light-dark(oklch(0.9 0.045 205),   oklch(0.36 0.06 205));
+  --dr-focus:          var(--dr-accent);
+
+  /* Callouts. Each text tone clears 4.5:1 on its own tint. */
+  --dr-note:           var(--dr-accent-strong);
+  --dr-note-tint:      var(--dr-accent-tint);
+  --dr-note-line:      var(--dr-accent-line);
+  --dr-warning:        light-dark(oklch(0.47 0.1 65),     oklch(0.84 0.11 75));
+  --dr-warning-tint:   light-dark(oklch(0.965 0.03 80),   oklch(0.245 0.035 70));
+  --dr-warning-line:   light-dark(oklch(0.82 0.09 75),    oklch(0.48 0.07 70));
+
+  /* Trust tiers and claim status. Every badge also carries a text label and a shape. */
+  --dr-tier-primary:   var(--dr-accent-strong);
+  --dr-tier-primary-tint: var(--dr-accent-tint);
+  --dr-tier-secondary: var(--dr-text-body);
+  --dr-tier-secondary-tint: var(--dr-surface-sunken);
+  --dr-tier-community: light-dark(oklch(0.48 0.1 45),     oklch(0.82 0.08 50));
+  --dr-tier-community-tint: light-dark(oklch(0.96 0.022 50), oklch(0.25 0.03 45));
+  --dr-positive:       light-dark(oklch(0.46 0.1 150),    oklch(0.8 0.12 150));
+  --dr-positive-tint:  light-dark(oklch(0.955 0.03 150),  oklch(0.25 0.04 150));
+
+  /* Type. System faces only: the report must render offline and inside a claude.ai artifact. */
+  --dr-font-reading: Charter, "Bitstream Charter", "Iowan Old Style", "Sitka Text", Cambria, Georgia, serif;
+  --dr-font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --dr-font-heading: var(--dr-font-reading);
+  --dr-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  --dr-size-title: clamp(1.75rem, 1.35rem + 1.6vw, 2.375rem);
+  --dr-size-h2: 1.5rem;
+  --dr-size-h3: 1.1875rem;
+  --dr-size-lead: clamp(1.0625rem, 1rem + 0.4vw, 1.25rem);
+  --dr-size-body: 1.0625rem;
+  --dr-size-ui: 0.9375rem;
+  --dr-size-small: 0.8125rem;
+  --dr-size-label: 0.6875rem;
+  --dr-size-figure: 1.875rem;
+  --dr-size-code: 0.88em;
+  --dr-size-print: 10.5pt;
+
+  --dr-leading-title: 1.12;
+  --dr-leading-heading: 1.25;
+  --dr-leading-lead: 1.45;
+  --dr-leading-body: 1.6;
+  --dr-leading-ui: 1.45;
+
+  --dr-weight-regular: 400;
+  --dr-weight-medium: 550;
+  --dr-weight-bold: 650;
+
+  --dr-tracking-title: -0.018em;
+  --dr-tracking-label: 0.07em;
+
+  --dr-underline-thickness: 0.08em;
+  --dr-underline-offset: 0.2em;
+
+  /* Space, shape, depth, motion. */
+  --dr-space-1: 0.25rem;
+  --dr-space-2: 0.5rem;
+  --dr-space-3: 0.75rem;
+  --dr-space-4: 1rem;
+  --dr-space-5: 1.5rem;
+  --dr-space-6: 2rem;
+  --dr-space-7: 3rem;
+  --dr-space-8: 4.5rem;
+
+  --dr-radius-sm: 3px;
+  --dr-radius-md: 6px;
+  --dr-radius-pill: 999px;
+
+  --dr-rule: 1px;
+  --dr-rule-strong: 2px;
+
+  --dr-shadow-pop: 0 0 0 1px var(--dr-border), 0 6px 20px oklch(0 0 0 / 0.14);
+
+  --dr-duration-fast: 120ms;
+  --dr-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Layout. */
+  --dr-measure: 40rem;
+  --dr-page-max: 75rem;
+  --dr-rail: 12.5rem;
+  --dr-gutter: clamp(1rem, 0.5rem + 2.5vw, 3rem);
+  --dr-section-gap: clamp(2rem, 1.25rem + 2.5vw, 3rem);
+  --dr-table-column-min: 10rem;
+  --dr-table-label-width: 22%;
+  --dr-keyfig-min: 11rem;
+  --dr-stat-min: 8rem;
+  --dr-claim-min: 14rem;
+  --dr-figure-pending-height: 12rem;
+
+  /* Citation chip and badge geometry, relative to the surrounding text. */
+  --dr-chip-size: max(0.72em, 0.6875rem);
+  --dr-chip-min: 1.6em;
+  --dr-chip-pad: 0.35em;
+  --dr-chip-gap: 0.08em;
+  --dr-chip-lift: 0.18em;
+  --dr-chip-leading: 1.5;
+  --dr-badge-leading: 1.7;
+  --dr-badge-dot: 0.6em;
+  --dr-preview-offset: 1.9em;
+  --dr-preview-max: 26rem;
+  --dr-preview-min: 14rem;
+}
+
+/* Bigger, further-apart chips where the pointer is a finger. */
+@media (pointer: coarse) {
+  :root {
+    --dr-chip-gap: 0.5em;
+    --dr-chip-min: 2em;
+    --dr-chip-leading: 1.9;
+  }
+}
+
+/* A printed page is narrow enough to orphan the fourth key figure at the screen minimum. */
+@media print {
+  :root { --dr-keyfig-min: 7rem; }
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
