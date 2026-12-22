@@ -87,6 +87,8 @@ Table 2. Jev and Gemini Decision on the development cohort, view (b) of the labe
 
 The cost is at parity, but Gemini rates lower on the scale: it over-estimates less, under-estimates more, and misses more high or critical changes. The thresholds were tuned on Jev, so they favor Jev. That's why TypeSafe stays the default primary backend. The [Gemini Decision result](https://github.com/grixu/cc-toolkit/blob/main/plugins/dev-kit/evals/pr-risk/README.md#gemini-decision-on-v5-2026-11-12) in the README gives both views of the labels.
 
+Gemini Decision 2 was later measured on 630 newer pull requests, against a risk level that two LLM judges agreed on, with exact agreement as the metric. With its own wording of the impact and complexity questions, it matched that level on 67.0% of them, against 60.8% for Gemini Decision 1, and it missed fewer high or critical changes. `pr_risk` now asks Gemini Decision 2. The [V9 result](https://github.com/grixu/cc-toolkit/blob/main/plugins/dev-kit/evals/pr-risk/README.md#gemini-decision-2-on-v9-2026-12-22) in the README has the details.
+
 ## Next steps
 
 - [Risk label reference](/plugins/dev-kit/risk-assessment/reference/): every result field, including `coverage`.

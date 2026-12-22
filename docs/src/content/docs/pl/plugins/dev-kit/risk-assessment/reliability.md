@@ -87,6 +87,8 @@ Tabela 2. Jev i Gemini Decision na kohorcie deweloperskiej, widok (b) etykiet
 
 Koszt jest na tym samym poziomie, ale Gemini ocenia niżej na skali: rzadziej zawyża, częściej zaniża i częściej przeocza zmiany o poziomie high albo critical. Progi dostrojono na Jev, więc sprzyjają Jev. Dlatego TypeSafe pozostaje domyślnym głównym backendem. [Wynik Gemini Decision](https://github.com/grixu/cc-toolkit/blob/main/plugins/dev-kit/evals/pr-risk/README.md#gemini-decision-on-v5-2026-11-12) w README podaje oba widoki etykiet.
 
+Gemini Decision 2 zmierzono później na 630 nowszych pull requestach. Punktem odniesienia był poziom ryzyka, na który zgodziło się dwóch sędziów LLM, a miarą dokładna zgodność z nim. Z własnym brzmieniem pytań o wpływ i złożoność trafił w ten poziom w 67,0% przypadków, wobec 60,8% dla Gemini Decision 1, i rzadziej przeoczał zmiany o poziomie high albo critical. `pr_risk` pyta teraz Gemini Decision 2. [Wynik V9](https://github.com/grixu/cc-toolkit/blob/main/plugins/dev-kit/evals/pr-risk/README.md#gemini-decision-2-on-v9-2026-12-22) w README podaje szczegóły.
+
 ## Następne kroki
 
 - [Etykieta ryzyka: referencja](/pl/plugins/dev-kit/risk-assessment/reference/): każde pole wyniku, łącznie z `coverage`.
