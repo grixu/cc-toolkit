@@ -11,9 +11,29 @@ import { report, state } from './report-fixtures.mjs'
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'check-report.mjs')
 
 const fixture = (name) => JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', name), 'utf8'))
-const numericMismatches = (candidate) => checkReport(candidate, state()).problems.filter((found) => found.code === 'numeric-mismatch')
+const RENDER = join(dirname(fileURLToPath(import.meta.url)), '..', 'render.mjs')
+const numericMismatches = (candidate) => checkReport(candidate, state()).warnings.filter((found) => found.code === 'numeric-mismatch')
 
-const codes = (candidate, against = state(), options) => checkReport(syncFromState(candidate, against), against, options).problems.map((found) => found.code)
+const codes = (candidate, against = state(), options) => {
+  const { problems, warnings } = checkReport(syncFromState(candidate, against), against, options)
+  return [...problems, ...warnings].map((found) => found.code)
+}
+
+const mismatchedTable = () => ({
+  caption: 'Prices', criteriaLabel: 'Runner', options: [{ name: 'Price per minute' }, { name: 'Billing' }],
+  rows: [{ label: 'Linux 2-core runner', cells: ['$0.008 per minute [1]', 'per minute [1]'] }, { label: 'Windows', cells: ['$0.010 per minute [1]', 'per minute [1]'] }],
+  notes: [],
+})
+
+const replay = (candidate) => {
+  const outDir = tempDir()
+  writeJson(join(outDir, 'state.json'), state())
+  writeJson(join(outDir, 'report.json'), candidate)
+
+  const checked = JSON.parse(execFileSync('node', [SCRIPT, outDir, '--sync'], { encoding: 'utf8' }))
+  const rendered = JSON.parse(execFileSync('node', [RENDER, join(outDir, 'report.json'), '--out', join(outDir, 'report.html')], { encoding: 'utf8' }))
+  return { checked, rendered, html: readFileSync(join(outDir, 'report.html'), 'utf8') }
+}
 
 test('a report that cites verified claims in every section passes', () => {
   assert.deepEqual(checkReport(syncFromState(report(), state()), state()), { ok: true, problems: [], warnings: [] })
@@ -132,7 +152,7 @@ test('a number wrapped as a claim\'s value in prose must be that verified claim\
   const cell = (value, claim) => report({ answer: { ...report().answer, points: ['Linux costs <data value="' + value + '" data-claim="' + claim + '">$' + value + '</data> per minute [1].'] } })
 
   assert.deepEqual(codes(cell('0.006', 'C1')), [])
-  assert.deepEqual(codes(cell('0.008', 'C1')), ['figure-value-mismatch'])
+  assert.deepEqual(codes(cell('0.008', 'C1')), ['claim-value-conflict', 'figure-value-mismatch'])
   assert.deepEqual(codes(cell('2', 'C4')), ['unverified-figure'])
   assert.deepEqual(codes(report({ answer: { ...report().answer, points: ['Linux costs <data data-claim="C1" value="0.008">$0.008</data> [1].'] } })), ['disallowed-html'])
 })
@@ -145,13 +165,94 @@ test('gaps the run left open must show up as open questions', () => {
 })
 
 test('a bottom line and a key figure whose number differs from the comparison table are each a numeric mismatch', () => {
-  const compare = {
-    caption: 'Prices', criteriaLabel: 'Runner', options: [{ name: 'Price per minute' }, { name: 'Billing' }],
-    rows: [{ label: 'Linux 2-core runner', cells: ['$0.008 per minute [1]', 'per minute [1]'] }, { label: 'Windows', cells: ['$0.010 per minute [1]', 'per minute [1]'] }],
-    notes: [],
+  assert.deepEqual(codes(report({ compare: mismatchedTable() })), ['numeric-mismatch', 'numeric-mismatch'])
+})
+
+test('a number that differs from the table or from its claim is a warning with a fix, and the report still passes', () => {
+  const offClaim = report({ answer: { ...report().answer, figures: [{ ...report().answer.figures[0], value: 0.008, display: '$0.008/min' }] } })
+  const verdict = (candidate) => {
+    const { ok, problems, warnings } = checkReport(syncFromState(candidate, state()), state())
+    return [ok, problems, warnings.map((warning) => [warning.code, typeof warning.fix])]
   }
 
-  assert.deepEqual(codes(report({ compare })), ['numeric-mismatch', 'numeric-mismatch'])
+  assert.deepEqual(verdict(report({ compare: mismatchedTable() })), [true, [], [['numeric-mismatch', 'string'], ['numeric-mismatch', 'string']]])
+  assert.deepEqual(verdict(offClaim), [true, [], [['figure-value-mismatch', 'string']]])
+})
+
+test('a report with a number mismatch is rendered with the possible inconsistency named in its method notes', () => {
+  const outDir = tempDir()
+  writeJson(join(outDir, 'state.json'), state())
+  writeJson(join(outDir, 'report.json'), report({ compare: mismatchedTable() }))
+
+  const printed = JSON.parse(execFileSync('node', [SCRIPT, outDir, '--sync', '--codes'], { encoding: 'utf8' }))
+  execFileSync('node', [RENDER, join(outDir, 'report.json'), '--out', join(outDir, 'report.html')])
+  const html = readFileSync(join(outDir, 'report.html'), 'utf8')
+
+  assert.deepEqual(printed, { ok: true, problems: [], warnings: [{ code: 'numeric-mismatch', path: 'answer' }, { code: 'numeric-mismatch', path: 'answer' }] })
+  assert.match(html, /Possible inconsistencies[^<]*\$0\.006 per minute[^<]*\$0\.008 per minute/)
+})
+
+test('a plan\'s included minutes in the cost row are not held against the monthly volume the row is worked out for', () => {
+  const planAllowance = report({
+    answer: { ...report().answer, points: ['Cost at 10,000 minutes. Linux costs $0.006 per minute [1], so $60 (computed).'] },
+    compare: {
+      caption: 'Runner options', criteriaLabel: 'Aspect', options: [{ name: 'GitHub-hosted' }, { name: 'Managed runners' }],
+      rows: [{ label: 'Effective cost at 10,000 Linux minutes per month', cells: ['$0.006 per minute [1], so $60 (computed).', 'The $200 Startup plan includes 20,000 minutes [1].'] }],
+      notes: [],
+    },
+  })
+  const { checked, rendered, html } = replay(planAllowance)
+
+  assert.deepEqual([checked.ok, checked.problems, checked.warnings, rendered.ok], [true, [], [], true])
+  assert.doesNotMatch(html, /Possible inconsistencies/)
+})
+
+test('a tier price the answer quotes from the row\'s tier list is not held against the row\'s base price', () => {
+  const tierList = report({
+    answer: { ...report().answer, bottomLine: 'Control plane pricing is $0.10 per cluster-hour on EKS [1] and GKE [1], and EKS tiers add $1.65 to $13.90 per cluster-hour [1].' },
+    compare: {
+      caption: 'Kubernetes', criteriaLabel: 'Aspect', options: [{ name: 'Amazon EKS' }, { name: 'Google GKE' }],
+      rows: [{ label: 'Control-plane pricing', cells: ['$0.10 per cluster-hour [1]. Provisioned tiers add $1.65 (XL) or $13.90 (8XL) per cluster-hour [1].', '$0.10 per cluster-hour [1].'] }],
+      notes: [],
+    },
+  })
+  const { checked, rendered, html } = replay(tierList)
+
+  assert.deepEqual([checked.ok, checked.problems, checked.warnings, rendered.ok], [true, [], [], true])
+  assert.doesNotMatch(html, /Possible inconsistencies/)
+})
+
+test('a number the row states at another rate is still a mismatch', () => {
+  const transfer = (cell) => report({
+    answer: { ...report().answer, points: ['Data transfer pricing is $0.10 per GB [1].'] },
+    compare: { caption: 'Network', criteriaLabel: 'Criterion', options: [{ name: 'Price' }, { name: 'Billing' }], rows: [{ label: 'Data transfer pricing', cells: [cell, 'metered [1]'] }], notes: [] },
+  })
+
+  assert.deepEqual(codes(transfer('A gateway costs $0.10 per hour, and transfer $0.12 per GB [1].')), ['numeric-mismatch'])
+  assert.deepEqual(codes(transfer('Transfer costs $0.12 per GB in the first tier and $0.10 (next tier) per GB after it [1].')), [])
+})
+
+test('one claim stated with two values holds the report back, because the page cannot be rendered', () => {
+  const cell = '<data value="0.008" data-claim="C1">$0.008</data> per minute [1]'
+  const compare = { caption: 'Prices', criteriaLabel: 'Runner', options: [{ name: 'Price' }, { name: 'Billing' }], rows: [{ label: 'Linux', cells: [cell, 'per minute [1]'] }], notes: [] }
+
+  const checked = checkReport(syncFromState(report({ compare }), state()), state())
+
+  assert.deepEqual([checked.ok, checked.problems.map((found) => found.code)], [false, ['claim-value-conflict']])
+})
+
+test('beside a tier list, a price the row states nowhere is still a mismatch', () => {
+  const pricing = (answerPrice) => report({
+    answer: { ...report().answer, points: ['The EKS control plane costs ' + answerPrice + ' per cluster-hour [1].'] },
+    compare: {
+      caption: 'Managed Kubernetes', criteriaLabel: 'Criterion', options: [{ name: 'Amazon EKS' }, { name: 'Google GKE' }],
+      rows: [{ label: 'Control plane pricing', cells: ['$0.10 per cluster-hour [1]. Provisioned tiers add $1.65 (XL) or $13.90 (8XL) per cluster-hour [1].', '$0.12 per cluster-hour [1].'] }],
+      notes: [],
+    },
+  })
+
+  assert.deepEqual(codes(pricing('$13.90')), [])
+  assert.deepEqual(codes(pricing('$0.20')), ['numeric-mismatch'])
 })
 
 test('rates in the answer beside monthly totals computed from them, in the points and in a "(computed)" table row, are no mismatch', () => {
@@ -275,7 +376,7 @@ test('the command prints codes and paths only when asked, and leaves the message
   const printed = JSON.parse(execFileSync('node', [SCRIPT, outDir, '--sync', '--codes'], { encoding: 'utf8' }))
   const recorded = JSON.parse(readFileSync(join(outDir, 'checks', 'report.json'), 'utf8'))
 
-  assert.deepEqual(printed, { ok: false, problems: [{ code: 'cites-unverified-source', path: 'answer.points[0]' }] })
+  assert.deepEqual(printed, { ok: false, problems: [{ code: 'cites-unverified-source', path: 'answer.points[0]' }], warnings: [] })
   assert.equal(recorded.problems[0].code, 'cites-unverified-source')
   assert.equal(typeof recorded.problems[0].fix, 'string')
 })

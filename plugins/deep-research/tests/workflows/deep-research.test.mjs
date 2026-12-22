@@ -62,7 +62,7 @@ test('a run whose gate passes stops after one round and returns report, state an
   assert.deepEqual(scenario.decisions.sources, [{ n: 1, page_id: 'pa', key: 'r1-01/0' }])
   assert.equal(done.result.followups.length, 3)
   assert.equal(done.result.reportPath, '/research/runners/report.json')
-  assert.deepEqual(done.result.artifact, { ok: true, problems: [], repaired: false, consistency: 'accepted' })
+  assert.deepEqual(done.result.artifact, { ok: true, problems: [], warnings: [], repaired: false, consistency: 'accepted' })
   assert.equal(done.result.panel.label, 'two backends')
   assert.equal(done.result.panel.agreement_pct, 100)
 })
@@ -232,7 +232,7 @@ test('an earlier state that cannot be read back intact stops the run before any 
 test('every agent runs on the model and effort of its step, and args.models overrides them', async () => {
   const scenario = new Scenario()
   scenario.retrievals = { 'r1-01': { sources: [source('pa', [finding('q1', 'The price is 5 USD')])], fetches: 1 } }
-  scenario.reportChecks = [{ ok: false, problems: [{ code: 'uncited-answer' }] }, { ok: true, problems: [] }]
+  scenario.reportChecks = [{ ok: false, problems: [{ code: 'uncited-answer' }], warnings: [] }, { ok: true, problems: [], warnings: [] }]
 
   const done = await run(scenario, { size: 'medium', models: { retriever: 'haiku', synth: { effort: 'max' } } })
   const choiceOf = (pattern) => [...new Set(done.callsMatching(pattern).map((call) => call.model + '/' + call.effort))]
@@ -323,13 +323,32 @@ test('report problems and a summary the panel rejects get one repair pass, and w
   const scenario = new Scenario()
   scenario.retrievals = twoPlainClaims()
   scenario.judge.consistency = rejected
-  scenario.reportChecks = [{ ok: true, problems: [] }, { ok: false, problems: [{ code: 'numeric-mismatch', path: 'answer', message: 'differs' }] }]
+  scenario.reportChecks = [{ ok: true, problems: [], warnings: [] }, { ok: false, problems: [{ code: 'uncited-answer', path: 'answer.bottomLine' }], warnings: [] }]
 
   const done = await run(scenario, { size: 'small' })
 
   assert.equal(done.callsMatching(/^repair$/).length, 1)
   assert.match(done.call(/^repair$/).prompt, /contradicts the verified claims/)
-  assert.deepEqual(done.result.artifact, { ok: false, problems: ['numeric-mismatch', 'summary-contradicts-claims'], repaired: true, consistency: 'rejected' })
+  assert.deepEqual(done.result.artifact, { ok: false, problems: ['uncited-answer', 'summary-contradicts-claims'], warnings: [], repaired: true, consistency: 'rejected' })
+})
+
+test('a check warning gets the one repair pass, and a warning that remains is reported without failing the report', async () => {
+  const flagged = { ok: true, problems: [], warnings: [{ code: 'numeric-mismatch', path: 'answer' }] }
+  const cleared = new Scenario()
+  cleared.retrievals = twoPlainClaims()
+  cleared.reportChecks = [flagged, { ok: true, problems: [], warnings: [] }]
+  const remaining = new Scenario()
+  remaining.retrievals = twoPlainClaims()
+  remaining.reportChecks = [flagged]
+
+  const clearedRun = await run(cleared, { size: 'small' })
+  const remainingRun = await run(remaining, { size: 'small' })
+
+  assert.equal(clearedRun.callsMatching(/^repair$/).length, 1)
+  assert.deepEqual(clearedRun.result.artifact, { ok: true, problems: [], warnings: [], repaired: true, consistency: 'accepted' })
+  assert.equal(remainingRun.callsMatching(/^repair$/).length, 1)
+  assert.deepEqual(remainingRun.result.artifact, { ok: true, problems: [], warnings: ['numeric-mismatch'], repaired: true, consistency: 'accepted' })
+  assert.deepEqual(remainingRun.result.notes.filter((note) => /numeric-mismatch/.test(note)).length, 1)
 })
 
 test('a summary the panel rejected is clean only once the panel accepts it as the repair left it', async () => {
@@ -345,8 +364,8 @@ test('a summary the panel rejected is clean only once the panel accepts it as th
   const rejudgedRun = await run(rejudged, { size: 'small' })
   const unchangedRun = await run(unchanged, { size: 'small' })
 
-  assert.deepEqual(rejudgedRun.result.artifact, { ok: true, problems: [], repaired: true, consistency: 'accepted' })
-  assert.deepEqual(unchangedRun.result.artifact, { ok: false, problems: ['summary-contradicts-claims'], repaired: true, consistency: 'rejected' })
+  assert.deepEqual(rejudgedRun.result.artifact, { ok: true, problems: [], warnings: [], repaired: true, consistency: 'accepted' })
+  assert.deepEqual(unchangedRun.result.artifact, { ok: false, problems: ['summary-contradicts-claims'], warnings: [], repaired: true, consistency: 'rejected' })
 })
 
 test('a state file that never verifies ends the run before the writer starts', async () => {
@@ -434,7 +453,7 @@ const toolsOf = (name) => readFileSync(join(AGENTS_DIR, name + '.md'), 'utf8').m
 test('every agent of a run is one of the plugin\'s own agent types, each with the tools its step needs and no more', async () => {
   const scenario = new Scenario()
   scenario.retrievals = { 'r1-01': { sources: [source('pa', [finding('q1', 'The price is 5 USD')])], fetches: 1 } }
-  scenario.reportChecks = [{ ok: false, problems: [{ code: 'uncited-answer' }] }, { ok: true, problems: [] }]
+  scenario.reportChecks = [{ ok: false, problems: [{ code: 'uncited-answer' }], warnings: [] }, { ok: true, problems: [], warnings: [] }]
 
   const done = await run(scenario, { size: 'medium' })
   const typeOf = (pattern) => [...new Set(done.callsMatching(pattern).map((call) => call.agentType))]

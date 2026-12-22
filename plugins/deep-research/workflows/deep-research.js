@@ -332,10 +332,11 @@ const SYNTH_RESULT = {
 }
 const REPORT_CHECK_RESULT = {
   type: 'object',
-  required: ['ok', 'problems'],
+  required: ['ok', 'problems', 'warnings'],
   properties: {
     ok: { type: 'boolean' },
     problems: { type: 'array', items: { type: 'object', required: ['code'], properties: { code: { type: 'string' }, path: { type: 'string' } } } },
+    warnings: { type: 'array', items: { type: 'object', required: ['code'], properties: { code: { type: 'string' }, path: { type: 'string' } } } },
   },
 }
 const REPAIR_RESULT = {
@@ -1595,11 +1596,11 @@ Return written = true, the title, and "summary": the bottom line and the points 
 
 async function checkArtifact(summary) {
   const [firstCheck, firstVerdict] = await parallel([() => checkReport('check:report'), () => judgeConsistency(summary, 'consistency')])
-  const firstProblems = problemCodes(firstCheck)
+  const firstFindings = [...problemCodes(firstCheck), ...warningCodes(firstCheck)]
   const contradicts = isRejected(firstVerdict)
-  if (!firstProblems.length && !contradicts) return artifactResult([], firstVerdict, false)
+  if (!firstFindings.length && !contradicts) return artifactResult([], [], firstVerdict, false)
 
-  log('Report check: ' + (firstProblems.length ? tally(firstProblems) : 'code checks clean') + (contradicts ? '; panel: summary contradicts the claims' : '') + ' \u2014 one repair pass')
+  log('Report check: ' + (firstFindings.length ? tally(firstFindings) : 'code checks clean') + (contradicts ? '; panel: summary contradicts the claims' : '') + ' \u2014 one repair pass')
   const repaired = await step('repair', repairPrompt(contradicts), { schema: REPAIR_RESULT, label: 'repair', phase: 'Check' })
 
   const finalCheck = await checkReport('check:report:after-repair')
@@ -1609,12 +1610,15 @@ async function checkArtifact(summary) {
   const stillContradicts = contradicts && !(rejudged && rejudged.decision === 'accepted')
   const remaining = [...problemCodes(finalCheck), ...(stillContradicts ? ['summary-contradicts-claims'] : [])]
   if (remaining.length) notes.push('The report still fails its check after the repair pass: ' + tally(remaining) + '.')
-  return artifactResult(remaining, finalVerdict, true)
+  const warnings = warningCodes(finalCheck)
+  if (warnings.length) notes.push('The report is delivered with warnings its repair pass did not clear: ' + tally(warnings) + '. Its method section lists the possible inconsistencies among them.')
+  return artifactResult(remaining, warnings, finalVerdict, true)
 }
 
-function artifactResult(problems, verdict, repaired) {
+// Only a problem holds the report back: a warning comes from a check that reads prose and can be wrong.
+function artifactResult(problems, warnings, verdict, repaired) {
   if (verdict && verdict.decision === 'undecided' && !['none', 'unscored'].includes(verdict.verdict)) notes.push('The panel did not settle whether the summary is consistent with the claims (' + verdict.verdict + ').')
-  return { ok: problems.length === 0, problems, repaired, consistency: verdict ? verdict.decision : 'not judged' }
+  return { ok: problems.length === 0, problems, warnings, repaired, consistency: verdict ? verdict.decision : 'not judged' }
 }
 
 function isRejected(verdict) {
@@ -1633,6 +1637,10 @@ function problemCodes(checked) {
   if (!checked) return ['check-did-not-run']
   const codes = listOf(checked.problems).map((found) => found && found.code).filter(Boolean)
   return codes.length || checked.ok === true ? codes : ['check-failed']
+}
+
+function warningCodes(checked) {
+  return listOf(checked && checked.warnings).map((found) => found && found.code).filter(Boolean)
 }
 
 async function judgeConsistency(summary, id) {
@@ -1654,9 +1662,9 @@ async function judgeConsistency(summary, id) {
 function repairPrompt(contradicts) {
   const contradiction = contradicts ? '\nThe decision panel also found that answer.bottomLine or answer.points contradicts the verified claims. Compare every number, unit, date and name in them with the claims in synthesis-input.json and correct the answer to match the claims. A value marked "(computed)" stays when its arithmetic on the claims\' numbers is right; correct it when it is not.' : ''
   return 'Repair the research report at ' + outDir + '/report.json with the smallest edits that make its check pass. Language of the report: ' + lang + '.\n\n' + QUOTED_DATA + '\n\n' +
-    '1. Read ' + outDir + '/checks/report.json: the last check of the report. Each problem has a path into the JSON, a message and a fix.\n' +
-    '2. Fix each problem with the Edit tool. ' + outDir + '/synthesis-input.json holds the verified claims and sources: a number, a citation or a claim id you write must come from there. Never invent a fact, never add a source, and when a statement cannot be supported, remove it or move it to openQuestions.' + contradiction + '\n\n' +
-    'Do not rewrite sections that have no problem, and do not touch "sources", "method" or "followUps". The check runs again after you. Return fixed = true when you resolved every listed problem, and "summary": answer.bottomLine and answer.points as plain text, as they stand in the file after your edits.'
+    '1. Read ' + outDir + '/checks/report.json: the last check of the report. Each entry of "problems", and each entry of "warnings" that has a "fix", has a path into the JSON, a message and a fix.\n' +
+    '2. Fix each problem with the Edit tool, and each such warning that is right. A warning comes from a check that reads prose and can be wrong: when the two numbers it names are different things (another tier or plan, an allowance, the volume a row is worked out for), leave the text as it is. ' + outDir + '/synthesis-input.json holds the verified claims and sources: a number, a citation or a claim id you write must come from there. Never invent a fact, never add a source, and when a statement cannot be supported, remove it or move it to openQuestions.' + contradiction + '\n\n' +
+    'Do not rewrite sections that have no problem, and do not touch "sources", "method" or "followUps". The check runs again after you. Return fixed = true when you resolved every listed problem and every warning that was right, and "summary": answer.bottomLine and answer.points as plain text, as they stand in the file after your edits.'
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

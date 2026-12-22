@@ -47,6 +47,8 @@ const UNIT_WORDS = '%|gib|gb|mb|tb|vcpus?|cpus?|cores?|ms|minutes?|minuty|minut|
 const CURRENCY_FIRST = '([$€£])\\s?(' + NUMBER + ')(k\\b)?' + PER
 const NUMBER_FIRST = '(?<![\\p{L}\\d.,])(' + NUMBER + ')(k)?\\s?(' + UNIT_WORDS + ')(?![\\p{L}\\d])' + PER
 const QUANTITY_RE = new RegExp(CURRENCY_FIRST + '|' + NUMBER_FIRST, 'giu')
+const NUMBER_RE = new RegExp(NUMBER, 'g')
+const NUMBER_TOLERANCE = 1e-9
 const CURRENCY_CODES = { $: 'usd', '€': 'eur', '£': 'gbp', 'zł': 'pln' }
 
 export function gradeReport(raw, { kind = detectKind(raw), officialDomains = null, docHosts = null } = {}) {
@@ -339,7 +341,7 @@ function checkNumericConsistency(answerSection, tables) {
     const described = rowsDescribing(rows, quantity.segment)
     const comparable = (row) => quantitiesAbout(row, quantity.sentence).filter((candidate) => candidate.unit === quantity.unit)
     const matching = (described.length ? described : rowsDescribing(rows, quantity.sentence)).filter((row) => comparable(row).length > 0)
-    if (!matching.length) return []
+    if (!matching.length || matching.some((row) => listsAsAlternative(row, quantity))) return []
     return [{
       answer: quantity.raw,
       sentence: quantity.sentence.slice(0, 160),
@@ -392,6 +394,22 @@ function quantitiesAbout(row, sentence) {
   const sharedBySeveral = (token) => row.columns.filter((column) => column.subject.includes(token)).length > 1
   const named = row.columns.filter((column) => column.subject.some((token) => sentenceTokens.has(token) && !sharedBySeveral(token)))
   return named.length ? named.flatMap((column) => column.quantities) : row.quantities
+}
+
+// A row often lists more than its base figure: the tiers above it, a plan's allowance, the volume the row is worked
+// out for. A number the answer takes from that list is in the table, though not as the first figure of its kind.
+function listsAsAlternative(row, quantity) {
+  const sameNumber = (value) => Math.abs(value - quantity.value) <= NUMBER_TOLERANCE * Math.max(1, Math.abs(quantity.value))
+  const inLabel = (row.label.match(NUMBER_RE) ?? []).some((written) => sameNumber(parseNumber(written)))
+  return inLabel || quantitiesAbout(row, quantity.sentence).some((candidate) => sameNumber(candidate.value) && sameUnitOrRateUnread(candidate.unit, quantity.unit))
+}
+
+// "$13.90 (8XL) per cluster-hour" reads as plain dollars beside "$13.90 per cluster-hour", so a rate only one side
+// carries is no difference; dollars per GB and dollars per hour still are.
+function sameUnitOrRateUnread(a, b) {
+  const [baseA, rateA] = a.split('/')
+  const [baseB, rateB] = b.split('/')
+  return baseA === baseB && (!rateA || !rateB || rateA === rateB)
 }
 
 function answerSentences(lines) {
@@ -466,7 +484,7 @@ function normalizeUnit(word) {
 }
 
 function sameQuantity(a, b) {
-  return a.unit === b.unit && Math.abs(a.value - b.value) <= 1e-9 * Math.max(1, Math.abs(a.value))
+  return a.unit === b.unit && Math.abs(a.value - b.value) <= NUMBER_TOLERANCE * Math.max(1, Math.abs(a.value))
 }
 
 // HTML -> line-based text (headings as "#", table rows as "| a | b |", citations as "[n]", numbered sources as "[n] title url")

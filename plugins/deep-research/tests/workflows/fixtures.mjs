@@ -50,7 +50,7 @@ export class Scenario {
   files = new Map()
   persist = (payload) => ({ ok: true, fingerprint: fnv1a(payload), sources: 0, claims: 0, verified: 0 })
   synth = { written: true, title: 'Runner prices', summary: 'Linux runners cost $0.006 per minute.' }
-  reportChecks = [{ ok: true, problems: [] }]
+  reportChecks = [{ ok: true, problems: [], warnings: [] }]
   repair = { fixed: true }
   decisions = null
   payload = null

@@ -28,3 +28,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Eval set of 24 questions with fact-sheets, a claim grader and judges (`evals/`), with data in R2
 - ADRs 0003 (decision panel), 0004 (size tiers) and 0005 (report template)
 - CI step that runs the plugin's Node tests
+- The report check holds a report back only for structural problems (a missing section, an unresolved or unverified citation, cut-off text, disallowed HTML, a malformed figure, one claim stated with two values). A number that may differ between the answer and a table, or between a figure and its claim, is a warning: it gets the one repair pass, and what remains is delivered with a "Possible inconsistencies" note in the report's method section and listed by the skill
+- The number-consistency check no longer flags a value the table row lists as an alternative: a higher tier, a plan's allowance, or the volume the row is worked out for

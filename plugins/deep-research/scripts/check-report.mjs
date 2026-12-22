@@ -5,7 +5,9 @@
 //
 // --sync first fills the parts no model should type: the source list (the cited subset, ids as in state.json), the
 // method block, the follow-ups, the question and the date. Prints { ok, problems: [{ code, path, message, fix }],
-// warnings }. --codes prints each problem as { code, path } only, for a caller that must not read report text.
+// warnings: [{ code, path, message, fix? }] }. Only a problem holds the report back: "ok" is true with warnings, and
+// --sync lists the possible inconsistencies among them in the report's method notes. --codes prints each problem, and
+// each warning a repair can act on, as { code, path } only, for a caller that must not read report text.
 // Exit code is 0 whenever the check ran; the verdict is "ok".
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,6 +24,10 @@ const CLAIM_DATA_RE = /<data value="([^"]*)" data-claim="([^"]+)">([^<]*)/g
 const FIGURE_KINDS = { hbar: 'chart', 'grouped-bar': 'chart', line: 'chart', 'compare-table': 'table', flow: 'flow' }
 const DEAD_STATUSES = new Set([404, 410])
 const MIN_FOLLOWUPS = 3
+// These compare numbers by reading prose, so they can be wrong about a report that is right: they ask for a repair and
+// a note to the reader, and never hold the report back.
+const HEURISTIC_CODES = new Set(['numeric-mismatch', 'figure-value-mismatch', 'figure-display-mismatch'])
+const INCONSISTENCY_NOTE = 'Possible inconsistencies, flagged by the automatic check and not confirmed: '
 const LABEL_OVERFLOW = 'text/overflow'
 const COMPUTED_RE = /\([^()]*(?:computed|obliczon|wyliczon)[^()]*\)/i
 const SENTENCE_END_RE = /(?<=[.!?])\s+(?=\S)/
@@ -43,18 +49,24 @@ const PERIODS = [['month', /^(month|mies|mo$)/], ['year', /^(year|yr|rok)/]]
 
 export function checkReport(report, state, { priorReport = null } = {}) {
   const context = new Context(report, state)
-  const problems = [
+  const found = [
     ...checkSections(report, state),
     ...checkCitations(report, context),
     ...checkKeyFigures(report, context),
     ...checkCompare(report.compare),
     ...checkMarkup(report),
     ...checkClaimData(report, context),
+    ...checkClaimValuesAgree(report),
     ...checkFigureSpecs(report, context),
     ...checkAppendOnly(report, priorReport),
     ...checkProjection(report),
   ]
-  return { ok: problems.length === 0, problems, warnings: warningsOf(report) }
+  const problems = found.filter((item) => !isHeuristic(item))
+  return { ok: problems.length === 0, problems, warnings: [...found.filter(isHeuristic), ...warningsOf(report)] }
+}
+
+function isHeuristic(found) {
+  return HEURISTIC_CODES.has(found.code)
 }
 
 function warningsOf(report) {
@@ -71,7 +83,7 @@ function followUpWarnings(report) {
 // in the method block, and neither is a reason to hold the report back.
 function labelWarnings(spec, path) {
   const { errors, warnings } = validateFigure(spec)
-  return [...errors.filter(isLabelOverflow), ...warnings].map((found) => ({ code: 'figure-label', path, message: (found.path ? found.path + ': ' : '') + found.message + '.' }))
+  return [...errors.filter(isLabelOverflow), ...warnings].map((found) => problem('figure-label', path, (found.path ? found.path + ': ' : '') + found.message + '.', 'Shorten the text so it fits the figure.'))
 }
 
 function isLabelOverflow(error) {
@@ -337,6 +349,18 @@ function checkClaimData(report, context) {
   return problems
 }
 
+// The renderer refuses a page where one claim carries two values, whichever of them the claim states.
+function checkClaimValuesAgree(report) {
+  const stated = new Map()
+  const add = (claim, value) => claim && stated.set(claim, (stated.get(claim) ?? new Set()).add(isNumeric(value) ? String(Number(value)) : String(value)))
+  for (const figure of list(report.answer?.figures)) add(figure?.claim, figure?.value)
+  for (const { html } of proseFields(report)) for (const [, value, claim] of html.matchAll(CLAIM_DATA_RE)) add(claim, value)
+
+  return [...stated].filter(([, values]) => values.size > 1).map(([claim, values]) =>
+    problem('claim-value-conflict', 'report', 'Claim ' + claim + ' is stated with different values: ' + [...values].join(', ') + '.', 'Write the one value the claim states in every key figure and <data> tag that names it.'),
+  )
+}
+
 function checkFigureSpecs(report, context) {
   return list(report.figureSpecs).flatMap((spec, i) => specProblems(spec ?? {}, context).map(([code, message, fix]) => problem(code, 'figureSpecs[' + i + ']', message, fix)))
 }
@@ -509,20 +533,27 @@ function main() {
     return flags.includes('--codes') ? codesOnly(unreadable) : unreadable
   }
 
-  if (flags.includes('--sync')) {
-    report = syncFromState(report, state)
-    writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n')
-  }
+  if (flags.includes('--sync')) report = syncFromState(report, state)
   const checked = checkReport(report, state, { priorReport: latestSnapshot(outDir) })
+  if (flags.includes('--sync')) writeFileSync(reportPath, JSON.stringify(withInconsistencyNote(report, checked.warnings), null, 2) + '\n')
   // The repair agent has no shell: it reads the problems, with their messages and fixes, from this file.
   mkdirSync(join(outDir, 'checks'), { recursive: true })
   writeFileSync(join(outDir, 'checks', 'report.json'), JSON.stringify(checked, null, 2) + '\n')
   return flags.includes('--codes') ? codesOnly(checked) : checked
 }
 
+// The method block is rebuilt from the state on every sync, so the note always describes the report as it stands.
+function withInconsistencyNote(report, warnings) {
+  const flagged = warnings.filter(isHeuristic)
+  if (!flagged.length) return report
+  const note = INCONSISTENCY_NOTE + flagged.map((found) => found.path + ': ' + found.message).join(' ')
+  return { ...report, method: { ...report.method, notes: [...list(report.method?.notes), note] } }
+}
+
 // Messages quote the report and its claims, which is text from the web: a caller that holds a shell gets none of it.
-function codesOnly({ ok, problems }) {
-  return { ok, problems: problems.map(({ code, path }) => ({ code, path })) }
+function codesOnly({ ok, problems, warnings }) {
+  const codeAndPath = ({ code, path }) => ({ code, path })
+  return { ok, problems: problems.map(codeAndPath), warnings: warnings.filter((found) => found.fix).map(codeAndPath) }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
