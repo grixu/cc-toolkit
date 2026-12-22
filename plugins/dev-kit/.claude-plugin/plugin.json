@@ -37,7 +37,7 @@
     "typesafe_model": {
       "type": "string",
       "title": "Jev model",
-      "description": "Model name or alias, such as jev-latest or jev-1.14.0",
+      "description": "Jev model name or alias for story_signals, such as jev-latest or jev-1.14.0. pr_risk always asks jev-1.16.0.",
       "default": "jev-1.14.0"
     },
     "gemini_api_key": {
