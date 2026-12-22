@@ -6,7 +6,7 @@ export const meta = {
     { title: 'Setup', detail: 'on extend, read the earlier state; pick the size tier with the decision panel' },
     { title: 'Plan', detail: 'sub-questions as a coverage list, each with a closing criterion and a recency query' },
     { title: 'Retrieve', detail: 'parallel retrievers: claim, verbatim span, saved page, trust tier, date' },
-    { title: 'Verify', detail: 'code check of spans and links, then the panel per claim, refuters on dispute and for critical claims' },
+    { title: 'Verify', detail: 'code check of spans and links, then the panel per claim, refuters only where the panel did not agree or code could not check the quote' },
     { title: 'Gate', detail: 'coverage per sub-question, overall completeness, conflict scout; a failed gate opens a gap round' },
     { title: 'Synthesize', detail: 'follow-ups, state.json, then one writer for the report JSON' },
     { title: 'Check', detail: 'code checks of the report, panel consistency of summary and claims, one repair pass' },
@@ -67,9 +67,9 @@ const STEP_AGENTS = {
 }
 
 const SIZES = {
-  small: { minSubQuestions: 1, maxSubQuestions: 3, rounds: 1, closingRounds: 1, retrievers: 3, fetches: 6, refuteCritical: false, criticalRefuters: 1 },
-  medium: { minSubQuestions: 4, maxSubQuestions: 6, rounds: 2, closingRounds: 1, retrievers: 5, fetches: 10, refuteCritical: true, criticalRefuters: 1 },
-  large: { minSubQuestions: 7, maxSubQuestions: 12, rounds: 3, closingRounds: 1, retrievers: 8, fetches: 12, refuteCritical: true, criticalRefuters: 3 },
+  small: { minSubQuestions: 1, maxSubQuestions: 3, rounds: 1, closingRounds: 1, retrievers: 3, fetches: 6, criticalRefuters: 1 },
+  medium: { minSubQuestions: 4, maxSubQuestions: 6, rounds: 2, closingRounds: 1, retrievers: 5, fetches: 10, criticalRefuters: 1 },
+  large: { minSubQuestions: 7, maxSubQuestions: 12, rounds: 3, closingRounds: 1, retrievers: 8, fetches: 12, criticalRefuters: 3 },
 }
 const SIZE_ORDER = ['small', 'medium', 'large']
 const ASK_KINDS = ['fact', 'derived']
@@ -985,24 +985,17 @@ function supportCall(claim) {
 }
 
 // The later steps down, taken on the refuter calls the panel's verdicts actually ask for: one refuter for a critical
-// claim, then refuters only where the panel did not accept or code could not check the quote, then no closing round,
-// and last the claims of lowest priority left unchecked.
+// claim, then no closing round, and last the claims of lowest priority left unchecked.
 function refutersWithinBudget(localRound, judged) {
   const routedBy = (rules) => judged.map(({ claim, verdict }) => ({ claim, route: routeClaim({ rules, critical: claim.critical, decision: verdict ? verdict.decision : null, anchored: claim.anchored }) }))
   const callsOf = (routed) => refuterCalls(routed.map((entry) => entry.route))
-  const cheaperRungs = [
-    { rules: { ...tier, criticalRefuters: 1 }, step: 'one-refuter' },
-    { rules: { ...tier, criticalRefuters: 1, refuteCritical: false }, step: 'disputed-only' },
-  ]
 
   let routed = routedBy(tier)
-  for (const rung of cheaperRungs) {
-    if (callsOf(routed) <= verificationAllowance(localRound)) return routed
-    const cheaper = routedBy(rung.rules)
-    const spared = routed.filter((entry, index) => refuterCalls([entry.route]) > refuterCalls([cheaper[index].route])).length
-    if (spared) degrade(rung.step, localRound, { claims: spared })
-    routed = cheaper
-  }
+  if (callsOf(routed) <= verificationAllowance(localRound)) return routed
+  const cheaper = routedBy({ ...tier, criticalRefuters: 1 })
+  const spared = routed.filter((entry, index) => refuterCalls([entry.route]) > refuterCalls([cheaper[index].route])).length
+  if (spared) degrade('one-refuter', localRound, { claims: spared })
+  routed = cheaper
   if (callsOf(routed) > verificationAllowance(localRound)) skipClosingRound(localRound)
   return callsOf(routed) > verificationAllowance(localRound) ? leaveUncheckedBeyond(verificationAllowance(localRound), routed, localRound) : routed
 }
@@ -1046,15 +1039,11 @@ async function refute(routed) {
   }
 }
 
-// The plan's verification table as one function: an agreeing rejection drops the claim; anything short of an agreeing
-// acceptance, a quote code could not find in a page that answered 2xx, and (where the rules say so) every critical
-// claim go to refuters.
+// The plan's verification table as one function: an agreeing panel is final, critical claim or not; anything short of
+// an agreeing verdict, and an acceptance whose quote code could not find in a page that answered 2xx, go to refuters.
 function routeClaim({ rules, critical, decision, anchored }) {
   if (decision === 'rejected') return { outcome: 'rejected', refuters: 0 }
-
-  const disputed = decision !== 'accepted'
-  const alwaysRefuted = critical && rules.refuteCritical
-  if (!disputed && anchored && !alwaysRefuted) return { outcome: 'verified', refuters: 0 }
+  if (decision === 'accepted' && anchored) return { outcome: 'verified', refuters: 0 }
   return { outcome: 'refute', refuters: critical ? rules.criticalRefuters : 1 }
 }
 
@@ -1072,7 +1061,6 @@ function degradationNotes() {
   const texts = {
     'fewer-claims': (entries) => 'near-duplicate claims were merged and each sub-question kept at most ' + caps + ' claim(s) per round (' + rounds(entries) + '): ' + total(entries, 'merged') + ' merged, ' + total(entries, 'capped') + ' left unchecked.',
     'one-refuter': (entries) => 'critical claims were checked by one refuter instead of ' + tier.criticalRefuters + ' (' + rounds(entries) + ', ' + total(entries, 'claims') + ' claim(s)).',
-    'disputed-only': (entries) => 'refuters checked only claims the panel did not accept or whose quote code could not check (' + rounds(entries) + '): ' + total(entries, 'claims') + ' critical claim(s) stand on the panel alone.',
     'no-closing-round': () => 'the closing round was skipped; what it would have searched for is under open questions.',
     unchecked: (entries) => total(entries, 'claims') + ' claim(s) of the lowest trust were left unchecked (' + rounds(entries) + ').',
   }

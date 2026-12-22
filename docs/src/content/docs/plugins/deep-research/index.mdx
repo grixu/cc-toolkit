@@ -52,7 +52,7 @@ A claim reaches the report only after these checks:
 
 1. Code: the quote is on the saved page, the link answered, and duplicates are merged.
 2. Panel: two decision models each answer one yes-or-no question about one claim: does the quote directly support it? The panel can accept a claim but never drops one alone; a claim it is unsure about goes to the refuters.
-3. Refuters: agents that start from "this claim is wrong" take the claims the panel could not settle, and at medium and large size every claim with a number, a price, a date or a security statement. A run keeps to 800 agent calls: when a round's claims need more, it keeps fewer claims per sub-question, then uses fewer refuters, then skips the last round, and the report's method section lists each step taken.
+3. Refuters: agents that start from "this claim is wrong" take only the claims the panel could not settle: the two models disagree or are unsure, or no answer came back. When both agree, their verdict stands, also for a claim with a number, a price, a date or a security statement. A run keeps to 800 agent calls: when a round's claims need more, it keeps fewer claims per sub-question, then uses fewer refuters, then skips the last round, and the report's method section lists each step taken.
 
 Then a completeness gate asks, for each sub-question, whether the verified claims answer it.
 A failed gate starts a gap round that searches only for what is missing, contradicted or recently changed.

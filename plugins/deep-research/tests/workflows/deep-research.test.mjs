@@ -247,22 +247,24 @@ test('every agent runs on the model and effort of its step, and args.models over
   assert.equal(scenario.decisions.method.models.retriever.model, 'haiku')
 })
 
-test('critical claims go to refuters from medium up, three of them on large', async () => {
-  const retrievals = { 'r1-01': { sources: [source('pa', [finding('q1', 'The price is 5 USD'), finding('q1', 'Runners are hosted by GitHub')])], fetches: 1 } }
+test('an agreeing panel is final for a critical claim, and a disputed critical claim gets three refuters on large', async () => {
+  const retrievals = { 'r1-01': { sources: [source('pa', [finding('q1', 'The price is 5 USD'), finding('q1', 'The limit is 6 hours'), finding('q1', 'The fee is 2 USD')])], fetches: 1 } }
   const refuterCalls = async (size) => {
     const scenario = new Scenario()
     scenario.retrievals = retrievals
+    scenario.judge.support = (call) => ({ C1: accepted, C2: undecided, C3: rejected })[call.claim_id](call)
     return (await run(scenario, { size })).callsMatching(/^refute:/).map((call) => call.label)
   }
 
-  assert.deepEqual(await refuterCalls('small'), [])
-  assert.deepEqual(await refuterCalls('medium'), ['refute:C1:1'])
-  assert.deepEqual(await refuterCalls('large'), ['refute:C1:1', 'refute:C1:2', 'refute:C1:3'])
+  assert.deepEqual(await refuterCalls('small'), ['refute:C2:1'])
+  assert.deepEqual(await refuterCalls('medium'), ['refute:C2:1'])
+  assert.deepEqual(await refuterCalls('large'), ['refute:C2:1', 'refute:C2:2', 'refute:C2:3'])
 })
 
 test('refuters vote by majority, and a refuter that returns nothing votes against', async () => {
   const scenario = new Scenario()
   scenario.retrievals = { 'r1-01': { sources: [source('pa', [finding('q1', 'The price is 5 USD'), finding('q1', 'The limit is 6 hours')])], fetches: 1 } }
+  scenario.judge.support = undecided
   scenario.refuter = (label) => {
     if (label.startsWith('refute:C1:')) return label.endsWith(':3') ? { refuted: true, reason: 'Outdated.' } : { refuted: false, reason: 'Stated.' }
     return label.endsWith(':1') ? { refuted: false, reason: 'Stated.' } : null
@@ -512,6 +514,7 @@ const toolsOf = (name) => readFileSync(join(AGENTS_DIR, name + '.md'), 'utf8').m
 test('every agent of a run is one of the plugin\'s own agent types, each with the tools its step needs and no more', async () => {
   const scenario = new Scenario()
   scenario.retrievals = { 'r1-01': { sources: [source('pa', [finding('q1', 'The price is 5 USD')])], fetches: 1 } }
+  scenario.judge.support = undecided
   scenario.reportChecks = [{ ok: false, problems: [{ code: 'uncited-answer' }], warnings: [] }, { ok: true, problems: [], warnings: [] }]
 
   const done = await run(scenario, { size: 'medium' })
@@ -860,7 +863,7 @@ test('an answer a courier lost on the way is asked for again alone, and the othe
 })
 
 // 304 findings a round, as the large runs that hit the runtime's limit of 1,000 agent calls produced: every claim
-// states a number, so each is critical and asks for three refuters.
+// states a number, so each is critical and a disputed one asks for three refuters.
 const largeRound = (round) => Object.fromEntries(Array.from({ length: 8 }, (_, retriever) => {
   const stem = 'r' + round + '-0' + (retriever + 1)
   const claimsOf = (tierName, count) => Array.from({ length: count }, (_, index) => {
@@ -887,13 +890,13 @@ test('a large run with 300 claims a round stays under the agent-call budget and 
 
   const done = await run(scenario, { size: 'large' })
 
-  assert.equal(done.result.claims.total, 912)
-  assert.equal(done.result.rounds, 3)
+  assert.equal(done.result.claims.total, 1216)
+  assert.equal(done.result.rounds, 4)
   assert.equal(done.calls.length <= 800, true, done.calls.length + ' agent calls')
   assert.equal(done.result.reportPath, '/research/runners/report.json')
   assert.equal(done.result.artifact.ok, true)
   assert.equal(done.result.claims.verified > 0, true)
-  assert.deepEqual([...new Set(scenario.decisions.method.degradations.map((entry) => entry.step))], ['fewer-claims', 'one-refuter', 'disputed-only', 'no-closing-round'])
+  assert.deepEqual([...new Set(scenario.decisions.method.degradations.map((entry) => entry.step))], ['fewer-claims', 'one-refuter', 'unchecked'])
   assert.equal(done.result.gate.openGaps.length, 12)
 })
 
@@ -903,18 +906,19 @@ test('every step down a run takes for the agent-call budget is recorded in the m
   const done = await run(scenario, { size: 'large', callBudget: 400 })
 
   const steps = scenario.decisions.method.degradations.map((entry) => entry.step)
-  assert.deepEqual([...new Set(steps)], ['fewer-claims', 'one-refuter', 'disputed-only', 'no-closing-round', 'unchecked'])
+  assert.deepEqual([...new Set(steps)], ['fewer-claims', 'one-refuter', 'no-closing-round', 'unchecked'])
   assert.deepEqual(scenario.decisions.method.degradations[0], { step: 'fewer-claims', round: 1, merged: 0, capped: 120 })
-  assert.equal(scenario.decisions.method.notes.filter((note) => note.startsWith('To stay within 400 agent calls')).length, 5)
+  assert.equal(scenario.decisions.method.notes.filter((note) => note.startsWith('To stay within 400 agent calls')).length, 4)
   assert.match(done.result.gate.stopReason, /closing round skipped/)
   assert.equal(done.result.gate.openGaps.length, 12)
   assert.equal(done.calls.length <= 400, true, done.calls.length + ' agent calls')
   assert.equal(done.has(/^synthesize/), true)
 })
 
-test('a large run whose claims fit the budget takes no step down: three refuters for a critical claim', async () => {
+test('a large run whose claims fit the budget takes no step down: three refuters for a disputed critical claim', async () => {
   const scenario = new Scenario()
   scenario.retrievals = { 'r1-01': { sources: [source('pa', [finding('q1', 'The price is 5 USD')])], fetches: 1 } }
+  scenario.judge.support = undecided
 
   const done = await run(scenario, { size: 'large' })
 

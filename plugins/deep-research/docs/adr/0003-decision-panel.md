@@ -28,7 +28,7 @@ ADR 0001 settled how the workflow reaches them: the mod tool `research_judge`, c
 
 **Where the panel decides and where an agent does.**
 
-- `support` (does the quote directly support the claim): `accepted` with the quote found on the page, and not critical at medium or large, keeps the claim. Anything else goes to refuters; with the current cutoffs `support` never returns `rejected`.
+- `support` (does the quote directly support the claim): `accepted` with the quote found on the page keeps the claim, critical or not, and an agreeing `rejected` drops it. Anything else goes to refuters; with the current cutoffs `support` never returns `rejected`.
 - `coverage` (do the verified claims meet a sub-question's closing criterion) and `completeness` (a scale for the whole answer): the panel's answer decides the gate. When the panel gives none, an agent answers in its place and the report says so.
 - `consistency` (does the summary contradict the findings): an undecided answer becomes a note in the report.
 - `size`: see ADR 0004.
@@ -46,7 +46,7 @@ ADR 0001 settled how the workflow reaches them: the mod tool `research_judge`, c
 ## Consequences
 
 - Claim scores come from calibrated models, not from an LLM's say-so, and each cutoff can move without touching the workflow.
-- The panel is a filter, not a proof: it reads a quote, not the web. That is why disputed and critical claims still go to refuters with "refuted" as the default.
+- The panel is a filter, not a proof: it reads a quote, not the web. That is why disputed claims, and claims whose quote code could not check, still go to refuters with "refuted" as the default.
 - Page excerpts leave the machine for two more APIs. The README and the docs page say so, and the keys are optional.
 - Providers do not report cost per call. The tool returns `input_chars`, and the report states the number of calls instead of a price.
 - Support calls travel eight to a courier agent (ADR 0001), each still its own `research_judge` call with one claim, so a round of 300 claims costs about 38 agent calls instead of 300. An answer is matched to its call by the id, kind and input length the tool echoes, and a call whose answer is missing is asked again alone. The other kinds keep one courier per call.
