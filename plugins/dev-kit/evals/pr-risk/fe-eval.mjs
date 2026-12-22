@@ -19,7 +19,7 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { FACTOR_REPEATS, averageAnswers, factorGroup, factorQuestions, factorRequests, scoreFactors, testsInChange } from '../../hooks/factors.ts'
@@ -326,8 +326,9 @@ function describeView(view, m) {
 function saveAnswers(run) {
   const dir = join(HERE, 'local/answers')
   mkdirSync(dir, { recursive: true })
-  const file = join(dir, `${run.model}-${run.prompts}-${run.createdAt.replace(/[:.]/g, '-')}.json`)
-  writeFileSync(file, JSON.stringify(run) + '\n')
+  // Runs launched together can share a millisecond, so the set and process id keep their files apart.
+  const file = join(dir, `${run.model}-${run.prompts}-${basename(run.data)}-${run.createdAt.replace(/[:.]/g, '-')}-${process.pid}.json`)
+  writeFileSync(file, JSON.stringify(run) + '\n', { flag: 'wx' })
   return file
 }
 
