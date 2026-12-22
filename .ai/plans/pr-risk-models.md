@@ -55,8 +55,8 @@ pr_risk ustala poziom ryzyka scorerem czynników (`hooks/factors.ts`), strojonym
 - [x] 10. Zamrożenie promptu i stałych dla każdego modelu. Wynik: Jev 1.16 na obecnym prompcie, qImpact 0.35, qComplexity 0.35, 2 powtórzenia; Gemini v2 na gd5 (wariant tylko w żądaniu czynnikowym) przy domyślnych 0.5/0.5, 1 powtórzenie. Hashe źródeł w `local/models/frozen.json`.
 
 ### D. V9: świeże PR
-- [ ] 11. Pipeline V8 nie ma w żadnym worktree. Ściągam zestaw `research` z R2 (komenda przez `!`), a potem buduję V9 ze świeżych PR z repo z rosteru. Rozmiar wynika z kroku 1. Sekcję ryzyka wycinam zgodnie z Q1.
-- [ ] 12. Zaraz po zamrożeniu stanów nagrywam odpowiedzi Jev 1.14 i Gemini v1 na V9, zanim 1.14 zniknie. Potem Jev 1.16 i v2 w zamrożonej konfiguracji.
+- [x] 11. Pipeline V8 nie ma w żadnym worktree. Ściągam zestaw `research` z R2 (komenda przez `!`), a potem buduję V9 ze świeżych PR z repo z rosteru. Rozmiar wynika z kroku 1. Sekcję ryzyka wycinam zgodnie z Q1. Wynik (zmiana planu, za radą audytu): reguła losowania zahashowana przed listowaniem; 933 świeże PR z 22 repo, podzielone na dev 303 i zapieczętowany test 630. Slice'y zamrożone raz przez produkcyjny prompt i haiku, wspólne dla wszystkich ramion. Stany budowane produkcyjnym `assess`; równoważność z V5: 253/253 stanów i 707/707 hashy requestów.
+- [ ] 12. Zaraz po zamrożeniu stanów nagrywam odpowiedzi Jev 1.14 i Gemini v1 na V9, zanim 1.14 zniknie. Potem Jev 1.16 i v2 w zamrożonej konfiguracji. Stan: Jev 1.14 ×2, Jev 1.16 ×2 i Gemini v1 nagrane na dev i test (0 błędów). Gemini v2 czeka na decyzję właściciela o przeformułowaniu przykładów z V5 w gd5 (audyt).
 - [ ] 13. Etykiety sędziego na V9 i jeden sprawdzian wobec poprzeczek i bariery z Q3.
 
 ### E. Produkcja
