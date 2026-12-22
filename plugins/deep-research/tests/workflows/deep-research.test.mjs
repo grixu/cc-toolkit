@@ -385,6 +385,18 @@ test('a report that does not parse is written once more, with the places to corr
   assert.equal(done.result.artifact.ok, true)
 })
 
+test('a figure still broken after the repair pass is left out by the check, and the report is delivered', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.reportChecks = [{ ok: false, problems: [{ code: 'figure-shape', path: 'figureSpecs[0]' }], warnings: [] }, { ok: true, problems: [], warnings: [{ code: 'figure-omitted', path: 'figureSpecs' }] }]
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.equal(done.has(/^repair$/), true)
+  assert.deepEqual(done.result.artifact, { ok: true, problems: [], warnings: ['figure-omitted'], repaired: true, consistency: 'accepted' })
+  assert.equal(done.result.notes.filter((note) => /figure-omitted/.test(note)).length, 1)
+})
+
 test('a report the writer twice left unparseable goes to the repair pass, and the check after it may recover it in code', async () => {
   const scenario = new Scenario()
   scenario.retrievals = twoPlainClaims()

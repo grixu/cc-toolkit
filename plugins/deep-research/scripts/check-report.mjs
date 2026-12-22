@@ -10,7 +10,8 @@
 // each warning a repair can act on, as { code, path } only, for a caller that must not read report text.
 // A report.json that does not parse is the problem "invalid-json", one entry for each place, with its line, column and
 // an excerpt. --recover then escapes the bare quotation marks and line breaks in code, keeps the file as written in
-// report.invalid.json and checks the result. --syntax only tells whether the file parses and needs no state.json.
+// report.invalid.json and checks the result. With --sync it also leaves out each figure that still fails its check,
+// with the reason in the report's method notes. --syntax only tells whether the file parses and needs no state.json.
 // Every run leaves its result in <outDir>/checks/report.json. Exit code is 0 whenever the check ran; the verdict is "ok".
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -33,6 +34,11 @@ const MIN_FOLLOWUPS = 3
 const HEURISTIC_CODES = new Set(['numeric-mismatch', 'figure-value-mismatch', 'figure-display-mismatch'])
 const INCONSISTENCY_NOTE = 'Possible inconsistencies, flagged by the automatic check and not confirmed: '
 const LABEL_OVERFLOW = 'text/overflow'
+const OMITTED_FIGURE_NOTE = 'Figure omitted'
+const OMITTED_FIGURE_NOTE_RE = /^Figure omitted \(([^)]*)\)/
+const SPEC_PATH_RE = /^figureSpecs\[(\d+)\]$/
+// Wider than FIGURE_MARKER_RE: a marker whose id no spec may carry has to go with the figure, or it stays as stray braces.
+const PLACED_FIGURE_RE = /(?:<p>\s*)?\{\{figure:([^{}]*)\}\}(?:\s*<\/p>)?/g
 const INVALID_REPORT_COPY = 'report.invalid.json'
 const SYNTAX_FIX = 'Edit report.json at this place only: write a quotation mark inside a string as \\" and a line break as \\n, and leave every other character as it is.'
 const COMPUTED_RE = /\([^()]*(?:computed|obliczon|wyliczon)[^()]*\)/i
@@ -106,8 +112,19 @@ export function syncFromState(report, state) {
     date: state.today,
     followUps: state.followups ?? [],
     sources: state.sources.filter((source) => cited.has(source.n)).map(({ n, title, url, tier, accessed }) => ({ n, title, url, tier, accessed })),
-    method: state.method ?? {},
+    method: withOmittedFigureNotes(state.method ?? {}, report),
   }
+}
+
+// The method block is rebuilt from the state, which never hears of a figure left out of the report. The note goes
+// once a spec with that id is back.
+function withOmittedFigureNotes(method, report) {
+  const specIds = new Set(list(report.figureSpecs).map((spec) => spec?.id))
+  const kept = list(report.method?.notes).filter((note) => {
+    const omitted = String(note).match(OMITTED_FIGURE_NOTE_RE)
+    return omitted && !specIds.has(omitted[1])
+  })
+  return kept.length ? { ...method, notes: [...list(method.notes), ...kept] } : method
 }
 
 export function citedSources(report) {
@@ -431,9 +448,14 @@ function checkAppendOnly(report, priorReport) {
   return list(priorReport.findings).flatMap((earlier) => {
     const kept = current.get(earlier?.id)
     if (!kept) return [problem('dropped-prior-finding', 'findings', 'The earlier report\'s finding "' + earlier.id + '" is gone.', 'Restore it: an extended report only adds.')]
-    if (!squash(stripTags(kept.body)).includes(squash(stripTags(earlier.body)))) return [problem('changed-prior-finding', 'findings', 'The body of the earlier finding "' + earlier.id + '" was rewritten.', 'Restore its earlier text from snapshots/ and add the new material after it.')]
+    if (!proseOf(kept.body).includes(proseOf(earlier.body))) return [problem('changed-prior-finding', 'findings', 'The body of the earlier finding "' + earlier.id + '" was rewritten.', 'Restore its earlier text from snapshots/ and add the new material after it.')]
     return []
   })
+}
+
+// A figure may be left out of an earlier finding when it no longer passes its check, so markers are not held to it.
+function proseOf(body) {
+  return squash(stripTags(String(body ?? '').replace(PLACED_FIGURE_RE, '')))
 }
 
 // evals/grade.mjs reads Markdown, so its truncation and number-consistency checks run on a projection of the report.
@@ -531,7 +553,7 @@ function main() {
   const has = (flag) => flags.includes(flag)
 
   const read = readReport(outDir, has('--recover'))
-  const checked = read.report ? checkParsed(outDir, read, { sync: has('--sync'), syntaxOnly: has('--syntax') }) : { ok: false, problems: read.syntaxProblems, warnings: [] }
+  const checked = read.report ? checkParsed(outDir, read, { sync: has('--sync'), syntaxOnly: has('--syntax'), omitFigures: has('--sync') && has('--recover') }) : { ok: false, problems: read.syntaxProblems, warnings: [] }
   // The repair agent has no shell: it reads the problems, with their messages and fixes, from this file.
   mkdirSync(join(outDir, 'checks'), { recursive: true })
   writeFileSync(join(outDir, 'checks', 'report.json'), JSON.stringify(checked, null, 2) + '\n')
@@ -562,17 +584,64 @@ function syntaxProblem({ message, line, column, excerpt }) {
   return { ...problem('invalid-json', place, 'report.json is not valid JSON at line ' + line + ', column ' + column + ': ' + message + ' Text around it: ' + excerpt, SYNTAX_FIX), line, column, excerpt }
 }
 
-function checkParsed(outDir, { report, syntaxProblems, recovered }, { sync, syntaxOnly }) {
+function checkParsed(outDir, { report, syntaxProblems, recovered }, { sync, syntaxOnly, omitFigures }) {
   if (syntaxOnly) return { ok: syntaxProblems.length === 0, problems: syntaxProblems, warnings: [] }
 
   const state = JSON.parse(readFileSync(join(outDir, 'state.json'), 'utf8'))
-  const synced = sync ? syncFromState(report, state) : report
-  const found = checkReport(synced, state, { priorReport: latestSnapshot(outDir) })
-  if (syntaxProblems.length) return { ok: false, problems: [...syntaxProblems, ...found.problems], warnings: found.warnings }
+  const priorReport = latestSnapshot(outDir)
+  const check = (candidate) => {
+    const synced = sync ? syncFromState(candidate, state) : candidate
+    return { synced, found: checkReport(synced, state, { priorReport }) }
+  }
+  const first = check(report)
+  if (syntaxProblems.length) return { ok: false, problems: [...syntaxProblems, ...first.found.problems], warnings: first.found.warnings }
 
-  const checked = recovered ? { ...found, warnings: [...found.warnings, recoveryWarning(recovered)] } : found
-  if (sync) writeFileSync(join(outDir, 'report.json'), JSON.stringify(withInconsistencyNote(synced, checked.warnings), null, 2) + '\n')
-  return checked
+  const omitted = omitFigures ? brokenFigures(first.synced, first.found.problems) : []
+  const { synced, found } = omitted.length ? check(withoutFigures(first.synced, omitted)) : first
+  const warnings = [...found.warnings, ...omitted.map(omissionWarning), ...(recovered ? [recoveryWarning(recovered)] : [])]
+  if (sync) writeFileSync(join(outDir, 'report.json'), JSON.stringify(withInconsistencyNote(synced, warnings), null, 2) + '\n')
+  return { ...found, warnings }
+}
+
+// A figure is an extra to the prose: one the repair pass left wrong costs the reader that picture, never the report.
+function brokenFigures(report, problems) {
+  const specs = list(report.figureSpecs)
+  const reasons = new Map()
+  const add = (id, reason) => reasons.set(id, [...(reasons.get(id) ?? []), reason])
+
+  for (const { path, message } of problems) {
+    const index = path.match(SPEC_PATH_RE)?.[1]
+    if (index !== undefined) add(specs[index]?.id, message)
+  }
+  const specIds = new Set(specs.map((spec) => spec?.id))
+  const placed = markedFigures(report, FIGURE_MARKER_RE)
+  for (const id of specIds) if (!placed.has(id)) add(id, 'It is placed nowhere in the report.')
+  for (const id of markedFigures(report, PLACED_FIGURE_RE)) if (!specIds.has(id)) add(id, 'The report holds no spec for it.')
+
+  return [...reasons].map(([id, said]) => ({ id, reason: said.join(' ') }))
+}
+
+function markedFigures(report, markerRe) {
+  return new Set(proseFields(report).flatMap(({ html }) => [...html.matchAll(markerRe)].map((match) => match[1])))
+}
+
+function withoutFigures(report, omitted) {
+  const gone = new Set(omitted.map(({ id }) => id))
+  const { figureSpecs, ...rest } = report
+  const unplaced = mapStrings(rest, (text) => text.replace(PLACED_FIGURE_RE, (marker, id) => (gone.has(id) ? '' : marker)))
+  const notes = omitted.map(({ id, reason }) => OMITTED_FIGURE_NOTE + ' (' + id + '): ' + reason)
+  return { ...unplaced, figureSpecs: list(figureSpecs).filter((spec) => !gone.has(spec?.id)), method: { ...unplaced.method, notes: [...list(unplaced.method?.notes), ...notes] } }
+}
+
+function mapStrings(value, change) {
+  if (typeof value === 'string') return change(value)
+  if (Array.isArray(value)) return value.map((item) => mapStrings(item, change))
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, change)]))
+  return value
+}
+
+function omissionWarning({ id, reason }) {
+  return problem('figure-omitted', 'figureSpecs', 'Figure "' + id + '" was left out of the report. ' + reason, 'To bring it back, correct its spec and put {{figure:' + id + '}} on its own in a finding body.')
 }
 
 function recoveryWarning({ defects }) {

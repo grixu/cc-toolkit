@@ -353,6 +353,114 @@ test('a chart label too wide for its figure is a warning, and the report still p
   assert.deepEqual([checked(line).ok, checked(line).problems, checked(line).warnings.map((warning) => warning.code)], [true, [], ['figure-label']])
 })
 
+const BAR_CHART = { id: 'runner-price', kind: 'hbar', title: 'Runner price per minute', unit: 'USD/min', accent: 'Linux', source_ids: ['S1'], data: [{ label: 'Linux', value: 0.006, claim_id: 'C1', source_ids: ['S1'] }, { label: 'Windows', value: 0.01, claim_id: 'C2', source_ids: ['S1'] }] }
+
+const runWithFigure = (spec, body = '<p>Prices [1].</p><p>{{figure:runner-price}}</p><p>Billing is per minute [1].</p>') => {
+  const outDir = tempDir()
+  writeJson(join(outDir, 'state.json'), state())
+  writeJson(join(outDir, 'report.json'), report({ figureSpecs: spec ? [spec] : [], findings: [{ ...report().findings[0], body }, report().findings[1]] }))
+  return outDir
+}
+const savedReport = (outDir) => JSON.parse(readFileSync(join(outDir, 'report.json'), 'utf8'))
+const omissionNotes = (saved) => saved.method.notes.filter((note) => note.startsWith('Figure omitted'))
+
+test('a figure with an accent that matches nothing holds the report back until the repair pass has had its turn', () => {
+  const outDir = runWithFigure({ ...BAR_CHART, accent: '2030' })
+
+  const printed = runCheck(outDir, '--sync', '--codes')
+
+  assert.deepEqual(printed, { ok: false, problems: [{ code: 'figure-shape', path: 'figureSpecs[0]' }], warnings: [] })
+  assert.equal(savedReport(outDir).figureSpecs.length, 1)
+})
+
+test('a figure still broken after the repair pass is left out with the reason in the method notes, and the report checks and renders', () => {
+  const outDir = runWithFigure({ ...BAR_CHART, accent: '2030' })
+
+  const printed = runCheck(outDir, '--sync', '--codes', '--recover')
+  execFileSync('node', [RENDER, join(outDir, 'report.json'), '--out', join(outDir, 'report.html')], { encoding: 'utf8' })
+  const saved = savedReport(outDir)
+  const html = readFileSync(join(outDir, 'report.html'), 'utf8')
+
+  assert.deepEqual(printed, { ok: true, problems: [], warnings: [{ code: 'figure-omitted', path: 'figureSpecs' }] })
+  assert.deepEqual(saved.figureSpecs, [])
+  assert.equal(saved.findings[0].body, '<p>Prices [1].</p><p>Billing is per minute [1].</p>')
+  assert.deepEqual(omissionNotes(saved), ['Figure omitted (runner-price): accent: accent "2030" matches no label.'])
+  assert.match(html, /Figure omitted \(runner-price\)/)
+  assert.doesNotMatch(html, /fig-runner-price/)
+})
+
+test('a figure with a number from an unverified claim, one placed nowhere and a marker without a spec are each left out', () => {
+  const unverified = runWithFigure({ ...BAR_CHART, data: [{ ...BAR_CHART.data[0], claim_id: 'C4' }, BAR_CHART.data[1]] })
+  const unplaced = runWithFigure(BAR_CHART, '<p>Prices [1].</p>')
+  const specless = runWithFigure(null)
+
+  const verdicts = [unverified, unplaced, specless].map((outDir) => runCheck(outDir, '--sync', '--codes', '--recover'))
+
+  assert.deepEqual(verdicts.map(({ ok, warnings }) => [ok, warnings.map((warning) => warning.code)]), [[true, ['figure-omitted']], [true, ['figure-omitted']], [true, ['figure-omitted']]])
+  assert.deepEqual([unverified, unplaced, specless].map((outDir) => [savedReport(outDir).figureSpecs.length, /\{\{figure:/.test(JSON.stringify(savedReport(outDir))), omissionNotes(savedReport(outDir)).length]), [[0, false, 1], [0, false, 1], [0, false, 1]])
+})
+
+test('only the broken figure is left out: a sound one beside it stays, and so does its marker', () => {
+  const sound = { ...BAR_CHART, id: 'sound-price' }
+  const outDir = runWithFigure(null, '<p>Prices [1].</p><p>{{figure:runner-price}}</p><p>{{figure:sound-price}}</p>')
+  writeJson(join(outDir, 'report.json'), { ...savedReport(outDir), figureSpecs: [{ ...BAR_CHART, accent: '2030' }, sound] })
+
+  runCheck(outDir, '--sync', '--codes', '--recover')
+
+  assert.deepEqual(savedReport(outDir).figureSpecs.map((spec) => spec.id), ['sound-price'])
+  assert.equal(savedReport(outDir).findings[0].body, '<p>Prices [1].</p><p>{{figure:sound-price}}</p>')
+})
+
+test('the note about a figure left out survives the next check of the report', () => {
+  const outDir = runWithFigure({ ...BAR_CHART, accent: '2030' })
+  runCheck(outDir, '--sync', '--codes', '--recover')
+
+  const printed = runCheck(outDir, '--sync', '--codes')
+
+  assert.deepEqual(printed, { ok: true, problems: [], warnings: [] })
+  assert.equal(omissionNotes(savedReport(outDir)).length, 1)
+})
+
+test('a marker whose id no spec can carry goes with its figure instead of staying as stray braces', () => {
+  const outDir = runWithFigure({ ...BAR_CHART, id: 'Runner_Price' }, '<p>Prices [1].</p><p>{{figure:Runner_Price}}</p>')
+
+  const printed = runCheck(outDir, '--sync', '--codes', '--recover')
+
+  assert.deepEqual([printed.ok, printed.problems], [true, []])
+  assert.equal(savedReport(outDir).findings[0].body, '<p>Prices [1].</p>')
+})
+
+test('a figure of an earlier run that no longer passes is left out of the extended report without counting as a rewritten finding', () => {
+  const outDir = runWithFigure({ ...BAR_CHART, accent: '2030' })
+  writeJson(join(outDir, 'snapshots', 'report-run1.json'), { ...savedReport(outDir), figureSpecs: [BAR_CHART] })
+
+  const printed = runCheck(outDir, '--sync', '--codes', '--recover')
+
+  assert.deepEqual(printed, { ok: true, problems: [], warnings: [{ code: 'figure-omitted', path: 'figureSpecs' }] })
+})
+
+test('the note about a figure left out goes once the figure is back in the report', () => {
+  const outDir = runWithFigure({ ...BAR_CHART, accent: '2030' })
+  runCheck(outDir, '--sync', '--codes', '--recover')
+  const omitted = savedReport(outDir)
+  writeJson(join(outDir, 'report.json'), { ...omitted, figureSpecs: [BAR_CHART], findings: [{ ...omitted.findings[0], body: '<p>Prices [1].</p><p>{{figure:runner-price}}</p>' }, omitted.findings[1]] })
+
+  const printed = runCheck(outDir, '--sync', '--codes')
+
+  assert.deepEqual(printed, { ok: true, problems: [], warnings: [] })
+  assert.deepEqual(omissionNotes(savedReport(outDir)), [])
+})
+
+test('leaving a broken figure out does not let a problem of the report itself through', () => {
+  const outDir = runWithFigure({ ...BAR_CHART, accent: '2030' }, '<p>Prices [9].</p><p>{{figure:runner-price}}</p>')
+
+  const printed = runCheck(outDir, '--sync', '--codes', '--recover')
+
+  assert.equal(printed.ok, false)
+  assert.equal(printed.problems.some((found) => found.code === 'figure-shape'), false)
+  assert.equal(printed.problems.length > 0, true)
+})
+
 test('a table cell written as text still has to state its claim\'s number', () => {
   const table = (value) => ({ id: 'price-table', kind: 'compare-table', title: 'Prices', source_ids: ['S1'], columns: ['Linux', 'Windows'], rows: [{ label: 'Price', cells: [{ value, claim_id: 'C1', source_ids: ['S1'] }, { value: 0.01, claim_id: 'C2', source_ids: ['S1'] }] }] })
   const placed = (value) => report({ figureSpecs: [table(value)], findings: [{ ...report().findings[0], body: '<p>Prices [1].</p><p>{{figure:price-table}}</p>' }, report().findings[1]] })

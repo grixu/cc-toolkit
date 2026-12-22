@@ -1642,11 +1642,12 @@ async function checkArtifact(summary) {
   const recovered = warningCodes(finalCheck).includes(JSON_RECOVERED)
   if (recovered) notes.push('report.json was not valid JSON after the repair pass: code escaped the quotation marks and line breaks left bare inside its strings. The file as the writer left it is kept as report.invalid.json.')
   const warnings = warningCodes(finalCheck).filter((code) => code !== JSON_RECOVERED)
-  if (warnings.length) notes.push('The report is delivered with warnings its repair pass did not clear: ' + tally(warnings) + '. Its method section lists the possible inconsistencies among them.')
+  if (warnings.length) notes.push('The report is delivered with warnings its repair pass did not clear: ' + tally(warnings) + '. Its method section lists the possible inconsistencies and the figures left out among them.')
   return artifactResult(remaining, warnings, finalVerdict, true)
 }
 
-// Only a problem holds the report back: a warning comes from a check that reads prose and can be wrong.
+// Only a problem holds the report back: a warning comes from a check that reads prose and can be wrong, or names a
+// figure the check left out of the report.
 function artifactResult(problems, warnings, verdict, repaired) {
   if (verdict && verdict.decision === 'undecided' && !['none', 'unscored'].includes(verdict.verdict)) notes.push('The panel did not settle whether the summary is consistent with the claims (' + verdict.verdict + ').')
   return { ok: problems.length === 0, problems, warnings, repaired, consistency: verdict ? verdict.decision : 'not judged' }
