@@ -850,6 +850,31 @@ test('each claim reaches the panel in a call of its own, eight calls to a courie
   assert.equal(done.result.claims.verified, 20)
 })
 
+test('calls a courier passed with misshapen arguments are each sent once more alone, and their answers count', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = threeClaims()
+  scenario.courier = (results) => ({ results: results.map(() => ({ verdict: 'none', decision: 'undecided', error: 'question.text was missing' })) })
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.deepEqual(done.callsMatching(/^judge:support:/).map((call) => call.label), ['judge:support:C1+2', 'judge:support:C1#2', 'judge:support:C2#2', 'judge:support:C3#2'])
+  assert.deepEqual(scenario.decisions.claims.map((claim) => claim.panel), ['agree', 'agree', 'agree'])
+  assert.equal(done.result.panel.mode, 'panel')
+})
+
+test('a call the tool refuses twice as malformed goes to a refuter unscored, and the panel stays on', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = threeClaims()
+  scenario.judge.support = (call) => (call.claim_id === 'C1' ? { verdict: 'none', decision: 'undecided', error: '`question.text` is required' } : accepted(call))
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.deepEqual(done.callsMatching(/^judge:support:/).map((call) => call.label), ['judge:support:C1+2', 'judge:support:C1#2'])
+  assert.deepEqual(done.callsMatching(/^refute:/).map((call) => call.label), ['refute:C1:1'])
+  assert.deepEqual(scenario.decisions.claims.map((claim) => claim.panel), ['unscored', 'agree', 'agree'])
+  assert.equal(done.result.panel.mode, 'panel')
+})
+
 test('an answer a courier lost on the way is asked for again alone, and the other claims keep theirs', async () => {
   const scenario = new Scenario()
   scenario.retrievals = threeClaims()

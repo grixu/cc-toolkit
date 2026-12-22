@@ -37,7 +37,7 @@ ADR 0001 settled how the workflow reaches them: the mod tool `research_judge`, c
 
 - One key: a panel of one, with `singleBand`.
 - No key, or the tool is not loaded: `panel: false`. Refuters check every claim, and "Confidence & method" says "no panel". The tool is still registered with no key; it answers `verdict: none`, which sends the workflow to its refuters.
-- A call that fails or comes back malformed counts as `none`. The panel is given up for the run only when its first calls all come back so; a courier that returns a verdict the tool could not produce is marked `unscored`, never guessed.
+- A call that fails counts as `none`. A call the tool refuses because the courier dropped or reshaped an argument ("`question.text` is required") is sent once more alone, in a new courier; refused again, it is `unscored`. The panel is given up for the run only when its first calls all come back so; a courier that returns a verdict the tool could not produce is marked `unscored`, never guessed.
 
 **The decision code is shared, not forked.** `hooks/decision.ts` and `hooks/providers/*` are byte-identical copies of the files other plugins in this repository carry. Only `panel.ts` and `register.ts` are this plugin's.
 

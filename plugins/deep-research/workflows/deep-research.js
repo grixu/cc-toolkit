@@ -81,6 +81,10 @@ const SIZE_OPTIONS = {
 }
 
 const JUDGE_TOOL = 'mcp__deep-research__research_judge'
+// What the tool and its input schema say when an argument is missing or misshapen ("`question.text` is required").
+const CALL_ARGUMENT_RE = /\b(kind|input|question|options)\b/i
+const ARGUMENT_FAULT_RE = /\b(required|missing|must be|needs|invalid|malformed)\b/i
+const COURIER_ARGS = 'Each object is the tool\'s complete argument object (kind, input, question with its type, text and any criteria or options, claim_id): pass it as it is, without renaming, dropping, nesting or restructuring a field.'
 const DEFAULT_TOOLS = ['mcp__firecrawl__firecrawl_search to search and mcp__firecrawl__firecrawl_scrape to read a page', 'WebSearch to search and WebFetch to read a page']
 const TRUST_TIERS = ['primary', 'reputable-secondary', 'community']
 // The tool families the retriever and refuter agent types list in their "tools"; anything else they cannot call.
@@ -1132,16 +1136,16 @@ function askPanel({ kind, id, text, question: asked, phaseTitle }) {
 // answer is missing or not the tool's is asked again alone.
 async function askPanelBatch(calls, phaseTitle) {
   const ids = calls.length > 1 ? calls[0].claim_id + '+' + (calls.length - 1) : calls[0].claim_id
-  const prompt = 'Call ' + JUDGE_TOOL + ' once for each of the ' + calls.length + ' argument object(s) below, one object per line: one call per object, with exactly its arguments. Never put two objects into one call. Then return "results": the JSON result of every call, with its fields unchanged. Do not judge anything yourself.\n\n' + calls.map((call) => JSON.stringify(call)).join('\n')
+  const prompt = 'Call ' + JUDGE_TOOL + ' once for each of the ' + calls.length + ' argument object(s) below, one object per line: one call per object, with exactly its arguments. ' + COURIER_ARGS + ' Never put two objects into one call. Then return "results": the JSON result of every call, with its fields unchanged. Do not judge anything yourself.\n\n' + calls.map((call) => JSON.stringify(call)).join('\n')
   const carried = await step('judge', prompt, { schema: JUDGE_BATCH_RESULT, label: 'judge:' + calls[0].kind + ':' + ids, phase: phaseTitle })
   const results = listOf(carried && carried.results).filter(Boolean)
   // The courier's own answer for a tool it could not call carries no id: it then stands for every call.
-  const noTool = results.length > 0 && results.every((result) => result.verdict === 'none')
+  const noTool = results.length > 0 && results.every((result) => result.verdict === 'none' && !isMalformedCall(result))
 
   return parallel(calls.map((call) => () => {
     if (noTool) return countVerdict({ verdict: 'none', decision: 'undecided' })
     const echoed = results.filter((result) => result.claim_id === call.claim_id)
-    const answer = echoed.find((result) => result.verdict === 'none' || isPanelAnswer(result, call))
+    const answer = echoed.find((result) => (result.verdict === 'none' && !isMalformedCall(result)) || isPanelAnswer(result, call))
     if (answer) return countVerdict(answer.verdict === 'none' ? { verdict: 'none', decision: 'undecided' } : answer)
     return askPanelFrom(2, echoed.length > 0, call, phaseTitle)
   }))
@@ -1149,11 +1153,15 @@ async function askPanelBatch(calls, phaseTitle) {
 
 async function askPanelFrom(firstAttempt, alreadyMisrouted, call, phaseTitle) {
   const { kind, claim_id: id } = call
-  const prompt = 'Call ' + JUDGE_TOOL + ' exactly once with exactly these arguments, then return the fields of its JSON result unchanged. Do not judge anything yourself.\n\n' + JSON.stringify(call)
+  const prompt = 'Call ' + JUDGE_TOOL + ' exactly once with exactly these arguments, then return the fields of its JSON result unchanged. ' + COURIER_ARGS + ' Do not judge anything yourself.\n\n' + JSON.stringify(call)
 
   let misrouted = alreadyMisrouted
   for (let attempt = firstAttempt; attempt <= 2; attempt++) {
     const answer = await step('judge', prompt, { schema: JUDGE_RESULT, label: attemptLabel('judge:' + kind + ':' + id, attempt), phase: phaseTitle })
+    if (isMalformedCall(answer)) {
+      misrouted = true
+      continue
+    }
     // "none" is the tool's own answer for no backend: asking again costs a turn and changes nothing.
     if (answer && answer.verdict === 'none') return countVerdict({ verdict: 'none', decision: 'undecided' })
     if (isPanelAnswer(answer, call)) return countVerdict(answer)
@@ -1161,6 +1169,12 @@ async function askPanelFrom(firstAttempt, alreadyMisrouted, call, phaseTitle) {
   }
   // An answer that came back twice for another call, or in a shape the tool never returns, is not "no panel".
   return countVerdict({ verdict: misrouted ? 'unscored' : 'none', decision: 'undecided' })
+}
+
+// The tool refuses a call whose arguments the courier dropped or reshaped: a slip of the courier, not a panel with no
+// answer, so the call is sent again in a new courier rather than counted as "none".
+function isMalformedCall(result) {
+  return Boolean(result) && result.verdict === 'none' && typeof result.error === 'string' && CALL_ARGUMENT_RE.test(result.error) && ARGUMENT_FAULT_RE.test(result.error)
 }
 
 // The courier re-types the arguments and the result, so the answer has to be the tool's for this call (id, kind and
