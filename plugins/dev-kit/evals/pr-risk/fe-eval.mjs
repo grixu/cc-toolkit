@@ -6,13 +6,15 @@
 //   ... --data <dir>       # a pulled set, default evals/pr-risk/local/data/v8
 //   ... --model <name>     # live only; default: the model the backend's adapter names
 //   ... --backend gemini   # live only; asks Gemini Decision (GEMINI_DECISIONS_API_KEY or GEMINI_API_KEY) instead of Jev
+//   ... --base <file>      # live and answers; pair against this saved run instead of the recorded answers
 //   ... --prompts gd3      # live only; this folder's prompts-gd3.mjs (any gd<n>), with --backend gemini
 //   node plugins/dev-kit/evals/pr-risk/fe-eval.mjs --answers <file> [--base <file>]   # score saved live answers offline
 //
 // --replay fails unless every factor state and request body production builds equals the frozen ones byte for byte,
 // and the cost equals the cohort's recorded baseline. --live measures drift of Jev and of the questions against the
 // recorded answers, with cost and latency, and saves its answers to local/answers/ so --answers can score and pair
-// them later without asking again; --base pairs against another saved run instead of the recorded answers.
+// them later without asking again. A set whose result-factors.json has no rows has no recorded answers: its recorded
+// predictions are the control's, so pair against a saved run with --base.
 // Results go to evals/.results/pr-risk/.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -124,6 +126,8 @@ export function predict(d, answers, ids) {
     return out
   })
 }
+
+const controlRounds = (d) => d.control.map((r) => Object.fromEntries(Object.entries(r).map(([id, x]) => [id, { level: x.status === 'completed' ? x.predicted : undefined }])))
 
 const costOf = (x) => (x < 0 ? -2 * x : x)
 const predOf = (round, id) => round[id]?.level ?? 'medium'
@@ -270,18 +274,18 @@ async function main() {
   const repoOf = Object.fromEntries(d.roster.map((r) => [r.id, r.repo]))
   const allIds = d.roster.map((r) => r.id).sort()
   const ids = values.limit ? allIds.slice(0, Number(values.limit)) : allIds
-  const recorded = predict(d, answersOf(decodeRows(d.result.rows)), ids)
+  const recorded = d.result.rows.length ? predict(d, answersOf(decodeRows(d.result.rows)), ids) : controlRounds(d)
+  const base = values.base ? predict(d, answersOf(readAnswers(values.base, dir).rows), ids) : recorded
   const report = { createdAt: new Date().toISOString(), git: gitSha(), data: dir, cases: ids.length, questions: sha(JSON.stringify(d.plan.requests.map((r) => r.sha256))) }
 
   if (values.replay) {
     const port = portCheck(d)
-    const views = summarize(recorded, d, ids, d.control.map((r) => Object.fromEntries(Object.entries(r).map(([id, x]) => [id, { level: x.status === 'completed' ? x.predicted : undefined }]))), repoOf)
+    const views = summarize(recorded, d, ids, controlRounds(d), repoOf)
     const expected = Object.fromEntries(Object.entries(d.baseline.views).map(([v, byBlock]) => [v, byBlock.all.FE.cost]))
     const costMatches = Object.entries(expected).every(([v, c]) => Math.abs(views[v].cost - c) < 1e-12)
     Object.assign(report, { mode: 'replay', model: d.plan.model, port, expectedCost: expected, views, pass: port.states === 0 && port.bodies === 0 && costMatches })
   } else if (values.answers) {
     const saved = readAnswers(values.answers, dir)
-    const base = values.base ? predict(d, answersOf(readAnswers(values.base, dir).rows), ids) : recorded
     Object.assign(report, { mode: 'answers', answers: resolve(values.answers), base: values.base ? resolve(values.base) : 'recorded', backend: saved.backend, model: saved.model, prompts: saved.prompts, usage: saved.usage,
       views: summarize(predict(d, answersOf(saved.rows), ids), d, ids, base, repoOf) })
   } else {
@@ -291,7 +295,7 @@ async function main() {
     const started = Date.now()
     const { rows, usage } = await sendAll(requests, provider, await loadPrompts(values, import.meta.dirname))
     const live = predict(d, answersOf(rows), ids)
-    Object.assign(report, { mode: 'live', backend: values.backend, model, prompts: values.prompts, usage: { ...usage, wallMs: Date.now() - started }, views: summarize(live, d, ids, recorded, repoOf),
+    Object.assign(report, { mode: 'live', backend: values.backend, model, prompts: values.prompts, usage: { ...usage, wallMs: Date.now() - started }, base: values.base ? resolve(values.base) : 'recorded', views: summarize(live, d, ids, base, repoOf),
       recorded: summarize(recorded, d, ids, recorded, repoOf) })
     report.answers = saveAnswers({ createdAt: report.createdAt, git: report.git, data: dir, cases: ids, backend: values.backend, model, prompts: values.prompts, usage: report.usage, rows })
   }
