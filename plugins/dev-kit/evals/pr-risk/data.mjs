@@ -4,6 +4,7 @@
 //   node plugins/dev-kit/evals/pr-risk/data.mjs pull v8     # → evals/pr-risk/local/data/v8/, hashes verified
 //   node plugins/dev-kit/evals/pr-risk/data.mjs push v8     # the owner's machine only: stages and uploads a set
 //   node plugins/dev-kit/evals/pr-risk/data.mjs list
+//   sets: v8 (flat), v5, v9, runs-2026-12, research (tarballs, unpack after pull)
 //
 // Needs the aws CLI and R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET. A set is a flat folder
 // with manifest.json, the sha256 of every file; pull refuses a file whose hash differs.
@@ -37,6 +38,18 @@ const SETS = {
     },
   },
   v5: { tar: { 'v5.tar.gz': { cwd: 'panel-v2', paths: ['v5'], exclude: [] } } },
+  // fe-eval sets with judge-v2 labels, unpacked by hand into local/data/ after a pull.
+  v9: { tar: { 'v9.tar.gz': { cwd: 'data', paths: ['v5-fe', 'v5-judge', 'v9-dev', 'v9-test'], exclude: [] } } },
+  // The 2026-12 migration record: model answers, judge labels and each experiment's scripts and RUNS.md.
+  'runs-2026-12': {
+    tar: {
+      'runs.tar.gz': {
+        cwd: '.',
+        paths: ['answers', 'judge', 'models', 'v9', 'v10', 'jev-rounds', 'gemini-shift', 'gd-v5', 'gd2-arms', 'gd3', 'NEXT-SESSION.md'],
+        exclude: ['plugin-copy', 'parent'],
+      },
+    },
+  },
   research: {
     tar: {
       'docprivate.tar.gz': { cwd: '../../../docprivate', paths: ['.'], exclude: [] },
