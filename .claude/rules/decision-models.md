@@ -55,6 +55,18 @@ Numbers and commands in `plugins/dev-kit/evals/pr-risk/README.md`; the run logs 
   the round with the most dangerous misses.
 - **Size the confirmation set before freezing it.** On pr_risk, a paired exact-agreement interval is about ±3.8 pp at
   250 pull requests and ±2.9 pp at 400, so a +5 pp bar or a 3 pp non-inferiority margin needs the larger set.
+- **When owner labels are imperfect, label with an LLM panel.** Two strong judges label independently and a third
+  model settles only their disagreements; the panel's level is the reference. On V9, Fable 5.2 and gpt-6.3-astra agreed
+  on 217 of 303 cases. Fable on eval tokens costs about 1.6% of a 5-hour window per case and has its own weekly scope,
+  so a 300-case set takes a day across the three tokens.
+- **Measure what the whole tool reports, not only the level.** Switching Gemini v1 → v2 left the diff and intent wording
+  unchanged, yet changed the reported change types in 184 of 303 cases and flags in 50. Run production `assess` with
+  both models on dev before wiring, even when only the level is the target.
+- **Have a fresh verifier check every result you report.** Independent agent-engineer verifiers here caught a CI
+  computed over the wrong number of rounds, Gemini phrasing that reached a Jev writer through a report, and claims
+  worded stronger than the data. None changed a decision; all changed what the owner was told.
+- **Record the old model's answers while it still answers.** Every later check needs the old model as a paired
+  baseline; once it is retired, no new set can be scored against it.
 
 ## How to run the move
 
@@ -81,6 +93,11 @@ Numbers and commands in `plugins/dev-kit/evals/pr-risk/README.md`; the run logs 
    measured on another model, and a user who pins the old default cannot be told apart from the default.
 
 ## Pitfalls
+
+- `opp` exists only in zsh. A bash script that calls it gets nothing, and `claude -p` then runs on the session's own
+  account. Read the eval token in the zsh caller and pass it into the script's environment.
+- Parallel runs launched in the same millisecond overwrote each other's answer files; `fe-eval.mjs` now adds the set and
+  process id to the file name.
 
 - `hooks/decision.ts` and `hooks/providers/*` are hand-copied into six plugins; `verify-plugins.mjs` fails when one
   copy drifts, so change all six together.
