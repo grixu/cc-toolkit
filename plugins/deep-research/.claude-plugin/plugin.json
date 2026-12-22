@@ -36,7 +36,7 @@
     "gemini_api_key": {
       "type": "string",
       "title": "Gemini API key",
-      "description": "Gemini Developer API key for Gemini Decision. Leave empty to read GEMINI_DECISIONS_API_KEY, then GEMINI_API_KEY.",
+      "description": "Gemini Developer API key for Gemini Decision 2 (gemini-decision-2). Leave empty to read GEMINI_DECISIONS_API_KEY, then GEMINI_API_KEY.",
       "sensitive": true
     }
   }

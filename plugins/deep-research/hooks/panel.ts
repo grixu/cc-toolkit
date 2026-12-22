@@ -16,7 +16,7 @@ const COMPARE_LOG = '.cache/deep-research/compare.jsonl'
 
 type Cutoffs = { center: number; band: number; singleBand: number }
 
-// Gemini Decision reads criteria literally, so its numbers are calibrated apart from Jev's. A lone backend has nobody to
+// Gemini Decision 2 reads criteria literally, so its numbers are calibrated apart from Jev's. A lone backend has nobody to
 // check it, hence the wider band. Support cutoffs come from 216 labelled claims (jev-1.16.0, gemini-decision-2): true
 // claims whose quote needs arithmetic or another page score near 0 like false ones, so support never auto-rejects
 // (reject stays below 0, which Jev answers exactly) and only accepts. The other kinds are not calibrated yet.
