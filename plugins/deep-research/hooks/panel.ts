@@ -19,11 +19,18 @@ type Cutoffs = { center: number; band: number; singleBand: number }
 // Gemini Decision 2 reads criteria literally, so its numbers are calibrated apart from Jev's. A lone backend has nobody to
 // check it, hence the wider band. Support cutoffs come from 216 labelled claims (jev-1.16.0, gemini-decision-2): true
 // claims whose quote needs arithmetic or another page score near 0 like false ones, so support never auto-rejects
-// (reject stays below 0, which Jev answers exactly) and only accepts. The other kinds are not calibrated yet.
-export const THRESHOLDS: Record<'support' | 'default', Record<ProviderName, Cutoffs>> = {
+// (reject stays below 0, which Jev answers exactly) and only accepts. Coverage cutoffs come from 82 model-labelled
+// milestone items (jev-1.16.0, gemini-decision-2): met items score near 0.55 and unmet ones near 0.09 on both backends,
+// and neither backend alone reaches 0.9 accuracy, so a lone backend never settles coverage. The other kinds are not
+// calibrated yet.
+export const THRESHOLDS: Record<'support' | 'coverage' | 'default', Record<ProviderName, Cutoffs>> = {
   support: {
     typesafe: { center: 0.16, band: 0.19, singleBand: 0.19 },
     gemini: { center: 0.0375, band: 0.0625, singleBand: 0.275 },
+  },
+  coverage: {
+    typesafe: { center: 0.1625, band: 0.0125, singleBand: 1 },
+    gemini: { center: 0.2625, band: 0.0375, singleBand: 1 },
   },
   default: {
     typesafe: { center: 0.5, band: 0.15, singleBand: 0.25 },
@@ -166,7 +173,7 @@ function decideChoice(call: Call, readings: Readings, names: ProviderName[]): Pa
 }
 
 function cutoffs(kind: Kind, name: ProviderName, single: boolean) {
-  const { center, band, singleBand } = (kind === 'support' ? THRESHOLDS.support : THRESHOLDS.default)[name]
+  const { center, band, singleBand } = (kind === 'support' || kind === 'coverage' ? THRESHOLDS[kind] : THRESHOLDS.default)[name]
   const width = single ? singleBand : band
   return { reject: center - width, accept: center + width }
 }

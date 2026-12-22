@@ -43,6 +43,7 @@ function fake(env: Record<string, string>, answers: { typesafe?: Backend; gemini
   return { $, sent, runs, peak: () => peak }
 }
 
+const UNCALIBRATED = { kind: 'consistency' }
 const COVERAGE = { kind: 'coverage' }
 
 const limits = () => ({ typesafe: limiter(CONCURRENCY), gemini: limiter(CONCURRENCY) })
@@ -87,41 +88,65 @@ test('a lone Gemini needs a higher support score than Gemini beside Jev', async 
   expect(unsure.thresholds.gemini.accept).toBe(0.3125)
 })
 
-test('kinds other than support keep the uncalibrated cutoffs', async () => {
+test('kinds without calibration keep the default cutoffs', async () => {
   const { $ } = fake(BOTH_KEYS, { typesafe: { noul: 0.9 }, gemini: { noul: 0.8 } })
-  const out = await ask($, SUPPORT, COVERAGE)
+  const out = await ask($, SUPPORT, UNCALIBRATED)
   expect(out.thresholds).toEqual({ typesafe: { reject: 0.35, accept: 0.65 }, gemini: { reject: 0.35, accept: 0.65 } })
+})
+
+test('coverage both backends score just above their cutoffs is accepted', async () => {
+  const { $ } = fake(BOTH_KEYS, { typesafe: { noul: 0.18 }, gemini: { noul: 0.31 } })
+
+  const out = await ask($, SUPPORT, COVERAGE)
+
+  expect([out.verdict, out.decision]).toEqual(['agree', 'accepted'])
+})
+
+test('coverage both backends score as unmet is rejected', async () => {
+  const { $ } = fake(BOTH_KEYS, { typesafe: { noul: 0.09 }, gemini: { noul: 0.09 } })
+
+  const out = await ask($, SUPPORT, COVERAGE)
+
+  expect([out.verdict, out.decision]).toEqual(['agree', 'rejected'])
+})
+
+test('a lone backend never settles coverage', async () => {
+  const { $ } = fake({ GEMINI_DECISIONS_API_KEY: 'g', HOME: '/home/u' }, { gemini: { noul: 0.95 } })
+
+  const out = await ask($, SUPPORT, COVERAGE)
+
+  expect([out.verdict, out.decision]).toEqual(['single', 'undecided'])
 })
 
 test('both backends rejecting agree and reject', async () => {
   const { $ } = fake(BOTH_KEYS, { typesafe: { noul: 0.1 }, gemini: { noul: 0.3 } })
-  const out = await ask($, SUPPORT, COVERAGE)
+  const out = await ask($, SUPPORT, UNCALIBRATED)
   expect([out.verdict, out.decision]).toEqual(['agree', 'rejected'])
 })
 
 test('opposite answers disagree and leave the decision open', async () => {
   const { $ } = fake(BOTH_KEYS, { typesafe: { noul: 0.9 }, gemini: { noul: 0.1 } })
-  const out = await ask($, SUPPORT, COVERAGE)
+  const out = await ask($, SUPPORT, UNCALIBRATED)
   expect([out.verdict, out.decision]).toEqual(['disagree', 'undecided'])
 })
 
 test('an answer inside the band makes the panel undecided', async () => {
   const { $ } = fake(BOTH_KEYS, { typesafe: { noul: 0.9 }, gemini: { noul: 0.55 } })
-  const out = await ask($, SUPPORT, COVERAGE)
+  const out = await ask($, SUPPORT, UNCALIBRATED)
   expect([out.verdict, out.decision]).toEqual(['band', 'undecided'])
 })
 
 test('a lone backend needs a wider margin than a pair does', async () => {
   const pair = fake(BOTH_KEYS, { typesafe: { noul: 0.7 }, gemini: { noul: 0.7 } })
-  expect((await ask(pair.$, SUPPORT, COVERAGE)).decision).toBe('accepted')
+  expect((await ask(pair.$, SUPPORT, UNCALIBRATED)).decision).toBe('accepted')
 
   const alone = fake({ TYPESAFE_API_KEY: 'k', HOME: '/home/u' }, { typesafe: { noul: 0.7 } })
-  const unsure = await ask(alone.$, SUPPORT, COVERAGE)
+  const unsure = await ask(alone.$, SUPPORT, UNCALIBRATED)
   expect([unsure.verdict, unsure.decision]).toEqual(['single', 'undecided'])
   expect(unsure.thresholds).toEqual({ typesafe: { reject: 0.25, accept: 0.75 } })
 
   const sure = fake({ GEMINI_DECISIONS_API_KEY: 'g', HOME: '/home/u' }, { gemini: { noul: 0.8 } })
-  const accepted = await ask(sure.$, SUPPORT, COVERAGE)
+  const accepted = await ask(sure.$, SUPPORT, UNCALIBRATED)
   expect([accepted.verdict, accepted.decision]).toEqual(['single', 'accepted'])
   expect(alone.sent.map((s) => s.backend)).toEqual(['typesafe'])
 })
