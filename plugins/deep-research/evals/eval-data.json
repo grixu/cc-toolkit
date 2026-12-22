@@ -13,7 +13,8 @@
     "judge-validation",
     "panel-calibration",
     "milestone",
-    "sweep"
+    "sweep",
+    "panel-prompts"
   ],
-  "sha256": "18854e368e5975166b014c61a55348847683ad749576d243cd10124435456f4a"
+  "sha256": "b04675ea7d43aecebf8aaaf62787683872016f9430dca7fcb26cc09c465d4d04"
 }
