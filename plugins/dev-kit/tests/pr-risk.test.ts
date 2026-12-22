@@ -83,7 +83,7 @@ function wireAnswers(impact: number, likelihood: number, types: string[] = [], f
 }
 
 function jevAnswer(impact: number, likelihood: number, types: string[] = [], factors: Factors = {}) {
-  const body = { model: 'jev-1.14.0', answers: wireAnswers(impact, likelihood, types, factors), usage: {} }
+  const body = { model: 'jev-1.16.0', answers: wireAnswers(impact, likelihood, types, factors), usage: {} }
   return { status: 200, ok: true, headers: {}, text: JSON.stringify(body) }
 }
 
@@ -145,7 +145,7 @@ test('assesses the diff without lockfiles and binaries', async ($, on) => {
   expect(requests.map(kindOfRequest).sort()).toEqual(['diff', 'factor', 'factor', 'other', 'testable', 'testable'])
   expect(diffRequest.url).toBe('https://api.typesafe.ai/v1/systemone')
   expect(diffRequest.init.headers.authorization).toBe('Bearer secret')
-  expect(body.model).toBe('jev-1.14.0')
+  expect(body.model).toBe('jev-1.16.0')
   expect(body.state.diff).toContain('checkToken')
   expect(body.state.diff).not.toContain('pnpm-lock.yaml')
   expect(body.questions.defect_impact.criteria.length).toBe(5)
@@ -1184,7 +1184,7 @@ test('assesses with Gemini, sending its key and the state as text, and reports i
   expect(report.comparison).toBeUndefined()
 })
 
-test('asks Gemini the scored factor questions in its own wording and Jev in the shared one', async ($, on) => {
+test('asks each backend the factor impact question in its own wording', async ($, on) => {
   mock.env(on, { TYPESAFE_API_KEY: 't', GEMINI_API_KEY: 'g' })
   on('process.run', fakeGit(AUTH_CHANGE))
   const requests: { url: string; init: { body: string } }[] = []
@@ -1198,7 +1198,7 @@ test('asks Gemini the scored factor questions in its own wording and Jev in the 
   const factorImpact = (url: (u: string) => boolean) =>
     requests.filter((r) => url(r.url)).map((r) => JSON.parse(r.init.body).questions).find((q) => 'complexity' in q).defect_impact.instructions
   expect(factorImpact((u) => u === GEMINI)).toContain('Judge each file by what it does when it runs')
-  expect(factorImpact((u) => u !== GEMINI)).not.toContain('Judge each file by what it does when it runs')
+  expect(factorImpact((u) => u !== GEMINI)).toContain('Follow the change to where it runs')
 })
 
 test('with both keys and no choice, asks for one before running git or sending anything', async ($, on) => {
@@ -1251,7 +1251,7 @@ test('with both backends, levels come from the primary, both are compared and th
   expect(report.level).toBe('high')
   expect(report.label.name).toBe('risk: high')
   expect(report.comparison.map((c) => [c.backend, c.model])).toEqual([
-    ['typesafe', 'jev-1.14.0'],
+    ['typesafe', 'jev-1.16.0'],
     ['gemini', 'gemini-decision-2'],
   ])
   expect(report.comparison[0].level).toBe('high')

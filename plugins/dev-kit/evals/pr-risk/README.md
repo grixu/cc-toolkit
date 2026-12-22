@@ -53,6 +53,10 @@ V9 holds fresh pull requests from 22 repositories, split into 303 for developmen
 
 `fe-eval.mjs --prompts current` sends what production sends, Gemini's variant included, so pass `--model gemini-decision-2` with it; with `gemini-decision-1` it would pair v1 with v2's wording.
 
+### Jev 1.16 on V9 (2026-12-22)
+
+TypeSafe is retiring `jev-1.14.0`. On the same check, `jev-1.16.0` on the shared wording scored 63.7% with a weighted 50 dangerous misses, against 1.14's 65.2% and 59. Tuning the scorer constants on V5 and V9-dev found no setting with +5 pp and no more dangerous misses than 1.14. Three rounds of Jev's own wording followed, written on V5 and V9-dev by writers who never read Gemini's prompts; the first (`prompts-jv1.mjs`, the impact question only) was kept at the default constants and is what `pr_risk` sends as `variants.typesafe`. On development data it gained +4.3 pp over 1.14 on both runs, but only +1.9 to +2.9 pp over plain 1.16 on the cases its writers never opened. Scored afterwards on the V9 check, which those writers never saw but which had already been used once, it reached 69.4% and 68.9% on two runs: +3.3 to +4.1 pp over 1.14, every interval above zero, with a weighted 58 and 60 dangerous misses against 59. That second use of the check is not a confirmation.
+
 ## Read the metrics
 
 `summary.metrics.endToEndExactAccuracy` divides correct **completed** assessments by every labelled case selected for the run, including preparation errors, failed requests and incomplete assessments. `wilson95` gives a 95% Wilson confidence interval for that proportion. An interval is not evidence that a 95% accuracy target has been met on fresh PRs.

@@ -46,7 +46,7 @@ Poziom pochodzi z modelu decyzyjnego, [Jev od TypeSafe](https://docs.typesafe.ai
 ```markdown
 ## Risk
 
-**high** · impact core · complexity interacting logic · confidence 0.61 · assessed by jev-1.14.0
+**high** · impact core · complexity interacting logic · confidence 0.61 · assessed by jev-1.16.0
 
 - Changes a public contract
 

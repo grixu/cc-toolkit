@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `pr_risk` asks Gemini Decision 2 instead of Gemini Decision 1, with the impact and complexity questions worded for it. On 630 fresh pull requests rated by two LLM judges, its level matched theirs in 67.0% of cases against 60.8% for Gemini Decision 1, and it rated fewer high-risk changes too low. `story_signals` and the Jev backend keep their models.
+- `pr_risk` asks Gemini Decision 2 instead of Gemini Decision 1, with the impact and complexity questions worded for it. On 630 fresh pull requests rated by two LLM judges, its level matched theirs in 67.0% of cases against 60.8% for Gemini Decision 1, and it rated fewer high-risk changes too low. `story_signals` keeps its models.
+- `pr_risk` asks Jev 1.16 instead of Jev 1.14, which TypeSafe is retiring, with the impact question worded for it. On the same 630 pull requests its level matched the judges' in 69.4% and 68.9% of cases on two runs, against 65.2% for Jev 1.14, with about as many high-risk changes rated too low. `typesafe_model` now applies to `story_signals` only.
 
 ## [0.14.0] - 2026-12-04
 

@@ -234,6 +234,31 @@ const GEMINI_SCORE_WORDING: Questions = {
   },
 }
 
+// On the shared wording Jev 1.16 rated changes that never reach users (checks, hooks, agent instructions, local scripts),
+// lost alerts and look-only changes at feature or core. This impact wording, written for it alone, was kept after the
+// development rounds; complexity stays shared.
+export const JEV_RISK_MODEL = 'jev-1.16.0'
+const JEV_IMPACT_WORDING: Questions = {
+  defect_impact: {
+    type: 'scale',
+    instructions:
+      'If the change in `diff` contains a mistake, what is the worst consequence once it is deployed? Follow the change to where it runs: in what users or production systems run, or only in tools the team itself uses while working on the code.',
+    levels: [
+      'A mistake in this change would not affect users, stored data or running systems.',
+      'A mistake in this change would cause a minor glitch that people notice quickly and that loses no work or data, such as wrong text, styling or layout while every action still works, a lost alert that nothing automatic acts on, or a disruption of tools only the team uses.',
+      {
+        description: 'A mistake in this change would break or degrade one feature for some users until a fix or revert ships, and reverting restores everything.',
+        notFor: 'A wording or visual glitch while every action still works, or a failure of checks, hooks, scripts or agent instructions that only the team uses and that no deployment waits on.',
+      },
+      {
+        description: "A mistake in this change would break a core flow for most users, take a service down, or block other teams' builds or deployments, and reverting restores everything.",
+        notFor: 'A failure of checks, hooks, scripts or agent instructions that only the team uses and that no deployment waits on.',
+      },
+      'A mistake in this change would expose data or access to the wrong people, lose or corrupt stored data, or cause effects a revert cannot undo, such as sent messages, payments or deleted records.',
+    ],
+  },
+}
+
 // A test runner contains its own failures and tests need no manual evidence, so a part of tests alone skips those
 // questions. Testability goes in its own request, with the change's tests listed beside the diff.
 export function factorQuestions(testOnly: boolean): { factor: Questions; testable?: Questions } {
@@ -249,7 +274,7 @@ export function factorRequests(state: State, tests: string[]): { testOnly: boole
   return {
     testOnly: assessed.testOnly,
     requests: [
-      { input: assessed.state, questions: q.factor, variants: { gemini: { questions: GEMINI_SCORE_WORDING } } },
+      { input: assessed.state, questions: q.factor, variants: { gemini: { questions: GEMINI_SCORE_WORDING }, typesafe: { questions: JEV_IMPACT_WORDING } } },
       ...(q.testable ? [{ input: { ...assessed.state, tests_in_change: tests }, questions: q.testable }] : []),
     ],
   }

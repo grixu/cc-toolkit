@@ -46,7 +46,7 @@ The level comes from a decision model, [TypeSafe's Jev](https://docs.typesafe.ai
 ```markdown
 ## Risk
 
-**high** · impact core · complexity interacting logic · confidence 0.61 · assessed by jev-1.14.0
+**high** · impact core · complexity interacting logic · confidence 0.61 · assessed by jev-1.16.0
 
 - Changes a public contract
 
