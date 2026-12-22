@@ -23,6 +23,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { FACTOR_REPEATS, averageAnswers, factorGroup, factorQuestions, factorRequests, scoreFactors, testsInChange } from '../../hooks/factors.ts'
+import { forProvider } from '../../hooks/decision.ts'
 import { gemini } from '../../hooks/providers/gemini.ts'
 import { typesafe, typesafeBody } from '../../hooks/providers/typesafe.ts'
 import { loadPrompts } from '../../../../scripts/decision-prompt-version.mjs'
@@ -192,7 +193,7 @@ async function sendAll(requests, provider, { apply, restoreAnswers }) {
   const latencies = []
   const queue = [...requests]
   const one = async (req) => {
-    const request = apply(req.request)
+    const request = forProvider(apply(req.request), provider.name)
     const { url, init } = provider.encode(request)
     for (let attempt = 0; ; attempt++) {
       usage.requests++

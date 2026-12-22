@@ -93,7 +93,7 @@ Wpis powstaje nawet wtedy, gdy zawiodą oba backendy.
 Etykieta ryzyka wymaga Claude Code w wersji 2.1.287 lub nowszej, który ładuje moda pluginu, i klucza API do co najmniej jednego backendu:
 
 - **TypeSafe:** klucz API [TypeSafe](https://docs.typesafe.ai/introduction).
-- **Gemini Decision:** klucz Gemini Developer API z dostępem do `gemini-decision-1`. Klucz Vertex AI nie zadziała.
+- **Gemini Decision:** klucz Gemini Developer API z dostępem do `gemini-decision-2`, a dla bramki code story także do `gemini-decision-1`. Klucz Vertex AI nie zadziała.
 
 Klucz ustawisz na jeden z dwóch sposobów:
 

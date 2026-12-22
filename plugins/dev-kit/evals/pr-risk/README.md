@@ -47,6 +47,12 @@ The `v5` set is the raw development bundle, not an fe-eval layout. To run fe-eva
 
 On cost Gemini is at parity: Δ −0.006 [−0.079, 0.097] on view (b), +0.033 [−0.023, 0.130] on view (a). It sits lower on the scale, though: fewer over-estimates, more under-estimates and more dangerous misses (a high or critical case rated below its label). The thresholds were tuned on Jev over V5, so Jev has the home advantage here; a threshold for Gemini would have to be tuned on V5 and checked on V8.
 
+### Gemini Decision 2 on V9 (2026-12-22)
+
+V9 holds fresh pull requests from 22 repositories, split into 303 for development and 630 for one pre-registered check. Its reference level comes from two LLM judges, Fable 5.2 and gpt-6.3-astra, with DeepSeek V4.1 Flash settling their disagreements, and the metric is exact agreement with that level. On the check, `gemini-decision-2` with its own wording of the impact and complexity questions (`prompts-gd6.mjs`, attached to the factor request as `variants.gemini`) scored 67.0% against 60.8% for `gemini-decision-1`, Δ +6.2 pp [4.1, 8.8], with a weighted 79 dangerous misses against 89. `pr_risk` now sends exactly these requests: production and eval bodies match on every factor request of V5 and V9. Jev 1.14 scored 65.2% with 59 dangerous misses on the same check, not compared pairwise with Gemini.
+
+`fe-eval.mjs --prompts current` sends what production sends, Gemini's variant included, so pass `--model gemini-decision-2` with it; with `gemini-decision-1` it would pair v1 with v2's wording.
+
 ## Read the metrics
 
 `summary.metrics.endToEndExactAccuracy` divides correct **completed** assessments by every labelled case selected for the run, including preparation errors, failed requests and incomplete assessments. `wilson95` gives a 95% Wilson confidence interval for that proportion. An interval is not evidence that a 95% accuracy target has been met on fresh PRs.

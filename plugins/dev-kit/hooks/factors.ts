@@ -195,6 +195,45 @@ const TESTABLE_QUESTION: Questions = {
   },
 }
 
+// Gemini Decision 2 reads criteria literally, and on the shared wording it rated below v1. This wording of the two
+// scored questions, written for it alone, passed the V9 check; Jev keeps the shared one.
+export const GEMINI_RISK_MODEL = 'gemini-decision-2'
+const GEMINI_SCORE_WORDING: Questions = {
+  defect_impact: {
+    type: 'scale',
+    instructions:
+      "If the change in `diff` contains a mistake, what is the worst consequence for the product's users, its stored data and its running services? Judge each file by what it does when it runs, not by where it sits. Checks that only report to the team, such as linters, tests, git hooks, pull-request checks and configuration of developers' own tools, reach no user: a mistake there costs the team a failed check or a rerun. Code that deploys, releases, sends messages, writes data or serves traffic reaches users wherever it sits in the repository.",
+    levels: [
+      'None: users, stored data and running services stay unaffected.',
+      "Minor: wrong text or layout on a screen that people notice quickly and that costs no work or data, or the team's own development tooling misbehaves until someone fixes it.",
+      "One feature is broken or degraded for some users, or this repository's deployments stop until the pipeline is fixed, and reverting restores everything.",
+      {
+        description: "A core flow is broken for most users, a deployed service is down, or other teams' builds or deployments that consume this repository's packages or services are blocked, and reverting restores everything.",
+        notFor: "A failure confined to this team's own checks or tooling.",
+      },
+      {
+        description: 'Lasting harm: data or access exposed to the wrong people, stored data lost or corrupted, or effects a revert leaves in place, such as messages sent to customers, payments or deleted records.',
+        notFor: 'A broken feature or an outage that writes, sends or deletes nothing, so reverting fully undoes it.',
+      },
+    ],
+  },
+  complexity: {
+    type: 'scale',
+    instructions:
+      'How much must a reader understand together to know that the change in `diff` is right? Pick the highest level that any part of the change reaches.',
+    levels: [
+      'Nothing beyond each edit: every one replaces a value, a name, a piece of text or a location and can be checked on its own.',
+      'One small piece of straightforward logic, followed from start to end within the diff.',
+      'Several conditions, paths or transformations that must agree with each other, traced together within the diff.',
+      {
+        description: 'Behaviour outside the diff that the changed logic newly relies on, such as how a library, tool, platform or another component works, while everything happens in one step and in one place.',
+        notFor: 'Calling code outside the diff the same way it was called before, or setting a value whose whole effect is visible in the diff.',
+      },
+      'Correctness depends on the order or timing in which things happen, or on state that several steps, runs, components or deployments read and change.',
+    ],
+  },
+}
+
 // A test runner contains its own failures and tests need no manual evidence, so a part of tests alone skips those
 // questions. Testability goes in its own request, with the change's tests listed beside the diff.
 export function factorQuestions(testOnly: boolean): { factor: Questions; testable?: Questions } {
@@ -210,7 +249,7 @@ export function factorRequests(state: State, tests: string[]): { testOnly: boole
   return {
     testOnly: assessed.testOnly,
     requests: [
-      { input: assessed.state, questions: q.factor },
+      { input: assessed.state, questions: q.factor, variants: { gemini: { questions: GEMINI_SCORE_WORDING } } },
       ...(q.testable ? [{ input: { ...assessed.state, tests_in_change: tests }, questions: q.testable }] : []),
     ],
   }

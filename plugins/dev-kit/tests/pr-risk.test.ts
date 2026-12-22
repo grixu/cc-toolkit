@@ -1171,7 +1171,7 @@ test('assesses with Gemini, sending its key and the state as text, and reports i
   const bodies = requests.map((r) => JSON.parse(r.init.body))
 
   expect(requests.every((r) => r.url === GEMINI && r.init.headers['x-goog-api-key'] === 'g-key')).toBe(true)
-  expect(bodies.every((b) => b.model === 'gemini-decision-1' && typeof b.input === 'string' && !('state' in b))).toBe(true)
+  expect(bodies.every((b) => b.model === 'gemini-decision-2' && typeof b.input === 'string' && !('state' in b))).toBe(true)
   const diff = bodies.find((b) => 'defect_impact' in b.questions)!
   expect(JSON.parse(diff.input).diff).toContain('checkToken')
   expect(Object.keys(diff.questions.secret_handling.criteria)).toEqual(['true_description', 'false_description'])
@@ -1179,9 +1179,26 @@ test('assesses with Gemini, sending its key and the state as text, and reports i
   const factor = bodies.find((b) => 'complexity' in b.questions)!
   expect(factor.questions.complexity.criteria.every((c) => typeof c === 'string')).toBe(true)
   expect(report.backend).toBe('gemini')
-  expect(report.model).toBe('gemini-decision-1')
+  expect(report.model).toBe('gemini-decision-2')
   expect(report.level).toBe('high')
   expect(report.comparison).toBeUndefined()
+})
+
+test('asks Gemini the scored factor questions in its own wording and Jev in the shared one', async ($, on) => {
+  mock.env(on, { TYPESAFE_API_KEY: 't', GEMINI_API_KEY: 'g' })
+  on('process.run', fakeGit(AUTH_CHANGE))
+  const requests: { url: string; init: { body: string } }[] = []
+  on('http.fetch', ($, e) => {
+    requests.push(e)
+    return { value: e.url === GEMINI ? geminiAnswer(0, 0) : jevAnswer(2, 1) }
+  })
+
+  await $.tool.call({ tool: TOOL, base: 'main', backend: 'both' })
+
+  const factorImpact = (url: (u: string) => boolean) =>
+    requests.filter((r) => url(r.url)).map((r) => JSON.parse(r.init.body).questions).find((q) => 'complexity' in q).defect_impact.instructions
+  expect(factorImpact((u) => u === GEMINI)).toContain('Judge each file by what it does when it runs')
+  expect(factorImpact((u) => u !== GEMINI)).not.toContain('Judge each file by what it does when it runs')
 })
 
 test('with both keys and no choice, asks for one before running git or sending anything', async ($, on) => {
@@ -1235,7 +1252,7 @@ test('with both backends, levels come from the primary, both are compared and th
   expect(report.label.name).toBe('risk: high')
   expect(report.comparison.map((c) => [c.backend, c.model])).toEqual([
     ['typesafe', 'jev-1.14.0'],
-    ['gemini', 'gemini-decision-1'],
+    ['gemini', 'gemini-decision-2'],
   ])
   expect(report.comparison[0].level).toBe('high')
   expect(report.comparison[1].level).not.toBe('high')
@@ -1281,7 +1298,7 @@ test('with both backends and the primary failing, the other sets the level and t
   const report = JSON.parse((await $.tool.call({ tool: TOOL, base: 'main', backend: 'both' })).result)
 
   expect(report.backend).toBe('gemini')
-  expect(report.model).toBe('gemini-decision-1')
+  expect(report.model).toBe('gemini-decision-2')
   expect(report.comparison[0]).toEqual({ backend: 'typesafe', error: expect.stringMatching(/TypeSafe rejected the API key \(HTTP 401\)/) })
   expect(report.comparison[1].backend).toBe('gemini')
 })

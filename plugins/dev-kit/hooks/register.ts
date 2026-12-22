@@ -1,7 +1,7 @@
 import { DecisionError, ask, limiter, type DecisionProvider, type DecisionRequest, type Limit, type Questions } from './decision.ts'
 import { MODES, appendLine, chooseBackends, choiceNeeded, createProvider, hasAnyKey, label, providerKeys, type ProviderName } from './providers/index.ts'
 import { EVIDENCE_BUDGET, atomicQuestions, evidenceForFiles, experimentalAnswers, stripTrailingRisk, validateEvidence, type ExecutionEvidence } from './evidence.ts'
-import { FACTOR_REPEATS, averageAnswers, factorGroup, factorReport, factorRequests, scoreFactors, testsInChange, type FactorGroup } from './factors.ts'
+import { FACTOR_REPEATS, GEMINI_RISK_MODEL, averageAnswers, factorGroup, factorReport, factorRequests, scoreFactors, testsInChange, type FactorGroup } from './factors.ts'
 import {
   MAX_STORY_PARTS,
   THRESHOLDS,
@@ -265,7 +265,7 @@ export async function assess($, base: unknown, options, config, proposed?: unkno
 
   const run = async (name: ProviderName) => {
     // Each provider gets its own cap: their rate limits are separate.
-    const request: Asking = { provider: createProvider(name, keys, options), questions: questions(), limit: limiter(CONCURRENCY) }
+    const request: Asking = { provider: createProvider(name, keys, measuredModels(options)), questions: questions(), limit: limiter(CONCURRENCY) }
     const [{ results, truncatedHunks, truncatedCodeHunks }, intents] = await Promise.all([
       requestParts($, request, parts, slices, evidence, experiment === 'atomic-v1', tests),
       requestIntents($, request, groupsOf(slices, reviewable), statuses, purpose),
@@ -318,6 +318,11 @@ export async function assess($, base: unknown, options, config, proposed?: unkno
   const answered = settled.find((s) => s.status === 'fulfilled')
   if (!answered) throw new Error(comparison.map((c) => `${label(c.backend)}: ${'error' in c ? c.error : ''}`).join('; '))
   return { ...answered.value, comparison }
+}
+
+// The Gemini wording of the factor questions was measured on this model alone; story_signals keeps the default one.
+function measuredModels(options) {
+  return { ...options, gemini_model: GEMINI_RISK_MODEL }
 }
 
 export async function storySignals($, base: unknown, options, title?: unknown, description?: unknown, repo?: unknown) {
