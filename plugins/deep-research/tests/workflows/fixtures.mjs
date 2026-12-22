@@ -50,6 +50,8 @@ export class Scenario {
   files = new Map()
   persist = (payload) => ({ ok: true, fingerprint: fnv1a(payload), sources: 0, claims: 0, verified: 0 })
   synth = { written: true, title: 'Runner prices', summary: 'Linux runners cost $0.006 per minute.' }
+  // What check-report.mjs --syntax prints after each attempt of the writer.
+  syntaxChecks = [{ ok: true, problems: [], warnings: [] }]
   reportChecks = [{ ok: true, problems: [], warnings: [] }]
   repair = { fixed: true }
   decisions = null
@@ -81,6 +83,7 @@ export class Scenario {
       }],
       [/^state:build/, (prompt, opts, n) => this.#build(prompt, n)],
       [/^synthesize/, () => this.synth],
+      [/^syntax:report/, (prompt, opts, n) => this.syntaxChecks[Math.min(n, this.syntaxChecks.length - 1)]],
       [/^check:report/, (prompt, opts, n) => this.reportChecks[Math.min(n, this.reportChecks.length - 1)]],
       [/^repair$/, () => this.repair],
     ]

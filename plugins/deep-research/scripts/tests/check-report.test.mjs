@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -24,6 +24,18 @@ const mismatchedTable = () => ({
   rows: [{ label: 'Linux 2-core runner', cells: ['$0.008 per minute [1]', 'per minute [1]'] }, { label: 'Windows', cells: ['$0.010 per minute [1]', 'per minute [1]'] }],
   notes: [],
 })
+
+const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
+const UNESCAPED_QUOTES = join(FIXTURES, 'unescaped-quotes-report.json.txt')
+const runCheck = (outDir, ...flags) => JSON.parse(execFileSync('node', [SCRIPT, outDir, ...flags], { encoding: 'utf8' }))
+const recordedCheck = (outDir) => JSON.parse(readFileSync(join(outDir, 'checks', 'report.json'), 'utf8'))
+
+const runWithUnescapedQuotes = () => {
+  const outDir = tempDir()
+  writeJson(join(outDir, 'state.json'), state())
+  copyFileSync(UNESCAPED_QUOTES, join(outDir, 'report.json'))
+  return outDir
+}
 
 const replay = (candidate) => {
   const outDir = tempDir()
@@ -390,4 +402,80 @@ test('a total computed from verified numbers passes in a point, a finding body a
   })
 
   assert.deepEqual(codes(candidate), [])
+})
+
+test('a report with bare quotation marks fails with every place named in the check file, and none of its text printed', () => {
+  const outDir = runWithUnescapedQuotes()
+
+  const printed = runCheck(outDir, '--sync', '--codes')
+  const recorded = recordedCheck(outDir)
+
+  assert.equal(printed.ok, false)
+  assert.deepEqual(printed.problems.map((found) => Object.keys(found)), Array(9).fill(['code', 'path']))
+  assert.deepEqual([...new Set(printed.problems.map((found) => found.code))], ['invalid-json'])
+  assert.deepEqual(recorded.problems.map((found) => found.line), [8, 8, 9, 9, 14, 14, 15, 16, 16])
+  assert.deepEqual([recorded.problems[0].path, recorded.problems[0].column], ['report.json:8:21', 21])
+  assert.match(recorded.problems[0].excerpt, /Windows, the "standard" runner/)
+  assert.equal(typeof recorded.problems[0].fix, 'string')
+})
+
+test('recovery escapes the bare marks in code, keeps the file as written, and the report checks and renders', () => {
+  const outDir = runWithUnescapedQuotes()
+
+  const printed = runCheck(outDir, '--sync', '--codes', '--recover')
+  execFileSync('node', [RENDER, join(outDir, 'report.json'), '--out', join(outDir, 'report.html')], { encoding: 'utf8' })
+  const recovered = JSON.parse(readFileSync(join(outDir, 'report.json'), 'utf8'))
+
+  assert.deepEqual(printed, { ok: true, problems: [], warnings: [{ code: 'json-recovered', path: 'report.json' }] })
+  assert.deepEqual(recovered.answer.points, ['Windows, the "standard" runner, costs $0.010 per minute [1].', 'The changelog calls the drop a "price cut", effective 1 January 2026 [2].'])
+  assert.equal(recovered.findings[1].body, '<p>The new prices took effect on 1 January 2026 [2].</p>\n<p>The changelog files the change under "Billing": a price change [2].</p>')
+  assert.equal(readFileSync(join(outDir, 'report.invalid.json'), 'utf8'), readFileSync(UNESCAPED_QUOTES, 'utf8'))
+  assert.match(readFileSync(join(outDir, 'report.html'), 'utf8'), /hosted runner/)
+})
+
+test('a report cut off before its end stays invalid under recovery, untouched, with the place in the check file', () => {
+  const outDir = tempDir()
+  const cutOff = '{\n  "title": "Runner prices",\n  "answer": { "bottomLine": "A runner costs'
+  writeJson(join(outDir, 'state.json'), state())
+  writeFileSync(join(outDir, 'report.json'), cutOff)
+
+  const printed = runCheck(outDir, '--sync', '--codes', '--recover')
+
+  assert.deepEqual(printed, { ok: false, problems: [{ code: 'invalid-json', path: 'report.json:3:44' }], warnings: [] })
+  assert.equal(recordedCheck(outDir).problems[0].line, 3)
+  assert.equal(readFileSync(join(outDir, 'report.json'), 'utf8'), cutOff)
+  assert.equal(existsSync(join(outDir, 'report.invalid.json')), false)
+})
+
+test('a missing report is recorded in the check file like any other problem', () => {
+  const outDir = tempDir()
+  writeJson(join(outDir, 'state.json'), state())
+
+  const printed = runCheck(outDir, '--sync', '--codes')
+
+  assert.deepEqual(printed, { ok: false, problems: [{ code: 'invalid-json', path: 'report.json' }], warnings: [] })
+  assert.equal(recordedCheck(outDir).problems[0].code, 'invalid-json')
+})
+
+test('the syntax check tells whether the report parses before any state exists', () => {
+  const broken = tempDir()
+  copyFileSync(UNESCAPED_QUOTES, join(broken, 'report.json'))
+  const sound = tempDir()
+  writeJson(join(sound, 'report.json'), report())
+
+  assert.equal(runCheck(broken, '--syntax', '--codes').problems[0].code, 'invalid-json')
+  assert.equal(recordedCheck(broken).problems.length, 9)
+  assert.deepEqual(runCheck(sound, '--syntax', '--codes'), { ok: true, problems: [], warnings: [] })
+})
+
+test('a report that does not parse still has the problems of its content listed, so one repair pass sees both', () => {
+  const outDir = tempDir()
+  const citingRefutedSource = readFileSync(UNESCAPED_QUOTES, 'utf8').replace('costs $0.010 per minute [1]', 'costs $0.010 per minute [3]')
+  writeJson(join(outDir, 'state.json'), state())
+  writeFileSync(join(outDir, 'report.json'), citingRefutedSource)
+
+  const printed = runCheck(outDir, '--sync', '--codes')
+
+  assert.deepEqual([...new Set(printed.problems.map((found) => found.code))], ['invalid-json', 'cites-unverified-source'])
+  assert.equal(readFileSync(join(outDir, 'report.json'), 'utf8'), citingRefutedSource)
 })

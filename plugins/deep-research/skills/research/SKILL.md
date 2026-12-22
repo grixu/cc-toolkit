@@ -59,7 +59,7 @@ Workflow({
 
 Omit every optional key you have no value for. Launch the workflow by `name` only: the plugin registers it, so the tool loads the script itself. Never send `script` or `scriptPath`, and never read, copy or retype `deep-research.js`: a path inside the plugin is refused, and a retyped script costs minutes and can differ from the tested one. If the tool does not know the name, relay its error and stop.
 
-The result holds `error` or the success manifest. On `error`, relay `message` and stop. No run resumes from a failed one: `persist-failed` wrote nothing, and `synthesis-failed` leaves `state.json` without a report. Do not retry on your own.
+The result holds `error` or the success manifest. On `error`, relay `message` and stop. No run resumes from a failed one: `persist-failed` wrote nothing, and `synthesis-failed` leaves `state.json` without a report. `report-unparseable` keeps the research (`state.json`, `synthesis-input.json`) beside a `report.json` that is not valid JSON: say that no research has to run again, that `<outDir>/checks/report.json` names each place to correct, and that step 3 builds the report once the file parses. Do not retry on your own.
 
 ## 3. Render and check
 

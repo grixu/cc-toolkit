@@ -1,20 +1,24 @@
 #!/usr/bin/env node
 // Code checks of the report the synthesizer wrote, against the run's state.json.
 //
-//   node check-report.mjs <outDir> [--sync]
+//   node check-report.mjs <outDir> [--sync] [--codes] [--recover] [--syntax]
 //
 // --sync first fills the parts no model should type: the source list (the cited subset, ids as in state.json), the
 // method block, the follow-ups, the question and the date. Prints { ok, problems: [{ code, path, message, fix }],
 // warnings: [{ code, path, message, fix? }] }. Only a problem holds the report back: "ok" is true with warnings, and
 // --sync lists the possible inconsistencies among them in the report's method notes. --codes prints each problem, and
 // each warning a repair can act on, as { code, path } only, for a caller that must not read report text.
-// Exit code is 0 whenever the check ran; the verdict is "ok".
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+// A report.json that does not parse is the problem "invalid-json", one entry for each place, with its line, column and
+// an excerpt. --recover then escapes the bare quotation marks and line breaks in code, keeps the file as written in
+// report.invalid.json and checks the result. --syntax only tells whether the file parses and needs no state.json.
+// Every run leaves its result in <outDir>/checks/report.json. Exit code is 0 whenever the check ran; the verdict is "ok".
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gradeReport } from '../evals/grade.mjs'
 import { validate as validateFigure } from './figures/index.mjs'
 import { ALLOWED_TAGS, sanitizeProse } from './lib/html.mjs'
+import { parseReport, recoverReport } from './lib/report-json.mjs'
 import { squash, stripTags } from './lib/text.mjs'
 
 const VERIFIED = 'verified'
@@ -29,6 +33,8 @@ const MIN_FOLLOWUPS = 3
 const HEURISTIC_CODES = new Set(['numeric-mismatch', 'figure-value-mismatch', 'figure-display-mismatch'])
 const INCONSISTENCY_NOTE = 'Possible inconsistencies, flagged by the automatic check and not confirmed: '
 const LABEL_OVERFLOW = 'text/overflow'
+const INVALID_REPORT_COPY = 'report.invalid.json'
+const SYNTAX_FIX = 'Edit report.json at this place only: write a quotation mark inside a string as \\" and a line break as \\n, and leave every other character as it is.'
 const COMPUTED_RE = /\([^()]*(?:computed|obliczon|wyliczon)[^()]*\)/i
 const SENTENCE_END_RE = /(?<=[.!?])\s+(?=\S)/
 const ISO_DATE_RE = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/
@@ -521,25 +527,57 @@ function latestSnapshot(outDir) {
 
 function main() {
   const [outDir, ...flags] = process.argv.slice(2)
-  if (!outDir) throw new Error('usage: node check-report.mjs <outDir> [--sync] [--codes]')
-  const reportPath = join(outDir, 'report.json')
-  const state = JSON.parse(readFileSync(join(outDir, 'state.json'), 'utf8'))
+  if (!outDir) throw new Error('usage: node check-report.mjs <outDir> [--sync] [--codes] [--recover] [--syntax]')
+  const has = (flag) => flags.includes(flag)
 
-  let report
-  try {
-    report = JSON.parse(readFileSync(reportPath, 'utf8'))
-  } catch (error) {
-    const unreadable = { ok: false, problems: [problem('invalid-json', 'report.json', 'report.json is missing or not valid JSON: ' + error.message, 'Rewrite the file as one complete JSON object.')], warnings: [] }
-    return flags.includes('--codes') ? codesOnly(unreadable) : unreadable
-  }
-
-  if (flags.includes('--sync')) report = syncFromState(report, state)
-  const checked = checkReport(report, state, { priorReport: latestSnapshot(outDir) })
-  if (flags.includes('--sync')) writeFileSync(reportPath, JSON.stringify(withInconsistencyNote(report, checked.warnings), null, 2) + '\n')
+  const read = readReport(outDir, has('--recover'))
+  const checked = read.report ? checkParsed(outDir, read, { sync: has('--sync'), syntaxOnly: has('--syntax') }) : { ok: false, problems: read.syntaxProblems, warnings: [] }
   // The repair agent has no shell: it reads the problems, with their messages and fixes, from this file.
   mkdirSync(join(outDir, 'checks'), { recursive: true })
   writeFileSync(join(outDir, 'checks', 'report.json'), JSON.stringify(checked, null, 2) + '\n')
-  return flags.includes('--codes') ? codesOnly(checked) : checked
+  return has('--codes') ? codesOnly(checked) : checked
+}
+
+// "report" is null when no reading of the file parses. Without "recover" a report that code could recover is still
+// read, in memory only, so the one repair pass gets the problems of its content beside the places that do not parse.
+function readReport(outDir, recover) {
+  const reportPath = join(outDir, 'report.json')
+  if (!existsSync(reportPath)) return { report: null, syntaxProblems: [problem('invalid-json', 'report.json', 'report.json is missing.', 'Write the file as one complete JSON object.')] }
+
+  const text = readFileSync(reportPath, 'utf8')
+  const parsed = parseReport(text)
+  if (parsed.report) return { report: parsed.report, syntaxProblems: [], recovered: null }
+
+  const recovered = recoverReport(text)
+  const syntaxProblems = parsed.defects.map(syntaxProblem)
+  if (!recovered || !recover) return { report: recovered ? recovered.report : null, syntaxProblems, recovered: null }
+
+  copyFileSync(reportPath, join(outDir, INVALID_REPORT_COPY))
+  writeFileSync(reportPath, recovered.text)
+  return { report: recovered.report, syntaxProblems: [], recovered }
+}
+
+function syntaxProblem({ message, line, column, excerpt }) {
+  const place = 'report.json:' + line + ':' + column
+  return { ...problem('invalid-json', place, 'report.json is not valid JSON at line ' + line + ', column ' + column + ': ' + message + ' Text around it: ' + excerpt, SYNTAX_FIX), line, column, excerpt }
+}
+
+function checkParsed(outDir, { report, syntaxProblems, recovered }, { sync, syntaxOnly }) {
+  if (syntaxOnly) return { ok: syntaxProblems.length === 0, problems: syntaxProblems, warnings: [] }
+
+  const state = JSON.parse(readFileSync(join(outDir, 'state.json'), 'utf8'))
+  const synced = sync ? syncFromState(report, state) : report
+  const found = checkReport(synced, state, { priorReport: latestSnapshot(outDir) })
+  if (syntaxProblems.length) return { ok: false, problems: [...syntaxProblems, ...found.problems], warnings: found.warnings }
+
+  const checked = recovered ? { ...found, warnings: [...found.warnings, recoveryWarning(recovered)] } : found
+  if (sync) writeFileSync(join(outDir, 'report.json'), JSON.stringify(withInconsistencyNote(synced, checked.warnings), null, 2) + '\n')
+  return checked
+}
+
+function recoveryWarning({ defects }) {
+  const places = defects.map(({ line, column }) => line + ':' + column).join(', ')
+  return { code: 'json-recovered', path: 'report.json', message: 'report.json was not valid JSON; code escaped ' + defects.length + ' character(s) inside its strings (line:column ' + places + '). The file as written is kept in ' + INVALID_REPORT_COPY + '.', fix: 'Read the text at these places and compare it with ' + INVALID_REPORT_COPY + ' when a sentence or a list entry ends in the wrong place.' }
 }
 
 // The method block is rebuilt from the state on every sync, so the note always describes the report as it stands.

@@ -368,6 +368,53 @@ test('a summary the panel rejected is clean only once the panel accepts it as th
   assert.deepEqual(unchangedRun.result.artifact, { ok: false, problems: ['summary-contradicts-claims'], warnings: [], repaired: true, consistency: 'rejected' })
 })
 
+const unparseable = () => ({ ok: false, problems: [{ code: 'invalid-json', path: 'report.json:149:1534' }], warnings: [] })
+
+test('a report that does not parse is written once more, with the places to correct, before the check', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.syntaxChecks = [unparseable(), { ok: true, problems: [], warnings: [] }]
+
+  const done = await run(scenario, { size: 'small' })
+  const [first, second] = done.callsMatching(/^synthesize/).map((call) => call.prompt)
+
+  assert.match(first, /THE FILE MUST PARSE AS JSON/)
+  assert.doesNotMatch(first, /INVALID JSON/)
+  assert.match(second, /LEFT \/research\/runners\/report\.json AS INVALID JSON\. \/research\/runners\/checks\/report\.json lists each place/)
+  assert.equal(done.has(/^repair$/), false)
+  assert.equal(done.result.artifact.ok, true)
+})
+
+test('a report the writer twice left unparseable goes to the repair pass, and the check after it may recover it in code', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.syntaxChecks = [unparseable()]
+  scenario.reportChecks = [unparseable(), { ok: true, problems: [], warnings: [{ code: 'json-recovered', path: 'report.json' }] }]
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.equal(done.callsMatching(/^synthesize/).length, 2)
+  assert.match(done.call(/^repair$/).prompt, /"invalid-json" means the file does not parse/)
+  assert.doesNotMatch(done.call(/^check:report$/).prompt, /--recover/)
+  assert.match(done.call(/^check:report:after-repair$/).prompt, /--sync --codes --recover\n$/)
+  assert.deepEqual(done.result.artifact, { ok: true, problems: [], warnings: [], repaired: true, consistency: 'accepted' })
+  assert.equal(done.result.notes.filter((note) => /report\.invalid\.json/.test(note)).length, 1)
+})
+
+test('a report nothing could make parse ends the run with an error that keeps the research', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.syntaxChecks = [unparseable()]
+  scenario.reportChecks = [unparseable()]
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.equal(done.result.error, 'report-unparseable')
+  assert.equal(done.result.statePath, '/research/runners/state.json')
+  assert.match(done.result.message, /\/research\/runners\/checks\/report\.json/)
+  assert.equal(done.result.followups.length, 3)
+})
+
 test('a state file that never verifies ends the run before the writer starts', async () => {
   const scenario = new Scenario()
   scenario.retrievals = twoPlainClaims()

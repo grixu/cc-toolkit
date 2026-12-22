@@ -111,8 +111,8 @@ const CLOSING_CALL_OVERDRAFT = 150
 // Support questions per courier. Each is still its own research_judge call, so no model query holds two claims; the
 // courier re-types every input, which is why the batch stays small.
 const JUDGE_BATCH = 8
-// Follow-ups, the state build, the writer, the report checks, the consistency judge and the repair, with their retries.
-const CLOSING_FIXED_CALLS = 16
+// Follow-ups, the state build, the writer and its syntax checks, the report checks, the consistency judge and the repair, with their retries.
+const CLOSING_FIXED_CALLS = 18
 // Completeness, the conflict scout, the audit and the agent that describes what is missing.
 const GATE_FIXED_CALLS = 4
 const CHECK_CALLS_PER_ROUND = 4
@@ -133,6 +133,8 @@ const SYNTHESIS_TOKEN_RESERVE = 40000
 const MIN_FOLLOWUPS = 3
 const MAX_FOLLOWUPS = 5
 const PERSIST_ATTEMPTS = 3
+const INVALID_JSON = 'invalid-json'
+const JSON_RECOVERED = 'json-recovered'
 const CHECK_ATTEMPTS = 3
 const MAX_PART_CHARS = 2500
 const CRITICAL_RE = /\d|\b(security|vulnerab\w*|cve|exploit\w*|breach\w*|deprecat\w*|pric\w+|cost\w*|fee|fees|deadline\w*|bezpiecze\w*|podatno\w*|cen[ay]|koszt\w*|termin\w*)\b/i
@@ -448,6 +450,9 @@ if (!synthesis) {
 
 phase('Check')
 const artifact = await checkArtifact(synthesis.summary)
+if (artifact.problems.includes(INVALID_JSON)) {
+  return { error: 'report-unparseable', message: 'report.json is not valid JSON after the writer\'s retry, the repair pass and the recovery in code, so there is no report. ' + outDir + '/checks/report.json names each place that does not parse. The research is kept: state.json and synthesis-input.json are complete. Once report.json parses, the check and render commands of the skill build the report from it without another research run.', outDir, reportPath: outDir + '/report.json', statePath: outDir + '/state.json', followups, openGaps }
+}
 
 return {
   outDir,
@@ -1530,15 +1535,37 @@ function reportSkipped(built) {
   return built
 }
 
+// A report that does not parse costs the writer its second attempt; one that still does not goes on to the check,
+// whose repair pass and recovery in code get to it before the run gives up.
 async function synthesize() {
+  let synthesis = null
+  let unparseable = false
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const written = await step('synth', synthPrompt(), { schema: SYNTH_RESULT, label: attemptLabel('synthesize', attempt), phase: 'Synthesize' })
-    if (written && written.written) return written
+    const written = await step('synth', synthPrompt(unparseable), { schema: SYNTH_RESULT, label: attemptLabel('synthesize', attempt), phase: 'Synthesize' })
+    if (!written || !written.written) continue
+
+    synthesis = written
+    unparseable = !(await reportParses(attempt))
+    if (!unparseable) return synthesis
+    log('The writer left report.json as invalid JSON (attempt ' + attempt + ')')
   }
-  return null
+  return synthesis
 }
 
-function synthPrompt() {
+// A syntax check that did not run settles nothing: the full check reads the file next.
+async function reportParses(attempt) {
+  const command = 'node ' + sh(scripts + '/check-report.mjs') + ' ' + sh(outDir) + ' --syntax --codes'
+  const checked = await step('runner', runCommandPrompt(command), { schema: REPORT_CHECK_RESULT, label: attemptLabel('syntax:report', attempt), phase: 'Synthesize' })
+  return !problemCodes(checked).includes(INVALID_JSON)
+}
+
+function synthPrompt(rewriting = false) {
+  const again = rewriting
+    ? `
+YOUR LAST ATTEMPT LEFT ${outDir}/report.json AS INVALID JSON. ${outDir}/checks/report.json lists each place that does not parse, with its line, column and the text around it. Write the whole report again to the same path, the same content with those places corrected.
+`
+    : ''
+
   const extending = head
     ? `
 THIS RUN EXTENDS AN EXISTING REPORT. ${outDir}/report.json holds it. Keep every existing finding (same id, text kept; you may add to it), add a finding for each new sub-question, and revise the answer, comparison, contradictions and open questions so the report reads as one. Never renumber a source: [n] means the same source as before.`
@@ -1555,8 +1582,10 @@ ${asks.map((item) => '- ' + item.ask + (item.derived ? ' (derived)' : '')).join(
     : ''
 
   return `You are the writer of a research report. Read ${outDir}/synthesis-input.json and write the report to ${outDir}/report.json as one JSON object. Write it once, with the Write tool. Language: ${lang}.
-${extending}
+${extending}${again}
 ${QUOTED_DATA}
+
+THE FILE MUST PARSE AS JSON. Inside a string write every double quotation mark as \\" (the ones around an HTML attribute too) and no line break. Set off a quoted word or term with typographic marks (\u201c \u201d) or <em>, never with a straight double quotation mark.
 
 THE INPUT holds the question, the sub-questions, the verified claims (each with its source number, date and quote), the sources, the contradictions the scout found and the gaps left open. It is everything you may state: every factual sentence rests on listed claims and cites their sources as [n], with n the claim's "source". Do not add facts from memory, do not search, and do not cite a number that is not a listed source. What the claims do not establish goes to openQuestions, never into the answer or the findings as fact. Prefer the newer claim and the primary source when two disagree, and say so under contradictions. A claim with "code_checked": false was confirmed by a reader of its source, but no code matched its quote against the page: when another claim states the same fact, rest the sentence on that one.
 ${asked}
@@ -1603,14 +1632,16 @@ async function checkArtifact(summary) {
   log('Report check: ' + (firstFindings.length ? tally(firstFindings) : 'code checks clean') + (contradicts ? '; panel: summary contradicts the claims' : '') + ' \u2014 one repair pass')
   const repaired = await step('repair', repairPrompt(contradicts), { schema: REPAIR_RESULT, label: 'repair', phase: 'Check' })
 
-  const finalCheck = await checkReport('check:report:after-repair')
+  const finalCheck = await checkReport('check:report:after-repair', ' --recover')
   // The rejection stands until the panel has accepted the summary as the repair left it.
   const rejudged = contradicts && repaired && squash(repaired.summary) ? await judgeConsistency(repaired.summary, 'consistency-after-repair') : null
   const finalVerdict = rejudged || firstVerdict
   const stillContradicts = contradicts && !(rejudged && rejudged.decision === 'accepted')
   const remaining = [...problemCodes(finalCheck), ...(stillContradicts ? ['summary-contradicts-claims'] : [])]
   if (remaining.length) notes.push('The report still fails its check after the repair pass: ' + tally(remaining) + '.')
-  const warnings = warningCodes(finalCheck)
+  const recovered = warningCodes(finalCheck).includes(JSON_RECOVERED)
+  if (recovered) notes.push('report.json was not valid JSON after the repair pass: code escaped the quotation marks and line breaks left bare inside its strings. The file as the writer left it is kept as report.invalid.json.')
+  const warnings = warningCodes(finalCheck).filter((code) => code !== JSON_RECOVERED)
   if (warnings.length) notes.push('The report is delivered with warnings its repair pass did not clear: ' + tally(warnings) + '. Its method section lists the possible inconsistencies among them.')
   return artifactResult(remaining, warnings, finalVerdict, true)
 }
@@ -1627,8 +1658,8 @@ function isRejected(verdict) {
 
 // --codes: the runner holds a shell, so it gets problem codes and paths only. The messages, which quote the report,
 // go to checks/report.json for the repair agent, which has no shell.
-function checkReport(label) {
-  const command = 'node ' + sh(scripts + '/check-report.mjs') + ' ' + sh(outDir) + ' --sync --codes'
+function checkReport(label, extraFlags = '') {
+  const command = 'node ' + sh(scripts + '/check-report.mjs') + ' ' + sh(outDir) + ' --sync --codes' + extraFlags
   return step('runner', runCommandPrompt(command), { schema: REPORT_CHECK_RESULT, label, phase: 'Check' })
 }
 
@@ -1662,7 +1693,7 @@ async function judgeConsistency(summary, id) {
 function repairPrompt(contradicts) {
   const contradiction = contradicts ? '\nThe decision panel also found that answer.bottomLine or answer.points contradicts the verified claims. Compare every number, unit, date and name in them with the claims in synthesis-input.json and correct the answer to match the claims. A value marked "(computed)" stays when its arithmetic on the claims\' numbers is right; correct it when it is not.' : ''
   return 'Repair the research report at ' + outDir + '/report.json with the smallest edits that make its check pass. Language of the report: ' + lang + '.\n\n' + QUOTED_DATA + '\n\n' +
-    '1. Read ' + outDir + '/checks/report.json: the last check of the report. Each entry of "problems", and each entry of "warnings" that has a "fix", has a path into the JSON, a message and a fix.\n' +
+    '1. Read ' + outDir + '/checks/report.json: the last check of the report. Each entry of "problems", and each entry of "warnings" that has a "fix", has a path into the JSON, a message and a fix. A problem with the code "invalid-json" means the file does not parse: its entry has the "line", the "column" and an "excerpt" of the text around the place. Fix every such place first, with an Edit of that text alone.\n' +
     '2. Fix each problem with the Edit tool, and each such warning that is right. A warning comes from a check that reads prose and can be wrong: when the two numbers it names are different things (another tier or plan, an allowance, the volume a row is worked out for), leave the text as it is. ' + outDir + '/synthesis-input.json holds the verified claims and sources: a number, a citation or a claim id you write must come from there. Never invent a fact, never add a source, and when a statement cannot be supported, remove it or move it to openQuestions.' + contradiction + '\n\n' +
     'Do not rewrite sections that have no problem, and do not touch "sources", "method" or "followUps". The check runs again after you. Return fixed = true when you resolved every listed problem and every warning that was right, and "summary": answer.bottomLine and answer.points as plain text, as they stand in the file after your edits.'
 }

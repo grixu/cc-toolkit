@@ -1,0 +1,21 @@
+{
+  "title": "GitHub-hosted runner prices",
+  "searchSummary": "Per-minute prices of GitHub-hosted runners.",
+  "answer": {
+    "bottomLine": "A Linux 2-core runner costs <data value=\"0.006\" data-claim=\"C1\">$0.006</data> per minute [1].",
+    "figures": [{ "label": "Linux 2-core", "value": 0.006, "display": "$0.006/min", "claim": "C1", "note": "Per minute [1]." }],
+    "points": [
+      "Windows, the "standard" runner, costs $0.010 per minute [1].",
+      "The changelog calls the drop a "price cut", effective 1 January 2026 [2]."
+    ]
+  },
+  "compare": null,
+  "findings": [
+    { "id": "q1", "question": "What is the per-minute price?", "short": "Linux is the cheapest [1].", "body": "<p>Linux 2-core runners cost $0.006 per minute, Windows $0.010 [1]. Formally, a runner in the price list may opt to become the "hosted runner" [1]. The hosted runner is billed per minute [1].</p>" },
+    { "id": "q2", "question": "What changed recently?", "short": "Prices dropped in January 2026 [2].", "body": "<p>The new prices took effect on 1 January 2026 [2].</p>
+<p>The changelog files the change under "Billing": a price change [2].</p>" }
+  ],
+  "contradictions": [],
+  "openQuestions": [],
+  "figureSpecs": []
+}
