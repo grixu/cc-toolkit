@@ -68,6 +68,10 @@ Numbers and commands in `plugins/dev-kit/evals/pr-risk/README.md`; the run logs 
 - **Record the old model's answers while it still answers.** Every later check needs the old model as a paired
   baseline; once it is retired, no new set can be scored against it.
 
+- **Keep evaluation small; the owner accepts noise over token spend.** Reuse the labelled sets (pr_risk: V5, V9) before
+  labelling new ones. A new panel-labelled set needs the owner's go-ahead, and about 250 cases (±3.8 pp) is enough;
+  don't size a set to certify a bar the owner would accept on a smaller one.
+
 ## How to run the move
 
 1. Ask the owner up front for the error budget (as realized wrong in leave-one-run-out), the dev progress metric,
@@ -76,7 +80,10 @@ Numbers and commands in `plugins/dev-kit/evals/pr-risk/README.md`; the run logs 
    its one use; Gemini's holdout here was used twice.
 3. Compare pairs on the same cases: rank correlation, mean p per label, which cases one model passes and the other
    asks, paired bootstrap over runs. Do error analysis only on the cases where models disagree.
-4. Reword per backend through `DecisionRequest.variants`, on dev only, about 3 rounds per model. Each round is an arm in
+4. Before rewording, research the model: its official prompting guide and release notes (context7 or firecrawl), and
+   reports from people who already prompt that version. Cite what you used in the round's error analysis. Have
+   `agent-engineer:agent-reviewer` review each new wording before its live run; pr_risk skipped both steps.
+   Reword per backend through `DecisionRequest.variants`, on dev only, about 3 rounds per model. Each round is an arm in
    the suite's runner with a `RUNS.md` line.
 5. Pick the cutoffs (and `compare.mjs --realized`'s back-off) on dev, freeze them with the prompt, check the holdout
    once, then wire production. Cutoffs picked on the pooled data make its wrong count in-sample.
