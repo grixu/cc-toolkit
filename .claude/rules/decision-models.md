@@ -40,6 +40,22 @@ numbers and commands in `plugins/code-review/evals/apply-decision/README.md` and
 - **Runs where the model was live are censored.** What it auto-applied was never asked, so it has no label. Count
   those runs separately, and leave them out of the wrong count: their "0 wrong" is partly unobserved.
 
+## What pr_risk added (2026-12-22)
+
+Numbers and commands in `plugins/dev-kit/evals/pr-risk/README.md`; the run logs stay in its git-ignored `local/`.
+
+- **Gemini v2 again needed its own wording.** With the factor questions reworded for it (`prompts-gd6.mjs`), it beat v1 by
+  +6.2 pp exact agreement on a pre-registered check. Jev 1.16 missed the owner's +5 pp bar over 1.14, at its default
+  constants, after a pre-registered constants grid, and after three wording rounds (best +4.3 pp on dev).
+- **A wording gain can sit in the cases its writer read.** Log every case id a prompt writer opens and report Δ on the
+  rest: Jev's rounds gained +5.2 to +6.5 pp over the plain prompt on the full dev sets, but only +1.9 to +2.9 on unread cases.
+- **The writer for one backend never reads the other's prompts, nor reports that quote them.** Check it from the
+  writer's transcript before reporting a round.
+- **Pre-register the keep rule on both accuracy and dangerous misses.** A rule that keeps rounds on accuracy alone froze
+  the round with the most dangerous misses.
+- **Size the confirmation set before freezing it.** On pr_risk, a paired exact-agreement interval is about ±3.8 pp at
+  250 pull requests and ±2.9 pp at 400, so a +5 pp bar or a 3 pp non-inferiority margin needs the larger set.
+
 ## How to run the move
 
 1. Ask the owner up front for the error budget (as realized wrong in leave-one-run-out), the dev progress metric,
