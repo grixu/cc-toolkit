@@ -71,7 +71,8 @@ runs three times because its answers vary; Gemini is deterministic.
 | jv1–jv3 | Jev 1.16 wording of `tests_only` and `new_or_restructured_flow` (jv3) | 15/20, 0 in all 3 runs | — | jv3 **wired** at 0.6 / 0.95 |
 | gd4 | Gemini 2 wording of six questions | — | 17/20, 0 | failed the holdout |
 | fnfit | jv3 + function-context diff when it fits the budget, `-U1` otherwise | 14/20, 0 in all 3 runs | — | reverted |
-| gd5, gd6 | Gemini 2 wording, dev + holdout + holdout2 pooled (61 PRs, 33 skip) | — | 23/33, 0 (v1: 26/33) | not wired; Gemini stays on v1 |
+| gd5, gd6 | Gemini 2 wording, dev + holdout + holdout2 pooled (61 PRs, 33 skip) | — | 23/33, 0 (v1: 26/33) | not wired |
+| C1 | owner labels; + `public_text`, `delivery_or_operations` and the repository's description (158 PRs, 81 skip; LOO, then in-sample at the margin-frozen pair) | jv3: 32, 36, 33 /81, 0 in-sample | gd4: 39/81, 2 LOO; 34/81, 0 frozen (v1: 29/81, 1 LOO) | **wired** |
 
 Holdout, 24 PRs at the thresholds in `THRESHOLDS` (`hooks/story.ts`): both backends averaged skipped 8 of 13 skip
 PRs, Jev alone 7 and Gemini alone 10, and none of them skipped any of the 11 story PRs. The three Jev runs gave the
@@ -85,6 +86,17 @@ The 2026-12 move (holdout + holdout2 spent once, at thresholds frozen on dev): J
 wired anyway, since TypeSafe retires 1.14; `story_signals` pins `gemini-decision-1`. The holdout was then pooled
 into dev for gd5 and gd6, so their 23/33 is in-sample for the thresholds. Which backend `auto` asks first waits for a
 check on PRs opened after 2026-12-18.
+
+Phase C (2026-12-23) replaced that check. The owner labelled 169 PRs by hand and reviewed the labels of 61 earlier ones,
+after agreeing with an LLM panel on only 13 of 20 blind PRs, and on those labels every production arm skipped story PRs, mostly ones whose effect lies outside the code
+(legal text, publishing, dependency policy, deployed infrastructure), which none of the thirteen questions asked
+about. Two story questions and the repository's GitHub description (or README opening) went to both backends;
+Gemini's thresholds were fitted on 158 PRs and raised to a 0.05 margin; Jev's take the strictest values of
+its three runs' fits. On 62 check PRs (32 skip, 30 story) scored once:
+Gemini 2 + gd4 at 0.875 / 0.85 skipped 16 skip and 2 story PRs; Gemini 1 at production 21 and 4; Jev 1.16 + jv3 at
+0.7 / 0.9 11 or 12 and 2. The owner's bar asked for fewer story PRs skipped than v1 and at most 2 fewer skips, so
+Gemini 2 missed it by 3 skips; the owner wired it anyway. The two story PRs it skipped are the removal of an integrated
+client and a security override of transitive dependencies. Production requests matched the eval's by hash on every part (284 Gemini, 852 Jev).
 
 What the experiments showed:
 
