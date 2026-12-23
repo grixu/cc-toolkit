@@ -8,7 +8,7 @@ Run from the repository root with a Node version that strips TypeScript types:
 
 ```sh
 node --test 'plugins/dev-kit/evals/story-gate/*.test.mjs'
-bash scripts/with-r2-keys.sh node plugins/dev-kit/evals/story-gate/data.mjs pull v2
+bash scripts/with-r2-keys.sh node plugins/dev-kit/evals/story-gate/data.mjs pull v3
 node plugins/dev-kit/evals/story-gate/extract.mjs --intent
 node plugins/dev-kit/evals/story-gate/run.mjs --backend typesafe --data plugins/dev-kit/evals/story-gate/local/states.intent.jsonl --tag e4-ts-1
 node plugins/dev-kit/evals/story-gate/run.mjs --backend gemini --data plugins/dev-kit/evals/story-gate/local/states.intent.jsonl --tag e4-gm
@@ -30,7 +30,7 @@ node plugins/dev-kit/evals/story-gate/metrics.mjs plugins/dev-kit/evals/.results
 ## The data
 
 The PRs come from private repositories, so the data lives in the ignored `local/` folder and in Cloudflare R2, never
-in git. `data.mjs` keeps set `v1` as two tarballs with their SHA-256: `local/` without the bare clones, and the
+in git. `data.mjs` keeps each set (`v1` to `v3`, newest `v3`) as two tarballs with their SHA-256: `local/` without the bare clones, and the
 recorded answers of every experiment in `.results/story-gate/`. It needs the aws CLI and `R2_ACCOUNT_ID`,
 `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` in the environment, which `scripts/with-r2-keys.sh`
 exports from the git-ignored `.r2-secrets.sh`; `push` runs on the owner's machine only.
@@ -44,6 +44,10 @@ exports from the git-ignored `.r2-secrets.sh`; `push` runs on the owner's machin
   the owner (11 story / 13 skip): two judges per round in two rounds, with a Fable subagent settling the 7 they split
   on. `labels.jsonl` keeps every vote and marks those 7 `disputed`; score it with and without them. A stacked PR whose
   recorded diff carried its parent's commits is left out (`excluded.jsonl`).
+- `local/fresh1/`: 12 PRs from the gate's log after 2026-12-17, labelled by an astra + GLM panel and the owner.
+- `local/pool2/`: 146 owner PRs since 2026-09-01 from two organisations, split into dev and check before labelling.
+  The owner labelled them by hand (`phaseC/labels.*.owner.jsonl`) after the panel's labels (`panel/`) matched theirs
+  on 13 of 20; the principle behind the labels is in `PRINCIPLE.md`, every run in `RUNS.md`.
 
 ## The metric
 
