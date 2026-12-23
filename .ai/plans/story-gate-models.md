@@ -48,7 +48,7 @@ Bazą dla Jev 1.16 jest Jev 1.14, a dla Gemini v2 Gemini v1, każdy sam, na tym 
   - CHANGELOG, testy w `tests/`, `/verify`.
 - [x] 12. Równoważność (wynik w kroku 16: 43/43 dla Jev i Gemini v1): hash body każdego requestu produkcyjnego (`storySignals` na stanach dev) wobec hashy z ewaluacji, dla obu backendów.
 - [x] 13. Świeży weryfikator (wynik w kroku 16) (agent-engineer) sprawdza raportowane liczby i twierdzenia.
-- [ ] 14. Zapisy (2026-12-23: README Results, reguła „What story-gate added” i memory zrobione; `data.mjs push` i wiersz kroku 18 czekają): wiersze w tabeli Results w README, nowe ogólne lekcje w „What story-gate added” w regule, memory `gemini-decision-2-eval-outcome`, `data.mjs push` nowego setu (polecenie dla właściciela). Bez push, merge i release.
+- [x] 14. Zapisy (2026-12-23: README Results, reguła „What story-gate added” i memory zrobione; 2026-12-24: `data.mjs push v3` zrobiony, wiersz kroku 18 zastąpiony etapem C): wiersze w tabeli Results w README, nowe ogólne lekcje w „What story-gate added” w regule, memory `gemini-decision-2-eval-outcome`, `data.mjs push` nowego setu (polecenie dla właściciela). Bez push, merge i release.
 
 ### E. Po decyzjach z 2026-12-23
 - [x] 15. Eksperyment fnfit (kontekst całych funkcji, gdy mieści się w budżecie): jv3 ×3 na dev 14/14/14 / 0 wobec 15 na -U1 → odpada wg reguły zapisanej przed przebiegiem; jedyna różnica to jeden PR `skip`, którego lokalna poprawka przestała wyglądać na lokalną przy całej funkcji. Zapis w `local/models/RUNS.md`.
