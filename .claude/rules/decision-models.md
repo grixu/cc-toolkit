@@ -89,6 +89,11 @@ Numbers in `plugins/dev-kit/evals/story-gate/README.md`; run logs in its git-ign
   Jev 1.16 and cost a skip PR; it gained nothing elsewhere.
 - **Stop a round when the writer's best offline mix misses the bar.** The best per-question mix of every measured
   Gemini 2 wording reached 24/33 against a bar of 27; two more rounds landed at 23.
+- **Check the owner's labels against the panel before trusting either.** On 20 blind PRs the owner agreed with the
+  astra + GLM panel on 13. Once the owner labelled the sets by hand, every production arm skipped story PRs.
+- **When a label rests on a reason no question asks about, no threshold can fix it.** Fitted on the owner's labels,
+  every arm fell to 0 skips at 0 story PRs skipped. Two questions about effects outside the code, plus what the
+  repository is for, brought Gemini 2 back to 34 of 81 skips on dev (in-sample).
 - **A gate with a fallback needs one backend, not an average.** Averaging both backends needed thresholds for the pair
   and for each one alone; asking one backend and falling back on failure needs only the per-backend thresholds.
 
