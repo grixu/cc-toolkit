@@ -72,6 +72,26 @@ Numbers and commands in `plugins/dev-kit/evals/pr-risk/README.md`; the run logs 
   labelling new ones. A new panel-labelled set needs the owner's go-ahead, and about 250 cases (±3.8 pp) is enough;
   don't size a set to certify a bar the owner would accept on a smaller one.
 
+## What story-gate added (2026-12-23)
+
+Numbers in `plugins/dev-kit/evals/story-gate/README.md`; run logs in its git-ignored `local/models/RUNS.md`.
+
+- **Wording carried over from earlier rounds makes a dev gain in-sample.** Gemini 2's gd4 took four questions from
+  rounds already picked on dev answers, scored 17/20 against v1's 16, and then skipped a story PR on the holdout. Treat
+  such a round's dev score as fitted, and lean on the holdout.
+- **Pick the threshold by a pre-registered mechanical rule.** gd4's hand-picked 0.75 sat 0.04 under the fact of the story
+  PR it then skipped, inside Gemini's replay shift. The later rounds fitted on dev, then raised the threshold until the
+  margin to the nearest story PR was at least 0.05.
+- **A question at chance level that the model answers with certainty costs more than it guards.** Jev 1.16 answered
+  three story questions at 0.97–1.00 with holdout AUC 0.46–0.55, and each of them overrides every skip fact. Before a
+  round, check each question's AUC and which PRs it alone decides.
+- **More context changes what a question means.** A function-context diff made one localized fix look non-local to
+  Jev 1.16 and cost a skip PR; it gained nothing elsewhere.
+- **Stop a round when the writer's best offline mix misses the bar.** The best per-question mix of every measured
+  Gemini 2 wording reached 24/33 against a bar of 27; two more rounds landed at 23.
+- **A gate with a fallback needs one backend, not an average.** Averaging both backends needed thresholds for the pair
+  and for each one alone; asking one backend and falling back on failure needs only the per-backend thresholds.
+
 ## How to run the move
 
 1. Ask the owner up front for the error budget (as realized wrong in leave-one-run-out), the dev progress metric,
