@@ -2,18 +2,18 @@
 // Asks Jev or Gemini Decision the story gate's facts for every PR in local/states.jsonl and records the answers.
 //
 //   node plugins/dev-kit/evals/story-gate/run.mjs --backend typesafe --tag baseline
-//   ... --model gemini-decision-2   # another model of the same backend
-//   ... --prompts gd3               # this folder's prompts-gd3.mjs (any gd<n>), on --backend gemini only
+//   ... --model gemini-decision-2   # another model of the same backend than the one story_signals pins
+//   ... --prompts gd3               # this folder's prompts-gd3.mjs: gd<n> on --backend gemini, jv<n> on typesafe
 //
 // Keys: TYPESAFE_API_KEY, or GEMINI_DECISIONS_API_KEY / GEMINI_API_KEY. Output: evals/.results/story-gate/<tag>/.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import { DecisionError, ask, limiter } from '../../hooks/decision.ts'
+import { DecisionError, ask, forProvider, limiter } from '../../hooks/decision.ts'
 import { gemini } from '../../hooks/providers/gemini.ts'
 import { typesafe } from '../../hooks/providers/typesafe.ts'
-import { aggregateFacts, missingFact, storyQuestions } from '../../hooks/story.ts'
+import { STORY_MODELS, aggregateFacts, missingFact, storyRequest } from '../../hooks/story.ts'
 import { loadPrompts } from '../../../../scripts/decision-prompt-version.mjs'
 
 const HERE = import.meta.dirname
@@ -35,7 +35,8 @@ const keys = {
   gemini: process.env.GEMINI_DECISIONS_API_KEY || process.env.GEMINI_API_KEY || '',
 }
 if (!keys[args.backend]) throw new Error(`no key for ${args.backend} in the environment`)
-const provider = args.backend === 'gemini' ? gemini(keys.gemini, { model: args.model }) : typesafe(keys.typesafe, { model: args.model })
+const model = args.model ?? STORY_MODELS[args.backend]
+const provider = args.backend === 'gemini' ? gemini(keys.gemini, { model }) : typesafe(keys.typesafe, { model })
 const { apply, restoreAnswers } = await loadPrompts(args, import.meta.dirname)
 
 const $ = {
@@ -54,7 +55,8 @@ fs.mkdirSync(outDir, { recursive: true })
 const outFile = path.join(outDir, `answers.${args.backend}.jsonl`)
 const limit = limiter(Number(args.concurrency))
 const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex')
-const questions = storyQuestions()
+// The request production sends this backend, its variant included; --prompts rewords it further.
+const productionRequest = (input) => forProvider(storyRequest(input), args.backend)
 
 let failed = 0
 const records = await Promise.all(
@@ -64,7 +66,7 @@ const records = await Promise.all(
     try {
       const parts = await Promise.all(
         pr.states.map(async (input) => {
-          const request = apply({ input, questions })
+          const request = apply(productionRequest(input))
           const response = await ask($, provider, request, limit)
           const answers = restoreAnswers(response.answers)
           const missing = missingFact(answers)
@@ -82,6 +84,6 @@ const records = await Promise.all(
 fs.writeFileSync(outFile, records.map((r) => JSON.stringify({ ...r, backend: args.backend, prompts: args.prompts })).join('\n') + '\n')
 fs.writeFileSync(
   path.join(outDir, `run.${args.backend}.json`),
-  JSON.stringify({ backend: args.backend, model: provider.model, prompts: args.prompts, data: path.basename(args.data), prs: prs.length, failed, at: new Date().toISOString(), questions: apply({ input: {}, questions }).questions }, null, 2) + '\n',
+  JSON.stringify({ backend: args.backend, model: provider.model, prompts: args.prompts, data: path.basename(args.data), prs: prs.length, failed, at: new Date().toISOString(), questions: apply(productionRequest({})).questions }, null, 2) + '\n',
 )
 console.log(`${prs.length} PRs, ${failed} failed → ${path.relative(process.cwd(), outFile)}`)
