@@ -4,17 +4,16 @@ import { EVIDENCE_BUDGET, atomicQuestions, evidenceForFiles, experimentalAnswers
 import { FACTOR_REPEATS, GEMINI_RISK_MODEL, JEV_RISK_MODEL, averageAnswers, factorGroup, factorReport, factorRequests, scoreFactors, testsInChange, type FactorGroup } from './factors.ts'
 import {
   MAX_STORY_PARTS,
+  STORY_MODELS,
   THRESHOLDS,
   aggregateFacts,
-  averageFacts,
   chooseGateBackends,
   decide,
-  gateKey,
   missingFact,
   planStory,
   storyDiffBudget,
   storyIntent,
-  storyQuestions,
+  storyRequest,
 } from './story.ts'
 
 import {
@@ -320,7 +319,7 @@ export async function assess($, base: unknown, options, config, proposed?: unkno
   return { ...answered.value, comparison }
 }
 
-// Each backend's wording of the factor questions was measured on this model alone; story_signals keeps the default one.
+// Each backend's wording of the factor questions was measured on this model alone.
 function measuredModels(options) {
   return { ...options, gemini_model: GEMINI_RISK_MODEL, typesafe_model: JEV_RISK_MODEL }
 }
@@ -351,37 +350,43 @@ export async function storySignals($, base: unknown, options, title?: unknown, d
 
   let result
   if (plan.tooLarge) {
-    result = { story: true, reason: 'too large', backend: chosen.length > 1 ? 'both' : chosen[0] }
+    result = { story: true, reason: 'too large', backend: chosen[0] }
   } else {
-    const questions = storyQuestions()
-    const settled = await Promise.allSettled(
-      chosen.map(async (name) => {
-        const provider = createProvider(name, keys, options)
-        const limit = limiter(CONCURRENCY)
-        const parts = await Promise.all(plan.states.map((input) => ask($, provider, { input, questions }, limit)))
-        for (const p of parts) {
-          const missing = missingFact(p.answers)
-          if (missing) throw new Error(`${provider.label} returned no answer for "${missing}"`)
-        }
-        return { backend: name, model: parts[0].model, facts: aggregateFacts(parts.map((p) => p.answers)) }
-      }),
-    )
-    const answered = settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []))
-    const failed = settled.flatMap((s, i) => (s.status === 'rejected' ? [{ backend: chosen[i], error: s.reason instanceof Error ? s.reason.message : String(s.reason) }] : []))
-    if (!answered.length) throw new Error(failed.map((f) => `${label(f.backend)}: ${f.error}`).join('; '))
-    // With one of two backends down, the other decides alone, against the thresholds fitted for it alone.
-    const backend = gateKey(answered.map((a) => a.backend))
-    const facts = averageFacts(answered.map((a) => a.facts))
+    const { answered, failed } = await firstGateAnswer($, chosen, keys, options, plan.states)
     result = {
-      ...decide(facts, THRESHOLDS[backend]),
-      backend,
-      models: Object.fromEntries(answered.map((a) => [a.backend, a.model])),
+      ...decide(answered.facts, THRESHOLDS[answered.backend]),
+      backend: answered.backend,
+      model: answered.model,
       ...(failed.length ? { failed } : {}),
-      facts: Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, Math.round(v * 100) / 100])),
+      facts: Object.fromEntries(Object.entries(answered.facts).map(([k, v]) => [k, Math.round(v * 100) / 100])),
     }
   }
   await logStory($, cwd, ref, result)
   return result
+}
+
+// One backend decides: the next is asked only when the one before it fails, and is judged by its own thresholds.
+async function firstGateAnswer($, chosen: ProviderName[], keys, options, states: Record<string, unknown>[]) {
+  const failed: { backend: ProviderName; error: string }[] = []
+  for (const name of chosen) {
+    try {
+      return { answered: await gateFacts($, name, keys, options, states), failed }
+    } catch (e) {
+      failed.push({ backend: name, error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+  throw new Error(failed.map((f) => `${label(f.backend)}: ${f.error}`).join('; '))
+}
+
+async function gateFacts($, name: ProviderName, keys, options, states: Record<string, unknown>[]) {
+  const provider = createProvider(name, keys, { ...options, typesafe_model: STORY_MODELS.typesafe, gemini_model: STORY_MODELS.gemini })
+  const limit = limiter(CONCURRENCY)
+  const parts = await Promise.all(states.map((input) => ask($, provider, storyRequest(input), limit)))
+  for (const p of parts) {
+    const missing = missingFact(p.answers)
+    if (missing) throw new Error(`${provider.label} returned no answer for "${missing}"`)
+  }
+  return { backend: name, model: parts[0].model, facts: aggregateFacts(parts.map((p) => p.answers)) }
 }
 
 // Every decision is kept, with no diff text, so the thresholds can be re-measured against stories the owner kept.

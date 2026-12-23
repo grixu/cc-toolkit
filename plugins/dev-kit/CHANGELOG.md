@@ -9,8 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `pr_risk` asks Gemini Decision 2 instead of Gemini Decision 1, with the impact and complexity questions worded for it. On 630 fresh pull requests rated by two LLM judges, its level matched theirs in 67.0% of cases against 60.8% for Gemini Decision 1, and it rated fewer high-risk changes too low. `story_signals` keeps its models.
-- `pr_risk` asks Jev 1.16 instead of Jev 1.14, which TypeSafe has said it will deprecate, with the impact question worded for it. On the same 630 pull requests its level matched the judges' in 69.4% and 68.9% of cases on two runs, against 65.2% and 65.6% for Jev 1.14, and it rated about as many high-risk changes too low (a weighted 58 and 60 against 59). Those pull requests had already been used once, so this is not a confirmation. `typesafe_model` now applies to `story_signals` only.
+- `pr_risk` asks Gemini Decision 2 instead of Gemini Decision 1, with the impact and complexity questions worded for it. On 630 fresh pull requests rated by two LLM judges, its level matched theirs in 67.0% of cases against 60.8% for Gemini Decision 1, and it rated fewer high-risk changes too low.
+- `pr_risk` asks Jev 1.16 instead of Jev 1.14, which TypeSafe has said it will deprecate, with the impact question worded for it. On the same 630 pull requests its level matched the judges' in 69.4% and 68.9% of cases on two runs, against 65.2% and 65.6% for Jev 1.14, and it rated about as many high-risk changes too low (a weighted 58 and 60 against 59). Those pull requests had already been used once, so this is not a confirmation.
+- `story_signals` asks Jev 1.16 instead of Jev 1.14, with the tests-only and new-flow questions worded for it and its own thresholds. This is no improvement: on 24 pull requests kept out of the fit it skipped the story for 5 or 6 of the 13 that needed none, against 7 for Jev 1.14, and for none of the 11 that needed one. Gemini stays on Gemini Decision 1 for this decision.
+- `story_signals` asks one backend. With both keys, `auto` asks Gemini, which skipped 10 of those 13 without missing a story, and asks TypeSafe only when Gemini fails. The `both` option of **Code story gate backend**, which averaged the two, is gone; a saved `both` now works as `auto`.
+
+### Removed
+
+- The **Jev model** option (`typesafe_model`). `pr_risk` and `story_signals` each ask the model their questions and thresholds were measured on.
 
 ## [0.14.0] - 2026-12-04
 

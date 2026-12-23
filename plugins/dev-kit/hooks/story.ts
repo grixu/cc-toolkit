@@ -1,5 +1,5 @@
 // Pure helpers for the code story gate: no mods API calls, so the eval and the tool share them.
-import type { Answers, ProviderName, Question, Questions } from './decision.ts'
+import type { Answers, DecisionRequest, ProviderName, Question, Questions } from './decision.ts'
 import { AGENT_FILE, PROSE_FILE } from './paths.ts'
 import { PROVIDER_NAMES, missingKey, type Keys } from './providers/index.ts'
 import { COMMITS_CHAR_BUDGET, STATE_CHAR_BUDGET, clip, clipCommits, diffPath, split, type FileDiff } from './risk.ts'
@@ -83,6 +83,28 @@ export function storyQuestions(): Questions {
   return { ...SKIP_FACTS, ...STORY_FACTS }
 }
 
+// The models the questions and THRESHOLDS were measured on. A user-picked model would get cutoffs fitted to another.
+export const STORY_MODELS: Record<ProviderName, string> = { typesafe: 'jev-1.16.0', gemini: 'gemini-decision-1' }
+
+// Jev 1.16 reads the shared wording literally: a changeset beside test-only edits made `tests_only` a no, and new test
+// cases counted as a new flow. Measured on Jev 1.16 alone, so Gemini keeps the shared wording.
+const JEV_STORY_WORDING: Questions = {
+  tests_only: binary(
+    'Every change in `diff` and `prose` is to test code: test files, end-to-end page objects, fixtures, mocks, test helpers or test configuration, with production code unchanged.',
+    'Only tests and their support files change.',
+    'Production code, configuration or documentation changes too, or a new test harness or mechanism appears. A changelog or changeset entry that only describes these tests counts as part of them.',
+  ),
+  new_or_restructured_flow: binary(
+    'The change in `diff` adds a module, feature or flow, or changes the order in which several components call each other, so a reader needs the steps across files to understand it. Changing only existing tests (new cases, updated assertions), deleting code, editing reference text or documentation, and fixing one subsystem in place are not a new flow.',
+    'It adds a flow or reorders how components work together across files.',
+    'No flow is added or reordered: it changes only existing tests, removes code, edits text, or changes things in place.',
+  ),
+}
+
+export function storyRequest(input: Record<string, unknown>): DecisionRequest {
+  return { input, questions: storyQuestions(), variants: { typesafe: { questions: JEV_STORY_WORDING } } }
+}
+
 export const DIFFSTAT_CHAR_BUDGET = 4_000
 // A diff past this many requests is far too large to skip a story for, so it is never sent at all.
 export const MAX_STORY_PARTS = 4
@@ -156,10 +178,6 @@ export function aggregateFacts(parts: Answers[]): Facts {
   }
 }
 
-export function averageFacts(list: Facts[]): Facts {
-  return Object.fromEntries(Object.keys(storyQuestions()).map((key) => [key, list.reduce((sum, f) => sum + (f[key] ?? 0), 0) / list.length]))
-}
-
 export function decide(facts: Facts, t: Thresholds): { story: boolean; reason: string } {
   const flow = Object.keys(STORY_FACTS).find((key) => (facts[key] ?? 0) >= t.storyAt)
   if (flow) return { story: true, reason: flow }
@@ -167,30 +185,29 @@ export function decide(facts: Facts, t: Thresholds): { story: boolean; reason: s
   return skip ? { story: false, reason: skip } : { story: true, reason: 'no skip fact held' }
 }
 
-export type GateBackend = ProviderName | 'both'
-
-// Fitted on 37 owner-labelled PRs so that none labelled `story` is skipped, then scored on 24 others: 0 of 11 story
-// PRs skipped by any of the three, and 8 (both), 7 (Jev) and 10 (Gemini) of 13 skip PRs skipped. Only `both` was
-// frozen before the holdout ran; the single-backend pairs were fitted on the dev set alone, after it.
-export const THRESHOLDS: Record<GateBackend, Thresholds> = {
-  both: { skipAt: 0.8, storyAt: 0.9 },
-  typesafe: { skipAt: 0.725, storyAt: 0.9 },
+// Fitted on 37 owner-labelled PRs so that none labelled `story` is skipped, each on its model in STORY_MODELS. On 24
+// later PRs neither skipped any of the 11 labelled `story`; Gemini skipped 10 and Jev 5 or 6 of the 13 labelled `skip`.
+// Jev's pair was frozen before those 24 were scored; Gemini's was fitted on the 37 after they had been.
+export const THRESHOLDS: Record<ProviderName, Thresholds> = {
+  typesafe: { skipAt: 0.6, storyAt: 0.95 },
   gemini: { skipAt: 0.775, storyAt: 0.9 },
 }
 
-export const GATE_MODES = ['auto', ...PROVIDER_NAMES, 'both'] as const
+export const GATE_MODES = ['auto', ...PROVIDER_NAMES] as const
 
-// Unlike pr_risk, auto never asks which backend: pr-open calls the gate mid-run, so with both keys it runs both.
+// Gemini first: it skipped more of the 24 later PRs than Jev at the same zero story PRs skipped.
+const AUTO_ORDER: ProviderName[] = ['gemini', 'typesafe']
+
+// One backend decides. Under auto, the other one with a key is asked only when the first fails; pr-open calls the gate
+// mid-run, so it never asks which backend to use.
 export function chooseGateBackends(options, keys: Keys): ProviderName[] {
   const configured = typeof options?.story_gate_backend === 'string' ? options.story_gate_backend.trim() : ''
   const mode = (GATE_MODES as readonly string[]).includes(configured) ? configured : 'auto'
-  const names = mode === 'auto' ? PROVIDER_NAMES.filter((name) => keys[name]) : mode === 'both' ? [...PROVIDER_NAMES] : [mode as ProviderName]
+  if (mode !== 'auto') {
+    if (!keys[mode]) throw new Error(missingKey(mode as ProviderName, 'dev-kit'))
+    return [mode as ProviderName]
+  }
+  const names = AUTO_ORDER.filter((name) => keys[name])
   if (!names.length) throw new Error(PROVIDER_NAMES.map((name) => missingKey(name, 'dev-kit')).join('; or '))
-  const missing = names.find((name) => !keys[name])
-  if (missing) throw new Error(missingKey(missing, 'dev-kit'))
   return names
-}
-
-export function gateKey(answered: ProviderName[]): GateBackend {
-  return answered.length > 1 ? 'both' : answered[0]
 }

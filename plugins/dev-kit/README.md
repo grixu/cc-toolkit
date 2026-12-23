@@ -251,9 +251,9 @@ The **Code story** option sets the behaviour:
 | `always` | Every pull request gets a story. |
 | `never` | No story. |
 
-An existing pull request whose description already links a story always gets it updated. The **Code story gate backend** option picks the model: `auto` (default) uses every backend with a key and averages their answers, `both` requires both keys, and `typesafe` or `gemini` uses one. Each decision, without the diff, is appended to `~/.cache/dev-kit/story-gate.jsonl`.
+An existing pull request whose description already links a story always gets it updated. The **Code story gate backend** option picks the model: `auto` (default) asks Gemini Decision 1 when its key is set, and Jev 1.16 when it is not or when Gemini fails; `typesafe` or `gemini` asks only that one. Each decision, without the diff, is appended to `~/.cache/dev-kit/story-gate.jsonl`.
 
-The questions and thresholds were calibrated on the plugin author's own 37 pull requests and checked once on 24 more that played no part in the fit. On those 24, both backends together skipped 8 of the 13 pull requests the author would skip, Jev alone 7 and Gemini alone 10, and none of them skipped any of the 11 that should have a story. Only the pair's thresholds were fixed before that check. That is one person's judgement on a small sample; see the [evaluation guide](evals/story-gate/README.md).
+The questions and thresholds were calibrated on the plugin author's own 37 pull requests and checked once on 24 more that played no part in the fit. On those 24, Gemini Decision 1 skipped 10 of the 13 pull requests the author would skip and Jev 1.16 5 or 6 over three runs, and neither skipped any of the 11 that should have a story. Jev 1.16's thresholds were fixed before that check; Gemini's were fitted on the 37 afterwards, so its figure is weaker evidence. Jev 1.16 asks the tests-only and new-flow questions in its own wording; Jev 1.14, which it replaces, skipped 7. That is one person's judgement on a small sample; see the [evaluation guide](evals/story-gate/README.md).
 
 ### merge-in-head: merge the base into your branch
 
