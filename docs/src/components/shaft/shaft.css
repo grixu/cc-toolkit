@@ -1,0 +1,121 @@
+/* Colours of surfaces in the 3D scene. Only the shaft reads them. */
+.shaft {
+  --shaft-wall: light-dark(#8fa596, #2c3a35);
+  --shaft-tile: light-dark(#cbd6cd, #26323a);
+  --shaft-stone: light-dark(#a9b7ad, #4d5b55);
+  --shaft-board: light-dark(#2a8258, #2f9163);
+  --shaft-plate: light-dark(#2f9163, #38a06f);
+  --shaft-brick: light-dark(#dfe6dd, #8d9c97);
+  --shaft-brick-deep: light-dark(#3a70c4, #1f4f9e);
+  --shaft-brick-mid: light-dark(#7fa6e4, #4a78bf);
+  --shaft-steel: light-dark(#8b9a94, #5d6c69);
+  --shaft-ink: light-dark(#2d3a36, #151d1c);
+  --shaft-paper: light-dark(#f7faf5, #e4ebe4);
+  --shaft-lamp: #ffd9a0;
+  --shaft-key-light: light-dark(#fff3e2, #fbf7f2);
+  --shaft-rim-light: #eaf6ff;
+}
+
+.shaft-track {
+  --header: 56px;
+  --page-top: var(--space-9);
+  --screen: calc(100svh - var(--header));
+  --scrim: linear-gradient(to right, var(--canvas) 0%, color-mix(in oklab, var(--canvas) 88%, transparent) 38%, color-mix(in oklab, var(--canvas) 45%, transparent) 70%, transparent);
+  position: relative;
+  margin-top: calc(-1 * var(--page-top));
+  margin-inline: calc(50% - 50vw);
+  overflow-x: clip;
+}
+@media (max-width: 599px) { .shaft-track { --page-top: var(--space-8); } }
+
+.shaft img { max-width: none; }
+.shaft .shaft-dark, :root[data-theme="dark"] .shaft .shaft-light { display: none; }
+:root[data-theme="dark"] .shaft .shaft-dark { display: block; }
+
+.shaft-copy { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+/* --muted is too faint on the moving scene behind the copy. */
+.landing .shaft-copy :is(.label, .lead) { color: var(--text); }
+.shaft-copy .hero-install { margin-top: var(--space-3); }
+.landing .shaft-name { font: 600 clamp(2.75rem, 2rem + 2.4vw, 4rem) / 1.05 var(--font-display); letter-spacing: -0.02em; }
+.shaft-name a { color: var(--heading); text-decoration: none; }
+.shaft-promise { font: 600 var(--text-h3) / var(--leading-subheading) var(--font-text); color: var(--heading); }
+.shaft-desc { text-wrap: pretty; max-width: 46ch; }
+
+/* Still version: reduced motion, data saver, very short screens, no 3D, no JavaScript. */
+.shaft-view { display: none; }
+.landing .shaft-stop { position: relative; margin: 0; }
+.shaft-still { width: 100%; height: min(105vw, 62svh); object-fit: cover; object-position: 62% 50%; }
+[data-floor="hero"] .shaft-still { object-position: 51% 50%; }
+.shaft-pin { padding: var(--space-5) var(--space-5) var(--space-8); }
+
+@media (min-width: 1000px) and (orientation: landscape) {
+  .landing .shaft-stop { height: var(--screen); min-height: 600px; overflow: clip; }
+  .shaft-stop::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 62%; pointer-events: none; background: var(--scrim); }
+  .shaft-still, .shaft-poster { position: absolute; top: 0; left: 65%; height: 100%; width: auto; translate: -50% 0; mask-image: linear-gradient(to right, transparent, #000 12%); }
+  .shaft-pin { position: relative; z-index: 1; height: 100%; display: grid; align-content: center; padding-block: 0; padding-inline: max(var(--space-5), calc(50vw - 576px)); }
+  .shaft-copy { width: min(440px, 36vw); }
+  [data-floor="hero"] .shaft-copy { width: min(520px, 40vw); }
+  [data-floor="hero"] .display { font-size: clamp(2.25rem, min(3.7vw, 5.6vh), 3.5rem); }
+}
+
+/* Live version. */
+@media (min-height: 500px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .shaft-track:not([data-still]) {
+    .shaft-still { display: none !important; }
+    .shaft-view { display: block; position: sticky; top: var(--header); background: var(--canvas); }
+    canvas { position: relative; display: block; width: 100%; height: 100%; opacity: 0; }
+    &[data-live] canvas { opacity: 1; transition: opacity 250ms ease-out; }
+  }
+}
+
+/* Narrow or upright: the copy lies over the lower part of the scene. */
+@media (max-width: 999px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) and (scripting: enabled), (orientation: portrait) and (min-height: 500px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .shaft-track:not([data-still]) {
+    --view-top: var(--header);
+    --stage: 50svh;
+    overflow: clip;
+    @media (max-width: 999px) { --view-top: 0px; }
+    @media (max-width: 599px) { --stage: max(210px, 100svh - var(--header) - 424px); }
+
+    .shaft-view { top: var(--view-top); height: calc(100lvh - var(--view-top)); }
+    .shaft-poster { position: absolute; top: 0; left: 50%; height: calc((var(--stage) - 36px) / 0.8); width: auto; translate: -50% 0; mask-image: linear-gradient(#000 80%, transparent); }
+
+    .shaft-stop { --stage: max(210px, 100svh - var(--view-top) - 380px); z-index: 1; margin-top: -12svh; height: 150svh; pointer-events: none; }
+    .shaft-pin { position: sticky; top: var(--view-top); min-height: calc(100svh - var(--view-top)); max-width: 688px; margin-inline: auto; padding-block: var(--stage) var(--space-5); }
+    [data-floor="hero"] { --stage: inherit; margin-top: calc(-1 * (100lvh - var(--view-top))); height: auto; }
+    [data-floor="hero"] .shaft-pin { position: relative; top: 0; min-height: calc(100svh - var(--header)); }
+
+    .shaft-copy { position: relative; pointer-events: auto; }
+    .shaft-copy::before { content: ''; position: absolute; z-index: -1; inset: -64px -50vw -96px; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--canvas) 84%, transparent) 60px calc(100% - 96px), transparent); }
+
+    @media (max-width: 599px) {
+      .shaft-copy { gap: var(--space-2); }
+      [data-floor="hero"] .display { font-size: clamp(1.625rem, 7.6vw, 2rem); }
+      .hero-actions { flex-wrap: nowrap; gap: var(--space-2); }
+      [data-floor="hero"] .lead { font-size: 1rem; line-height: 1.5; }
+      .hero-actions .btn { padding-inline: 8px; font-size: 0.75rem; white-space: nowrap; }
+    }
+  }
+}
+
+/* Wide: the copy stands beside the scene. */
+@media (min-width: 1000px) and (orientation: landscape) and (min-height: 500px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .shaft-track:not([data-still]) {
+    .shaft-stop::after { display: none; }
+    .shaft-view { height: var(--screen); overflow: clip; }
+    .shaft-view::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 62%; pointer-events: none; background: var(--scrim); }
+    .shaft-stop { z-index: 1; height: 180svh; overflow: visible; pointer-events: none; }
+    [data-floor="hero"] { margin-top: calc(-1 * var(--screen)); height: 150svh; }
+    .shaft-pin { position: sticky; top: var(--header); height: var(--screen); }
+    .shaft-copy { pointer-events: auto; }
+  }
+}
+@media (min-width: 1000px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  body:has(.shaft-track:not([data-still])) .hd { position: sticky; top: 0; z-index: 10; }
+}
+
+.shaft-pause { position: absolute; z-index: 2; right: var(--space-4); bottom: var(--space-4); display: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-control); color: var(--text); background: color-mix(in oklab, var(--canvas) 72%, transparent); cursor: pointer; }
+.shaft-track[data-live]:not([data-still]) .shaft-pause { display: grid; }
+.shaft-pause .play, .shaft-pause[data-paused] .pause { display: none; }
+.shaft-pause[data-paused] .play { display: block; }
+@media (max-width: 999px), (orientation: portrait) { .shaft-pause { top: var(--space-3); bottom: auto; right: var(--space-3); } }

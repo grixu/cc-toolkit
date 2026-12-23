@@ -1,0 +1,79 @@
+---
+import PluginSkills from '../PluginSkills.astro'
+import Strip from '../Strip.astro'
+import ShaftImage from './ShaftImage.astro'
+import { href, langOf } from '../../lib/i18n'
+import { installPlugin, lineStyle, pluginByName, pluginPath, stageTitles } from '../../lib/lifecycle'
+import { core } from './order'
+import './shaft.css'
+
+const lang = langOf(Astro.url.pathname)
+const t = {
+  en: { pause: 'Pause animation', play: 'Play animation' },
+  pl: { pause: 'Zatrzymaj animację', play: 'Wznów animację' },
+}[lang]
+---
+
+<div class="shaft">
+  <div class="shaft-track" data-shaft>
+    <div class="shaft-view">
+      <ShaftImage floor="hero" class="shaft-poster" priority />
+      <canvas aria-hidden="true"></canvas>
+      <button type="button" class="shaft-pause" data-pause={t.pause} data-play={t.play} aria-label={t.pause}>
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <path class="pause" d="M4 3h3v10H4zM9 3h3v10H9z" />
+          <path class="play" d="M5 3l8 5-8 5z" />
+        </svg>
+      </button>
+    </div>
+
+    <section class="shaft-stop" data-floor="hero">
+      <ShaftImage floor="hero" class="shaft-still" priority />
+      <div class="shaft-pin"><div class="shaft-copy"><slot /></div></div>
+    </section>
+
+    {core.map((name) => pluginByName[name]).map((plugin) => (
+      <section class="shaft-stop" data-floor={plugin.name} style={lineStyle(plugin.name)}>
+        <ShaftImage floor={plugin.name} class="shaft-still" />
+        <div class="shaft-pin">
+          <div class="shaft-copy">
+            <p class="label">{stageTitles(plugin.name, lang)}</p>
+            <h2 class="shaft-name"><a href={href(pluginPath(plugin.name), lang)}>{plugin.name}</a></h2>
+            <p class="shaft-promise">{plugin.promise[lang]}</p>
+            <p class="shaft-desc">{plugin.desc[lang]}</p>
+            <PluginSkills plugin={plugin.name} class="pcard-skills" />
+            <Strip cmd={installPlugin(plugin.name)} />
+          </div>
+        </div>
+      </section>
+    ))}
+  </div>
+</div>
+
+<script>
+  import { LIVE } from './media'
+
+  const track = document.querySelector<HTMLElement>('[data-shaft]')!
+  const canBeLive = matchMedia(LIVE)
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
+
+  const showStills = () => {
+    track.dataset.still = ''
+  }
+  const boot = async () => {
+    if (!canBeLive.matches) {
+      canBeLive.addEventListener('change', boot, { once: true })
+      return
+    }
+    try {
+      const { start } = await import('./start')
+      await start(track)
+    } catch (error) {
+      console.error('The 3D scene could not start', error)
+      showStills()
+    }
+  }
+
+  if (connection?.saveData) showStills()
+  else boot()
+</script>

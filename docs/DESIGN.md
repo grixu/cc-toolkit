@@ -75,7 +75,7 @@ Default                                     → --text
 - **Focus:** `outline: 2px solid var(--focus); outline-offset: 2px` on every interactive element.
 - **Blockquote:** `--quote` text on the current background, a 3 px `--quote-rule` on the inline start, `--space-4` padding on that side, no background and no italics. Italics are for emphasis inside text, and a whole italic paragraph is harder to read.
 - **Figures and diagrams:** shapes are filled with `--panel`, stroked with `--diagram-line` at 1.5 px and rounded with `--radius-inset`; connectors are 1.5 px `--diagram-line` lines ending in a filled `--diagram-line` arrowhead; text inside is 14 px (Small) in `--text`. Highlight at most one element with a 2 px `--primary` stroke (the element the figure is about) and one with a 2 px `--secondary` stroke or a `--secondary` step marker. Highlights are strokes, never fills.
-- **Diagram palette:** each of the five core plugins owns one `--line-*` colour, so a reader can follow a plugin from the lifecycle map to its card, its sidebar and its skill flows. The colours are graphics only: lines, station rings, 4 px swatches, 3 px inset rules and connectors, never text and never a fill larger than a station dot. A colour always sits next to the plugin's name, so it is never the only signal. Supporting plugins have no colour: they use `--diagram-line`. The palette is outside the two-colour rule above because it identifies plugins, not actions or emphasis; `--primary` still marks only what you can act on.
+- **Diagram palette:** each of the five core plugins owns one `--line-*` colour, so a reader can follow a plugin from its floor on the landing page to the lifecycle map, its card, its sidebar and its skill flows. Outside the shaft scene the colours are graphics only: lines, station rings, 4 px swatches, 3 px inset rules and connectors, never text and never a fill larger than a station dot. A colour always sits next to the plugin's name, so it is never the only signal. Supporting plugins have no colour: they use `--diagram-line`. The palette is outside the two-colour rule above because it identifies plugins, not actions or emphasis; `--primary` still marks only what you can act on.
 - **Captions** under figures, diagrams, code blocks and tables sit `--space-2` below the block, Caption style in `--caption`, starting with a capital and ending without a full stop when it is not a sentence. Number them by kind: "Figure 1.", "Listing 1.", "Table 1.".
 - **Blockquote attribution:** a `<footer>` inside the blockquote, Small in `--muted`, `--space-2` above.
 - **Tables:** the header row is Label style in `--muted` on `--tray`; cells are Small in `--text`; rows are separated by a 1 px `--border` rule and nothing else (no zebra stripes, no vertical rules); cell padding `--space-2` vertical and `--space-3` horizontal. Text aligns to the start; columns of numbers align to the end and use `tabular-nums`. Every table sits in a `<div role="region" tabindex="0" aria-labelledby="…">` named by its caption, with `overflow-x: auto`, so a table wider than the screen scrolls on its own instead of the page, a keyboard can scroll it, and its end fades out over 24 px (`mask-image`) while there is more to the right.
@@ -432,7 +432,7 @@ Incorrect: a pressed nav tab with a `--primary` underline. For a moment it claim
 The site's spine. It shows the development cycle (Plan, Build, then Review & test as Self-review, Test and Human review) as a transit map: each core plugin is a line in its `--line-*` colour, each skill a station on it, and a reader finds a plugin by where it works rather than by name.
 
 ```
-Is the page about the whole toolkit?            → full map (landing, Lifecycle overview)
+Is the page about the whole toolkit?            → full map (Lifecycle overview)
 Is it a plugin's overview or a placeholder?     → map zoomed to the plugin: its stations full, the rest at 0.18 opacity
 Is it a lifecycle stage page?                   → map zoomed to the stage: its band filled --tray, other stations dimmed
 Is it one skill's page?                         → no map: the skill flow below
@@ -445,7 +445,7 @@ Is it one skill's page?                         → no map: the skill flow below
 - **Motion (full map only):** once the map scrolls into view, the change builds the line: the track dims to 0.25, a full-colour copy is revealed station by station over 1100 ms `cubic-bezier(0.65, 0, 0.35, 1)`, the current station's dot fills, grows to 11 px and sends out one ring in its line colour, and the artefact it leaves (`spec.md · ready`, `PR #142 · risk: medium`) fades in on one row below all labels, so it never covers a station. At the end the merge marker fills `--heading`, the line holds for a moment, then fades and the cycle restarts. There is no separate travelling dot. Under `prefers-reduced-motion` the line is full and still: no ring, no artefacts.
 - **Key:** under the map, one row per core plugin (4 px swatch, name in Plex Mono, its promise in `--muted`) and one entry for supporting plugins (an uncoloured ring).
 
-Correct: the landing map with fd3's blue line from build-spec to implement, handing over to code-review's line at start-cr.
+Correct: the overview map with fd3's blue line from build-spec to implement, handing over to code-review's line at start-cr.
 Incorrect: an orange dot travelling along the line with a floating label. It covers the next station's name, and `--secondary` beside five line colours reads as a sixth plugin.
 
 ### Maintain band
@@ -474,9 +474,9 @@ Incorrect: the flow drawn as a Mermaid flowchart. Mermaid cannot carry the plugi
 
 ### Plugin card
 
-A card stands for one plugin on the landing page and in the catalog: what it promises, the skills it brings, and how to install it.
+A card stands for one plugin in the catalog: what it promises, the skills it brings, and how to install it. On the landing page the core plugins have a floor of the shaft scene instead.
 
-- **Variants:** the core card (landing) has the plugin's illustration on top, then the name, the promise, a one-sentence description, its main skills as inline code and a command strip; the first two cards span three columns of six, the rest two. The catalog card has no illustration: name, a `supporting` neutral badge when it is not core, the description, the skills and the strip.
+- **Contents:** the name, a `supporting` neutral badge when it is not core, the description, the skills as inline code and a command strip. No illustration.
 - **Marking:** a 4 px swatch in the plugin's line colour before its name; a supporting plugin shows an uncoloured `--diagram-line` ring instead.
 - **States:** the whole card is one link (see Hover and pressed); the strip's Copy sits above it and keeps its own states.
 
@@ -485,14 +485,28 @@ Incorrect: a card with a "Learn more" button. The card is already the link, and 
 
 ### Plugin illustrations
 
-Each core plugin and the landing hero have an isometric line illustration, so a card is recognisable before its name is read.
+Each core plugin has an isometric line illustration, so its page is recognisable before its name is read.
 
-- **Paint:** shapes in `--panel` and `--tray`, ink lines in `--muted`, and one flat spot in the plugin's `--line-*` colour, at most about 15% of the drawing: the block fd3 builds, the face tester checks. The hero uses `--diagram-line` for its spot. This is the one exception to "highlights are strokes": an illustration is not a diagram and highlights nothing, and the spot is what ties the card to its line on the map. Diagrams stay stroke-only.
-- **Frame:** on `--panel` inside a 1 px `--border` ring with `--radius-panel`; square, 200 px beside a plugin's overview title and hidden below 760 px, 132 px tall on a card. Decorative, so `aria-hidden="true"` with no alt text.
+- **Paint:** shapes in `--panel` and `--tray`, ink lines in `--muted`, and one flat spot in the plugin's `--line-*` colour, at most about 15% of the drawing: the block fd3 builds, the face tester checks. This is the one exception to "highlights are strokes": an illustration is not a diagram and highlights nothing, and the spot is what ties the page to its line on the map. Diagrams stay stroke-only.
+- **Frame:** on `--panel` inside a 1 px `--border` ring with `--radius-panel`; square, 200 px beside a plugin's overview title and hidden below 760 px. Decorative, so `aria-hidden="true"` with no alt text.
 - **Source:** inline SVG with classes `p` (panel), `m` (tray), `i` (ink) and `a` (accent) mapped to tokens, so both themes follow without a second file. A new illustration is recoloured to these four classes before it ships.
 
 Correct: tester's clamped block with one violet face.
 Incorrect: an illustration in full colour from an image model. It ignores the theme and outweighs the text beside it.
+
+### Shaft scene
+
+The landing page is one live 3D scene: the figure rides the green plate down a shaft and stops at one floor per core plugin.
+
+- **When to use:** the landing page only. Other pages use the line illustrations.
+- **Figure:** the face, hair, beard and clothes never change; the pose and the prop do. The prop in his hand is the cc-toolkit plate, never a cube, plus the one tool a floor needs.
+- **Colour:** each floor is lit in its plugin's `--line-*` colour. The green plate is the only constant.
+- **Text:** real HTML over the scene on a `--canvas` gradient, beside the figure on a wide screen and below him on a narrow one. The scene never carries information the text does not.
+- **Motion:** scrolling drives the ride, and each floor plays once when he lands, 8 seconds at most. He keeps moving while idle, so a pause button is always on screen.
+- **Still:** each floor's final frame replaces the scene under `prefers-reduced-motion`, on data saver, on screens under 500 px tall and when 3D cannot start.
+
+Correct: on tester's floor he turns a clamped block while the text names the skill that does it.
+Incorrect: a second 3D scene on a plugin page. It competes with the documentation the reader came for.
 
 ## Languages
 
