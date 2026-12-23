@@ -67,6 +67,11 @@ runs three times because its answers vary; Gemini is deterministic.
 | E2b | + function-context diff | 13/20, 1 | 9/20, 2 | reverted: 6 PRs over budget |
 | E3a | + `behaviour_preserving`, `independent_small_edits`, `removes_working_mechanism`, `cause_outside_change` | 15–17/20, 0–1 | 14/20, 0 | kept |
 | E4 | E3a without two chance-level questions, Jev and Gemini averaged | 16/20, 0 in all 3 runs | | **frozen** |
+| M0 | E4 questions on `jev-1.16.0` and `gemini-decision-2` | 14/20, 0 in all 3 runs | 12/20, 3 | baseline for the 2026-12 move |
+| jv1–jv3 | Jev 1.16 wording of `tests_only` and `new_or_restructured_flow` (jv3) | 15/20, 0 in all 3 runs | — | jv3 **wired** at 0.6 / 0.95 |
+| gd4 | Gemini 2 wording of six questions | — | 17/20, 0 | failed the holdout |
+| fnfit | jv3 + function-context diff when it fits the budget, `-U1` otherwise | 14/20, 0 in all 3 runs | — | reverted |
+| gd5, gd6 | Gemini 2 wording, dev + holdout + holdout2 pooled (61 PRs, 33 skip) | — | 23/33, 0 (v1: 26/33) | not wired; Gemini stays on v1 |
 
 Holdout, 24 PRs at the thresholds in `THRESHOLDS` (`hooks/story.ts`): both backends averaged skipped 8 of 13 skip
 PRs, Jev alone 7 and Gemini alone 10, and none of them skipped any of the 11 story PRs. The three Jev runs gave the
@@ -74,6 +79,12 @@ same decisions. Only the pair's 0.8 / 0.9 was frozen before the holdout ran. The
 Gemini 0.775 / 0.9) were fitted afterwards, on the dev set's E4 answers alone, when the owner asked for one-key use;
 the holdout was not used to fit them, but its pair result was already known, so their holdout rows are weaker evidence
 than the pair's.
+
+The 2026-12 move (holdout + holdout2 spent once, at thresholds frozen on dev): Jev 1.16 + jv3 skipped 6, 5 and 6 of
+13 skip PRs against 1.14's 7, and Gemini 2 + gd4 skipped 5 and one story PR, against v1's 10 and none. Jev 1.16 was
+wired anyway, since TypeSafe retires 1.14; `story_signals` pins `gemini-decision-1`. The holdout was then pooled
+into dev for gd5 and gd6, so their 23/33 is in-sample for the thresholds. Which backend `auto` asks first waits for a
+check on PRs opened after 2026-12-18.
 
 What the experiments showed:
 
