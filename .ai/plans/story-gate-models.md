@@ -1,0 +1,57 @@
+# story_signals: Jev 1.16 i Gemini Decision 2
+
+## Context
+`story_signals` (dev-kit) decyduje, czy gałąź dostaje code story. Dziś pyta domyślnych modeli providerów: `jev-1.14.0` i `gemini-decision-1` (`register.ts` tworzy providera z opcjami użytkownika). TypeSafe wycofuje 1.13 i 1.14, a Gemini v1 traktujemy jak wycofany. Cel: Jev 1.14 → 1.16 i Gemini v1 → v2 w story_signals, każdy backend z własnymi progami, a w razie potrzeby z własnym brzmieniem (`variants`). pr_risk jest przeniesiony (plan `pr-risk-models.md`) i go nie ruszamy.
+
+Procedura: `.claude/rules/decision-models.md` („How to run the move”, kroki 1–8), łącznie z researchem przed przeformułowaniem i review agent-reviewer przed każdym przebiegiem na żywo.
+
+## Decyzje właściciela (2026-12-22)
+- **Poprzeczka: poprawa, nie parytet.** Nowy model ma pominąć więcej PR-ów `skip` niż stary przy 0 pominiętych `story`. Szczegóły w „Poprzeczce” niżej.
+- **Tylko pojedyncze backendy.** Para (`both`) nie jest strojona. Wynika z tego zmiana produkcji, opisana w Q1.
+- **Sprawdzian końcowy: świeże PR-y z logu produkcyjnego, oznaczone przez panel agentów.** Zgoda na tokeny panelu.
+- **Przebiegi na żywo: zgoda** (Jev 1.14 i 1.16 ×3 na zbiór, Gemini po jednym na rundę, do 3 rund brzmienia na model).
+- **`typesafe_model` usunięty z userConfig dev-kit.** story_signals przypina modele tak jak pr_risk.
+
+## Poprzeczka (przyjęta 2026-12-23)
+Bazą dla Jev 1.16 jest Jev 1.14, a dla Gemini v2 Gemini v1, każdy sam, na tym samym zbiorze.
+- **Dev (37 PR, leave-one-out na progach), cel:** 0 pominiętych `story` w każdym przebiegu i pominięte `skip` ≥ baza + 1. Dla Jev liczy się mediana z 3 przebiegów. Baza: Gemini v1 16/20, Jev 1.14 do policzenia z `e4-ts-1..3` (krok 2; dotąd 15–17). Dlaczego +1, a nie +2: +2 nad Gemini v1 to 18/20, czyli więcej, niż dało dotąd jakiekolwiek ramię (najlepszy pojedynczy przebieg 17/20). Rozrzut Jev 1.14 (15–17) sprawia, że +2 nad medianą leży na granicy szumu. v2 startuje z 12/20 przy 3 pominiętych `story`, a gd2 i gd3 już przegrały.
+- **Odczyty przy zamrożonych progach:** holdout + holdout2 (24 PR, etykiety twoje, nigdy nie oceniane na 1.16 ani v2; autorzy brzmień ich nie otwierają) oraz świeży fresh1 z panelem. Warunek: 0 pominiętych `story` i pominięte `skip` ≥ bazy na tym samym zbiorze. Baza dostaje progi zamrożone na dev w ten sam sposób. Razem to ~17 PR-ów `story`. Zero pominięć dopuszcza wciąż ~16% pominięć (95%). Odczyt pokaże, czy wynik z dev się nie rozsypuje, ale poprawy nie udowodni.
+- **Gdy cel nie padnie:** zmiana Jev jest wymuszona. Fallback to 1.16 na obecnych pytaniach z progami dostrojonymi na nowo, o ile spełnia warunek parytetu (0 `story`, `skip` ≥ baza). Gemini: v2 tylko wtedy, gdy spełnia parytet. Jeśli nie spełnia, wracam z liczbami, a decyzję v1 kontra v2 podejmujesz ty. Brak poprawy raportuję wprost.
+
+## Pytania otwarte (przed krokiem 8)
+- [x] Q1. **`auto` z dwoma kluczami pyta jeden backend** (decyzja 2026-12-23): ten, który wygra na dev przy 0 pominiętych `story`. `both` znika z `story_gate_backend`, a `averageFacts` i `THRESHOLDS.both` z kodu.
+- [x] Q2. **Rozmiar świeżego zbioru.** Log ma od 2026-12-18 16 gałęzi z 9 repo, z czego 3 „too large” (model ich nie dostaje), więc zostaje ~13. Produkcja pominęła z nich story tylko 3 razy, więc PR-ów `skip` może być mało. Propozycja: zbieram tyle, ile jest w dniu kroku 3, z tymi samymi filtrami co holdout3 (`local/holdout3/NOTES.md`). Jeśli po panelu wyjdzie < 4 `story` albo < 4 `skip`, fresh1 jest tylko pomocniczy, a decyzję niesie holdout + holdout2.
+
+## Kroki
+- [x] 0. Plan w `.ai/plans/story-gate-models.md`, przyjęty 2026-12-23.
+### A. Linia bazowa i stare modele, póki odpowiadają
+- [x] 1. `run.mjs`: `--prompts` także dla Jev, żeby rundy Jev były ramionami runnera. Ścieżka odpowiedzi zostaje: `data.mjs` tego zestawu pakuje `.results/story-gate/` do R2 jako osobny tarball, więc przenosiny niczego nie dają. Notka o `local/` w regule dotyczy zestawów na `pnpm eval:data`. Zrobione: `loadPrompts` już obsługiwał `jv<n>`, poprawiony tylko nagłówek `run.mjs`.
+- [x] 2. Baseline na dev, obecne pytania: Jev 1.14 z nagrań `e4-ts-1..3` (bez nowych przebiegów), Gemini v1 z `e4-gm`, Gemini v2 z `gd2-current`, Jev 1.16 ×3 na żywo. Sprawdzone 2026-12-22: `e4-ts-*`, `ho4-ts-*`/`ho4b-ts-*` (holdout 17 + holdout2 7), `e4-gm` i `gd2-current` mają te same 13 pytań co dzisiejsze `storyQuestions()` i odpowiedzi per część. Dla każdego backendu osobno: LOO, progi, marginesy, fakty per część. Wynik (LOO): Jev 1.14 16/16/16, 0; Jev 1.16 14/14/14, 0; Gemini v1 16, 0; Gemini v2 12, 3.
+- [x] 3. Świeży zbiór `local/fresh1/`: PR-y z `~/.cache/dev-kit/story-gate.jsonl` po 2026-12-17 (repo + gałąź → `gh` → numer PR), `extract.mjs --set fresh1 --intent`. Bez etykiet na tym etapie. Wynik: 12 PR-ów (3 z logu „too large”, jeden urósł i też jest za duży), 3 bez story w body.
+- [x] 4. **Nagranie starych modeli, zanim znikną:** Jev 1.14 ×3 na holdout3 i fresh1, Gemini v1 na fresh1 (holdout3 ma już v1). Holdout3 nie jest sprawdzianem, tylko archiwum do przyszłych porównań. Nagrane 2026-12-23: `m-h3-jv14-1..3`, `m-f1-jv14-1..3`, `m-f1-gd1`.
+### B. Analiza
+- [x] 5. Porównanie par na dev (1.14↔1.16, v1↔v2): korelacja rang per pytanie, średnie p per etykieta, PR-y, które jeden model pomija, a drugi nie, fakty per część przez min/max. Analiza błędów tylko tam, gdzie modele się różnią. Do tego porównanie `reason`, czyli pytania, które przesądziło o decyzji, między starym a nowym modelem (reguła: mierz, co narzędzie raportuje). Wynik do `local/models/error-analysis.md`. Wynik: `local/models/error-analysis-jev.md` i `-gemini.md`, rozdzielone, żeby autor jednego backendu nie czytał drugiego. Powód decyzji różni się w 11 z 36 PR-ów (Jev) i 9 z 36 (Gemini).
+- [x] 6. Research: oficjalne wskazówki promptowania i release notes Jev 1.16 i gemini-decision-2 (firecrawl/context7) oraz relacje użytkowników. Cytowane w analizie błędów rundy. Wynik: `local/models/research-jev.md`, `research-gemini.md`. Żaden dostawca nie publikuje przewodnika pod tę wersję; obie strony: jedno warunek na pytanie, pozytywne sformułowanie, kryteria opisujące konkretne przypadki graniczne, progi na nowo.
+### C. Rundy brzmienia (tylko dev, tylko tam, gdzie baseline nie przechodzi poprzeczki)
+- [x] 7. Do 3 nowych rund na model (gd2 i gd3 dla v2 się nie liczą, bo powstały bez researchu i review). Autor dla Gemini zaczyna od `local/gd3/error-analysis.md`. Rundy idą przez `variants` w `storyQuestions()`. Każda runda zaczyna się od wpisu w `local/models/RUNS.md` i review `agent-engineer:agent-reviewer`. Logujemy, które przypadki autor otworzył, i raportujemy Δ na nieprzeczytanych. Autor dla jednego backendu nie czyta promptów ani raportów drugiego (sprawdzone w transkrypcie). Reguła wyboru rundy, zapisana przed przebiegiem: najpierw 0 pominiętych `story` we wszystkich przebiegach, potem najwięcej pominiętych `skip`, przy remisie większy margines do najbliższego `story`. Jev: każda runda ×3.
+  Wynik (2026-12-23): **Gemini v2 + gd4: LOO 17/20, 0** (cel osiągnięty po 1 rundzie; najbliższy PR `story` 0.66 przy skipAt 0.8; wynik jest w próbie także dla brzmienia, bo gd4 przenosi cztery pytania z gd2/gd3 wybrane na odpowiedziach z dev; zysk nad v1 to jeden PR; zamrożone 0.75/0.9, zapis w `local/models/RUNS.md`). **Jev 1.16: jv1 15/1, jv2 14–15/1, jv3 15/0** (×3 każdy); cel i parytet z 1.14 (16/0) nie padły, a zysk jv3 nad current leży w całości w przypadkach przeczytanych (Δ na nieprzeczytanych 0). Decyzja o Jev u właściciela.
+### D. Zamrożenie, sprawdzian, wpięcie
+- [x] 8. Zamrożenie per backend: brzmienie i progi z dev, z marginesem do najbliższego `story` (dla v2 ponad przesunięcie replay z apply_decision, ~0.04). Rozstrzygnięcie Q1. Wpis w `RUNS.md` przed panelem. Wynik: Gemini v2 + gd4 0.75/0.9; Jev 1.16 + jv3 0.6/0.95 (decyzja właściciela B, 2026-12-23); Q1 rozstrzygnięte wcześniej. Zapis w `local/models/RUNS.md`.
+- [x] 9. Panel na fresh1 (zmienione: astra + GLM przez Collegium, bez Fable, bo token ewaluacyjny był niedostępny; jedyny spór rozstrzygnął właściciel: skip; `local/fresh1/labels.jsonl`, 7 story / 5 skip): dwa modele z różnych rodzin niezależnie (Fable 5.2 przez `claude -p` na tokenie ewaluacyjnym, gpt-6.3-astra przez Collegium), spory rozstrzyga trzeci (DeepSeek V4.1 Flash, jak w judge-v2). Instrukcja odtworzona z `holdout3/to-label.md`. Sekcja Code story i decyzja gate'u wycięte z wejścia sędziów. Tokeny przez `opp` w zsh.
+- [ ] 10. Sprawdzian, raz: nowe i stare modele na holdout + holdout2 (stare z `ho4-ts-*`, `ho4b-ts-*`, `ho4-gm`, `ho4b-gm`) i na fresh1, przy progach z kroku 8. fresh1 raportuję ze spornymi i bez nich.
+  10a (holdout + holdout2, 2026-12-23, wykorzystany): Gemini v2+gd4 @0.75/0.9 5/13, **1/11 `story` pominięty** (przy 0.8 z dev byłby zachowany o 0.01, pominięte `skip` nadal 5/13), v1 10/13, 0/11 → gd4 odpada. Jev 1.16+jv3 @0.6/0.95 6/5/6 z 13, 0/11; Jev 1.14 7/7/7, 0/11 → parytet chybiony o 1–2 PR-y. fresh1 nietknięty przez nowe ramiona; decyzja u właściciela.
+- [ ] 11. Wpięcie:
+  - przypięcie `jev-1.16.0` i `gemini-decision-2` dla story_signals (wspólna funkcja z `measuredModels`);
+  - `variants` w `storyQuestions()`, nowe `THRESHOLDS`;
+  - Q1 w `chooseGateBackends`, `story_gate_backend` i README;
+  - usunięcie `typesafe_model` z `plugin.json` dev-kit (providery w sześciu kopiach zostają bez zmian, a domyślne modele providerów też). Przed tym sprawdzić w docs Claude Code, co się dzieje z zapisaną wartością usuniętego klucza userConfig. Grep README i skilli pod kątem wzmianek: dziś brak `gemini_model` w `plugin.json` i wzmianek o `typesafe_model` w README i skillach;
+  - CHANGELOG, testy w `tests/`, `/verify`.
+- [ ] 12. Równoważność: hash body każdego requestu produkcyjnego (`storySignals` na stanach dev) wobec hashy z ewaluacji, dla obu backendów.
+- [ ] 13. Świeży weryfikator (agent-engineer) sprawdza raportowane liczby i twierdzenia.
+- [ ] 14. Zapisy: wiersze w tabeli Results w README, nowe ogólne lekcje w „What story-gate added” w regule, memory `gemini-decision-2-eval-outcome`, `data.mjs push` nowego setu (polecenie dla właściciela). Bez push, merge i release.
+
+### E. Po decyzjach z 2026-12-23
+- [x] 15. Eksperyment fnfit (kontekst całych funkcji, gdy mieści się w budżecie): jv3 ×3 na dev 14/14/14 / 0 wobec 15 na -U1 → odpada wg reguły zapisanej przed przebiegiem; jedyna różnica to jeden PR `skip`, którego lokalna poprawka przestała wyglądać na lokalną przy całej funkcji. Zapis w `local/models/RUNS.md`.
+- [ ] 16. Wpięcie Jev teraz (decyzja właściciela): `jev-1.16.0` + brzmienie jv3 przez `variants.typesafe`, progi 0.6/0.95; Gemini dla story_signals przypięty do `gemini-decision-1` (progi bez zmian) do końca rundy v2; usunięcie `both`; `auto` z dwoma kluczami pyta tymczasowo Gemini v1 (lepszy na holdoucie: 10/13 wobec 5–6/13), drugi backend tylko gdy pierwszy zawiedzie; usunięcie `typesafe_model`. CHANGELOG, README, testy, `/verify`, równoważność hashy dla Jev.
+- [ ] 17. Runda Gemini v2 (b): baseline v2 na obecnych pytaniach na holdout + holdout2, dev = 61 PR; reguły i próg zapisane w RUNS przed pierwszym wywołaniem; nowa analiza błędów; autor bez dostępu do `fresh1/` i plików Jev; limit czytanych przypadków i Δ na nieczytanych; review agent-reviewer przed przebiegiem.
+- [ ] 18. Sprawdzian, raz: fresh1 + nowe PR-y z produkcji (panel astra + GLM, spory do właściciela; zgoda 2026-12-23) dla zamrożonych Jev (jv3) i Gemini (v1 i v2 po rundzie). `auto` = lepszy na sprawdzianie (decyzja właściciela).
