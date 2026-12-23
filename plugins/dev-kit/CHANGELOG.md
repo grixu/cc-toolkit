@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `story_signals` asks Gemini Decision 2 instead of Gemini Decision 1 and Jev 1.16 instead of Jev 1.14, each with some questions worded for it and its own thresholds. It also asks whether the change alters text the public or customers read, and whether it changes releases, the dependency update policy or deployed infrastructure, and it tells the model what the repository is for, from its GitHub description or README. On 62 pull requests the author labelled and kept out of the fit, Gemini Decision 2 skipped the story for 16 of the 32 that needed none and for 2 of the 30 that needed one; Gemini Decision 1 on the old questions skipped 21 and 4, and Jev 1.16 11 or 12 and 2.
 - `story_signals` asks one backend. With both keys, `auto` asks Gemini, which skipped more of those 32 than Jev 1.16, and asks TypeSafe only when Gemini fails. The `both` option of **Code story gate backend**, which averaged the two, is gone; a saved `both` now works as `auto`.
 
+### Fixed
+
+- `story_signals` drops the **Code story**, **Proof** and **Risk** sections from the description it sends at any heading level, not only as `##` headings. A story section moved under a `###` heading reached the model and could hand it the answer.
+
 ### Removed
 
 - The **Jev model** option (`typesafe_model`). `pr_risk` and `story_signals` each ask the model their questions and thresholds were measured on.

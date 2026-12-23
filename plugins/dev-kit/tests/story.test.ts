@@ -61,6 +61,12 @@ test('the intent drops the generated sections pr-open adds and keeps what the au
   expect(intent.commits).toBe('c1')
 })
 
+test('a generated section at any heading level is dropped up to the next heading at its level or above', () => {
+  const body = 'Why.\n\n### Code story\n\n[story](https://claude.ai/x)\n\n### Testing\n\nRan it.\n\n## Proof\n\n### Screens\n\nshots\n\n## Notes\n\nKeep.'
+
+  expect(storyIntent('t', body, 'c').description).toBe('Why.\n\n### Testing\n\nRan it.\n\n## Notes\n\nKeep.')
+})
+
 test('a change too large for the allowed requests is never sent', () => {
   const huge = Array.from({ length: 12 }, (_, i) => ({ path: `src/f${i}.ts`, text: fileDiff(`src/f${i}.ts`, '+' + 'x'.repeat(30_000)) }))
   expect(planStory(huge, 'stat').tooLarge).toBe(true)

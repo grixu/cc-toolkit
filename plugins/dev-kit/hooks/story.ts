@@ -184,15 +184,34 @@ export const INTENT_CHAR_BUDGET = DESCRIPTION_CHAR_BUDGET + COMMITS_CHAR_BUDGET 
 
 export type Intent = { title: string; description: string; commits: string }
 
-// Sections pr-open generates from its own results would hand the gate its answer, so they never reach it.
-const GENERATED_SECTION = /^## (Code story|Proof|Risk)\b[\s\S]*?(?=^## |^\[[^\]]+\]: |(?![\s\S]))/gm
+// Sections pr-open generates from its own results would hand the gate its answer, so they never reach it, at whatever
+// heading level an author has moved them to.
+const GENERATED_HEADING = /^(#{1,6}) (Code story|Proof|Risk)\b/
+const HEADING = /^(#{1,6}) /
+const LINK_DEFINITION = /^\[[^\]]+\]: /
 
 export function storyIntent(title: string, body: string, commits: string): Intent {
   return {
     title,
-    description: clip(body.replace(GENERATED_SECTION, '').trim(), DESCRIPTION_CHAR_BUDGET),
+    description: clip(withoutGeneratedSections(body).trim(), DESCRIPTION_CHAR_BUDGET),
     commits: clipCommits(commits.trim()),
   }
+}
+
+// A generated section runs to the next heading at its level or above, or to the link definitions that close the body.
+function withoutGeneratedSections(body: string): string {
+  const kept: string[] = []
+  let skippedLevel = 0
+  for (const line of body.split('\n')) {
+    const level = line.match(HEADING)?.[1].length ?? 0
+    const sectionEnds = (level > 0 && level <= skippedLevel) || LINK_DEFINITION.test(line)
+    if (skippedLevel && sectionEnds) skippedLevel = 0
+
+    const generated = line.match(GENERATED_HEADING)
+    if (generated) skippedLevel = generated[1].length
+    else if (!skippedLevel) kept.push(line)
+  }
+  return kept.join('\n')
 }
 
 export function storyDiffBudget(intent?: Intent, repository?: string): number {
