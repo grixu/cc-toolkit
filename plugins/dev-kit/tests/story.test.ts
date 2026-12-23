@@ -7,6 +7,7 @@ import {
   chooseGateBackends,
   decide,
   planStory,
+  repositoryContext,
   storyIntent,
   storyQuestions,
 } from '../hooks/story.ts'
@@ -20,9 +21,12 @@ const fileDiff = (path: string, body: string) => `diff --git a/${path} b/${path}
 
 type File = { path: string; text?: string; binary?: boolean }
 
-function fakeGit(files: File[], lines: string[][] = []) {
+type Repository = { gh?: string; readme?: string }
+
+function fakeGit(files: File[], lines: string[][] = [], repository: Repository = {}) {
   return ($, e) => {
     const argv: string[] = e.argv
+    if (argv[0] === 'gh') return repository.gh ? ok(repository.gh) : { value: { exitCode: 1, stdout: '', stderr: 'gh: not logged in' } }
     if (argv[0] === 'sh') {
       lines.push(argv.slice(-2))
       return ok('')
@@ -31,6 +35,7 @@ function fakeGit(files: File[], lines: string[][] = []) {
     if (args[1] === '--show-toplevel') return ok('/work\n')
     if (args[0] === 'remote') return ok('git@github.com:acme/shop.git\n')
     if (args[0] === 'branch') return ok('feat/typo\n')
+    if (args[0] === 'show') return repository.readme ? ok(repository.readme) : { value: { exitCode: 128, stdout: '', stderr: 'no README' } }
     if (args[0] === 'rev-parse' && args[1] === 'HEAD') return ok('abc123\n')
     if (args[0] === 'rev-parse') return { value: { exitCode: args[3] === 'origin/main^{commit}' ? 0 : 1, stdout: '', stderr: '' } }
     if (args[0] === 'log') return ok('fix: correct a typo\n\nThe greeting misspelled hello.\n\0')
@@ -62,6 +67,18 @@ test('a change too large for the allowed requests is never sent', () => {
   const small = planStory(TYPO, 'stat', storyIntent('t', 'd', 'c'))
   expect(small.tooLarge).toBe(false)
   if (!small.tooLarge) expect(small.states[0]).toMatchObject({ intent: { title: 't' }, diffstat: 'stat', files: ['src/greeting.ts'] })
+})
+
+test('the repository is described by its GitHub description when it has one', () => {
+  const context = repositoryContext({ name: 'acme/site', description: 'Marketing site', topics: ['astro'], readme: '# Site\n\nOld text' })
+
+  expect(context).toBe('acme/site\nMarketing site\nTopics: astro')
+})
+
+test('without a description the README opening stands in, without badges or markup', () => {
+  const readme = '<p align="center"><img src="logo.png"></p>\n[![CI](https://x/badge.svg)](https://x)\n# Shop\n\nOnline store for garden tools.'
+
+  expect(repositoryContext({ name: 'acme/shop', readme })).toBe('acme/shop\n# Shop\n\nOnline store for garden tools.')
 })
 
 test('a skip fact holds only as far as its weakest part, a story fact as far as its strongest', () => {
@@ -122,28 +139,57 @@ test('skips the story for a typo, sending the intent without generated sections,
   expect(lines[0][1]).not.toContain('hello')
 })
 
-test('with both keys Gemini alone decides, on the shared wording and its own thresholds', async ($, on) => {
+test('the request tells the model what the repository is for, from GitHub', async ($, on) => {
+  mock.env(on, { GEMINI_API_KEY: 'g' })
+  const gh = JSON.stringify({ nameWithOwner: 'acme/shop', description: 'Online store for garden tools', repositoryTopics: [{ name: 'ecommerce' }] })
+  on('process.run', fakeGit(TYPO, [], { gh, readme: '# Shop\n\nOld text.' }))
+  const states: Record<string, unknown>[] = []
+  on('http.fetch', ($, e) => {
+    states.push(JSON.parse(JSON.parse(e.init.body).input))
+    return { value: gemini({}) }
+  })
+
+  await $.tool.call({ tool: TOOL, base: 'main' })
+
+  expect(states[0].repository).toBe('acme/shop\nOnline store for garden tools\nTopics: ecommerce')
+})
+
+test('without gh the repository is named from its remote and described by its README', async ($, on) => {
+  mock.env(on, { TYPESAFE_API_KEY: 't' })
+  on('process.run', fakeGit(TYPO, [], { readme: '# Shop\n\nOnline store for garden tools.' }))
+  const bodies: { state: Record<string, unknown> }[] = []
+  on('http.fetch', ($, e) => {
+    bodies.push(JSON.parse(e.init.body))
+    return { value: jev({}) }
+  })
+
+  await $.tool.call({ tool: TOOL, base: 'main' })
+
+  expect(bodies[0].state.repository).toBe('acme/shop\n# Shop\n\nOnline store for garden tools.')
+})
+
+test('with both keys Gemini alone decides, on its own wording and thresholds', async ($, on) => {
   mock.env(on, { TYPESAFE_API_KEY: 't', GEMINI_API_KEY: 'g' })
   on('process.run', fakeGit(TYPO))
   const asked: { url: string; body: { model: string; questions: Record<string, { instructions: string }> } }[] = []
   on('http.fetch', ($, e) => {
     asked.push({ url: e.url, body: JSON.parse(e.init.body) })
-    // 0.7 clears Jev's 0.6 but not Gemini's 0.775.
-    return { value: gemini({ localized_fix: 0.7 }) }
+    // 0.8 clears Jev's 0.7 but not Gemini's 0.875.
+    return { value: gemini({ localized_fix: 0.8 }) }
   })
 
   const result = JSON.parse((await $.tool.call({ tool: TOOL, base: 'main' })).result)
 
-  expect(result).toMatchObject({ story: true, reason: 'no skip fact held', backend: 'gemini', model: 'gemini-decision-1' })
+  expect(result).toMatchObject({ story: true, reason: 'no skip fact held', backend: 'gemini', model: 'gemini-decision-2' })
   expect(asked.map((a) => a.url)).toEqual([GEMINI])
-  expect(asked[0].body.model).toBe('gemini-decision-1')
-  expect(asked[0].body.questions.tests_only.instructions).not.toContain('end-to-end page objects')
+  expect(asked[0].body.model).toBe('gemini-decision-2')
+  expect(asked[0].body.questions.tests_only.instructions).toContain('Is every change in')
 })
 
 test('with Gemini down, Jev decides on its own thresholds and the failure is named', async ($, on) => {
   mock.env(on, { TYPESAFE_API_KEY: 't', GEMINI_API_KEY: 'g' })
   on('process.run', fakeGit(TYPO))
-  on('http.fetch', ($, e) => ({ value: e.url === GEMINI ? denied : jev({ localized_fix: 0.65 }) }))
+  on('http.fetch', ($, e) => ({ value: e.url === GEMINI ? denied : jev({ localized_fix: 0.75 }) }))
 
   const result = JSON.parse((await $.tool.call({ tool: TOOL, base: 'main' })).result)
 

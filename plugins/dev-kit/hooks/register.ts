@@ -11,6 +11,7 @@ import {
   decide,
   missingFact,
   planStory,
+  repositoryContext,
   storyDiffBudget,
   storyIntent,
   storyRequest,
@@ -331,10 +332,11 @@ export async function storySignals($, base: unknown, options, title?: unknown, d
   const cwd = await repoRoot($, repo)
   const ref = await resolveBase($, cwd, base)
   const range = `${ref}...HEAD`
-  const [log, numstat, diffstat] = await Promise.all([
+  const [log, numstat, diffstat, repository] = await Promise.all([
     git($, cwd, ['log', '--reverse', '--no-color', '--format=%s%n%n%b%x00', `${ref}..HEAD`]),
     git($, cwd, ['diff', '--no-relative', '--numstat', '-z', '--no-renames', range]),
     git($, cwd, ['diff', '--no-relative', '--stat=200', '--no-color', range]),
+    storyRepository($, cwd),
   ])
   const entries = numstat.split('\0').filter(Boolean).map((line) => {
     const [added, , ...path] = line.split('\t')
@@ -345,8 +347,8 @@ export async function storySignals($, base: unknown, options, title?: unknown, d
   const commits = log.split('\0').map((c) => c.trim()).filter(Boolean).join('\n\n---\n\n')
   const intent = storyIntent(typeof title === 'string' ? title.trim() : '', typeof description === 'string' ? description : '', commits)
   const reviewable = entries.filter((f) => !f.binary && !isExcluded(f.path)).map((f) => f.path)
-  const { files, unread } = await readDiffs($, cwd, range, reviewable, storyDiffBudget(intent), MAX_STORY_PARTS)
-  const plan = unread.length ? { tooLarge: true as const } : planStory(files, diffstat, intent)
+  const { files, unread } = await readDiffs($, cwd, range, reviewable, storyDiffBudget(intent, repository), MAX_STORY_PARTS)
+  const plan = unread.length ? { tooLarge: true as const } : planStory(files, diffstat, intent, repository)
 
   let result
   if (plan.tooLarge) {
@@ -432,6 +434,33 @@ async function logComparison($, cwd: string, ref: string, comparison: Record<str
     // A log that cannot be written never costs the user their assessment.
   }
 }
+
+// GitHub knows what the repository is for; without gh or a network the README at HEAD and the remote's name stand in.
+async function storyRepository($, cwd: string): Promise<string> {
+  const quiet = { cwd, timeoutMs: 30_000 }
+  const [meta, readme, remote] = await Promise.all([
+    $.process.run(['gh', 'repo', 'view', '--json', 'nameWithOwner,description,repositoryTopics'], quiet).catch(() => undefined),
+    $.process.run(['git', 'show', 'HEAD:README.md'], quiet).catch(() => undefined),
+    $.process.run(['git', 'remote', 'get-url', 'origin'], quiet).catch(() => undefined),
+  ])
+  const github = meta?.exitCode === 0 ? parseRepoMeta(meta.stdout) : undefined
+  return repositoryContext({
+    name: github?.nameWithOwner || remoteName(remote?.exitCode === 0 ? remote.stdout : '') || (cwd.split('/').pop() ?? ''),
+    description: github?.description,
+    topics: github?.repositoryTopics?.map((t) => t.name),
+    readme: readme?.exitCode === 0 ? readme.stdout : '',
+  })
+}
+
+function parseRepoMeta(text: string): { nameWithOwner?: string; description?: string; repositoryTopics?: { name: string }[] } | undefined {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+const remoteName = (url: string) => url.trim().replace(/\.git$/, '').match(/[:/]([^/:]+\/[^/]+)$/)?.[1] ?? ''
 
 // The proof manifest's `<repo>`, `basename -s .git "$(git remote get-url origin)"`: worktrees share the remote, while
 // the toplevel's name differs per worktree.
