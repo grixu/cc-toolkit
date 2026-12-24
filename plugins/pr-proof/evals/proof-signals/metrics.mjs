@@ -6,13 +6,12 @@
 // A unit is one kind of proof on one pull request. Costly: needed proof the signals reject or suppress. Cheap: proof
 // suggested and not needed. An uncertain signal goes to the user and is reported apart.
 import path from 'node:path'
-import { KIND_OF_FACT, REJECT_AT, SUGGEST_AT } from '../../hooks/signals.ts'
+import { CUTOFFS, KIND_OF_FACT } from '../../hooks/signals.ts'
 import { auc, interval, joinAnswers, metricsArgs, percent, printTable, readJsonl, share, tune, withInterval } from '../../../../scripts/decision-eval.mjs'
 
-export const CURRENT = { suggestAt: SUGGEST_AT, rejectAt: REJECT_AT }
 const STEPS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
-// Production's pair comes first, so a tie keeps it.
-const GRID = [CURRENT, ...STEPS.flatMap((rejectAt) => STEPS.filter((suggestAt) => suggestAt > rejectAt).map((suggestAt) => ({ suggestAt, rejectAt })))]
+// Production's cutoffs come first, so a tie keeps them; the grid keeps production's suppression.
+const gridFor = (current) => [current, ...STEPS.flatMap((rejectAt) => STEPS.filter((suggestAt) => suggestAt > rejectAt).map((suggestAt) => ({ suggestAt, rejectAt, suppressAt: current.suppressAt })))]
 
 export function unitsOf(cases) {
   return cases.flatMap((c) => {
@@ -23,8 +22,8 @@ export function unitsOf(cases) {
   })
 }
 
-export function verdict(unit, { suggestAt, rejectAt }) {
-  if (unit.noChange >= suggestAt || unit.p <= rejectAt) return 'reject'
+export function verdict(unit, { suggestAt, rejectAt, suppressAt }) {
+  if (unit.noChange >= suppressAt || unit.p <= rejectAt) return 'reject'
   return unit.p >= suggestAt ? 'suggest' : 'uncertain'
 }
 
@@ -45,12 +44,14 @@ function tally(units, decide) {
 }
 
 function report(args) {
-  const { answered, failed } = joinAnswers(readJsonl(args.data).filter((c) => !args['high-confidence'] || c.confidence === 'high'), readJsonl(args.answers))
+  const records = readJsonl(args.answers)
+  const CURRENT = CUTOFFS[records[0].backend]
+  const { answered, failed } = joinAnswers(readJsonl(args.data).filter((c) => !args['high-confidence'] || c.confidence === 'high'), records)
   const units = unitsOf(answered)
   const of = (split) => units.filter((u) => u.split === split)
   const [dev, holdout, tunedOn] = ['dev', 'holdout', 'tuned_on'].map(of)
   const cap = args.maxCostly ?? score(dev, CURRENT).costly ?? 0
-  const tuned = tune(dev, GRID, score, cap)
+  const tuned = tune(dev, gridFor(CURRENT), score, cap)
 
   console.log(`${answered.length} pull requests answered, ${failed} failed; ${units.length} proof kinds`)
   const row = (name, list, decide) => {

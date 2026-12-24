@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CURRENT, score, unitsOf, verdict } from './metrics.mjs'
+import { score, unitsOf, verdict } from './metrics.mjs'
 import { askCase } from './run.mjs'
 
 const FACTS = ['appearance_changed', 'ui_flow_changed', 'endpoint_response_changed', 'command_output_changed', 'no_behavior_change']
@@ -12,6 +12,7 @@ const pullRequest = ({ label, answers }) => ({
   answers,
 })
 const unit = (over) => ({ needed: true, p: 0, noChange: 0, ...over })
+const CURRENT = { suggestAt: 0.7, rejectAt: 0.3, suppressAt: 0.7 }
 
 test('a kind shown by one part counts for the whole pull request', () => {
   const units = unitsOf([pullRequest({ answers: [part(), part({ endpoint_response_changed: 0.9 })] })])

@@ -73,3 +73,38 @@ The baselines suggest every kind, nothing, or only terminal output.
 - Only pull requests where the plugin ran are included, so changes that plainly need no proof are rare.
 - `no_behavior_change` is true in only 3 dev and holdout cases, too few to tune its cutoff on its own.
 - The base commit is the one that stood when the proof was made. A few diffs may differ from what the plugin saw.
+
+## Results: moving to Jev 1.16 (2026-12-24)
+
+Labels: the owner's (`local/owner/`), 36 dev pull requests (141 kinds, 28 needed) and the fresh set `fresh1` (21 pull requests
+from proof manifests since 2026-12-17, 84 kinds, 12 needed). Blind PR 17 (docs only) is scored as needing no proof; the
+owner had labelled it screenshots and did not confirm the change. The shipped cutoffs depend on it: with PR 17 as
+screenshots, jv3 at the shipped cutoffs misses 1, and the rule refits Jev to 0.02/0.00 with suppression off (71–72
+unneeded) and Gemini v1 to 51 unneeded. Cutoffs come from `local/models/cutoffs.mjs`, a rule
+fixed before tuning: at most 20% of kinds uncertain, then fewest needed proofs missed, then fewest unneeded suggested.
+
+| Arm | Dev missed / unneeded / uncertain | fresh1 missed / unneeded / uncertain |
+|---|---|---|
+| Jev 1.14, production questions, rule cutoffs (3 runs) | 0 / 44–45 / 26–29 | 2 / 30 / 16–17 |
+| Jev 1.16, production questions (3 runs) | 0 / 52–55 / 27–29 | 2 / 30 / 13–15 |
+| **Jev 1.16, jv3 (shipped), 0.38/0.02/0.7** (2 dev runs, 3 fresh1) | 0 / 38–40 / 28 | 2 / 22–23 / 7–8 |
+| Gemini v1, production questions, **shipped**, 0.23/0.09/0.7 | 0 / 48 / 28 | 2 / 32 / 10 |
+| Gemini v2, production questions | 0 / 56 / 26 | 3 / 27 / 11 |
+| Gemini v2, gd5 (reworded + `effect_shown_locally`) | 1 / 49 / 28 | not scored |
+
+- On fresh1 jv3 misses 2 of 12 like the bases, but not the same units (it misses one api proof 1.14 caught and catches
+  another); its gain there is in unneeded suggestions only. One unit on fresh1 is 8.3 pp.
+- jv3 was composed from round 1's answers on dev (jv1's screen, flow and endpoint wording, production terminal and
+  no-behaviour questions), so its dev score is in-sample; fresh1 is its one out-of-sample check.
+- Gemini v2 at the current wording ties v1 on dev misses (0) but suggests more (56 vs 48), and misses one more on fresh1
+  (3 vs 2) and in gd4/gd5 on dev (1 vs 0), so Gemini stays on v1. Each gap is one unit. AUC over all kinds on the owner's
+  dev labels: v1 0.733, v2 0.725, gd5 0.762; Jev 1.14 0.760–0.764, 1.16 0.742–0.747, jv3 0.779–0.784 (single runs; jv3 in-sample).
+- A question about whether the effect can be shown locally helped little: 3 of 26 needed dev pull requests sat at p
+  0.03–0.20 on it, which caps its cutoff; it cut unneeded suggestions by 4 (gd5 53→49, jv2 98→94), in-sample.
+  A fixed rule "video replaces screenshots, a UI proof drops api and terminal" missed 7–10 of 28 needed proofs.
+- Rule cutoffs trade misses for suggestions against the old production cutoffs 0.7/0.3: on dev, Jev 1.14 there missed
+  3 and suggested 23–24 unneeded; Gemini v1 missed 6 and suggested 23. The tool now suggests at least one kind on 32–33 of
+  36 dev pull requests (was 23–24), terminal most often.
+- Margins to the nearest wrong-side kind are 0.01–0.02 on dev; one or two cases set each cutoff.
+- Production requests match the eval's recorded hashes on 240 of 240 parts (`local/models/equivalence.mjs`; one jv3 dev run, jv3 fresh1, Gemini v1 dev and fresh1); all recorded runs together
+  match 406 of 406.

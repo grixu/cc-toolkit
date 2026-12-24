@@ -7,7 +7,7 @@ import * as client from '../../hooks/decision.ts'
 import { halve } from '../../hooks/jev.ts'
 import { gemini } from '../../hooks/providers/gemini.ts'
 import { typesafe } from '../../hooks/providers/typesafe.ts'
-import { factQuestions, partState } from '../../hooks/signals.ts'
+import { proofRequest } from '../../hooks/signals.ts'
 import { runSuite } from '../../../../scripts/decision-eval.mjs'
 
 const MAX_SPLIT_DEPTH = 3
@@ -20,7 +20,7 @@ export async function askCase(c, ask) {
 // Production halves a part the model finds too long, up to the same depth.
 async function askPart(part, context, ask, depth) {
   try {
-    return [await ask({ input: partState(part, context), questions: factQuestions() })]
+    return [await ask(proofRequest(part, context))]
   } catch (error) {
     if (error?.kind !== 'too_long' || depth >= MAX_SPLIT_DEPTH) throw error
     const halves = halve(part).parts
