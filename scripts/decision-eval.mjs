@@ -72,12 +72,28 @@ export function asker({ provider, prompts, client, limit, host, requests = [] })
     const entry = { requestSha256: sha256(body), bodyChars: body.length, questions: Object.keys(request.questions).length }
     requests.push(entry)
     const started = Date.now()
-    const response = await client.ask(host, provider, request, limit)
-    Object.assign(entry, { model: response.model, ms: Date.now() - started })
+    const fetchMs = []
+    const response = await client.ask(timedHost(host, fetchMs), provider, request, limit)
+    Object.assign(entry, { model: response.model, ms: Date.now() - started, fetchMs, ...(response.usage ? { usage: response.usage } : {}) })
     const answers = prompts.restoreAnswers(response.answers)
     const missing = Object.keys(production.questions).filter((key) => !(key in answers))
     if (missing.length) throw new Error(`no answer to ${missing.slice(0, 3).join(', ')}`)
     return answers
+  }
+}
+
+// The limiter queues inside client.ask, so only the fetch itself measures what the backend took; retries add entries.
+function timedHost(host, fetchMs) {
+  return {
+    ...host,
+    http: {
+      fetch: async (url, init) => {
+        const started = Date.now()
+        const res = await host.http.fetch(url, init)
+        fetchMs.push(Date.now() - started)
+        return res
+      },
+    },
   }
 }
 
