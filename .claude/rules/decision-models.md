@@ -143,6 +143,26 @@ Numbers in `plugins/pr-proof/evals/proof-signals/README.md`; run logs in its git
 - **A miss-first rule trades errors the user sees.** Fitted cutoffs removed every dev miss but made the tool suggest a
   kind on 32–33 of 36 pull requests instead of 23–24; report that shift next to the counts.
 
+## What skill-choice added (2026-12-24)
+
+Numbers in `plugins/jev-skill-suggestion/evals/skill-choice/README.md`; run logs in its git-ignored `local/models/RUNS.md`.
+
+- **Read the model from the response, not the request.** The runner recorded the model it asked for, so `jev-latest` looked
+  measured; one direct call showed it still answered as `jev-1.14.0`.
+- **Fit cutoffs on the answers alone; report timeouts apart.** Two Gemini v2 runs with identical answers fitted different
+  cutoffs (0.80/0.61 and 0.78/0.74) only because different requests were slow, and production masks those.
+- **Blind owner labels drawn from one model's ranking lean toward that model.** The owner's options came from Gemini v2's
+  top three, so a skill v2 never ranked could not be chosen; the panel re-labelled the same prompts from the full catalogue.
+- **When the gate is at chance, the rule switches it off.** Jev's three gate questions scored AUC 0.58–0.62 on both
+  versions; the rule fitted 1.14's gate at 0 and the reworded 1.16 arm's at 0.08 (production's 1.16 at 0.65 cost it right
+  units), and the gain sat with the reworded `fits` (AUC 0.85 → 0.90).
+  Check each question's AUC before rewording, and spend the round on the one that separates.
+- **A pass inside one cutoff step is not a margin.** Jev's frozen arm beat 1.14 by one unit on dev, while a 0.01 step of
+  the fits cutoff moved 2–8 units; report the slope next to the pass and rehearse on a spent set before the holdout.
+- **Keep the measured question keys when wiring a reworded arm.** Jev's `named` question went into production under the
+  old `prose_suffices` key with its orientation set per backend, so the hook's requests matched the eval's byte for byte
+  (550/550) and the frozen answers still apply.
+
 ## How to run the move
 
 1. Ask the owner up front for the error budget (as realized wrong in leave-one-run-out), the dev progress metric,
