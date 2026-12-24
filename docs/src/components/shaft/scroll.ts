@@ -16,7 +16,8 @@ export function createScroll(track: HTMLElement, view: HTMLElement) {
 
   /** Scroll position in floors, 0 at the hero. */
   const position = () => {
-    const scrolled = parseFloat(getComputedStyle(view).top) - track.getBoundingClientRect().top
+    // The still layout has no `top`, and a single NaN would stay in the ride for good
+    const scrolled = (parseFloat(getComputedStyle(view).top) || 0) - track.getBoundingClientRect().top
     return stops.slice(1).reduce((floors, next, i) => {
       const { section, pin } = stops[i]
       const leaves = section.offsetTop + section.offsetHeight - pin.offsetHeight
