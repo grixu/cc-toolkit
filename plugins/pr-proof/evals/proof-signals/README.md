@@ -110,13 +110,31 @@ fixed before tuning: at most 20% of kinds uncertain, then fewest needed proofs m
 - Production requests match the eval's recorded hashes on 240 of 240 parts (`local/models/equivalence.mjs`; one jv3 dev run, jv3 fresh1, Gemini v1 dev and fresh1); all recorded runs together
   match 406 of 406.
 
+## Results: Jev with the broad api question (2026-12-24)
+
+jv4 is jv3 with only the endpoint question reworded to the owner's api definition, written by a writer isolated from the
+Gemini prompts (checked from its transcript) and edited as a fresh agent-reviewer proposed. Labels are the corrected ones
+(27 needed kinds), cutoffs by the old rule, two runs each; the keep rule was written before the runs.
+
+| Arm | Cutoffs | Dev missed / unneeded / uncertain | Dev LOSGO |
+|---|---|---|---|
+| **jv3 (shipped)** | 0.38/0.02/0.7 | 0 / 41 / 28, 0 / 39 / 28 | 0 / 42 / 27, 0 / 39 / 28 |
+| jv4 | 0.72/0.03/0.7 | 0 / 38 / 27, 0 / 36 / 28 | 1 / 35 / 27, 1 / 35 / 26 |
+| jv4, margin rule 0.05 (not the keep rule) | 0.97/0.32/0.7 | 3 / 21 / 27, 3 / 24 / 27 | 2 / 26 / 28, 2 / 29 / 27 |
+
+- **jv4 fixed its target and still failed the keep rule.** The four needed api kinds jv3 put at 0.03–0.40 went to
+  0.85–1.00. The lowest needed kind is now a video unit at p 0.03–0.04 whose question jv4 did not change, and out of
+  sample the rule parks `rejectAt` above it in both runs. The rule asks for 0 missed, so jv3 stays and fresh1 was not used.
+- The gain is in-sample: the writer read the dev error list and four api diffs.
+
 ## Results: moving Gemini to v2 (2026-12-24)
 
 The owner ruled out staying on `gemini-decision-1` and allowed Gemini its own wording and context. Their decisions: api
 proof is any backend behaviour a request and its response can show (own endpoints, calls to external APIs, background
 workers and jobs), blind PR 17 needs no proof, rounds run until the bar holds (at most 6), and fresh1 is reused as the check.
-The owner did not answer whether a Terraform change needs terminal proof, so the dev labels stay as they are, though they
-disagree there (`d76674ff92` terminal, three other Terraform pull requests none).
+Later the owner ruled that a Terraform change alone needs no terminal proof, and `d76674ff92` was relabelled to match the
+three other Terraform pull requests; the table below is on the old labels, and on the corrected ones gd11 at its frozen
+cutoffs stays 0 / 41 / 28 and v1 is 0 / 68 / 25.
 
 - **Why v2 lost on the shared questions:** six needed kinds sat at p 0.012–0.029, four of them api, and the rule had to
   drop `suggestAt` to 0.03. Two of the four api cases are outbound API calls and a worker change, which v2 reads as
@@ -143,7 +161,7 @@ disagree there (`d76674ff92` terminal, three other Terraform pull requests none)
 
 - **The bar is not fully met.** gd11 meets it in sample and on fresh1, and misses none out of sample, but leaves 30 of
   141 kinds uncertain out of sample (21.3%) against the 20% cap; under the old rule it misses one out of sample instead.
-  It was wired because the owner ruled out v1; that call is the owner's to confirm.
+  It was wired because the owner ruled out v1, and the owner confirmed keeping it.
 - fresh1 had been used once for v2 (current wording, 3 / 27 / 11); gd11's wording never saw it. 12 needed kinds, so one unit is 8.3 pp.
 - What the tool returns on dev: no kind suggested on 6 of 36 pull requests (v1 under the same margin rule: 1; at its old
   cutoffs: 3), suppression 1 of 36. Two of gd11's six need proof (`d76674ff92` terminal, `e340e34565` api); the tool
