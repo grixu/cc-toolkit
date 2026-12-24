@@ -97,6 +97,30 @@ Numbers in `plugins/dev-kit/evals/story-gate/README.md`; run logs in its git-ign
 - **A gate with a fallback needs one backend, not an average.** Averaging both backends needed thresholds for the pair
   and for each one alone; asking one backend and falling back on failure needs only the per-backend thresholds.
 
+## What proof-signals added (2026-12-24)
+
+Numbers in `plugins/pr-proof/evals/proof-signals/README.md`; run logs in its git-ignored `local/models/RUNS.md`.
+
+- **A newer model can still lose.** Gemini v2 suggested more unneeded proofs than v1 at the current wording and missed
+  one more in each reworded arm and on the fresh set, so `proof_signals` pins `gemini-decision-1`. Pin the old model explicitly rather than leaving the default.
+- **Criteria can push Jev 1.16 to the floor.** Yes/no criteria on all five questions put a third of its answers below
+  0.02 and turned one question's AUC to 0.24; a rule that misses nothing first then had no cutoff left. Check the p
+  histogram of a reworded arm before reading its counts.
+- **Per-question mixes are cheap to preview offline.** Taking Jev's reworded screen, flow and endpoint questions and
+  keeping the production ones for the rest beat every whole round; the mix ran live as its own arm, scored in-sample.
+- **A scope question does not fix labels that rest on habit.** "Can the effect be shown locally" scored 3 needed PRs at
+  0.03–0.20, which capped its cutoff and left it a 4-suggestion gain; a fixed precedence rule (video over screenshots)
+  missed a quarter to a third of needed proofs: the owner's labels
+  follow per-PR judgement no question carries.
+- **An error list handed to a writer is a read-set.** Listing each dev error with its label and p makes every dev gain
+  in-sample, whatever the writer's log of opened cases says.
+- **A writer brief must not name the other backend's files, even as a layout example.** One Jev writer opened a Gemini
+  prompt that way and its round was discarded.
+- **One relabelled case can carry the cutoffs.** Treating one docs-only PR as needing no proof is what keeps
+  suppression on and the dev misses at 0; ask the owner to confirm such a case before shipping cutoffs that rest on it.
+- **A miss-first rule trades errors the user sees.** Fitted cutoffs removed every dev miss but made the tool suggest a
+  kind on 32–33 of 36 pull requests instead of 23–24; report that shift next to the counts.
+
 ## How to run the move
 
 1. Ask the owner up front for the error budget (as realized wrong in leave-one-run-out), the dev progress metric,
