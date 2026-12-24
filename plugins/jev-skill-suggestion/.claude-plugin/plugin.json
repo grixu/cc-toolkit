@@ -57,12 +57,6 @@
       "description": "Base URL of TypeSafe's own API; empty uses https://api.typesafe.ai",
       "default": ""
     },
-    "typesafeModel": {
-      "type": "string",
-      "title": "TypeSafe model",
-      "description": "Decision model on TypeSafe's own API; empty uses jev-latest",
-      "default": ""
-    },
     "gatewayBaseUrl": {
       "type": "string",
       "title": "AI Gateway base URL",
@@ -102,18 +96,6 @@
       "title": "Shortlist size",
       "description": "How many of the ranking the second request re-reads",
       "default": 3
-    },
-    "gateThreshold": {
-      "type": "number",
-      "title": "Needs-a-skill threshold",
-      "description": "Mean of the three request nouls (acts on the user's system, would follow a documented procedure, prose does not suffice) under which nothing is suggested",
-      "default": 0.3
-    },
-    "fitsThreshold": {
-      "type": "number",
-      "title": "Fits threshold",
-      "description": "A shortlist whose best per-skill \"does this fit\" noul is under this is dropped entirely",
-      "default": 0.3
     },
     "excerptChars": {
       "type": "number",

@@ -79,8 +79,9 @@ export const DEFAULT_BASE_URL: Record<Exclude<Provider, 'gemini'>, string> = {
 }
 
 export const DEFAULT_MODEL: Record<Provider, string> = {
-  typesafe: 'jev-latest',
-  // The skill-choice eval (2026-12-17) found v2 makes fewer wrong suggestions than v1 with these questions.
+  // Pinned rather than jev-latest: THRESHOLDS hold only for the model they were measured on.
+  typesafe: 'jev-1.16.0',
+  // THRESHOLDS.gemini was fitted for this model on these questions (skill-choice eval, 2026-12-24).
   gemini: 'gemini-decision-2',
   gateway: 'typesafe-ai/jev',
 }
@@ -400,7 +401,8 @@ export function modelInvocable(markdown: string | null): boolean {
  * The three questions about the request, each asking a different way whether
  * it wants an action taken rather than an explanation given. Questions about
  * subject matter would not separate "explain what a monad is" from a task
- * that needs a skill, since both are software.
+ * that needs a skill, since both are software. Asked of Gemini Decision 2,
+ * which the eval measured on this wording.
  */
 export const GATE_QUESTIONS: Record<string, string> = {
   acts_on_user_system:
@@ -411,8 +413,62 @@ export const GATE_QUESTIONS: Record<string, string> = {
     "Could a knowledgeable generalist fully satisfy this request in prose, with no tools, no documentation, and no access to the user's files or accounts?",
 }
 
-/** Gate questions where a yes points away from needing a skill. */
-const INVERTED = new Set(['prose_suffices'])
+/**
+ * Jev 1.16's own wording, measured in the skill-choice eval (2026-12-24): each
+ * gate question catches one kind of skill need, and `fits` asks about the job
+ * the skill does rather than its subject, so a skill that only shares a topic
+ * scores low. The keys are the measured ones, so these requests match the
+ * eval's byte for byte; the one under `prose_suffices` asks whether a method
+ * is named, so a yes points towards a skill.
+ */
+export const JEV_GATE_QUESTIONS: Record<string, string> = {
+  acts_on_user_system:
+    "Does `request` ask the assistant to create, change or run something in the user's files, project or online services?",
+  would_follow_documented_procedure:
+    'Does `request` ask the assistant to write, edit or check a document, prompt or report that exists, or is to be saved, as a file?',
+  prose_suffices:
+    'Does `request` name a skill, slash command, template or method for the assistant to use in doing the task?',
+}
+
+interface QuestionSet {
+  gates: Record<string, string>
+  /** Gate questions where a yes points away from needing a skill. */
+  inverted: ReadonlySet<string>
+  fits: (name: string, description: string) => string
+}
+
+const MEASURED_ON_GEMINI: QuestionSet = {
+  gates: GATE_QUESTIONS,
+  inverted: new Set(['prose_suffices']),
+  fits: (name, description) =>
+    `Does the skill '${name}' do the specific thing the user's request asks for? It is described as: ${description}`,
+}
+
+const MEASURED_ON_JEV: QuestionSet = {
+  gates: JEV_GATE_QUESTIONS,
+  inverted: new Set(),
+  fits: (name, description) =>
+    `The skill '${name}' is described as: ${description}\nIs the job this skill does one that \`request\` asks to have done?`,
+}
+
+/** The Gateway serves Jev too, so it is asked Jev's questions. */
+const QUESTIONS: Record<Provider, QuestionSet> = {
+  typesafe: MEASURED_ON_JEV,
+  gateway: MEASURED_ON_JEV,
+  gemini: MEASURED_ON_GEMINI,
+}
+
+/**
+ * The gate and fits cutoffs per backend, fitted on the skill-choice eval's dev
+ * set (2026-12-24) for the model in DEFAULT_MODEL and the questions above; they
+ * do not carry over to another model or wording. The Gateway's model is not
+ * known, so it takes Jev 1.16's.
+ */
+export const THRESHOLDS: Record<Provider, { gateThreshold: number; fitsThreshold: number }> = {
+  typesafe: { gateThreshold: 0.08, fitsThreshold: 0.91 },
+  gateway: { gateThreshold: 0.08, fitsThreshold: 0.91 },
+  gemini: { gateThreshold: 0.63, fitsThreshold: 0.76 },
+}
 
 /** The same yes/no question under two names. */
 function yesNo(provider: Provider, instructions: string): Record<string, unknown> {
@@ -442,7 +498,7 @@ export function wideQuestions(provider: Provider, skills: readonly Skill[]): Rec
       criteria,
     },
   }
-  for (const [key, text] of Object.entries(GATE_QUESTIONS)) {
+  for (const [key, text] of Object.entries(QUESTIONS[provider].gates)) {
     questions[`gate::${key}`] = yesNo(provider, text)
   }
   return questions
@@ -468,7 +524,7 @@ export function rerankQuestions(
   for (const candidate of candidates) {
     questions[`fits::${candidate.name}`] = yesNo(
       provider,
-      `Does the skill '${candidate.name}' do the specific thing the user's request asks for? It is described as: ${candidate.description || candidate.detail}`,
+      QUESTIONS[provider].fits(candidate.name, candidate.description || candidate.detail),
     )
   }
   return questions
@@ -595,7 +651,7 @@ function yesNoOf(answer: Record<string, unknown> | undefined): number | null {
  * choice alone, at the reported confidence or none. The gate is the mean of
  * the oriented nouls that were answered, or null when none was.
  */
-export function readWide(responseText: string): Wide | null {
+export function readWide(responseText: string, provider: Provider): Wide | null {
   const answers = answersOf(responseText)
   const which = answers?.which
   if (!answers || !which || typeof which.choice !== 'string') return null
@@ -617,11 +673,12 @@ export function readWide(responseText: string): Wide | null {
 
   const gateValues: Record<string, number> = {}
   const oriented: number[] = []
-  for (const key of Object.keys(GATE_QUESTIONS)) {
+  const { gates, inverted } = QUESTIONS[provider]
+  for (const key of Object.keys(gates)) {
     const value = yesNoOf(answers[`gate::${key}`])
     if (value === null) continue
     gateValues[key] = value
-    oriented.push(INVERTED.has(key) ? 1 - value : value)
+    oriented.push(inverted.has(key) ? 1 - value : value)
   }
   const gate = oriented.length > 0 ? oriented.reduce((a, b) => a + b, 0) / oriented.length : null
   return { ranked, gate, gateValues }

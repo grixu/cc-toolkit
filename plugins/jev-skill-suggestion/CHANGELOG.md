@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Gemini backend asks `gemini-decision-2` instead of `gemini-decision-1`.
+- The TypeSafe backend is pinned to `jev-1.16.0` instead of `jev-latest`, and Jev (TypeSafe and the Gateway) gets its own gate and `fits` wording: on the skill-choice eval's holdout it suggested the right skill more often than Jev 1.14 with fewer wrong ones.
+- The gate and fits thresholds are set per backend from the skill-choice eval (Jev 0.08 / 0.91, Gemini Decision 2 0.63 / 0.76) instead of 0.3 / 0.3 for all.
+
+### Removed
+
+- The `typesafeModel`, `gateThreshold` and `fitsThreshold` options: the thresholds hold only for the model and wording they were measured on.
 
 ## [0.1.1] - 2026-12-09
 

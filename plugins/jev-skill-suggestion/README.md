@@ -10,11 +10,11 @@ Three backends, chosen by whichever key is set:
 
 | Backend | Endpoint | Model | Confidence |
 |---|---|---|---|
-| `typesafe` | `POST api.typesafe.ai/v1/systemone` | `jev-latest` | reported per answer |
+| `typesafe` | `POST api.typesafe.ai/v1/systemone` | `jev-1.16.0` | reported per answer |
 | `gemini` | `POST generativelanguage.googleapis.com/v1beta/decisions` | `gemini-decision-2` | reported per answer |
 | `gateway` | `POST ai-gateway.vercel.sh/v4/ai/evaluation-model` | `typesafe-ai/jev` | derived from an optional distribution |
 
-Under `auto`, TypeSafe's own API wins, then Gemini, then the Gateway. The thresholds below were set on Jev, so TypeSafe comes first; Gemini Decision asks the same questions in the same shape and also reports a confidence per answer. Gemini takes 2 to 255 options in one choice, so with a single skill or more than 255 the ranking falls back to the built-in classifier. Set `provider` to force one, or to `builtin` to use none. Each backend keeps its own URL and model option, so an override written for one is never sent to the other. A `provider` forced onto a backend whose key is missing degrades to the built-in classifier and says so once in the log.
+Under `auto`, TypeSafe's own API wins, then Gemini, then the Gateway: on the skill-choice eval Jev 1.16 suggested the right skill more often than Gemini Decision 2 at a similar error rate. Each backend has its own wording and thresholds, measured on its model (see *How it decides*); the models are pinned, since the thresholds hold only for the model they were measured on. The Gateway's model is not known, so it gets Jev's wording and thresholds. Gemini takes 2 to 255 options in one choice, so with a single skill or more than 255 the ranking falls back to the built-in classifier. Set `provider` to force one, or to `builtin` to use none. Each backend keeps its own URL and model option, so an override written for one is never sent to the other. A `provider` forced onto a backend whose key is missing degrades to the built-in classifier and says so once in the log.
 
 **With no key configured the mod still works**: it falls back to the engine's own `$.model.classify`, which answers the ranking question with the small fast model, the descriptions folded into the text it reads. That path has no gate and no second request: its single answer is taken as is.
 
@@ -102,7 +102,7 @@ A typed `/name` still loads any skill, suggested or not.
 
 Two requests, in the cookbook's shape. Each may come back empty-handed.
 
-**Request 1 — skim every skill.** One `choice` (`which`) over every candidate, with its one-line description as the criterion; its probability distribution is the ranking. Beside it, three `noul`s about the *request*, not about any skill:
+**Request 1 — skim every skill.** One `choice` (`which`) over every candidate, with its one-line description as the criterion; its probability distribution is the ranking. Beside it, three `noul`s about the *request*, not about any skill. Gemini Decision 2 is asked:
 
 | noul | asks |
 |---|---|
@@ -110,9 +110,24 @@ Two requests, in the cookbook's shape. Each may come back empty-handed.
 | `would_follow_documented_procedure` | Would a careful expert consult a specific documented procedure or set of commands, rather than answer from general understanding? |
 | `prose_suffices` | Could a knowledgeable generalist fully satisfy this in prose, with no tools and no access to the user's files? (counts the other way round) |
 
-Their mean is the gate: under `gateThreshold` (0.30) nothing is suggested, whatever the ranking said. Questions about subject matter would not do this job — *explain what a monad is* and a task that needs a skill are both software.
+Jev (TypeSafe and the Gateway) is asked one kind of skill need per question, all counting towards a skill:
 
-**Request 2 — read the top three properly.** The same `choice` over the shortlist (`shortlist`, 3), now with each skill's full frontmatter description and the first `excerptChars` (700) of its SKILL.md as the criterion, and one `noul` per candidate — *does this skill do the specific thing the request asks for?* — answered on its own, so all of them can come back low. A shortlist whose best `fits` is under `fitsThreshold` (0.30) is dropped entirely; otherwise the `choice`'s winner is suggested. The two decide different things: the `choice` settles *which*, the `noul`s settle *whether*.
+| noul | asks |
+|---|---|
+| `acts_on_user_system` | Does the request ask the assistant to create, change or run something in the user's files, project or online services? |
+| `would_follow_documented_procedure` | Does it ask to write, edit or check a document, prompt or report that exists, or is to be saved, as a file? |
+| `prose_suffices` | Does it name a skill, slash command, template or method for the assistant to use? |
+
+Their mean is the gate: under the backend's gate threshold nothing is suggested, whatever the ranking said. Questions about subject matter would not do this job — *explain what a monad is* and a task that needs a skill are both software.
+
+| Backend | Gate | Fits |
+|---|---|---|
+| Jev 1.16 (TypeSafe, Gateway) | 0.08 | 0.91 |
+| Gemini Decision 2 | 0.63 | 0.76 |
+
+Both pairs were fitted on the skill-choice eval's dev set (`evals/skill-choice/README.md`), to the fewest wrong suggestions at a suggestion rate no lower than the old model's. On Jev the gate barely filters; `fits` does the work.
+
+**Request 2 — read the top three properly.** The same `choice` over the shortlist (`shortlist`, 3), now with each skill's full frontmatter description and the first `excerptChars` (700) of its SKILL.md as the criterion, and one `noul` per candidate — on Gemini *does this skill do the specific thing the request asks for?*, on Jev *is the job this skill does one the request asks to have done?*, so a skill that only shares a topic scores low — answered on its own, so all of them can come back low. A shortlist whose best `fits` is under the backend's fits threshold is dropped entirely; otherwise the `choice`'s winner is suggested. The two decide different things: the `choice` settles *which*, the `noul`s settle *whether*.
 
 This is where lookalikes separate — on one line the skill that *edits* `.pptx` files reads nearly the same as the one that *authors* them; on 700 characters they do not.
 
@@ -191,15 +206,12 @@ With a key set, the prompt text and every candidate skill's name and one-line de
   gatewayApiKey:    string  Vercel AI Gateway key
   provider:         string  "auto" | "typesafe" | "gemini" | "gateway" | "builtin"
   typesafeBaseUrl:  string  empty uses https://api.typesafe.ai
-  typesafeModel:    string  empty uses jev-latest
   gatewayBaseUrl:   string  empty uses https://ai-gateway.vercel.sh/v4/ai
   gatewayModel:     string  empty uses typesafe-ai/jev
   inject:           string  "content" attaches the chosen skill's SKILL.md (default); "suggest" names it for the Skill tool
   hideListing:      boolean withhold the engine's skill listing (default true)
   rerank:           boolean second request over the shortlist (default true)
   shortlist:        number  how many of the ranking the second request re-reads (default 3)
-  gateThreshold:    number  gate mean under which nothing is suggested (default 0.3)
-  fitsThreshold:    number  best `fits` under which the shortlist is dropped (default 0.3)
   excerptChars:     number  SKILL.md characters each candidate brings (default 700)
   alwaysListed:     string  comma-separated names that stay in the listing
   neverSuggested:   string  comma-separated names never offered to the decision model
@@ -207,7 +219,7 @@ With a key set, the prompt text and every candidate skill's name and one-line de
   logDecisions:     boolean log each decision (default true)
 ```
 
-`inject: "suggest"` with `hideListing: false` reproduces the cookbook exactly — the listing stays, the suggestion goes on top — and is the way to measure the suggestions against what the model would have chosen on its own before committing to the saving. The two thresholds are the cookbook's; TypeSafe's [confidence guide](https://docs.typesafe.ai/confidence) is the place to read before moving them. `alwaysListed` is for the one or two skills you want the model to know about on every prompt (a house-style `commit`, say); `neverSuggested` for skills that should only ever run when the user types them.
+`inject: "suggest"` with `hideListing: false` reproduces the cookbook exactly — the listing stays, the suggestion goes on top — and is the way to measure the suggestions against what the model would have chosen on its own before committing to the saving. The thresholds and the TypeSafe model are fixed per backend rather than options, because each pair was measured for one model and one wording. `alwaysListed` is for the one or two skills you want the model to know about on every prompt (a house-style `commit`, say); `neverSuggested` for skills that should only ever run when the user types them.
 
 Declared in `.claude-plugin/plugin.json` (`userConfig`). Set them in `/config`, in user settings (`~/.claude/settings.json`, not project settings), with `--settings <file>` or in managed settings:
 

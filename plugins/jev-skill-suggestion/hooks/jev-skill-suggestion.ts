@@ -110,6 +110,7 @@ import {
   requestHeaders,
   restoreIds,
   selectProvider,
+  THRESHOLDS,
   setupAborted,
   setupInstructions,
   setupPlan,
@@ -266,7 +267,7 @@ export const register: Register = (on, options) => {
     // can never be sent to another when `auto` picks differently than expected.
     if (active === 'typesafe') {
       apiKey = keys.typesafe
-      modelId = text('typesafeModel', DEFAULT_MODEL.typesafe)
+      modelId = DEFAULT_MODEL.typesafe
       url = endpoint('typesafe', text('typesafeBaseUrl', DEFAULT_BASE_URL.typesafe))
     } else if (active === 'gemini') {
       apiKey = keys.gemini
@@ -277,6 +278,7 @@ export const register: Register = (on, options) => {
       modelId = text('gatewayModel', DEFAULT_MODEL.gateway)
       url = endpoint('gateway', text('gatewayBaseUrl', DEFAULT_BASE_URL.gateway))
     }
+    if (active) Object.assign(policy, THRESHOLDS[active])
     // A backend named in the options but missing its key degrades to the
     // built-in classifier, which is silent; say so once.
     unusableReported = forced === 'auto' || forced === 'builtin' || active !== null
@@ -296,8 +298,9 @@ export const register: Register = (on, options) => {
   const logDecisions = flag('logDecisions', true)
   const policy: PolicyConfig = {
     shortlist: Math.max(1, Math.round(number('shortlist', 3))),
-    gateThreshold: number('gateThreshold', 0.3),
-    fitsThreshold: number('fitsThreshold', 0.3),
+    // Set from THRESHOLDS once the backend is settled; the built-in classifier has no gate or fits to compare.
+    gateThreshold: 0,
+    fitsThreshold: 0,
   }
 
   // The names every skill_listing attachment carried so far. Under
@@ -395,7 +398,7 @@ export const register: Register = (on, options) => {
     }
     if (active && ranks) {
       const answer = await io.ask(wideQuestions(active, skills), 'ranking')
-      if (answer) wide = readWide(answer)
+      if (answer) wide = readWide(answer, active)
     } else {
       // No backend: the engine's own small-model classifier answers the same
       // question, with the descriptions folded into the text it reads. One
