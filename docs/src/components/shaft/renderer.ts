@@ -94,5 +94,9 @@ export function createPipeline(renderer: T.WebGPURenderer, scene: T.Scene, camer
   const compile = async () => {
     await Promise.all([normals?.compileAsync(renderer), beauty.compileAsync(renderer)])
   }
-  return { render: () => pipeline.render(), compile, bloomStrength }
+
+  /** Reading a pixel back waits for the GPU, which builds the shaders of a first frame long after `render` returns. */
+  const drawn = () => renderer.readRenderTargetPixelsAsync(beauty.renderTarget, 0, 0, 1, 1)
+
+  return { render: () => pipeline.render(), compile, drawn, bloomStrength }
 }

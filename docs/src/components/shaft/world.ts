@@ -8,7 +8,7 @@ import { shared } from './environment/uniforms'
 import { createWall } from './environment/wall'
 import { ARRIVAL, createPerformance, LANDING } from './figure/performance'
 import { type Act, createRider } from './figure/rider'
-import { loadRig } from './figure/rig'
+import type { Rig } from './figure/rig'
 import { floors } from './floors'
 import { FLOOR_HEIGHT, type Moment, type Props } from './floors/floor'
 import { createLights } from './lights'
@@ -22,24 +22,30 @@ import type { RideState } from './state'
 const GATES_PER_FLOOR = [0.27, 0.42, 0.57, 0.72]
 
 export async function createWorld(canvas: HTMLCanvasElement, palette: Palette, options: RendererOptions) {
-  const [{ renderer, resize: resizeRenderer, watchFrameRate }, rig] = await Promise.all([
-    createRenderer(canvas, options),
-    loadRig(),
-  ])
+  const { renderer, resize: resizeRenderer, watchFrameRate } = await createRenderer(canvas, options)
   const scene = new T.Scene()
   const { camera, update: aimCamera, resize: resizeCamera } = createCamera()
   const lights = createLights(renderer, scene, palette, options.lite)
-  const { render: draw, compile, bloomStrength } = createPipeline(renderer, scene, camera, options.lite)
+  const { render: draw, compile, drawn, bloomStrength } = createPipeline(renderer, scene, camera, options.lite)
 
   const mark = createHeroMark(palette)
   const landing = createLanding(palette)
   const board = createBoard(palette)
   const plate = createCarriedPlate(palette)
-  const rider = createRider(rig)
   scene.add(createWall(), createDust(420), createGates(gateHeights()), mark.group, landing.group)
-  scene.add(board.group, plate.mesh, rig.root)
+  scene.add(board.group, plate.mesh)
 
   const stages = floors.map((floor, i) => createStage(floor, i + 1, palette, scene))
+
+  let rig: Rig
+  let rider: ReturnType<typeof createRider>
+
+  /** The first `update` needs him. */
+  const addFigure = (figure: Rig) => {
+    rig = figure
+    rider = createRider(rig)
+    scene.add(rig.root)
+  }
 
   const update = (state: RideState) => {
     const stage = state.floor ? stages[state.floor - 1] : null
@@ -96,8 +102,20 @@ export async function createWorld(canvas: HTMLCanvasElement, palette: Palette, o
     restore?.()
   }
 
+  /** Shadows and post-processing build their shaders on the first draw, which would freeze a scene already on show. */
+  const drawAhead = async () => {
+    while (warmUps.length) {
+      await nextFrame()
+      render()
+    }
+    // A warm-up shows hidden props, so the frame on show has to be a clean one
+    await nextFrame()
+    render()
+    await drawn()
+  }
+
   refreshTheme()
-  return { renderer, update, render, resize, refreshTheme, prepare, watchFrameRate }
+  return { renderer, addFigure, update, render, resize, refreshTheme, prepare, compile, drawAhead, watchFrameRate }
 }
 export type World = Awaited<ReturnType<typeof createWorld>>
 
@@ -218,6 +236,8 @@ function createLanding(palette: Palette) {
   }
   return { group, update }
 }
+
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
 const gateHeights = () =>
   floors.flatMap((_, floor) => GATES_PER_FLOOR.map((share) => -(floor + share) * FLOOR_HEIGHT))

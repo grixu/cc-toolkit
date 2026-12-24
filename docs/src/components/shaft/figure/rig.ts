@@ -1,7 +1,6 @@
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import url from './figure.glb?url'
 import { CHEST_HEIGHT, type Pose, type Vec3 } from './pose'
 
 export type Side = 'L' | 'R'
@@ -50,10 +49,10 @@ interface Limb {
   curlAxis: T.Vector3
 }
 
-export async function loadRig() {
+export async function loadRig(file: ArrayBuffer) {
   const loader = new GLTFLoader()
   loader.setMeshoptDecoder(MeshoptDecoder)
-  const gltf = await loader.loadAsync(url)
+  const gltf = await loader.parseAsync(file, '')
 
   const root = new T.Group()
   root.add(gltf.scene)

@@ -51,6 +51,7 @@ const t = {
 </div>
 
 <script>
+  import { downloadFigure } from './figure/download'
   import { LIVE } from './media'
 
   const track = document.querySelector<HTMLElement>('[data-shaft]')!
@@ -60,14 +61,30 @@ const t = {
   const showStills = () => {
     track.dataset.still = ''
   }
+  /** Nothing below may delay the image the reader sees first. */
+  const stillPainted = async () => {
+    const still = [...track.querySelectorAll('img')].find((image) => image.getClientRects().length > 0)
+    await still?.decode().catch(() => {})
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve))
+      // A hidden tab draws no frames
+      setTimeout(resolve, 100)
+    })
+  }
   const boot = async () => {
     if (!canBeLive.matches) {
       canBeLive.addEventListener('change', boot, { once: true })
       return
     }
     try {
+      const painted = stillPainted()
+      const figureFile = painted.then(downloadFigure)
+      // Awaited much later, once the set is built; a failed download must not count as unhandled until then
+      figureFile.catch(() => {})
+
       const { start } = await import('./start')
-      await start(track)
+      await painted
+      await start(track, figureFile)
     } catch (error) {
       console.error('The 3D scene could not start', error)
       showStills()

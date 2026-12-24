@@ -1,3 +1,4 @@
+import { loadRig } from './figure/rig'
 import { floors } from './floors'
 import { WIDE } from './media'
 import { createPalette } from './palette'
@@ -9,10 +10,12 @@ import { type RideState, rideAt } from './state'
 import { createWorld, type World } from './world'
 
 const GREETED_KEY = 'shaft-greeted'
+/** The fade from the still to the scene (`.shaft-track[data-live] canvas`), with a margin. */
+const FADE_MS = 300
 const LONGEST_FRAME = 0.05
 const AT_REST = 0.0005
 
-export async function start(track: HTMLElement) {
+export async function start(track: HTMLElement, figureFile: Promise<ArrayBuffer>) {
   const canvas = track.querySelector('canvas')!
   const view = canvas.parentElement!
   const wide = matchMedia(WIDE)
@@ -46,14 +49,19 @@ export async function start(track: HTMLElement) {
   }
 
   const nearestFloor = Math.max(1, Math.round(state.lift))
+  // The set compiles while his file is still on its way
+  const set = world.prepare(nearestFloor)
+  world.addFigure(await loadRig(await figureFile))
   world.update(state)
-  await world.prepare(nearestFloor)
+  await Promise.all([set, world.compile()])
   world.update(state)
-  world.render()
+  await world.drawAhead()
   track.dataset.live = ''
 
   if (import.meta.env.DEV) exposeForStills(world, state)
   if (!flags.has('debug')) runWhileVisible(world, canvas, frame)
+  // Compiling the other floors at once would freeze the first frames on show
+  await new Promise((resolve) => setTimeout(resolve, FADE_MS))
   await prepareRest(world, nearestFloor)
 }
 

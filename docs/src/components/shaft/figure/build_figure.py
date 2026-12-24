@@ -1,4 +1,4 @@
-"""Builds figure.glb, the rigged low-poly figure of the shaft scene.
+"""Builds figure.glb.bin, the rigged low-poly figure of the shaft scene.
 
 The shapes come from brand/character/build.py in the grixu-dev repository, so the face, hair, beard
 and clothes stay the ones that were accepted there. This script only lowers the arms to a neutral
@@ -6,7 +6,8 @@ pose, cuts the triangle count and adds bones.
 
     blender --background --factory-startup --python-exit-code 1 --python build_figure.py -- <build.py> <raw.glb>
     pnpm dlx @gltf-transform/cli weld <raw.glb> <welded.glb>
-    pnpm dlx @gltf-transform/cli meshopt --level high <welded.glb> figure.glb
+    pnpm dlx @gltf-transform/cli meshopt --level high <welded.glb> <figure.glb>
+    gzip -n -9 -c <figure.glb> > figure.glb.bin
 """
 import sys
 
