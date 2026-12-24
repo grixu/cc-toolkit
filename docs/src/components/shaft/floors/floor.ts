@@ -31,7 +31,7 @@ export interface Props {
   group: T.Group
   /** Called before the figure is posed; positions are in the world. */
   grips?: (moment: Moment) => Grip[]
-  /** Must depend on the moment alone: pausing, scrolling back and the stills jump straight to a time. */
+  /** Must depend on the moment alone: scrolling back and the stills jump straight to a time. */
   update?: (moment: Moment) => void
   /** Takes the plate over from the board. */
   carry?: (plate: PlateState, moment: Moment) => void

@@ -8,10 +8,6 @@ import { core } from './order'
 import './shaft.css'
 
 const lang = langOf(Astro.url.pathname)
-const t = {
-  en: { pause: 'Pause animation', play: 'Play animation' },
-  pl: { pause: 'Zatrzymaj animację', play: 'Wznów animację' },
-}[lang]
 ---
 
 <div class="shaft">
@@ -19,12 +15,6 @@ const t = {
     <div class="shaft-view">
       <ShaftImage floor="hero" class="shaft-poster" priority />
       <canvas aria-hidden="true"></canvas>
-      <button type="button" class="shaft-pause" data-pause={t.pause} data-play={t.play} aria-label={t.pause}>
-        <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
-          <path class="pause" d="M4 3h3v10H4zM9 3h3v10H9z" />
-          <path class="play" d="M5 3l8 5-8 5z" />
-        </svg>
-      </button>
     </div>
 
     <section class="shaft-stop" data-floor="hero">

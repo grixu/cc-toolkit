@@ -502,7 +502,7 @@ The landing page is one live 3D scene: the figure rides the green plate down a s
 - **Figure:** the face, hair, beard and clothes never change; the pose and the prop do. The prop in his hand is the cc-toolkit plate, never a cube, plus the one tool a floor needs.
 - **Colour:** each floor is lit in its plugin's `--line-*` colour. The green plate is the only constant.
 - **Text:** real HTML over the scene on a `--canvas` gradient, beside the figure on a wide screen and below him on a narrow one. The scene never carries information the text does not.
-- **Motion:** scrolling drives the ride, and each floor plays once when he lands, 8 seconds at most. He keeps moving while idle, so a pause button is always on screen.
+- **Motion:** scrolling drives the ride, and each floor plays once when he lands, 8 seconds at most. He keeps moving while idle, and there is no pause button: reduced motion is the way to stop him.
 - **Still:** each floor's final frame replaces the scene under `prefers-reduced-motion`, on data saver, on screens under 500 px tall and when 3D cannot start.
 
 Correct: on tester's floor he turns a clamped block while the text names the skill that does it.

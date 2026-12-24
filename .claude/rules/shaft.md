@@ -16,7 +16,7 @@ The look, the motion and when stills replace the scene are settled in `docs/DESI
 ## Floors
 
 - A floor is a `Floor` object (`floors/floor.ts`): `script` for the figure, `build(kit)` for the props, `end` for the final frame.
-- `update`, `grips`, `carry`, `shot` and `light` depend only on the time they are given. Pausing, scrolling back and the stills jump straight to a moment, so never accumulate state between frames. For scattered props use `createRandom(seed)` from `shapes.ts`, not `Math.random()`, or the stills will not match.
+- `update`, `grips`, `carry`, `shot` and `light` depend only on the time they are given. Scrolling back and the stills jump straight to a moment, so never accumulate state between frames. For scattered props use `createRandom(seed)` from `shapes.ts`, not `Math.random()`, or the stills will not match.
 - Every floor opens with the shared jump; time its own keys after `ARRIVAL.lookUp` (`figure/performance.ts`).
 - To add, remove or reorder a floor, change `order.ts`, `floors/index.ts` and `CORE_PLUGINS` in `environment/uniforms.ts` together, and add both stills.
 - Build props from code (`shapes.ts`). A new model or texture adds to the download, so ask first.
@@ -44,7 +44,6 @@ The look, the motion and when stills replace the scene are settled in `docs/DESI
 - `FEET` and `FADE_IN` in `scroll.ts` repeat in the height of `.shaft-poster`. Change both, or the figure jumps when 3D takes over from the image.
 - Load three.js only through the dynamic `import('./start')`, so the text and the first image never wait for it. The figure downloads beside it, but only once the still is painted: a `preload` in the head delayed the first image on phones by 0.6 s.
 - Files in `_astro/` are cached for a year (`docs/public/_headers`), which is safe only because their names carry a hash. Never give a file there a fixed name.
-- The figure keeps moving while idle, so the pause button has to stop everything you add.
 
 ## Checking a change
 

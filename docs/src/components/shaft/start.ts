@@ -2,7 +2,6 @@ import { loadRig } from './figure/rig'
 import { floors } from './floors'
 import { WIDE } from './media'
 import { createPalette } from './palette'
-import { createPause } from './pause'
 import { trackPointer } from './pointer'
 import { advance } from './ride'
 import { createScroll } from './scroll'
@@ -13,7 +12,6 @@ const GREETED_KEY = 'shaft-greeted'
 /** The fade from the still to the scene (`.shaft-track[data-live] canvas`), with a margin. */
 const FADE_MS = 300
 const LONGEST_FRAME = 0.05
-const AT_REST = 0.0005
 
 export async function start(track: HTMLElement, figureFile: Promise<ArrayBuffer>) {
   const canvas = track.querySelector('canvas')!
@@ -37,12 +35,8 @@ export async function start(track: HTMLElement, figureFile: Promise<ArrayBuffer>
   sessionStorage.setItem(GREETED_KEY, '1')
 
   const look = trackPointer(canvas)
-  const pause = createPause(track.querySelector<HTMLButtonElement>('.shaft-pause')!)
   const frame = (dt: number) => {
-    const target = scroll.position()
-    if (pause.paused && Math.abs(target - state.camera) < AT_REST) return
-
-    advance(state, target, look, dt, pause.paused)
+    advance(state, scroll.position(), look, dt)
     scroll.fadeCopy(wide.matches)
     world.update(state)
     world.render()

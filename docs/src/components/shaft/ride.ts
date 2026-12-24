@@ -1,4 +1,3 @@
-import { floors } from './floors'
 import { ARRIVAL } from './figure/performance'
 import type { RideState } from './state'
 
@@ -14,7 +13,7 @@ const CLIMB_SECONDS = 0.6
 const approach = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-dt * rate))
 
 /** Moves the ride by `dt` seconds towards the scroll position `target`, in floors. */
-export function advance(state: RideState, target: number, look: { x: number; y: number }, dt: number, paused: boolean) {
+export function advance(state: RideState, target: number, look: { x: number; y: number }, dt: number) {
   const before = state.lift
   state.lift = approach(state.lift, target, 5, dt)
   state.camera = approach(state.camera, state.lift, 7, dt)
@@ -23,10 +22,6 @@ export function advance(state: RideState, target: number, look: { x: number; y: 
   state.pointer.y = approach(state.pointer.y, look.y, 4, dt)
 
   if (state.floor && Math.abs(state.camera - state.floor) > OUT_OF_VIEW) leaveFloor(state)
-  if (paused) {
-    showFinalFrame(state)
-    return
-  }
 
   state.clock += dt
   state.intro += dt
@@ -57,11 +52,4 @@ function enterFloor(state: RideState, time: number) {
 
 function leaveFloor(state: RideState) {
   state.floor = state.time = state.aboard = 0
-}
-
-/** While paused, a floor he reaches shows its result instead of a frozen start. */
-function showFinalFrame(state: RideState) {
-  const nearest = Math.round(state.lift)
-  if (state.floor || nearest === 0 || !isAt(state, nearest)) return
-  enterFloor(state, floors[nearest - 1].end)
 }

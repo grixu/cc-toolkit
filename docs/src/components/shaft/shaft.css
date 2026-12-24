@@ -113,9 +113,3 @@
 @media (min-width: 1000px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   body:has(.shaft-track:not([data-still])) .hd { position: sticky; top: 0; z-index: 10; }
 }
-
-.shaft-pause { position: absolute; z-index: 2; right: var(--space-4); bottom: var(--space-4); display: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-control); color: var(--text); background: color-mix(in oklab, var(--canvas) 72%, transparent); cursor: pointer; }
-.shaft-track[data-live]:not([data-still]) .shaft-pause { display: grid; }
-.shaft-pause .play, .shaft-pause[data-paused] .pause { display: none; }
-.shaft-pause[data-paused] .play { display: block; }
-@media (max-width: 999px), (orientation: portrait) { .shaft-pause { top: var(--space-3); bottom: auto; right: var(--space-3); } }
