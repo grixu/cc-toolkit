@@ -10,8 +10,10 @@ const LITE_PIXELS = 1.4e6
 
 const SLOW_FRAME_MS = 22
 const FRAMES_PER_CHECK = 90
-const QUALITY_STEP = 0.8
-const MIN_QUALITY = 0.5
+/** Share of the full resolution, lowered one step at a time on a slow GPU. */
+const QUALITIES = [1, 0.8, 0.64, 0.5]
+/** Fewer pixels helped if frames now take less than this share of the time they took before. */
+const HELPED = 0.9
 
 export interface RendererOptions {
   forceWebGL: boolean
@@ -33,7 +35,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { forceWebGL, li
   renderer.shadowMap.type = T.PCFShadowMap
 
   let size = { width: 1, height: 1 }
-  let quality = 1
+  let quality = QUALITIES[0]
 
   const applySize = () => {
     const { width, height } = size
@@ -49,17 +51,39 @@ export async function createRenderer(canvas: HTMLCanvasElement, { forceWebGL, li
     applySize()
   }
 
-  const watchFrameRate = createFrameRateWatch(() => {
-    if (quality <= MIN_QUALITY) return
-    quality *= QUALITY_STEP
+  const watchFrameRate = createFrameRateWatch(createQualityControl((next) => {
+    quality = next
     applySize()
-  })
+  }))
 
   return { renderer, resize, watchFrameRate }
 }
 
-/** Calls `onSlow` when a whole stretch of frames has been slow, so that a single hiccup costs no detail. */
-function createFrameRateWatch(onSlow: () => void) {
+/**
+ * Lowers the quality while frames are slow. When even the lowest one brings no speed, the browser itself caps the
+ * frame rate, as iOS does in Low Power Mode, so the full quality comes back for good.
+ */
+function createQualityControl(setQuality: (quality: number) => void) {
+  let step = 0
+  let slowAtFirst = 0
+  let isSettled = false
+
+  return (frameMs: number) => {
+    if (isSettled || frameMs <= SLOW_FRAME_MS) return
+    if (step === 0) slowAtFirst = frameMs
+
+    if (step < QUALITIES.length - 1) {
+      step += 1
+      setQuality(QUALITIES[step])
+      return
+    }
+    isSettled = true
+    if (frameMs > slowAtFirst * HELPED) setQuality(QUALITIES[0])
+  }
+}
+
+/** Reports the median of each whole stretch of frames, so that a single hiccup costs no detail. */
+function createFrameRateWatch(onStretch: (frameMs: number) => void) {
   let durations: number[] = []
   return (duration: number) => {
     durations.push(duration)
@@ -67,7 +91,7 @@ function createFrameRateWatch(onSlow: () => void) {
 
     const median = durations.sort((a, b) => a - b)[FRAMES_PER_CHECK / 2]
     durations = []
-    if (median > SLOW_FRAME_MS) onSlow()
+    onStretch(median)
   }
 }
 
