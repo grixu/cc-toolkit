@@ -33,8 +33,8 @@ test('a missing answer fails the case', async () => {
   await assert.rejects(asking({ prompts, host: answering({}) })(request), /no answer to changes/)
 })
 
-test('a model can be chosen only for Gemini', () => {
-  assert.throws(() => runnerArgs(['--backend', 'typesafe', '--model', 'gemini-decision-1'], 'cases.jsonl'))
+test('a model can be chosen for either backend', () => {
+  assert.equal(runnerArgs(['--backend', 'typesafe', '--model', 'jev-1.16.0'], 'cases.jsonl').model, 'jev-1.16.0')
 })
 
 test('the tuned cutoff has the fewest cheap errors within the cap on costly ones', () => {

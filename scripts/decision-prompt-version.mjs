@@ -3,19 +3,23 @@
 // its answer is turned back before the policy sees it.
 //
 // `questions` maps a production key to its new wording, or is a function (key, question, input) returning it; a key
-// without a new wording is asked as in production. `input` may drop fields the questions do not need.
+// without a new wording is asked as in production. `input` may drop fields the questions do not need. `added` asks
+// questions production does not have yet, so an arm can measure one before the policy reads it.
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export function promptVersion({ questions, flipped = [], input = (state) => state }) {
+export function promptVersion({ questions = {}, added = {}, flipped = [], input = (state) => state }) {
   const reword = typeof questions === 'function' ? questions : (key) => questions[key]
 
   return {
     apply: (request) => ({
       input: input(request.input),
-      questions: Object.fromEntries(
-        Object.entries(request.questions).map(([key, question]) => [key, reword(key, question, request.input) ?? question]),
-      ),
+      questions: {
+        ...Object.fromEntries(
+          Object.entries(request.questions).map(([key, question]) => [key, reword(key, question, request.input) ?? question]),
+        ),
+        ...added,
+      },
     }),
     restoreAnswers: (answers) =>
       Object.fromEntries(Object.entries(answers).map(([key, answer]) => [key, flipped.includes(key) ? opposite(answer) : answer])),

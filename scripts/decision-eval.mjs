@@ -32,7 +32,7 @@ export async function runSuite({ suite, here, providers, client, askCase, argv =
   )
 
   if (args['dry-run']) return console.log(JSON.stringify(sizes(records), null, 2))
-  const outDir = path.join(here, '../.results', suite, args.tag)
+  const outDir = args.out ? path.resolve(args.out, args.tag) : path.join(here, '../.results', suite, args.tag)
   save(outDir, records, { backend: args.backend, model: provider.model, prompts: args.prompts, dataSha256: sha256(fs.readFileSync(args.data)), cases: cases.length, at: new Date().toISOString() })
   console.log(`${cases.length} cases, ${records.filter((r) => !r.ok).length} failed → ${path.relative(process.cwd(), outDir)}/answers.jsonl`)
 }
@@ -48,11 +48,11 @@ export function runnerArgs(argv, dataFile) {
       limit: { type: 'string' },
       concurrency: { type: 'string', default: '4' },
       data: { type: 'string', default: dataFile },
+      out: { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
     },
   })
   if (!['typesafe', 'gemini'].includes(values.backend)) throw new Error('--backend must be typesafe or gemini')
-  if (values.model && values.backend !== 'gemini') throw new Error('--model needs --backend gemini')
   return { ...values, limit: Number(values.limit ?? 0), concurrency: Number(values.concurrency) }
 }
 
