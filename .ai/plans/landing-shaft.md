@@ -64,6 +64,7 @@ do commita w tej postaci.
 - [x] Kadr końcowy każdego piętra w obu motywach. Pokazuje się przy ograniczonym ruchu, oszczędzaniu
       danych, na telefonie trzymanym poziomo i gdy 3D nie wystartuje.
 - [x] Przycisk pauzy opisany w EN i PL, obsługiwany z klawiatury, zapamiętany między wizytami.
+      Usunięty później na życzenie właściciela; ruch zatrzymuje tylko systemowe ograniczenie ruchu.
 - [x] Sprawdzić, że cała treść jest dostępna bez JavaScriptu i dla czytnika ekranu.
 
 ### 6. Sprawdzenie i sprzątanie
@@ -88,7 +89,7 @@ do commita w tej postaci.
 > - **Text:** real HTML over the scene on a `--canvas` gradient, beside the figure on a wide screen and
 >   below it on a narrow one. The scene never carries information the text does not.
 > - **Motion:** scrolling drives the ride, and each floor plays once when he lands, 8 seconds at most.
->   He keeps moving while idle, so a pause button is always on screen.
+>   He keeps moving while idle, and there is no pause button: reduced motion is the way to stop him.
 > - **Still:** each floor's final frame replaces the scene under `prefers-reduced-motion`, on data saver
 >   and when 3D cannot start.
 >
