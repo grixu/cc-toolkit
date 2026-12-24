@@ -12,8 +12,10 @@ const CLIMB_SECONDS = 0.6
 /** Exponential smoothing that does not depend on the frame rate. */
 const approach = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-dt * rate))
 
-/** Moves the ride by `dt` seconds towards the scroll position `target`, in floors. */
-export function advance(state: RideState, target: number, look: { x: number; y: number }, dt: number) {
+/** Moves the ride by `dt` seconds towards the scroll position `target`, in floors. He waits on the board until a floor `isReady`. */
+export function advance(
+  state: RideState, target: number, look: { x: number; y: number }, dt: number, isReady: (floor: number) => boolean,
+) {
   const before = state.lift
   state.lift = approach(state.lift, target, 5, dt)
   state.camera = approach(state.camera, state.lift, 7, dt)
@@ -26,7 +28,7 @@ export function advance(state: RideState, target: number, look: { x: number; y: 
   state.clock += dt
   state.intro += dt
   if (state.floor) perform(state, target, dt)
-  else if (hasArrived(state, target)) enterFloor(state, dt)
+  else if (hasArrived(state, target) && isReady(Math.round(state.lift))) enterFloor(state, dt)
 }
 
 function perform(state: RideState, target: number, dt: number) {

@@ -94,7 +94,9 @@ export async function createWorld(canvas: HTMLCanvasElement, palette: Palette, o
     restore()
     await compiled
     warmUps.push(...shadowWarmUps(groups))
+    stage.isReady = true
   }
+  const isReady = (floor: number) => stages[floor - 1].isReady
 
   const render = () => {
     const restore = warmUps.shift()?.()
@@ -115,7 +117,7 @@ export async function createWorld(canvas: HTMLCanvasElement, palette: Palette, o
   }
 
   refreshTheme()
-  return { renderer, addFigure, update, render, resize, refreshTheme, prepare, compile, drawAhead, watchFrameRate }
+  return { renderer, addFigure, update, render, resize, refreshTheme, prepare, isReady, compile, drawAhead, watchFrameRate }
 }
 export type World = Awaited<ReturnType<typeof createWorld>>
 
@@ -174,6 +176,8 @@ function createStage(floor: (typeof floors)[number], index: number, palette: Pal
     floor,
     act,
     props: null as Props | null,
+    /** The props' shaders are compiled too. */
+    isReady: false,
 
     build: () => {
       stage.props = floor.build({ palette, clock, y })

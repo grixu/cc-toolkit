@@ -25,11 +25,11 @@ export function createScroll(track: HTMLElement, view: HTMLElement) {
     }, 0)
   }
 
-  /** On a narrow screen the leaving copy passes in front of him, so it fades on the way. */
-  const fadeCopy = (wide: boolean) => {
+  /** The leaving copy fades on its way past him. Only the narrow live layout reads `--fade`, so no other layout can lose its text. */
+  const fadeCopy = () => {
     for (const { copy } of stops.slice(0, -1)) {
       const bottom = copy.getBoundingClientRect().bottom / document.documentElement.clientHeight
-      copy.style.opacity = wide ? '' : String(clamp((bottom - FADE.to) / (FADE.from - FADE.to)))
+      copy.style.setProperty('--fade', String(clamp((bottom - FADE.to) / (FADE.from - FADE.to))))
     }
   }
 

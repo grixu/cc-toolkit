@@ -27,6 +27,8 @@
   overflow-x: clip;
 }
 @media (max-width: 599px) { .shaft-track { --page-top: var(--space-8); } }
+/* 50vw counts a scrollbar that takes up space, so the track is wider than the page. */
+body:has(.shaft-track) { overflow-x: clip; }
 
 .shaft img { max-width: none; }
 .shaft .shaft-dark, :root[data-theme="dark"] .shaft .shaft-light { display: none; }
@@ -85,7 +87,7 @@
     [data-floor="hero"] { --stage: inherit; margin-top: calc(-1 * (100lvh - var(--view-top))); height: auto; }
     [data-floor="hero"] .shaft-pin { position: relative; top: 0; min-height: calc(100svh - var(--header)); }
 
-    .shaft-copy { position: relative; pointer-events: auto; }
+    .shaft-copy { position: relative; pointer-events: auto; opacity: var(--fade, 1); }
     .shaft-copy::before { content: ''; position: absolute; z-index: -1; inset: -64px -50vw -96px; pointer-events: none; background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--canvas) 84%, transparent) 60px calc(100% - 96px), transparent); }
 
     @media (max-width: 599px) {

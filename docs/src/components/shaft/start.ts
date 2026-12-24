@@ -36,8 +36,8 @@ export async function start(track: HTMLElement, figureFile: Promise<ArrayBuffer>
 
   const look = trackPointer(canvas)
   const frame = (dt: number) => {
-    advance(state, scroll.position(), look, dt)
-    scroll.fadeCopy(wide.matches)
+    advance(state, scroll.position(), look, dt, world.isReady)
+    scroll.fadeCopy()
     world.update(state)
     world.render()
   }
@@ -56,14 +56,18 @@ export async function start(track: HTMLElement, figureFile: Promise<ArrayBuffer>
   if (!flags.has('debug')) runWhileVisible(world, canvas, frame)
   // Compiling the other floors at once would freeze the first frames on show
   await new Promise((resolve) => setTimeout(resolve, FADE_MS))
-  await prepareRest(world, nearestFloor)
+  await prepareRest(world, scroll.position)
 }
 
-/** The floors he has not reached yet, nearest first. */
-async function prepareRest(world: World, from: number) {
-  const distance = (floor: number) => Math.abs(floor - from)
-  const waiting = floors.map((_, i) => i + 1).sort((a, b) => distance(a) - distance(b))
-  for (const floor of waiting) await world.prepare(floor)
+/** Prepares the remaining floors one by one, each time the one nearest to the reader. */
+async function prepareRest(world: World, position: () => number) {
+  let waiting = floors.map((_, i) => i + 1).filter((floor) => !world.isReady(floor))
+  while (waiting.length) {
+    const reader = position()
+    const nearest = waiting.reduce((a, b) => (Math.abs(b - reader) < Math.abs(a - reader) ? b : a))
+    await world.prepare(nearest)
+    waiting = waiting.filter((floor) => floor !== nearest)
+  }
 }
 
 function runWhileVisible({ renderer, watchFrameRate }: World, canvas: HTMLCanvasElement, frame: (dt: number) => void) {
