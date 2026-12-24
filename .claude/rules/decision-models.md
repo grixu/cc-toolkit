@@ -101,8 +101,19 @@ Numbers in `plugins/dev-kit/evals/story-gate/README.md`; run logs in its git-ign
 
 Numbers in `plugins/pr-proof/evals/proof-signals/README.md`; run logs in its git-ignored `local/models/RUNS.md`.
 
-- **A newer model can still lose.** Gemini v2 suggested more unneeded proofs than v1 at the current wording and missed
-  one more in each reworded arm and on the fresh set, so `proof_signals` pins `gemini-decision-1`. Pin the old model explicitly rather than leaving the default.
+- **Find the needed cases a sharp model puts at the floor before rewording.** Gemini v2 first lost to v1: six needed kinds
+  at p 0.01–0.03 forced the suggest cutoff to 0.03, while above p 0.5 it already suggested fewer unneeded kinds. Lifting
+  those cases offline to 0.99 and refitting showed the ceiling (two cases: 56 → 41 unneeded) and named the target.
+- **A label can mean more than the question asks.** The owner's api proof covered outbound API calls and background
+  workers, while the question asked what an endpoint returns; v2 read it literally and scored two such PRs at 0.012 and
+  0.017. Ask the owner what a kind means, then reword: the broad question took both to 0.97–0.99.
+- **Brief a writer from production's text, not an earlier arm's.** A brief that said "keep production's static-look limit"
+  pulled a limit from an earlier round instead; it cost a needed screenshot (0.95 → 0.03).
+- **With a sharp model, the miss-first rule parks a cutoff 0.01 under a needed case and misses it out of sample.** For
+  the best Gemini 2 arm, lifting the three lowest needed cases offline still left one leave-one-group-out miss. A hard
+  reject margin of 0.05 in the grid removed it for that arm (others still missed 1–10), at the cost of more uncertain
+  out of sample (21.3% against a 20% cap). A rule changed after results needs the old rule's numbers beside it, and
+  every arm refitted under both, so a passed-over arm is not lost.
 - **Criteria can push Jev 1.16 to the floor.** Yes/no criteria on all five questions put a third of its answers below
   0.02 and turned one question's AUC to 0.24; a rule that misses nothing first then had no cutoff left. Check the p
   histogram of a reworded arm before reading its counts.
