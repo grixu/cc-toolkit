@@ -59,7 +59,7 @@ Bar sprawdzam na wyniku leave-one-out. Wybór rundy: wygrywa ta, która spełnia
 - [x] 14. Zgodność z produkcją: hash każdego body budowanego przez `policy.ts` wobec hashy z eval, oba zapytania, oba backendy, dev i fresh1.
 - [x] 15. Opóźnienie i koszt: p50 i p90 per ramię oraz tokeny Jev. Odsetek odpowiedzi powyżej 800 ms.
 - [x] 16. Świeży weryfikator (agent-engineer) wszystkich raportowanych liczb.
-- [ ] 17. Lekcje w regule („What skill-choice added”), README zestawu i memory `gemini-decision-2-eval-outcome`. `experiment-log.md` zakładam tylko za zgodą. `pnpm eval:data push jev-skill-suggestion/skill-choice`, `/verify`, commity chirurgiczne, bez push.
+- [x] 17. Lekcje w regule („What skill-choice added”), README zestawu i memory `gemini-decision-2-eval-outcome`. `experiment-log.md` zakładam tylko za zgodą. `pnpm eval:data push jev-skill-suggestion/skill-choice`, `/verify`, commity chirurgiczne, bez push.
 
 ## Faza 2: rundy Jev 1.16 (2026-12-24)
 
