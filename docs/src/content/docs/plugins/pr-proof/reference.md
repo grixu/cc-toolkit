@@ -38,7 +38,7 @@ Every one may stay empty.
 |---|---|---|
 | `typesafe_api_key` | none | TypeSafe API key for `proof_signals`, stored as a secret. Empty falls back to the `TYPESAFE_API_KEY` environment variable. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Base URL of the TypeSafe API. |
-| `gemini_api_key` | none | Gemini Developer API key with access to `gemini-decision-1`, stored as a secret. Empty falls back to `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`. |
+| `gemini_api_key` | none | Gemini Developer API key with access to `gemini-decision-2`, stored as a secret. Empty falls back to `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`. |
 | `decision_backend` | `auto` | `auto` asks Gemini when its key is set, and TypeSafe when it is not or when Gemini fails. `typesafe` or `gemini` asks only that one. |
 | `screenshot_widths` | none | Comma-separated viewport widths in pixels, such as `375,768,1440`. Empty uses the project's breakpoints, or 375, 768 and 1440 when it has none. |
 | `video_speed` | `1x` | How fast `walkthrough-video` plays its video: `0.5x` (the calm pace of the take), `1x` (twice as fast), `2x`, `3x` or `5x` (ten times as fast). The take is always recorded at the calm pace, so a new speed needs only a re-render. |
@@ -55,7 +55,7 @@ A `decision_backend` that names a backend without a key makes the tool return `P
 `prepare-proof` calls it; you don't call it yourself.
 
 One backend answers each call.
-The tool always asks `gemini-decision-1` or `jev-1.16.0`, whatever the options say.
+The tool always asks `gemini-decision-2` or `jev-1.16.0`, whatever the options say.
 Each backend has its own cutoffs for turning a probability into a signal, measured on labelled pull requests with these two models.
 
 ### Input
@@ -86,7 +86,7 @@ The result is JSON:
 ```json
 {
   "backend": "gemini",
-  "model": "gemini-decision-1",
+  "model": "gemini-decision-2",
   "signals": {
     "screenshots": { "signal": "suggest", "p": 0.91 },
     "video": { "signal": "uncertain", "p": 0.08 },

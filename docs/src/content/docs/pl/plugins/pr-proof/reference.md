@@ -39,7 +39,7 @@ Każda może zostać pusta.
 |---|---|---|
 | `typesafe_api_key` | brak | Klucz API TypeSafe dla `proof_signals`, przechowywany jako sekret. Gdy opcja jest pusta, narzędzie czyta zmienną środowiskową `TYPESAFE_API_KEY`. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Bazowy URL API TypeSafe. |
-| `gemini_api_key` | brak | Klucz Gemini Developer API z dostępem do `gemini-decision-1`, przechowywany jako sekret. Gdy opcja jest pusta, narzędzie czyta `GEMINI_DECISIONS_API_KEY`, a potem `GEMINI_API_KEY`. |
+| `gemini_api_key` | brak | Klucz Gemini Developer API z dostępem do `gemini-decision-2`, przechowywany jako sekret. Gdy opcja jest pusta, narzędzie czyta `GEMINI_DECISIONS_API_KEY`, a potem `GEMINI_API_KEY`. |
 | `decision_backend` | `auto` | `auto` pyta Gemini, gdy jego klucz jest ustawiony, a TypeSafe, gdy go nie ma albo gdy Gemini zawiedzie. `typesafe` albo `gemini` pyta tylko wskazany. |
 | `screenshot_widths` | brak | Szerokości viewportu w pikselach, oddzielone przecinkami, na przykład `375,768,1440`. Gdy opcja jest pusta, skill używa breakpointów projektu albo 375, 768 i 1440, gdy projekt ich nie ma. |
 | `video_speed` | `1x` | Jak szybko `walkthrough-video` odtwarza wideo: `0.5x` (spokojne tempo nagrania), `1x` (dwa razy szybciej), `2x`, `3x` albo `5x` (dziesięć razy szybciej). Nagranie zawsze powstaje w spokojnym tempie, więc nowa prędkość wymaga tylko ponownego renderu. |
@@ -56,7 +56,7 @@ Gdy `decision_backend` wskazuje backend bez klucza, narzędzie zwraca `Proof sig
 Wywołuje je `prepare-proof`; ty go nie wywołujesz.
 
 Na każde wywołanie odpowiada jeden backend.
-Narzędzie zawsze pyta `gemini-decision-1` albo `jev-1.16.0`, bez względu na ustawienia opcji.
+Narzędzie zawsze pyta `gemini-decision-2` albo `jev-1.16.0`, bez względu na ustawienia opcji.
 Każdy backend ma własne progi, według których prawdopodobieństwo staje się sygnałem, zmierzone na oznaczonych pull requestach z tymi dwoma modelami.
 
 ### Wejście
@@ -87,7 +87,7 @@ Wynik to JSON:
 ```json
 {
   "backend": "gemini",
-  "model": "gemini-decision-1",
+  "model": "gemini-decision-2",
   "signals": {
     "screenshots": { "signal": "suggest", "p": 0.91 },
     "video": { "signal": "uncertain", "p": 0.08 },

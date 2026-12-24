@@ -23,7 +23,7 @@ If you used walkthrough-video as a personal skill before, delete `~/.claude/skil
 - The GitHub CLI `gh` 2.103 or later, logged in, only when you run `walkthrough-video` on its own and it attaches the video to the pull request itself. Under `prepare-proof` it runs in `record-only` mode, and `pr-open` attaches the video.
 - Optional: the firecrawl MCP server, which the tool check uses to read playwright-recast's release notes; `gh` works for that too.
 - Optional: `agent-browser` on `PATH` for screenshots. Without it, `screenshot-proof` uses Playwright through `pnpm dlx`.
-- Optional: a TypeSafe API key, a Gemini Developer API key with access to `gemini-decision-1`, or both, for the `proof_signals` tool.
+- Optional: a TypeSafe API key, a Gemini Developer API key with access to `gemini-decision-2`, or both, for the `proof_signals` tool.
 
 The video and screenshots need the running app; so do API transcripts, and terminal transcripts whose command talks to the app.
 
@@ -51,7 +51,7 @@ dev-kit's `pr-open` reads the manifest and writes a `## Proof` section into the 
 
 `mcp__pr-proof__proof_signals` asks a decision model, Google's Gemini Decision or TypeSafe's Jev, which kinds of proof a change needs. It takes `{ base, repo? }`: the branch the change merges into and the absolute path of the branch's working tree (`prepare-proof` always passes it; without it the tool reads the session's directory). It sends the diffstat and the diff of `<base>...HEAD`, and returns, for each of `screenshots`, `video`, `api` and `terminal`, a signal (`suggest`, `reject` or `uncertain`) with its probability. It also says whether the change affects behaviour at all, which backend and model answered, any backend that failed before it (`failed`), and how much of the diff it assessed. A failure returns `Proof signals unavailable: <reason>`.
 
-One backend answers each call. The tool always asks `gemini-decision-1` or `jev-1.16.0`, the models its cutoffs were measured on, and reads each with its own cutoffs; the numbers are in `evals/proof-signals/README.md`.
+One backend answers each call. The tool always asks `gemini-decision-2` or `jev-1.16.0`, the models its cutoffs were measured on, and reads each with its own cutoffs; the numbers are in `evals/proof-signals/README.md`.
 
 The tool exists only when a TypeSafe or Gemini key is set. With neither it is not registered and nothing leaves the machine; `prepare-proof` then judges from the diff alone.
 
