@@ -23,7 +23,10 @@ const inPolicyFormat = (adapter, name) => (key, options) => {
       url: endpoint(name, ''),
       init: { method: 'POST', headers: requestHeaders(name, key, provider.model), body: withInput(name, requestBody(name, input.request, questions, provider.model), input) },
     }),
-    decode: ({ questions }, res) => ({ model: provider.model, answers: JSON.parse(restoreIds(name, res.text, questions)).answers }),
+    decode: ({ questions }, res) => {
+      const { model, usage, answers } = JSON.parse(restoreIds(name, res.text, questions))
+      return { model: typeof model === 'string' ? model : provider.model, ...(usage ? { usage } : {}), answers }
+    },
   }
 }
 
@@ -38,7 +41,7 @@ export async function askCase(c, ask, { backend, dataDir }) {
   if (!ranksCatalog(backend, skills.length)) throw new Error(`${skills.length} skills are outside the backend's range; production asks the built-in classifier`)
   const input = { request: c.prompt, recent_context: '' }
 
-  const wide = readWide(JSON.stringify({ answers: await ask({ input, questions: wideQuestions(backend, skills) }) }))
+  const wide = readWide(JSON.stringify({ answers: await ask({ input, questions: wideQuestions(backend, skills) }) }), backend)
   const shortlist = shortlistOf(wide, skills, SHORTLIST)
   const candidates = shortlist.filter((s) => modelInvocable(s.markdown)).map((s) => ({ name: s.name, description: s.description, detail: detailOf(s, s.markdown, EXCERPT_CHARS) }))
   // Asked even when the gate would stop production, so the gate's cutoff can be moved afterwards.

@@ -34,7 +34,7 @@ The cases come from private sessions, so they live in the ignored `local/` direc
 jev-skill-suggestion/skill-choice` restores them from R2 at the tarball `eval-data.json` pins. Text was redacted by pattern for
 credentials and e-mail addresses. `local/extract/` holds the labels and the scripts that rebuild the cases.
 
-**The labels are not confirmed by the owner.** An agent read the evidence and wrote them. Labels were checked on 2026-12-17 by two agent panels (gpt-6.2-sol on Codex and omp, then gpt-6.3-astra and GLM 5.4); a Fable subagent settled the items they split on, reading the cases and both sides' reasons. The owner has not reviewed them. A label holds the skills the session loaded for the request; a skill that only fits the request counts when the session shows it was missed.
+**The labels in `local/cases*.jsonl` are not confirmed by the owner;** the model move of 2026-12-24 scores against `local/owner/` instead (below). An agent read the evidence and wrote them. Labels were checked on 2026-12-17 by two agent panels (gpt-6.2-sol on Codex and omp, then gpt-6.3-astra and GLM 5.4); a Fable subagent settled the items they split on, reading the cases and both sides' reasons. The owner has not reviewed them. A label holds the skills the session loaded for the request; a skill that only fits the request counts when the session shows it was missed.
 
 There are 121 prompts from 121 sessions, 74 in dev and 47 in holdout. 87 come from sessions where the plugin ran and 34
 from others.
@@ -56,6 +56,20 @@ labels cover 37 different skills, 27 of them in scored prompts.
 
 The baselines never suggest, or always suggest the top of the ranking. The report also gives how often the needed skill
 reached the shortlist, which no cutoff can repair.
+
+## Model move to Jev 1.16 and Gemini Decision 2 (2026-12-24)
+
+Plan: `.ai/plans/skill-choice-models.md`; every run and number: `local/models/RUNS.md`.
+
+**Labels.** The owner re-defined a needed skill as one that fits the prompt read on its own (it names or invokes the skill, or asks for the task or a step the skill does), whether or not the session loaded it. The owner labelled 20 dev prompts blind; gpt-6.3-astra (Codex) and Fable 5.2 labelled the rest of dev, the holdout and `fresh1` (40 prompts from sessions after 2026-12-17) from the full catalogue, and the owner settled their splits. A suggestion outside the label is not wrong by default: the owner ruled each one, pooled over all arms (`local/models/adjudicated.json`). The labels are in `local/owner/cases.{dev,holdout,fresh1}.jsonl`; the circular-prompt filter does not apply to them.
+
+**Scoring.** `local/models/cutoffs.mjs` fits a backend's gate and fits cutoffs by the plan's pre-registered rule (fewest wrong suggestions at a suggestion rate no lower than the old model's, then a 0.05 margin) and reports leave-one-prompt-out. `local/models/equivalence.mjs` rebuilds each request with `hooks/policy.ts` and matches it against the hashes a run recorded.
+
+**Result.**
+- Jev 1.16 on production's questions lost to 1.14 (dev LOO 67 right with 11 wrong against 78 with 2). Its `fits` gave about 0.85 to skills that only share a topic with the request, and the gate questions were near chance (AUC 0.58–0.62 on both versions); the needed skill was on the shortlist in 132 of 138 needed units, so the work was in the questions.
+- Jev's own wording (`prompts-jv3.mjs`: `fits` asks whether the request wants the job the skill does; one gate question per kind of need) reached 79 right with 2 wrong on dev (fitted, parity with 1.14; a retest gave 78 with 1). On the holdout, at frozen cutoffs 0.08/0.91, it suggested 56 times over three runs of 47 prompts: 47 right, 9 wrong, against Jev 1.14's 36 right and 12 wrong. Neither lead is significant (prompt bootstrap: right +11, 95% CI −7 to +27; wrong −3, −17 to +10), and both exceed the 10% wrong bar; the owner kept 1.16. The Gateway gets Jev's wording and thresholds without a run of its own.
+- Gemini Decision 2 on production's questions met the bar on dev at 0.63/0.76 (LOO 21 right, 4 wrong of 74, against v1's 20 and 4).
+- Wired: `jev-1.16.0` pinned, Jev's wording for TypeSafe and the Gateway, per-backend thresholds; 550 of 550 production request hashes match the eval's. Per-request fetch p90: Jev 1.16 268–287 ms, Gemini v2 344–518 ms.
 
 ## Known biases
 
