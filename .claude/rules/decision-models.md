@@ -17,6 +17,14 @@ Lessons from moving code-review's `apply_decision` to `jev-1.16.0` and `gemini-d
 numbers and commands in `plugins/code-review/evals/apply-decision/README.md` and
 `plugins/code-review/agent-engineering/experiment-log.md`). Each decision moves in its own session.
 
+## The goal is fixed
+
+Every decision moves to `gemini-decision-2` and `jev-1.16.0`; staying on `gemini-decision-1` or `jev-1.14.0` is never an
+outcome, however the numbers come out. When the new model scores worse, that sets the work: reword the questions,
+change what the model is sent, or reshape the requests, round after round, until it beats the old model's baseline.
+The old model is the bar to clear and the paired baseline, not a fallback. Report a round that still misses as a miss
+and propose the next change; never recommend keeping the old model.
+
 ## What we learned
 
 - **A newer model is not better on the old questions.** `gemini-decision-2` on the shared questions scored AUC 0.738,
