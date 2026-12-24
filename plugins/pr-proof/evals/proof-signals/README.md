@@ -78,7 +78,7 @@ The baselines suggest every kind, nothing, or only terminal output.
 
 Labels: the owner's (`local/owner/`), 36 dev pull requests (141 kinds, 28 needed) and the fresh set `fresh1` (21 pull requests
 from proof manifests since 2026-12-17, 84 kinds, 12 needed). Blind PR 17 (docs only) is scored as needing no proof; the
-owner had labelled it screenshots and did not confirm the change. The shipped cutoffs depend on it: with PR 17 as
+owner had labelled it screenshots and confirmed on 2026-12-24 that it needs none. The shipped Jev cutoffs depend on it: with PR 17 as
 screenshots, jv3 at the shipped cutoffs misses 1, and the rule refits Jev to 0.02/0.00 with suppression off (71–72
 unneeded) and Gemini v1 to 51 unneeded. Cutoffs come from `local/models/cutoffs.mjs`, a rule
 fixed before tuning: at most 20% of kinds uncertain, then fewest needed proofs missed, then fewest unneeded suggested.
@@ -88,7 +88,7 @@ fixed before tuning: at most 20% of kinds uncertain, then fewest needed proofs m
 | Jev 1.14, production questions, rule cutoffs (3 runs) | 0 / 44–45 / 26–29 | 2 / 30 / 16–17 |
 | Jev 1.16, production questions (3 runs) | 0 / 52–55 / 27–29 | 2 / 30 / 13–15 |
 | **Jev 1.16, jv3 (shipped), 0.38/0.02/0.7** (2 dev runs, 3 fresh1) | 0 / 38–40 / 28 | 2 / 22–23 / 7–8 |
-| Gemini v1, production questions, **shipped**, 0.23/0.09/0.7 | 0 / 48 / 28 | 2 / 32 / 10 |
+| Gemini v1, production questions, 0.23/0.09/0.7 | 0 / 48 / 28 | 2 / 32 / 10 |
 | Gemini v2, production questions | 0 / 56 / 26 | 3 / 27 / 11 |
 | Gemini v2, gd5 (reworded + `effect_shown_locally`) | 1 / 49 / 28 | not scored |
 
@@ -97,7 +97,8 @@ fixed before tuning: at most 20% of kinds uncertain, then fewest needed proofs m
 - jv3 was composed from round 1's answers on dev (jv1's screen, flow and endpoint wording, production terminal and
   no-behaviour questions), so its dev score is in-sample; fresh1 is its one out-of-sample check.
 - Gemini v2 at the current wording ties v1 on dev misses (0) but suggests more (56 vs 48), and misses one more on fresh1
-  (3 vs 2) and in gd4/gd5 on dev (1 vs 0), so Gemini stays on v1. Each gap is one unit. AUC over all kinds on the owner's
+  (3 vs 2) and in gd4/gd5 on dev (1 vs 0). Each gap is one unit; the owner ruled out staying on v1, which led to the
+  Gemini v2 results below. AUC over all kinds on the owner's
   dev labels: v1 0.733, v2 0.725, gd5 0.762; Jev 1.14 0.760–0.764, 1.16 0.742–0.747, jv3 0.779–0.784 (single runs; jv3 in-sample).
 - A question about whether the effect can be shown locally helped little: 3 of 26 needed dev pull requests sat at p
   0.03–0.20 on it, which caps its cutoff; it cut unneeded suggestions by 4 (gd5 53→49, jv2 98→94), in-sample.
@@ -108,3 +109,44 @@ fixed before tuning: at most 20% of kinds uncertain, then fewest needed proofs m
 - Margins to the nearest wrong-side kind are 0.01–0.02 on dev; one or two cases set each cutoff.
 - Production requests match the eval's recorded hashes on 240 of 240 parts (`local/models/equivalence.mjs`; one jv3 dev run, jv3 fresh1, Gemini v1 dev and fresh1); all recorded runs together
   match 406 of 406.
+
+## Results: moving Gemini to v2 (2026-12-24)
+
+The owner ruled out staying on `gemini-decision-1` and allowed Gemini its own wording and context. Their decisions: api
+proof is any backend behaviour a request and its response can show (own endpoints, calls to external APIs, background
+workers and jobs), blind PR 17 needs no proof, rounds run until the bar holds (at most 6), and fresh1 is reused as the check.
+The owner did not answer whether a Terraform change needs terminal proof, so the dev labels stay as they are, though they
+disagree there (`d76674ff92` terminal, three other Terraform pull requests none).
+
+- **Why v2 lost on the shared questions:** six needed kinds sat at p 0.012–0.029, four of them api, and the rule had to
+  drop `suggestAt` to 0.03. Two of the four api cases are outbound API calls and a worker change, which v2 reads as
+  outside "what an endpoint returns"; the broad question took them to 0.97–0.99. The other two (`e340e34565`,
+  `ae8e56a123`) stayed at 0.08–0.46 in every arm. At p ≥ 0.5 v2 already suggested fewer unneeded kinds than v1 (28 vs 35).
+- **Rounds** (`prompts-gd6.mjs` … `gd12.mjs`, one change per arm except gd8, which rewrote three questions; each reviewed by agent-reviewer; all dev scores in-sample, since the
+  writer read the dev errors): gd6 broad api question (0008b20945 and 2fa897ddd5 went to 0.97); gd8's flow question (video AUC 0.88 → 0.96);
+  gd11 adds pages the backend serves (Swagger behind a permission) to the screen question; gd12 counts Terraform plans
+  as terminal output. gd10 copied a static-look limit into the screen question and lost an expandable-row screenshot.
+- **Cutoff rule amended after results:** with v2's sharp p the rule put `rejectAt` 0.01 under a needed kind, so gd6,
+  gd9, gd11 and gd12 each missed one or more out of sample; gd11 and gd12 still did with the three lowest needed kinds
+  lifted to 0.99 offline. gd7 (affirmative no-behaviour question) missed none out of sample (0 / 42 / 28, LOSGO
+  0 / 42 / 29) but turned suppression off (`suppressAt` 1.00) and its gain rested on one video unit moving from 0.017 to
+  0.025; it was passed over without a recorded comparison, so it is listed here. Gemini's rule now also keeps
+  `rejectAt` at least 0.05 under the nearest needed kind (`cutoffs.mjs --min-reject-margin 0.05`); v1 is scored under the same rule.
+
+| Arm | Dev missed / unneeded / uncertain | Dev LOSGO | fresh1 (frozen) |
+|---|---|---|---|
+| Gemini v1, production questions, margin rule 0.14/0.05/0.7 | 0 / 67 / 25 | 0 / 67 / 25 | 1 / 38 / 15 |
+| **Gemini v2, gd11 (shipped), margin rule 0.21/0.02/0.72** | 0 / 41 / 28 | 0 / 38 / 30 | 0 / 20 / 10 |
+| Gemini v1, old rule 0.23/0.09/0.7 | 0 / 48 / 28 | 0 / 48 / 28 | 2 / 32 / 10 |
+| Gemini v2, gd11, old rule 0.80/0.06/0.72 | 0 / 28 / 28 | 1 / 29 / 28 | 0 / 12 / 14 |
+| Gemini v2, gd12, margin rule | 0 / 34 / 28 | 3 / 33 / 25 | not scored |
+
+- **The bar is not fully met.** gd11 meets it in sample and on fresh1, and misses none out of sample, but leaves 30 of
+  141 kinds uncertain out of sample (21.3%) against the 20% cap; under the old rule it misses one out of sample instead.
+  It was wired because the owner ruled out v1; that call is the owner's to confirm.
+- fresh1 had been used once for v2 (current wording, 3 / 27 / 11); gd11's wording never saw it. 12 needed kinds, so one unit is 8.3 pp.
+- What the tool returns on dev: no kind suggested on 6 of 36 pull requests (v1 under the same margin rule: 1; at its old
+  cutoffs: 3), suppression 1 of 36. Two of gd11's six need proof (`d76674ff92` terminal, `e340e34565` api); the tool
+  leaves those kinds uncertain rather than rejecting them.
+- Production requests match the recorded hashes for gd11 on dev (74/74) and fresh1 (46/46); Jev's jv3 requests are unchanged (74/74).
+
