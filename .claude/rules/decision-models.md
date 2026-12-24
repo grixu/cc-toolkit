@@ -129,6 +129,9 @@ Numbers in `plugins/pr-proof/evals/proof-signals/README.md`; run logs in its git
   prompt that way and its round was discarded.
 - **One relabelled case can carry the cutoffs.** Treating one docs-only PR as needing no proof is what keeps
   suppression on and the dev misses at 0; ask the owner to confirm such a case before shipping cutoffs that rest on it.
+- **Lifting one floor case exposes the next.** Jev's broad api question took four needed api kinds from 0.03–0.40 to
+  0.85–1.00, but a needed video unit at 0.03–0.04, whose question it left alone, then set `rejectAt`, and out of sample the
+  rule missed it. Before a round, list every needed kind under the cutoff it would leave, not only the one you target.
 - **A miss-first rule trades errors the user sees.** Fitted cutoffs removed every dev miss but made the tool suggest a
   kind on 32–33 of 36 pull requests instead of 23–24; report that shift next to the counts.
 
