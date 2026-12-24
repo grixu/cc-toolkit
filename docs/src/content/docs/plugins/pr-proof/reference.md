@@ -38,10 +38,8 @@ Every one may stay empty.
 |---|---|---|
 | `typesafe_api_key` | none | TypeSafe API key for `proof_signals`, stored as a secret. Empty falls back to the `TYPESAFE_API_KEY` environment variable. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Base URL of the TypeSafe API. |
-| `typesafe_model` | `jev-1.14.0` | Jev model name or alias, such as `jev-latest`. |
-| `gemini_api_key` | none | Gemini Developer API key for Gemini Decision (`gemini-decision-1`), stored as a secret. Empty falls back to `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`. |
-| `decision_backend` | `auto` | `auto` uses the backend whose key is set, and with both keys `prepare-proof` asks you which to use. `typesafe` or `gemini` uses that one. `both` asks both side by side. |
-| `primary_backend` | `typesafe` | With both backends, whose signals `prepare-proof` plans from; the other's stand beside them. |
+| `gemini_api_key` | none | Gemini Developer API key with access to `gemini-decision-1`, stored as a secret. Empty falls back to `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`. |
+| `decision_backend` | `auto` | `auto` asks Gemini when its key is set, and TypeSafe when it is not or when Gemini fails. `typesafe` or `gemini` asks only that one. |
 | `screenshot_widths` | none | Comma-separated viewport widths in pixels, such as `375,768,1440`. Empty uses the project's breakpoints, or 375, 768 and 1440 when it has none. |
 | `video_speed` | `1x` | How fast `walkthrough-video` plays its video: `0.5x` (the calm pace of the take), `1x` (twice as fast), `2x`, `3x` or `5x` (ten times as fast). The take is always recorded at the calm pace, so a new speed needs only a re-render. |
 | `caption_density` | `normal` | How much text one caption holds: `normal` up to 60 characters, `2x` up to 120 and `4x` up to 240, in smaller type (40, 28 and 20 px at 1080p) covering the same area. |
@@ -56,13 +54,16 @@ A `decision_backend` that names a backend without a key makes the tool return `P
 `mcp__pr-proof__proof_signals` asks a decision model which kinds of proof a change needs.
 `prepare-proof` calls it; you don't call it yourself.
 
+One backend answers each call.
+The tool always asks `gemini-decision-1` or `jev-1.16.0`, whatever the options say.
+Each backend has its own cutoffs for turning a probability into a signal, measured on labelled pull requests with these two models.
+
 ### Input
 
 | Field | Required | Means |
 |---|---|---|
 | `base` | yes | the branch the change merges into, such as `main` |
 | `repo` | no | the absolute path of the working tree to judge, such as a git worktree outside the session's directory. `prepare-proof` always passes it. Without it the tool reads the session's directory. A relative path or a directory outside git makes the signals unavailable; it never falls back to another checkout. |
-| `backend` | no | `typesafe`, `gemini` or `both`: your answer after a `Backend choice needed` result. It wins over `decision_backend`. |
 
 Table 3. The tool's input.
 
@@ -84,15 +85,15 @@ The result is JSON:
 
 ```json
 {
-  "backend": "typesafe",
-  "model": "jev-1.14.0",
+  "backend": "gemini",
+  "model": "gemini-decision-1",
   "signals": {
     "screenshots": { "signal": "suggest", "p": 0.91 },
-    "video": { "signal": "uncertain", "p": 0.48 },
-    "api": { "signal": "reject", "p": 0.04 },
-    "terminal": { "signal": "reject", "p": 0.12 }
+    "video": { "signal": "uncertain", "p": 0.08 },
+    "api": { "signal": "reject", "p": 0.01 },
+    "terminal": { "signal": "reject", "p": 0.01 }
   },
-  "noBehaviorChange": { "signal": "reject", "p": 0.03 },
+  "noBehaviorChange": { "signal": "reject", "p": 0.01 },
   "suppressed": false,
   "coverage": { "parts": 1, "filesNotAssessed": 0, "filesExcluded": 1, "truncatedHunks": 0, "partial": false }
 }
@@ -101,38 +102,20 @@ The result is JSON:
 | Field | Means |
 |---|---|
 | `backend`, `model` | who answered |
-| `signals` | for each kind, the probability `p` that the change calls for it, and its signal: `suggest` at 0.7 or more, `reject` at 0.3 or less, `uncertain` between |
+| `signals` | for each kind, the probability `p` that the change calls for it, and its signal: `suggest`, `reject` or `uncertain`, by the answering backend's cutoffs |
 | `noBehaviorChange` | the signal that the change leaves program behavior unchanged |
-| `suppressed` | `true` when `noBehaviorChange` is `suggest`; planning any kind against it is an overrule |
+| `suppressed` | `true` when `noBehaviorChange` reaches its own cutoff; planning any kind against it is an overrule |
 | `coverage` | how many parts were sent, how many files weren't assessed or were left out, and how many hunks were cut; `partial` is `true` when anything wasn't assessed |
-| `comparison` | with both backends only: one entry per backend, holding its own fields above or its `error` |
+| `failed` | only when a backend failed before the one that answered: a list of `{ "backend", "error" }` |
 
 Table 4. The fields of a result.
 
 With several parts, a kind takes its highest probability across the parts, and `noBehaviorChange` its lowest.
 That way one documentation-only part can't hide the proof another part needs.
 
-With both backends, the top-level fields belong to the primary backend.
-When the primary fails and the other answers, they belong to the other one.
-
-Two other results are plain text:
-
-- `Backend choice needed: …` when both keys are set and `decision_backend` is `auto`. Nothing was sent.
-- `Proof signals unavailable: <reason>` for any failure, such as a base branch that isn't found, a rejected key or a rate limit.
-
-### The comparison log
-
-With both backends, each call appends one JSON line to `~/.cache/pr-proof/compare.jsonl`:
-
-```json
-{ "at": "2026-11-13T10:00:00.000Z", "repo": "shop", "branch": "feat/checkout", "head": "<sha>", "base": "origin/main", "results": [] }
-```
-
-`repo` is the repository name from the `origin` remote's URL, as in the manifest's path.
-`base` is the ref the diff was taken against, such as `origin/main`, not the branch name you passed.
-`results` holds the same entries as `comparison`.
-The log never holds the diff.
-A log that can't be written never costs you the signals.
+A failure returns plain text, `Proof signals unavailable: <reason>`, for example when the base branch isn't found, the key is rejected or the rate limit is reached.
+When every chosen backend fails, the reason names each one: `Gemini: …; TypeSafe: …`.
+When only one backend was chosen, the reason is that backend's own message.
 
 ## The proof manifest
 
@@ -194,7 +177,6 @@ An empty `entries` list means "no proof needed", while a missing manifest means 
 | `~/.cache/pr-proof/<repo>/<branch>/screenshots/` | the approved screenshots |
 | `~/.cache/pr-proof/<repo>/<branch>/terminal.txt`, `api.txt` | the masked, reviewed transcripts |
 | `~/.cache/pr-proof/<repo>/<branch>/base-worktree/` | the base worktree for before shots, removed when you stop its stack |
-| `~/.cache/pr-proof/compare.jsonl` | the comparison log, with both backends |
 | `~/.cache/walkthrough-video/<repo>/<feature-slug>/` | a walkthrough's work folder, including the video in `out/` and its caption list in `out/frames/cues.txt` |
 | `~/.cache/walkthrough-video/<repo>/repo-profile.md` | the repo profile every walkthrough in the repository shares: how the app starts, logs in and shows success and errors |
 | `~/Downloads/<ticket-or-PR>-<slug>.mp4` | a standalone walkthrough's delivered copy |

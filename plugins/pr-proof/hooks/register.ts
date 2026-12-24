@@ -14,18 +14,16 @@ import {
   repoRoot,
   resolveBase,
   split,
-  trimmedOption,
   type Part,
 } from './jev.ts'
-import { MODES, appendLine, chooseBackends, choiceNeeded, createProvider, hasAnyKey, providerKeys, type ProviderName } from './providers/index.ts'
-import { aggregate, factQuestions, missingFact, partState } from './signals.ts'
+import { createProvider, hasAnyKey, label, missingKey, providerKeys, type Keys, type ProviderName } from './providers/index.ts'
+import { AUTO_ORDER, CUTOFFS, PROOF_MODELS, PROOF_MODES, aggregate, missingFact, proofRequest } from './signals.ts'
 
 const TOOL = 'proof_signals'
 // The diffstat travels in every part, so the diff gets what is left of the state.
 const DIFF_CHAR_BUDGET = STATE_CHAR_BUDGET - DIFFSTAT_CHAR_BUDGET
 const DESCRIPTION =
-  "Ask a decision model, TypeSafe Jev or Gemini Decision, which kinds of proof a branch's change needs. Sends the diffstat and diff of <base>...HEAD, without lockfiles and generated files, and returns JSON: for screenshots, video, api and terminal a signal (suggest, reject or uncertain) with its probability, whether the change affects program behaviour at all and whether that suppresses the others, the backend and model that answered, and how much of the diff was assessed. With both backends, `comparison` holds every backend's signals. Call it when planning proof for a pull request."
-const COMPARE_LOG = '.cache/pr-proof/compare.jsonl'
+  "Ask a decision model, Gemini Decision or TypeSafe Jev, which kinds of proof a branch's change needs. Sends the diffstat and diff of <base>...HEAD, without lockfiles and generated files, and returns JSON: for screenshots, video, api and terminal a signal (suggest, reject or uncertain) with its probability, whether the change affects program behaviour at all and whether that suppresses the others, the backend and model that answered, any backend that failed before it, and how much of the diff was assessed. Call it when planning proof for a pull request."
 
 export function register(on, options) {
   on('session.start', async ($, e, next) => {
@@ -44,11 +42,6 @@ export function register(on, options) {
                 description:
                   "Optional. The absolute path of the working tree the branch is checked out in, such as a git worktree outside the session's directory. Without it the tool reads the session's working directory, then the directory the session started in.",
               },
-              backend: {
-                type: 'string',
-                enum: [...MODES],
-                description: 'Optional. The decision backend the user chose: typesafe, gemini or both. Pass it only with the user\'s answer after a "Backend choice needed" result.',
-              },
             },
             required: ['base'],
           },
@@ -62,8 +55,7 @@ export function register(on, options) {
 
   on('tool.call', { tool: `mcp__pr-proof__${TOOL}` }, async ($, e) => {
     try {
-      const out = await proofSignals($, e.base, e.backend, options, e.repo)
-      return { result: typeof out === 'string' ? out : JSON.stringify(out, null, 2) }
+      return { result: JSON.stringify(await proofSignals($, e.base, options, e.repo), null, 2) }
     } catch (error) {
       return unavailable(error instanceof Error ? error.message : String(error))
     }
@@ -74,11 +66,10 @@ function unavailable(reason: string) {
   return { result: 'Proof signals unavailable: ' + reason }
 }
 
-async function proofSignals($, base: unknown, requested: unknown, options, repo?: unknown) {
+async function proofSignals($, base: unknown, options, repo?: unknown) {
   if (!isSafeRef(base)) throw new Error('`base` must be a branch name, such as main')
   const keys = await providerKeys($, options)
-  const chosen = chooseBackends(options, requested, keys, 'pr-proof')
-  if (chosen === 'choose') return choiceNeeded(`mcp__pr-proof__${TOOL}`)
+  const chosen = chooseProofBackends(options, keys)
 
   const cwd = await repoRoot($, repo)
   const ref = await resolveBase($, cwd, base)
@@ -106,47 +97,41 @@ async function proofSignals($, base: unknown, requested: unknown, options, repo?
   }
   const run = async (name: ProviderName) => {
     // Each provider gets its own cap: their rate limits are separate.
-    const asking: Asking = { provider: createProvider(name, keys, options), limit: limiter(CONCURRENCY) }
+    const asking: Asking = { provider: createProvider(name, keys, measuredModels(options)), limit: limiter(CONCURRENCY) }
     const asked = await pool(plan.parts, CONCURRENCY, (part) => askPart($, asking, context, part, 0))
     const results = asked.flatMap((a) => a.answered)
     const truncatedHunks = asked.reduce((sum, a) => sum + a.truncatedHunks, plan.truncatedHunks)
-    return { backend: name, model: results[0].model, ...aggregate(results.map((r) => r.answers)), coverage: coverage(results.length, truncatedHunks) }
+    return { backend: name, model: results[0].model, ...aggregate(results.map((r) => r.answers), CUTOFFS[name]), coverage: coverage(results.length, truncatedHunks) }
   }
 
-  if (chosen.length === 1) return run(chosen[0])
-  const settled = await Promise.allSettled(chosen.map(run))
-  const comparison = settled.map((s, i) =>
-    s.status === 'fulfilled' ? s.value : { backend: chosen[i], error: s.reason instanceof Error ? s.reason.message : String(s.reason) },
-  )
-  await logComparison($, cwd, ref, comparison)
-  const answered = settled.find((s) => s.status === 'fulfilled')
-  if (!answered) throw new Error(comparison.map((c) => `${c.backend}: ${'error' in c ? c.error : ''}`).join('; '))
-  return { ...answered.value, comparison }
-}
-
-// The log keeps every pair, so agreement between the backends can be measured later; it holds no diff text.
-async function logComparison($, cwd: string, ref: string, comparison: Record<string, unknown>[]) {
-  const home = trimmedOption(await $.env.get('HOME'), '')
-  if (!home) return
-  try {
-    const [head, branch, repo] = await Promise.all([
-      git($, cwd, ['rev-parse', 'HEAD']),
-      git($, cwd, ['branch', '--show-current']),
-      manifestRepo($, cwd),
-    ])
-    const entry = { at: new Date().toISOString(), repo, branch: branch.trim(), head: head.trim(), base: ref, results: comparison }
-    await appendLine($, `${home}/${COMPARE_LOG}`, JSON.stringify(entry))
-  } catch {
-    // A log that cannot be written never costs the user their signals.
+  const failed: { backend: ProviderName; error: string }[] = []
+  for (const name of chosen) {
+    try {
+      return { ...(await run(name)), ...(failed.length ? { failed } : {}) }
+    } catch (error) {
+      if (chosen.length === 1) throw error
+      failed.push({ backend: name, error: error instanceof Error ? error.message : String(error) })
+    }
   }
+  throw new Error(failed.map((f) => `${label(f.backend)}: ${f.error}`).join('; '))
 }
 
-// The manifest's `<repo>`, `basename -s .git "$(git remote get-url origin)"`: worktrees share the remote, while the
-// toplevel's name differs per worktree.
-async function manifestRepo($, cwd: string): Promise<string> {
-  const r = await $.process.run(['git', 'remote', 'get-url', 'origin'], { cwd, timeoutMs: 60_000 })
-  const name = r.exitCode === 0 ? r.stdout.trim().replace(/\/+$/, '').split('/').pop()?.replace(/\.git$/, '') : ''
-  return name || (cwd.split('/').pop() ?? '')
+// One backend answers. Under auto, the next one with a key is asked only when the one before it fails, and each is read
+// with its own cutoffs.
+export function chooseProofBackends(options, keys: Keys): ProviderName[] {
+  const configured = typeof options?.decision_backend === 'string' ? options.decision_backend.trim() : ''
+  const mode = (PROOF_MODES as readonly string[]).includes(configured) ? configured : 'auto'
+  if (mode !== 'auto') {
+    if (!keys[mode]) throw new Error(missingKey(mode as ProviderName, 'pr-proof'))
+    return [mode as ProviderName]
+  }
+  const names = AUTO_ORDER.filter((name) => keys[name])
+  if (!names.length) throw new Error(AUTO_ORDER.map((name) => missingKey(name, 'pr-proof')).join('; or '))
+  return names
+}
+
+export function measuredModels(options) {
+  return { ...options, gemini_model: PROOF_MODELS.gemini, typesafe_model: PROOF_MODELS.typesafe }
 }
 
 function changedEntries(numstat: string): { path: string; binary: boolean }[] {
@@ -168,7 +153,7 @@ async function askPart(
 ): Promise<{ answered: Answered[]; truncatedHunks: number }> {
   let response
   try {
-    response = await ask($, asking.provider, { input: partState(part, context), questions: factQuestions() }, asking.limit)
+    response = await ask($, asking.provider, proofRequest(part, context), asking.limit)
   } catch (error) {
     if (!(error instanceof DecisionError && error.kind === 'too_long' && depth < MAX_SPLIT_DEPTH)) throw error
     const halves = halve(part)

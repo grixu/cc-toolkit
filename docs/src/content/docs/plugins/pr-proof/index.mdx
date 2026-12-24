@@ -115,6 +115,7 @@ The `proof_signals` tool is not registered at all, and `prepare-proof` judges th
 
 With a key, `prepare-proof` calls `proof_signals`, which asks a decision model which kinds the change needs.
 TypeSafe's Jev or Google's Gemini Decision answers.
+With both keys set, the tool asks Gemini first; if Gemini fails, the same diff goes to TypeSafe too, unless `decision_backend` names one backend.
 The tool sends the diffstat, the list of changed files and the diff of `<base>...HEAD`.
 It doesn't send the diffs of lockfiles, minified files, source maps, snapshots, binary files and files under `dist/`, `build/`, `vendor/` and `node_modules/`.
 Their names and line counts still appear in the diffstat.

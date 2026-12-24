@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `proof_signals` asks `gemini-decision-1` or `jev-1.16.0`, the models its cutoffs were measured on, whatever model the options name, and reads each backend with its own cutoffs, picked on 36 pull requests the owner labelled. Jev gets its own wording of the screen, flow and endpoint questions. TypeSafe retires `jev-1.14.0`; `gemini-decision-2` missed more needed proofs than v1 and is not used
+- One backend answers each call: `decision_backend` `auto` asks Gemini when its key is set and TypeSafe when it is not or when Gemini fails. The result names a backend that failed before it in `failed`
+
+### Removed
+
+- `decision_backend` `both`, the backend question `prepare-proof` asked when both keys were set, the tool's `backend` argument, `comparison`, `~/.cache/pr-proof/compare.jsonl`, and the options `primary_backend` and `typesafe_model`
+
 ## [0.6.0] - 2026-12-03
 
 ### Changed

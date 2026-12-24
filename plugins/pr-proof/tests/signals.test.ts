@@ -1,9 +1,11 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { fileDiffs } from '../hooks/jev.ts'
 import { GEMINI_URL } from '../hooks/providers/gemini.ts'
-import { chooseBackends } from '../hooks/providers/index.ts'
+import { chooseProofBackends } from '../hooks/register.ts'
 import { typesafeEndpoint } from '../hooks/providers/typesafe.ts'
 import { FACTS, aggregate, factQuestions, partState, signalOf } from '../hooks/signals.ts'
+
+const CUTS = { suggestAt: 0.7, rejectAt: 0.3, suppressAt: 0.75 }
 
 const TOOL = 'mcp__pr-proof__proof_signals'
 
@@ -35,7 +37,7 @@ type Facts = Partial<Record<keyof typeof FACTS, number>>
 
 function jevAnswer(facts: Facts = {}) {
   const answers = Object.fromEntries(Object.keys(FACTS).map((key) => [key, { type: 'noul', noul: facts[key] ?? 0.1 }]))
-  return { status: 200, ok: true, headers: {}, text: JSON.stringify({ model: 'jev-1.14.0', answers, usage: {} }) }
+  return { status: 200, ok: true, headers: {}, text: JSON.stringify({ model: 'jev-1.16.0', answers, usage: {} }) }
 }
 
 function jevFailure(status: number, text: string, headers: Record<string, string> = {}) {
@@ -78,13 +80,13 @@ test('splits and names a file whose quoted header git kept despite core.quotePat
   expect(files[1].text).toBe(quoted)
 })
 
-test('reads a probability at the thresholds as suggest or reject', () => {
-  expect(signalOf(0.7)).toBe('suggest')
-  expect(signalOf(0.69)).toBe('uncertain')
-  expect(signalOf(0.31)).toBe('uncertain')
-  expect(signalOf(0.3)).toBe('reject')
-  expect(signalOf(0)).toBe('reject')
-  expect(signalOf(1)).toBe('suggest')
+test('reads a probability at the cutoffs as suggest or reject', () => {
+  expect(signalOf(0.7, CUTS)).toBe('suggest')
+  expect(signalOf(0.69, CUTS)).toBe('uncertain')
+  expect(signalOf(0.31, CUTS)).toBe('uncertain')
+  expect(signalOf(0.3, CUTS)).toBe('reject')
+  expect(signalOf(0, CUTS)).toBe('reject')
+  expect(signalOf(1, CUTS)).toBe('suggest')
 })
 
 test('asks the five facts as yes/no questions', () => {
@@ -100,7 +102,7 @@ test('takes the maximum across parts for a kind and the minimum for no behaviour
   const result = aggregate([
     part({ appearance_changed: 0.9, ui_flow_changed: 0.2, endpoint_response_changed: 0.1, command_output_changed: 0.5, no_behavior_change: 0.95 }),
     part({ appearance_changed: 0.1, ui_flow_changed: 0.4, endpoint_response_changed: 0.2, command_output_changed: 0.1, no_behavior_change: 0.2 }),
-  ])
+  ], CUTS)
   expect(result.signals).toEqual({
     screenshots: { signal: 'suggest', p: 0.9 },
     video: { signal: 'uncertain', p: 0.4 },
@@ -113,10 +115,19 @@ test('takes the maximum across parts for a kind and the minimum for no behaviour
 
 test('a change without behaviour in any part suppresses the kinds but keeps their values', () => {
   const answers = { appearance_changed: yes(0.8), ui_flow_changed: yes(0.1), endpoint_response_changed: yes(0.1), command_output_changed: yes(0.1), no_behavior_change: yes(0.75) }
-  const result = aggregate([answers, { ...answers, no_behavior_change: yes(0.9) }])
+  const result = aggregate([answers, { ...answers, no_behavior_change: yes(0.9) }], CUTS)
   expect(result.suppressed).toBe(true)
   expect(result.noBehaviorChange).toEqual({ signal: 'suggest', p: 0.75 })
   expect(result.signals.screenshots).toEqual({ signal: 'suggest', p: 0.8 })
+})
+
+test('no behaviour change below its own cutoff suppresses nothing, even above the suggest cutoff', () => {
+  const answers = { appearance_changed: yes(0.8), ui_flow_changed: yes(0.1), endpoint_response_changed: yes(0.1), command_output_changed: yes(0.1), no_behavior_change: yes(0.72) }
+
+  const result = aggregate([answers], CUTS)
+
+  expect(result.suppressed).toBe(false)
+  expect(result.noBehaviorChange).toEqual({ signal: 'uncertain', p: 0.72 })
 })
 
 test('puts prose apart from the diff, keeping agent instructions in it', () => {
@@ -138,7 +149,7 @@ test('asks about the diff without lockfiles and binaries and returns signals', a
   const requests: { url: string; init: { headers: Record<string, string>; body: string } }[] = []
   on('http.fetch', ($, e) => {
     requests.push(e)
-    return { value: jevAnswer({ appearance_changed: 0.92, ui_flow_changed: 0.5 }) }
+    return { value: jevAnswer({ appearance_changed: 0.95, ui_flow_changed: 0.2, endpoint_response_changed: 0.01, command_output_changed: 0.01, no_behavior_change: 0.01 }) }
   })
 
   const out = await $.tool.call({ tool: TOOL, base: 'main' })
@@ -148,7 +159,7 @@ test('asks about the diff without lockfiles and binaries and returns signals', a
   expect(requests.length).toBe(1)
   expect(requests[0].url).toBe('https://api.typesafe.ai/v1/systemone')
   expect(requests[0].init.headers.authorization).toBe('Bearer secret')
-  expect(body.model).toBe('jev-1.14.0')
+  expect(body.model).toBe('jev-1.16.0')
   expect(Object.keys(body.state).sort()).toEqual(['commits', 'diff', 'diffstat', 'files'])
   expect(body.state.commits).toBe('')
   expect(body.state.files).toEqual(['src/Login.tsx'])
@@ -156,12 +167,12 @@ test('asks about the diff without lockfiles and binaries and returns signals', a
   expect(body.state.diff).not.toContain('pnpm-lock.yaml')
   expect(Object.keys(body.questions).length).toBe(5)
 
-  expect(report.model).toBe('jev-1.14.0')
-  expect(report.signals.screenshots).toEqual({ signal: 'suggest', p: 0.92 })
-  expect(report.signals.video).toEqual({ signal: 'uncertain', p: 0.5 })
+  expect(report.model).toBe('jev-1.16.0')
+  expect(report.signals.screenshots).toEqual({ signal: 'suggest', p: 0.95 })
+  expect(report.signals.video).toEqual({ signal: 'uncertain', p: 0.2 })
   expect(report.signals.api.signal).toBe('reject')
   expect(report.signals.terminal.signal).toBe('reject')
-  expect(report.noBehaviorChange).toEqual({ signal: 'reject', p: 0.1 })
+  expect(report.noBehaviorChange).toEqual({ signal: 'reject', p: 0.01 })
   expect(report.suppressed).toBe(false)
   expect(report.coverage).toEqual({ parts: 1, filesNotAssessed: 0, filesExcluded: 2, truncatedHunks: 0, partial: false })
 })
@@ -330,7 +341,7 @@ test('waits for a retry in a sleep process, not on the clock', async ($, on) => 
   let calls = 0
   on('http.fetch', () => {
     calls += 1
-    return { value: calls === 1 ? jevFailure(503, 'unavailable') : jevAnswer({ appearance_changed: 0.9 }) }
+    return { value: calls === 1 ? jevFailure(503, 'unavailable') : jevAnswer({ appearance_changed: 0.95 }) }
   })
 
   const out = await $.tool.call({ tool: TOOL, base: 'main' })
@@ -360,7 +371,7 @@ for (const { retryAfter, seconds } of [
     const out = await $.tool.call({ tool: TOOL, base: 'main' })
 
     expect(sleeps).toEqual([['sleep', seconds]])
-    expect(JSON.parse(out.result).model).toBe('jev-1.14.0')
+    expect(JSON.parse(out.result).model).toBe('jev-1.16.0')
   })
 }
 
@@ -433,15 +444,15 @@ test('halves a part Jev refuses as too long and aggregates the halves', async ($
     requests += 1
     const { diff } = JSON.parse(e.init.body).state
     if (diff.length > 10_000) return { value: jevFailure(400, '{"error":{"code":"max_tokens_exceeded"}}') }
-    return { value: jevAnswer(diff.includes('+b') ? { command_output_changed: 0.8, no_behavior_change: 0.1 } : { no_behavior_change: 0.9 }) }
+    return { value: jevAnswer(diff.includes('+b') ? { command_output_changed: 0.95, no_behavior_change: 0.01 } : { no_behavior_change: 0.9 }) }
   })
 
   const report = JSON.parse((await $.tool.call({ tool: TOOL, base: 'main' })).result)
 
   expect(requests).toBe(3)
   expect(report.coverage.parts).toBe(2)
-  expect(report.signals.terminal).toEqual({ signal: 'suggest', p: 0.8 })
-  expect(report.noBehaviorChange).toEqual({ signal: 'reject', p: 0.1 })
+  expect(report.signals.terminal).toEqual({ signal: 'suggest', p: 0.95 })
+  expect(report.noBehaviorChange).toEqual({ signal: 'reject', p: 0.01 })
   expect(report.suppressed).toBe(false)
 })
 
@@ -452,15 +463,13 @@ function geminiAnswer(facts: Facts = {}) {
 
 const KEYS = { typesafe: 't', gemini: 'g' }
 
-test('picks the backend with a key, asks when both have one, and honours an explicit answer', () => {
-  expect(chooseBackends({}, undefined, { typesafe: 't', gemini: '' }, 'pr-proof')).toEqual(['typesafe'])
-  expect(chooseBackends({}, undefined, { typesafe: '', gemini: 'g' }, 'pr-proof')).toEqual(['gemini'])
-  expect(chooseBackends({}, undefined, KEYS, 'pr-proof')).toBe('choose')
-  expect(chooseBackends({ decision_backend: 'gemini' }, undefined, KEYS, 'pr-proof')).toEqual(['gemini'])
-  expect(chooseBackends({ decision_backend: 'typesafe' }, 'both', KEYS, 'pr-proof')).toEqual(['typesafe', 'gemini'])
-  expect(chooseBackends({ decision_backend: 'both', primary_backend: 'gemini' }, undefined, KEYS, 'pr-proof')).toEqual(['gemini', 'typesafe'])
-  expect(() => chooseBackends({ decision_backend: 'gemini' }, undefined, { typesafe: 't', gemini: '' }, 'pr-proof')).toThrow(/GEMINI_DECISIONS_API_KEY/)
-  expect(() => chooseBackends({}, 'jev', KEYS, 'pr-proof')).toThrow(/auto, typesafe, gemini or both/)
+test('auto asks Gemini first and TypeSafe only as its fallback, and a named backend alone', () => {
+  expect(chooseProofBackends({}, { typesafe: 't', gemini: '' })).toEqual(['typesafe'])
+  expect(chooseProofBackends({}, { typesafe: '', gemini: 'g' })).toEqual(['gemini'])
+  expect(chooseProofBackends({}, KEYS)).toEqual(['gemini', 'typesafe'])
+  expect(chooseProofBackends({ decision_backend: 'typesafe' }, KEYS)).toEqual(['typesafe'])
+  expect(chooseProofBackends({ decision_backend: 'both' }, KEYS)).toEqual(['gemini', 'typesafe'])
+  expect(() => chooseProofBackends({ decision_backend: 'gemini' }, { typesafe: 't', gemini: '' })).toThrow(/GEMINI_DECISIONS_API_KEY/)
 })
 
 test('asks Gemini with its key, URL and body, and reports its model', async ($, on) => {
@@ -480,94 +489,46 @@ test('asks Gemini with its key, URL and body, and reports its model', async ($, 
   expect(requests[0].init.headers.authorization).toBeUndefined()
   expect(JSON.parse(body.input).diff).toContain('Button')
   expect(report.backend).toBe('gemini')
+  expect(body.model).toBe('gemini-decision-1')
   expect(report.model).toBe('gemini-decision-1')
   expect(report.signals.screenshots).toEqual({ signal: 'suggest', p: 0.9 })
-  expect(report.comparison).toBeUndefined()
+  expect(report.failed).toBeUndefined()
 })
 
-test('with both keys and no choice, asks for one before sending anything', async ($, on) => {
+test('with both keys, Gemini answers and TypeSafe is never asked', async ($, on) => {
   mock.env(on, { TYPESAFE_API_KEY: 't', GEMINI_API_KEY: 'g' })
   on('process.run', fakeProcess(UI_CHANGE))
-  let requests = 0
-  on('http.fetch', () => {
-    requests += 1
-    return { value: jevAnswer() }
+  const urls: string[] = []
+  on('http.fetch', ($, e) => {
+    urls.push(e.url)
+    return { value: e.url === GEMINI_URL ? geminiAnswer({ appearance_changed: 0.9 }) : jevAnswer() }
   })
+
+  const report = JSON.parse((await $.tool.call({ tool: TOOL, base: 'main' })).result)
+
+  expect(report.backend).toBe('gemini')
+  expect(urls.every((url) => url === GEMINI_URL)).toBe(true)
+})
+
+test('when Gemini fails, TypeSafe answers with its own cutoffs and the failure is named', async ($, on) => {
+  mock.env(on, { TYPESAFE_API_KEY: 't', GEMINI_API_KEY: 'g' })
+  on('process.run', fakeProcess(UI_CHANGE))
+  on('http.fetch', ($, e) => ({ value: e.url === GEMINI_URL ? jevFailure(403, 'forbidden') : jevAnswer({ appearance_changed: 0.3 }) }))
+
+  const report = JSON.parse((await $.tool.call({ tool: TOOL, base: 'main' })).result)
+
+  expect(report.backend).toBe('typesafe')
+  expect(report.model).toBe('jev-1.16.0')
+  expect(report.signals.screenshots).toEqual({ signal: 'uncertain', p: 0.3 })
+  expect(report.failed).toEqual([{ backend: 'gemini', error: expect.any(String) }])
+})
+
+test('when every backend fails, the signals are unavailable and name each failure', async ($, on) => {
+  mock.env(on, { TYPESAFE_API_KEY: 't', GEMINI_API_KEY: 'g' })
+  on('process.run', fakeProcess(UI_CHANGE))
+  on('http.fetch', () => ({ value: jevFailure(401, 'unauthorized') }))
 
   const out = await $.tool.call({ tool: TOOL, base: 'main' })
 
-  expect(out.result).toMatch(/^Backend choice needed:/)
-  expect(requests).toBe(0)
-})
-
-const NO_ORIGIN = { value: { exitCode: 2, stdout: '', stderr: "error: No such remote 'origin'" } }
-
-function loggingProcess(files: File[], lines: string[][], origin: string | null = 'git@github.com:acme/shop.git\n') {
-  const git = fakeProcess(files)
-  return ($, e) => {
-    const argv: string[] = e.argv
-    if (argv[0] === 'sh') {
-      lines.push(argv.slice(-2))
-      return ok('')
-    }
-    if (argv[1] === 'remote') {
-      expect(e.init?.cwd).toBe('/work')
-      return origin === null ? NO_ORIGIN : ok(origin)
-    }
-    if (argv[1] === 'rev-parse' && argv[2] === 'HEAD') return ok('abc123\n')
-    if (argv[1] === 'branch') return ok('feat/x\n')
-    return git($, e)
-  }
-}
-
-test('with both backends, answers from the primary, compares both and logs the pair', async ($, on) => {
-  mock.env(on, { TYPESAFE_API_KEY: 't', GEMINI_API_KEY: 'g', HOME: '/home/u' })
-  const lines: string[][] = []
-  on('process.run', loggingProcess(UI_CHANGE, lines))
-  on('http.fetch', ($, e) => ({
-    value: e.url === GEMINI_URL ? geminiAnswer({ appearance_changed: 0.2 }) : jevAnswer({ appearance_changed: 0.9 }),
-  }))
-
-  const report = JSON.parse((await $.tool.call({ tool: TOOL, base: 'main', backend: 'both' })).result)
-
-  expect(report.backend).toBe('typesafe')
-  expect(report.signals.screenshots.signal).toBe('suggest')
-  expect(report.comparison.map((c) => [c.backend, c.model, c.signals.screenshots.signal])).toEqual([
-    ['typesafe', 'jev-1.14.0', 'suggest'],
-    ['gemini', 'gemini-decision-1', 'reject'],
-  ])
-  expect(lines.length).toBe(1)
-  expect(lines[0][0]).toBe('/home/u/.cache/pr-proof/compare.jsonl')
-  const logged = JSON.parse(lines[0][1])
-  expect(logged).toMatchObject({ repo: 'shop', branch: 'feat/x', head: 'abc123', base: 'origin/main' })
-  expect(logged.results.map((r) => r.backend)).toEqual(['typesafe', 'gemini'])
-  expect(lines[0][1]).not.toContain('Button')
-})
-
-for (const { origin, repo } of [
-  { origin: 'https://github.com/acme/shop\n', repo: 'shop' },
-  { origin: 'https://github.com/acme/shop.git/\n', repo: 'shop' },
-  { origin: null, repo: 'work' },
-]) {
-  test(`logs the repository as ${repo} for the origin ${JSON.stringify(origin)}`, async ($, on) => {
-    mock.env(on, { TYPESAFE_API_KEY: 't', GEMINI_API_KEY: 'g', HOME: '/home/u' })
-    const lines: string[][] = []
-    on('process.run', loggingProcess(UI_CHANGE, lines, origin))
-    on('http.fetch', ($, e) => ({ value: e.url === GEMINI_URL ? geminiAnswer() : jevAnswer() }))
-
-    await $.tool.call({ tool: TOOL, base: 'main', backend: 'both' })
-
-    expect(JSON.parse(lines[0][1]).repo).toBe(repo)
-  })
-}
-
-test('with both backends, a failed one leaves the other answering and is named in the comparison', async ($, on) => {
-  mock.env(on, { TYPESAFE_API_KEY: 't', GEMINI_API_KEY: 'g' })
-  on('process.run', fakeProcess(UI_CHANGE))
-  on('http.fetch', ($, e) => ({ value: e.url === GEMINI_URL ? geminiAnswer() : jevFailure(401, 'unauthorized') }))
-
-  const report = JSON.parse((await $.tool.call({ tool: TOOL, base: 'main', backend: 'both' })).result)
-
-  expect(report.backend).toBe('gemini')
-  expect(report.comparison[0]).toEqual({ backend: 'typesafe', error: expect.stringMatching(/TypeSafe rejected the API key/) })
+  expect(out.result).toMatch(/^Proof signals unavailable: Gemini: .*; TypeSafe: TypeSafe rejected the API key/)
 })

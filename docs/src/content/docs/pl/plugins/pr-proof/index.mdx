@@ -115,6 +115,7 @@ Narzędzie `proof_signals` w ogóle nie jest rejestrowane, a `prepare-proof` oce
 
 Z kluczem `prepare-proof` wywołuje `proof_signals`, które pyta model decyzyjny, jakich rodzajów dowodu potrzebuje zmiana.
 Odpowiada Jev od TypeSafe albo Gemini Decision od Google.
+Gdy ustawione są oba klucze, narzędzie najpierw pyta Gemini; jeśli Gemini zawiedzie, ten sam diff trafia też do TypeSafe, chyba że `decision_backend` wskazuje jeden backend.
 Narzędzie wysyła diffstat, listę zmienionych plików i diff `<base>...HEAD`.
 Nie wysyła diffów lockfile'ów, zminifikowanych plików, source map, snapshotów, plików binarnych ani plików w `dist/`, `build/`, `vendor/` i `node_modules/`.
 Ich nazwy i liczby linii nadal są w diffstacie.

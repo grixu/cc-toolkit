@@ -31,12 +31,6 @@
       "description": "Base URL of the TypeSafe API",
       "default": "https://api.typesafe.ai"
     },
-    "typesafe_model": {
-      "type": "string",
-      "title": "Jev model",
-      "description": "Model name or alias, such as jev-latest or jev-1.14.0",
-      "default": "jev-1.14.0"
-    },
     "gemini_api_key": {
       "type": "string",
       "title": "Gemini API key",
@@ -46,24 +40,13 @@
     "decision_backend": {
       "type": "string",
       "title": "Decision backend",
-      "description": "Which model answers the proof signals: auto uses the one key that is set and asks when both are; both runs TypeSafe and Gemini side by side and logs the pair for comparison.",
+      "description": "Which model answers the proof signals: auto asks Gemini when its key is set and TypeSafe otherwise or when Gemini fails; typesafe or gemini asks only that one.",
       "options": [
         "auto",
         "typesafe",
-        "gemini",
-        "both"
-      ],
-      "default": "auto"
-    },
-    "primary_backend": {
-      "type": "string",
-      "title": "Primary backend",
-      "description": "With both backends, the one whose answer is used for the proof signals; the other is shown beside it.",
-      "options": [
-        "typesafe",
         "gemini"
       ],
-      "default": "typesafe"
+      "default": "auto"
     },
     "screenshot_widths": {
       "type": "string",

@@ -64,9 +64,10 @@ Dla każdego z czterech rodzajów narzędzie zwraca sygnał: `suggest`, `reject`
 Mówi też, czy zmiana w ogóle wpływa na zachowanie programu.
 Bez klucza albo gdy narzędzie zawiedzie, skill ocenia na podstawie samego diffu, a raport mówi, dlaczego sygnały nie zostały użyte.
 
-Gdy ustawione są oba klucze, a ty nie wybrałeś backendu, narzędzie niczego nie wysyła i prosi o wybór.
-Skill pyta cię wtedy, czy użyć TypeSafe, Gemini czy obu, i proponuje zapisanie odpowiedzi jako opcji `decision_backend` w `/config`.
-Przy obu backendach rodzaj, dla którego jeden mówi `suggest`, a drugi `reject`, liczy się jako `uncertain`.
+Odpowiada jeden backend.
+Domyślnie narzędzie pyta Gemini, gdy jego klucz jest ustawiony, a TypeSafe, gdy go nie ma albo gdy Gemini zawiedzie.
+Wynik wymienia backend, który zawiódł przed tym, który odpowiedział.
+Żeby używać tylko jednego z nich, ustaw opcję `decision_backend` w `/config`.
 
 ### Jak ocenia każdy rodzaj
 
@@ -93,10 +94,10 @@ Gdy narzędzie uznaje, że zmiana nie wpływa na zachowanie, zaplanowanie jakieg
 
 ## O co pyta
 
-Poza wyborem backendu skill prosi o jedno potwierdzenie całego planu, zanim wytworzy dowód.
+Skill prosi o jedno potwierdzenie całego planu, zanim wytworzy dowód.
 Plan wymienia:
 
-- każdy rodzaj, zaplanowany czy nie, z uzasadnieniem, sygnałem i ewentualnym odstępstwem, a gdy odpowiedziały oba backendy, z sygnałem każdego z nich;
+- każdy rodzaj, zaplanowany czy nie, z uzasadnieniem, sygnałem i ewentualnym odstępstwem;
 - pliki, których dotyczy każdy zaplanowany rodzaj;
 - skille, które się uruchomią, w kolejności;
 - czy potrzebny jest stack i czy jakiś już działa dla tego checkoutu, czy zostanie uruchomiony.
@@ -145,7 +146,7 @@ Polecenie, żeby cię nie pytać, nie pomija żadnego potwierdzenia; blok i tak 
 
 ## Co może pójść źle
 
-- **Sygnały są niedostępne.** Nie ma brancha bazowego, klucz został odrzucony albo wyczerpał się limit zapytań. Skill ocenia na podstawie samego diffu i mówi dlaczego.
+- **Sygnały są niedostępne.** Nie ma brancha bazowego, klucz został odrzucony albo wyczerpał się limit zapytań. Skill ocenia na podstawie samego diffu i mówi dlaczego. Z winy backendu zdarza się to dopiero wtedy, gdy zawiodą wszystkie, które narzędzie może odpytać.
 - **Narzędzie oceniło tylko część diffu.** Duży diff może przekroczyć to, co narzędzie wysyła. Resztę skill czyta sam.
 - **Stack się nie uruchamia.** Rodzaje, które go potrzebują, kończą się porażką, a raport ją nazywa. Transkrypty z terminala, które nie potrzebują aplikacji, i tak się wykonują.
 - **Ścieżka worktree bazy jest zajęta.** Może ją zostawić inny klon o tej samej nazwie. Zrzuty „przed” są pomijane, a zrzuty „po” powstają dalej.

@@ -39,10 +39,8 @@ Każda może zostać pusta.
 |---|---|---|
 | `typesafe_api_key` | brak | Klucz API TypeSafe dla `proof_signals`, przechowywany jako sekret. Gdy opcja jest pusta, narzędzie czyta zmienną środowiskową `TYPESAFE_API_KEY`. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Bazowy URL API TypeSafe. |
-| `typesafe_model` | `jev-1.14.0` | Nazwa albo alias modelu Jev, na przykład `jev-latest`. |
-| `gemini_api_key` | brak | Klucz Gemini Developer API dla Gemini Decision (`gemini-decision-1`), przechowywany jako sekret. Gdy opcja jest pusta, narzędzie czyta `GEMINI_DECISIONS_API_KEY`, a potem `GEMINI_API_KEY`. |
-| `decision_backend` | `auto` | `auto` używa backendu, którego klucz jest ustawiony, a przy obu kluczach `prepare-proof` pyta cię, którego użyć. `typesafe` albo `gemini` używa wskazanego. `both` odpytuje oba równolegle. |
-| `primary_backend` | `typesafe` | Przy obu backendach ten, na którego sygnałach `prepare-proof` opiera plan; sygnały drugiego są pokazywane obok. |
+| `gemini_api_key` | brak | Klucz Gemini Developer API z dostępem do `gemini-decision-1`, przechowywany jako sekret. Gdy opcja jest pusta, narzędzie czyta `GEMINI_DECISIONS_API_KEY`, a potem `GEMINI_API_KEY`. |
+| `decision_backend` | `auto` | `auto` pyta Gemini, gdy jego klucz jest ustawiony, a TypeSafe, gdy go nie ma albo gdy Gemini zawiedzie. `typesafe` albo `gemini` pyta tylko wskazany. |
 | `screenshot_widths` | brak | Szerokości viewportu w pikselach, oddzielone przecinkami, na przykład `375,768,1440`. Gdy opcja jest pusta, skill używa breakpointów projektu albo 375, 768 i 1440, gdy projekt ich nie ma. |
 | `video_speed` | `1x` | Jak szybko `walkthrough-video` odtwarza wideo: `0.5x` (spokojne tempo nagrania), `1x` (dwa razy szybciej), `2x`, `3x` albo `5x` (dziesięć razy szybciej). Nagranie zawsze powstaje w spokojnym tempie, więc nowa prędkość wymaga tylko ponownego renderu. |
 | `caption_density` | `normal` | Ile tekstu mieści jeden napis: `normal` do 60 znaków, `2x` do 120, a `4x` do 240, mniejszą czcionką (40, 28 i 20 px przy 1080p) na tej samej powierzchni. |
@@ -57,13 +55,16 @@ Gdy `decision_backend` wskazuje backend bez klucza, narzędzie zwraca `Proof sig
 `mcp__pr-proof__proof_signals` pyta model decyzyjny, jakich rodzajów dowodu potrzebuje zmiana.
 Wywołuje je `prepare-proof`; ty go nie wywołujesz.
 
+Na każde wywołanie odpowiada jeden backend.
+Narzędzie zawsze pyta `gemini-decision-1` albo `jev-1.16.0`, bez względu na ustawienia opcji.
+Każdy backend ma własne progi, według których prawdopodobieństwo staje się sygnałem, zmierzone na oznaczonych pull requestach z tymi dwoma modelami.
+
 ### Wejście
 
 | Pole | Wymagane | Znaczenie |
 |---|---|---|
 | `base` | tak | branch, do którego trafi zmiana, na przykład `main` |
 | `repo` | nie | bezwzględna ścieżka drzewa roboczego do oceny, na przykład worktree gita poza katalogiem sesji. `prepare-proof` zawsze ją przekazuje. Bez niej narzędzie czyta katalog sesji. Ścieżka względna albo katalog poza gitem sprawia, że sygnały są niedostępne; narzędzie nigdy nie sięga po inny checkout. |
-| `backend` | nie | `typesafe`, `gemini` albo `both`: twoja odpowiedź po wyniku `Backend choice needed`. Ma pierwszeństwo przed `decision_backend`. |
 
 Tabela 3. Wejście narzędzia.
 
@@ -85,15 +86,15 @@ Wynik to JSON:
 
 ```json
 {
-  "backend": "typesafe",
-  "model": "jev-1.14.0",
+  "backend": "gemini",
+  "model": "gemini-decision-1",
   "signals": {
     "screenshots": { "signal": "suggest", "p": 0.91 },
-    "video": { "signal": "uncertain", "p": 0.48 },
-    "api": { "signal": "reject", "p": 0.04 },
-    "terminal": { "signal": "reject", "p": 0.12 }
+    "video": { "signal": "uncertain", "p": 0.08 },
+    "api": { "signal": "reject", "p": 0.01 },
+    "terminal": { "signal": "reject", "p": 0.01 }
   },
-  "noBehaviorChange": { "signal": "reject", "p": 0.03 },
+  "noBehaviorChange": { "signal": "reject", "p": 0.01 },
   "suppressed": false,
   "coverage": { "parts": 1, "filesNotAssessed": 0, "filesExcluded": 1, "truncatedHunks": 0, "partial": false }
 }
@@ -102,38 +103,20 @@ Wynik to JSON:
 | Pole | Znaczenie |
 |---|---|
 | `backend`, `model` | kto odpowiedział |
-| `signals` | dla każdego rodzaju prawdopodobieństwo `p`, że zmiana go wymaga, i sygnał: `suggest` od 0.7 w górę, `reject` od 0.3 w dół, `uncertain` pomiędzy |
+| `signals` | dla każdego rodzaju prawdopodobieństwo `p`, że zmiana go wymaga, i sygnał: `suggest`, `reject` albo `uncertain`, według progów backendu, który odpowiedział |
 | `noBehaviorChange` | sygnał, że zmiana nie zmienia zachowania programu |
-| `suppressed` | `true`, gdy `noBehaviorChange` to `suggest`; zaplanowanie wbrew temu jakiegokolwiek rodzaju to odstępstwo |
+| `suppressed` | `true`, gdy `noBehaviorChange` osiąga swój osobny próg; zaplanowanie wbrew temu jakiegokolwiek rodzaju to odstępstwo |
 | `coverage` | ile części wysłano, ile plików nie oceniono albo pominięto i ile hunków przycięto; `partial` to `true`, gdy cokolwiek zostało nieocenione |
-| `comparison` | tylko przy obu backendach: jeden wpis na backend, z jego własnymi polami jak wyżej albo z `error` |
+| `failed` | tylko gdy jakiś backend zawiódł przed tym, który odpowiedział: lista `{ "backend", "error" }` |
 
 Tabela 4. Pola wyniku.
 
 Przy kilku częściach rodzaj bierze najwyższe prawdopodobieństwo spośród części, a `noBehaviorChange` najniższe.
 Dzięki temu jedna część z samą dokumentacją nie ukryje dowodu, którego potrzebuje inna część.
 
-Przy obu backendach pola najwyższego poziomu należą do backendu głównego.
-Gdy główny zawiedzie, a drugi odpowie, należą do drugiego.
-
-Dwa inne wyniki są zwykłym tekstem:
-
-- `Backend choice needed: …`, gdy ustawione są oba klucze, a `decision_backend` to `auto`. Nic nie zostało wysłane.
-- `Proof signals unavailable: <reason>` przy każdej porażce, na przykład gdy nie ma brancha bazowego, klucz został odrzucony albo wyczerpał się limit zapytań.
-
-### Log porównań
-
-Przy obu backendach każde wywołanie dopisuje jedną linię JSON do `~/.cache/pr-proof/compare.jsonl`:
-
-```json
-{ "at": "2026-11-13T10:00:00.000Z", "repo": "shop", "branch": "feat/checkout", "head": "<sha>", "base": "origin/main", "results": [] }
-```
-
-`repo` to nazwa repozytorium z URL-a remote'a `origin`, tak jak w ścieżce manifestu.
-`base` to ref, względem którego powstał diff, na przykład `origin/main`, a nie podana przez ciebie nazwa brancha.
-`results` zawiera te same wpisy co `comparison`.
-Log nigdy nie zawiera diffu.
-Błąd zapisu logu nigdy nie odbiera ci sygnałów.
+Jeśli narzędzie zawiedzie, na przykład gdy nie ma brancha bazowego, klucz został odrzucony albo wyczerpał się limit zapytań, zwraca zwykły tekst `Proof signals unavailable: <reason>`.
+Gdy zawiodą wszystkie wybrane backendy, powód wymienia każdy z nich: `Gemini: …; TypeSafe: …`.
+Gdy wybrany był tylko jeden backend, powodem jest jego własny komunikat.
 
 ## Manifest dowodów
 
@@ -195,7 +178,6 @@ Pusta lista `entries` oznacza „dowód niepotrzebny”, a brak manifestu oznacz
 | `~/.cache/pr-proof/<repo>/<branch>/screenshots/` | zaakceptowane zrzuty ekranu |
 | `~/.cache/pr-proof/<repo>/<branch>/terminal.txt`, `api.txt` | zamaskowane i przejrzane transkrypty |
 | `~/.cache/pr-proof/<repo>/<branch>/base-worktree/` | worktree bazy do zrzutów „przed”, usuwany po zatrzymaniu jego stacka |
-| `~/.cache/pr-proof/compare.jsonl` | log porównań przy obu backendach |
 | `~/.cache/walkthrough-video/<repo>/<feature-slug>/` | folder roboczy walkthrough, z wideo w `out/` i listą napisów w `out/frames/cues.txt` |
 | `~/.cache/walkthrough-video/<repo>/repo-profile.md` | profil repozytorium wspólny dla każdego walkthrough w repozytorium: jak aplikacja startuje, jak loguje użytkownika i jak pokazuje sukces oraz błędy |
 | `~/Downloads/<ticket-or-PR>-<slug>.mp4` | kopia wideo dostarczona przez samodzielne uruchomienie walkthrough |

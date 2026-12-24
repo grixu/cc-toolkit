@@ -64,9 +64,10 @@ For each of the four kinds, the tool returns a signal: `suggest`, `reject` or `u
 It also says whether the change affects program behavior at all.
 Without a key, or when the tool fails, the skill judges from the diff alone and the report says why no signals were used.
 
-When both keys are set and you haven't chosen a backend, the tool sends nothing and asks for a choice.
-The skill then asks you whether to use TypeSafe, Gemini or both, and suggests saving the answer as the `decision_backend` option in `/config`.
-With both backends, a kind on which one says `suggest` and the other `reject` counts as `uncertain`.
+One backend answers.
+By default the tool asks Gemini when its key is set, and TypeSafe when it is not or when Gemini fails.
+The result names a backend that failed before the one that answered.
+To use only one of the two, set the `decision_backend` option in `/config`.
 
 ### How it judges each kind
 
@@ -93,10 +94,10 @@ When the tool reads the change as not affecting behavior, planning any kind is a
 
 ## What it asks you
 
-Apart from the backend choice, the skill asks for one confirmation of the whole plan before it produces proof.
+The skill asks for one confirmation of the whole plan before it produces proof.
 The plan lists:
 
-- each kind, planned or not, with its reason, its signal and any overrule, and each backend's signal when both answered;
+- each kind, planned or not, with its reason, its signal and any overrule;
 - the files each planned kind proves;
 - the skills that will run, in order;
 - whether a stack is needed, and whether one is already up for this checkout or will be started.
@@ -145,7 +146,7 @@ A dispatch that says not to ask you doesn't skip a confirmation; the block still
 
 ## What can go wrong
 
-- **Proof signals are unavailable.** The base branch isn't found, the key is rejected, or the rate limit is reached. The skill judges from the diff alone and says why.
+- **Proof signals are unavailable.** The base branch isn't found, the key is rejected, or the rate limit is reached. The skill judges from the diff alone and says why. A backend error causes this only when every backend the tool may ask fails.
 - **The tool assessed only part of the diff.** A large diff can exceed what the tool sends. The skill reads the rest itself.
 - **The stack doesn't come up.** The kinds that need it fail and the report names the failure. Terminal transcripts that don't need the app still run.
 - **The base worktree path is taken.** Another clone with the same name can leave a worktree there. The before shots are skipped, and the after shots go on.
