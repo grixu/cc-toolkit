@@ -1,0 +1,13 @@
+---
+interface Props { floor: string; class: string; priority?: boolean }
+const { floor, class: className, priority } = Astro.props
+const files = import.meta.glob<string>('./still/*.webp', { eager: true, query: '?url', import: 'default' })
+---
+{/* Lazy images in the hidden theme are never fetched, even when they are a priority in the visible one. */}
+{['light', 'dark'].map((theme) => (
+  <img
+    class={`${className} shaft-${theme}`}
+    src={files[`./still/${floor}-${theme}.webp`]}
+    width="2520" height="1080" alt="" loading="lazy" fetchpriority={priority ? 'high' : 'auto'}
+  />
+))}

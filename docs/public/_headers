@@ -1,0 +1,3 @@
+# Applies to a 404 too, so a file missing during a deploy must not stay missing for long
+/_astro/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=31536000
