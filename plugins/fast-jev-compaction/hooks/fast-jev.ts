@@ -13,6 +13,7 @@ import type { DecisionRequest, ProviderName, Questions } from './decision.ts';
 import { gemini } from './providers/gemini.ts';
 import { PROVIDER_NAMES, providerKeys } from './providers/index.ts';
 import { buildJevRequest, DEFAULT_MODEL, parseJevResponse } from '../src/request.ts';
+import { geminiWording, jevWording } from '../src/wordings.ts';
 import type {
   CompactOptions,
   CompactResult,
@@ -31,8 +32,10 @@ export type Backend = ProviderName;
 const HOOK_DEFAULTS = {
   compactAtPercent: 60,
   minReductionRatio: 0.25,
-  model: DEFAULT_MODEL,
 };
+
+// Pinned: each backend's cutoffs were measured on this model and do not carry over to another.
+export const GEMINI_MODEL = 'gemini-decision-2';
 
 export type HookFetchInit = {
   method?: string;
@@ -55,7 +58,6 @@ export type HookConfig = CompactOptions & {
   backend: (typeof COMPACTION_BACKENDS)[number];
   compactAtPercent: number;
   minReductionRatio: number;
-  model: string;
 };
 
 function optionNumber(options: PluginOptions, key: string, fallback: number): number {
@@ -72,7 +74,6 @@ function optionString(options: PluginOptions, key: string): string | undefined {
 export function resolveHookConfig(options: PluginOptions): HookConfig {
   const numbers: Partial<Omit<CompactOptions, 'goal'>> = {};
   for (const key of [
-    'keepThreshold',
     'preserveRecentMessages',
     'maxStateTokens',
     'maxRequestTokens',
@@ -89,7 +90,6 @@ export function resolveHookConfig(options: PluginOptions): HookConfig {
       'minReductionRatio',
       HOOK_DEFAULTS.minReductionRatio,
     ),
-    model: optionString(options, 'model') ?? HOOK_DEFAULTS.model,
     backend: COMPACTION_BACKENDS.find((name) => name === options['backend']) ?? 'auto',
   };
   const apiKey = optionString(options, 'apiKey');
@@ -102,7 +102,7 @@ export function resolveHookConfig(options: PluginOptions): HookConfig {
 }
 
 /** A `JevAsker` over the engine's `$.http.fetch`. */
-export function jevAsker(fetchFn: HookFetch, apiKey: string, model: string): JevAsker {
+export function jevAsker(fetchFn: HookFetch, apiKey: string, model: string = DEFAULT_MODEL): JevAsker {
   return {
     async ask(state, questions) {
       const request = buildJevRequest({ apiKey, model }, state, questions);
@@ -132,8 +132,8 @@ export function toDecisionRequest(state: JevState, questions: JevQuestions): Dec
 }
 
 /** A `JevAsker` that puts the same questions to Gemini Decision. */
-export function geminiAsker(fetchFn: HookFetch, apiKey: string): JevAsker {
-  const provider = gemini(apiKey);
+export function geminiAsker(fetchFn: HookFetch, apiKey: string, model: string = GEMINI_MODEL): JevAsker {
+  const provider = gemini(apiKey, { model });
   return {
     async ask(state, questions) {
       const request = toDecisionRequest(state, questions);
@@ -223,11 +223,9 @@ export async function compactSession(
   config: HookConfig,
   fetchFn: HookFetch,
 ): Promise<SessionCompaction> {
-  const asker =
-    compactionBackend(config) === 'gemini'
-      ? geminiAsker(fetchFn, config.geminiApiKey!)
-      : jevAsker(fetchFn, config.apiKey!, config.model);
-  const result = await compact(messages, asker, config);
+  const isGemini = compactionBackend(config) === 'gemini';
+  const asker = isGemini ? geminiAsker(fetchFn, config.geminiApiKey!) : jevAsker(fetchFn, config.apiKey!);
+  const result = await compact(messages, asker, { ...config, wording: isGemini ? geminiWording : jevWording });
   return { result, messages: toSessionMessages(messages, result.messages) };
 }
 

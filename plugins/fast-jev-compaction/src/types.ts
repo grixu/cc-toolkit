@@ -42,6 +42,8 @@ export interface ToolCall {
   /** Index of the message holding the tool_result block. */
   resultIndex: number;
   resultChars: number;
+  /** The output's first characters; sent to a model only by a wording that quotes it. */
+  resultHead: string;
   isError: boolean;
   /** In the first or the newest preserved messages; never a candidate. */
   pinned: boolean;
@@ -95,8 +97,6 @@ export interface FittedState {
 export interface CompactOptions {
   /** Ongoing task description; defaults to the last few user prompts. */
   goal?: string;
-  /** Minimum keep probability for a call or result to stay. Default 0.5. */
-  keepThreshold?: number;
   /** Newest messages never touched (the first message is always kept). Default 6. */
   preserveRecentMessages?: number;
   /** Estimated token ceiling for the state. Default 25000. */
@@ -105,6 +105,31 @@ export interface CompactOptions {
   maxRequestTokens?: number;
   /** Characters of a dropped tool result to retain. Default 300. */
   truncateHeadChars?: number;
+  /** The questions asked about each call and how their answers become a decision. Default: production's two. */
+  wording?: Wording;
+}
+
+/** Where a call's keep probabilities become a decision. */
+export interface Cutoffs {
+  /** A result stays when its keep probability reaches this. */
+  result: number;
+  /** Added to a Read output's keep probability before it meets `result`. */
+  readOffset: number;
+  /** A call whose result goes is dropped too when its own keep probability is below this; 0 never drops a call. */
+  call: number;
+}
+
+/** How one backend asks about a call and reads its answers back into a keep probability per call and result. */
+export interface Wording {
+  /** Replaces the state's `context` text for this backend; no longer than the default, which the state was fitted with. */
+  context?: string;
+  /** `calls` is every call in the history, in order, so a question can state facts code reads from later calls. */
+  questionsFor(call: ToolCall, totalCalls: number, calls: readonly ToolCall[]): JevQuestions;
+  answerFor(answers: JevResponse['answers'], call: ToolCall): CallAnswer;
+  /** Measured with these questions on this backend's model. Default: 0.5 for both, no Read offset. */
+  cutoffs?: Cutoffs;
+  /** Times each batch is asked; the probabilities are averaged. Default 1. */
+  asks?: number;
 }
 
 export type ResolvedCompactOptions = Required<CompactOptions>;

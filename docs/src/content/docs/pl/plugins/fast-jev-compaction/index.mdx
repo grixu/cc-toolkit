@@ -28,8 +28,8 @@ Jeśli masz plugin z oryginalnego repozytorium (`fast-jev-compaction@fast-jev-co
 
 Plugin potrzebuje klucza do jednego z dwóch backendów:
 
-- **Jev od TypeSafe:** `TYPESAFE_API_KEY` w środowisku albo opcja `apiKey`.
-- **Gemini Decision od Google** (`gemini-decision-1`): klucz Gemini Developer API z dostępem do Decisions API, w `GEMINI_DECISIONS_API_KEY` albo `GEMINI_API_KEY`, albo opcja `geminiApiKey`.
+- **Jev od TypeSafe** (`jev-1.16.0`): `TYPESAFE_API_KEY` w środowisku albo opcja `apiKey`.
+- **Gemini Decision od Google** (`gemini-decision-2`): klucz Gemini Developer API z dostępem do Decisions API, w `GEMINI_DECISIONS_API_KEY` albo `GEMINI_API_KEY`, albo opcja `geminiApiKey`.
 
 Bez żadnego z nich każde kompaktowanie przechodzi na podsumowanie Claude Code.
 
@@ -38,12 +38,12 @@ Bez żadnego z nich każde kompaktowanie przechodzi na podsumowanie Claude Code.
 1. Każde wywołanie narzędzia jest łączone w parę ze swoim wynikiem. Wywołań z pierwszej wiadomości i z `preserveRecentMessages` najnowszych wiadomości plugin nigdy nie rusza.
 2. Model dostaje całą rozmowę, od najstarszej wiadomości, z każdym wynikiem narzędzia zastąpionym krótką notką, na przykład `ok, 4213 chars (omitted)`. Nic nie jest streszczane.
 3. Gdy rozmowa nie mieści się w `maxStateTokens`, jest skracana etapami, każdy tylko wtedy, gdy poprzedni nie wystarczył: przycięte wejścia narzędzi, skrócone długie teksty od najstarszych, stare wiadomości zwinięte do notki, stare wywołania skrócone do jednej linii, pominięte stare wiadomości bez wywołań.
-4. Dla każdego wywołania, które może zniknąć, model odpowiada na dwa pytania tak lub nie: czy wywołanie ma zostać i czy ma zostać jego pełny wynik.
+4. Dla każdego wywołania, które może zniknąć, model odpowiada na jedno pytanie, osobno sformułowane dla każdego backendu: czy wynik należy do pracy, którą Claude wciąż wykonuje? Jev dostaje je dwa razy, a odpowiedzi są uśredniane, bo różnią się między przebiegami.
 5. Pytania są dzielone na tyle zapytań, ile wymaga `maxRequestTokens`, a zapytania idą równolegle.
-6. Gdy wynik ma zostać, zostają wywołanie i wynik. Gdy ma zostać tylko wywołanie, wynik jest przycinany do `truncateHeadChars` znaków z notką. W przeciwnym razie znikają oba.
+6. Gdy odpowiedź osiąga próg backendu, wynik zostaje. W przeciwnym razie jest przycinany do `truncateHeadChars` znaków z notką. Wynik `Read` ma nieco niższy próg, a wywołania zostają zawsze. Modele i progi są stałe, bo progi zmierzono na tych modelach.
 7. Lista wiadomości jest budowana od nowa. Żaden wynik nie zostaje bez swojego wywołania.
 
-Każdy wynik pokazuje się jako toast, a linia logu `decisions:` wymienia każde wywołanie z oboma prawdopodobieństwami.
+Każdy wynik pokazuje się jako toast, a linia logu `decisions:` wymienia każde wywołanie z jego prawdopodobieństwem.
 
 ## Kiedy przechodzi na podsumowanie
 
@@ -64,14 +64,12 @@ Klucze ustawione jako opcje są przechowywane jako sekrety.
 | `backend` | `auto` | `auto` używa TypeSafe, gdy jest jego klucz, a w przeciwnym razie Gemini; `typesafe` albo `gemini` używa tylko tego jednego |
 | `apiKey` | brak | Klucz API TypeSafe. Pusty czyta `TYPESAFE_API_KEY`, potem `env.TYPESAFE_API_KEY` w ustawieniach Claude Code |
 | `geminiApiKey` | brak | Klucz API Gemini. Pusty czyta `GEMINI_DECISIONS_API_KEY`, potem `GEMINI_API_KEY` |
-| `keepThreshold` | `0.5` | Minimalne prawdopodobieństwo, że wywołanie albo wynik jest jeszcze potrzebny; poniżej znika |
 | `preserveRecentMessages` | `6` | Najnowsze wiadomości, których plugin nie rusza. Pierwsza wiadomość też zawsze zostaje |
 | `compactAtPercent` | `60` | Zużycie kontekstu, przy którym koniec tury prosi o kompaktowanie |
 | `minReductionRatio` | `0.25` | Minimalna część znaków, którą kompaktowanie musi usunąć |
 | `maxStateTokens` | `25000` | Szacowany budżet tokenów na rozmowę wysyłaną z każdym zapytaniem |
 | `maxRequestTokens` | `30000` | Szacowany budżet tokenów na rozmowę razem z jedną paczką pytań |
 | `truncateHeadChars` | `300` | Znaki zostawiane z usuniętego wyniku; `0` zostawia samą notkę |
-| `model` | `jev-latest` | Model Jev w TypeSafe. Gemini zawsze używa `gemini-decision-1` |
 
 Tabela 1. Opcje fast-jev-compaction.
 

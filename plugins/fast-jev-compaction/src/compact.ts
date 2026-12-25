@@ -6,21 +6,27 @@ import type {
   CompactOptions,
   CompactResult,
   CompactionState,
+  Cutoffs,
+  FittedState,
   JevAsker,
   JevQuestions,
+  JevResponse,
   Message,
   ResolvedCompactOptions,
   ToolCall,
   ToolUse,
+  Wording,
 } from './types.ts';
+
+export const DEFAULT_CUTOFFS: Cutoffs = { result: 0.5, readOffset: 0, call: 0.5 };
 
 export const DEFAULT_OPTIONS: ResolvedCompactOptions = {
   goal: '',
-  keepThreshold: 0.5,
   preserveRecentMessages: 6,
   maxStateTokens: 25_000,
   maxRequestTokens: 30_000,
   truncateHeadChars: 300,
+  wording: { questionsFor, answerFor },
 };
 
 /** Tokens the request envelope (`model`, key names) adds around state and questions. */
@@ -39,7 +45,6 @@ function finite(value: number | undefined, fallback: number): number {
 export function resolveOptions(options: CompactOptions = {}): ResolvedCompactOptions {
   return {
     goal: options.goal ?? DEFAULT_OPTIONS.goal,
-    keepThreshold: finite(options.keepThreshold, DEFAULT_OPTIONS.keepThreshold),
     preserveRecentMessages: Math.max(
       0,
       Math.floor(
@@ -55,6 +60,7 @@ export function resolveOptions(options: CompactOptions = {}): ResolvedCompactOpt
       0,
       Math.floor(finite(options.truncateHeadChars, DEFAULT_OPTIONS.truncateHeadChars)),
     ),
+    wording: options.wording ?? DEFAULT_OPTIONS.wording,
   };
 }
 
@@ -72,6 +78,13 @@ export function questionsFor(call: ToolCall): JevQuestions {
   };
 }
 
+function answerFor(answers: JevResponse['answers'], call: ToolCall): CallAnswer {
+  return {
+    keepCall: noulAnswer(answers, `call_${call.id}`),
+    keepResult: noulAnswer(answers, `result_${call.id}`),
+  };
+}
+
 /**
  * Splits the candidate calls into batches whose questions, together with the
  * (always complete) state, fit one request.
@@ -80,13 +93,15 @@ export function batchCalls(
   calls: readonly ToolCall[],
   stateTokens: number,
   options: Pick<ResolvedCompactOptions, 'maxRequestTokens'>,
+  wording: Wording = DEFAULT_OPTIONS.wording,
+  allCalls: readonly ToolCall[] = calls,
 ): ToolCall[][] {
   const budget = options.maxRequestTokens - stateTokens - REQUEST_OVERHEAD_TOKENS;
   const batches: ToolCall[][] = [];
   let current: ToolCall[] = [];
   let currentTokens = 0;
   for (const call of calls) {
-    const tokens = estimateTokens(JSON.stringify(questionsFor(call)));
+    const tokens = estimateTokens(JSON.stringify(wording.questionsFor(call, allCalls.length, allCalls)));
     if (current.length > 0 && currentTokens + tokens > budget) {
       batches.push(current);
       current = [];
@@ -107,14 +122,15 @@ export function batchCalls(
 export function decideCall(
   call: Pick<ToolCall, 'id' | 'tool' | 'pinned'>,
   answer: CallAnswer,
-  options: Pick<ResolvedCompactOptions, 'keepThreshold'>,
+  cutoffs: Cutoffs = DEFAULT_CUTOFFS,
 ): CallDecision {
   const base = { id: call.id, tool: call.tool, ...answer };
   if (call.pinned) return { ...base, action: 'keep', reason: 'pinned' };
-  if (answer.keepResult >= options.keepThreshold) {
+  const offset = call.tool === 'Read' ? cutoffs.readOffset : 0;
+  if (answer.keepResult + offset >= cutoffs.result) {
     return { ...base, action: 'keep', reason: 'kept' };
   }
-  if (answer.keepCall >= options.keepThreshold) {
+  if (answer.keepCall >= cutoffs.call) {
     return { ...base, action: 'drop_result', reason: 'result_dropped' };
   }
   return { ...base, action: 'drop_call', reason: 'call_dropped' };
@@ -124,18 +140,30 @@ async function askBatch(
   asker: JevAsker,
   state: CompactionState,
   batch: readonly ToolCall[],
+  wording: Wording,
+  allCalls: readonly ToolCall[],
 ): Promise<Map<string, CallAnswer>> {
-  const questions: JevQuestions = Object.assign({}, ...batch.map(questionsFor));
-  const { answers } = await asker.ask(state, questions);
-  return new Map(
-    batch.map((call) => [
-      call.id,
-      {
-        keepCall: noulAnswer(answers, `call_${call.id}`),
-        keepResult: noulAnswer(answers, `result_${call.id}`),
-      },
-    ]),
+  const questions: JevQuestions = Object.assign(
+    {},
+    ...batch.map((call) => wording.questionsFor(call, allCalls.length, allCalls)),
   );
+  const responses = await Promise.all(
+    Array.from({ length: wording.asks ?? 1 }, () => asker.ask(state, questions)),
+  );
+  return new Map(
+    batch.map((call) => [call.id, averaged(responses.map(({ answers }) => wording.answerFor(answers, call)))]),
+  );
+}
+
+function averaged(answers: readonly CallAnswer[]): CallAnswer {
+  const mean = (key: 'keepCall' | 'keepResult') =>
+    answers.reduce((sum, answer) => sum + answer[key], 0) / answers.length;
+  return answers.length === 1 ? answers[0]! : { ...answers[0]!, keepCall: mean('keepCall'), keepResult: mean('keepResult') };
+}
+
+function withContext(fitted: FittedState, context: string | undefined): FittedState {
+  if (context === undefined) return fitted;
+  return { ...fitted, state: { ...fitted.state, context } };
 }
 
 function truncatedResultText(text: string, isError: boolean, headChars: number): string {
@@ -275,17 +303,17 @@ export async function compact(
   let batches: ToolCall[][] = [];
   const answers = new Map<string, CallAnswer>();
   if (candidates.length > 0) {
-    const state = fitState(messages, calls, resolved);
+    const state = withContext(fitState(messages, calls, resolved), resolved.wording.context);
     fitted = state;
-    batches = batchCalls(candidates, state.tokens, resolved);
+    batches = batchCalls(candidates, state.tokens, resolved, resolved.wording, calls);
     const answered = await Promise.all(
-      batches.map((batch) => askBatch(asker, state.state, batch)),
+      batches.map((batch) => askBatch(asker, state.state, batch, resolved.wording, calls)),
     );
     for (const map of answered) for (const [id, answer] of map) answers.set(id, answer);
   }
 
   const decisions = calls.map((call) =>
-    decideCall(call, answers.get(call.id) ?? { keepCall: 1, keepResult: 1 }, resolved),
+    decideCall(call, answers.get(call.id) ?? { keepCall: 1, keepResult: 1 }, resolved.wording.cutoffs),
   );
   const kept = applyDecisions(
     messages,
@@ -308,7 +336,7 @@ export async function compact(
       pinned: count(decisions, 'pinned'),
       stateTokens: fitted.tokens,
       stateStage: fitted.stage,
-      requests: batches.length,
+      requests: batches.length * (resolved.wording.asks ?? 1),
       ms: Date.now() - started,
     },
   };

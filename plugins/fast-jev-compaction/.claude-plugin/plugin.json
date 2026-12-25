@@ -19,7 +19,7 @@
     "backend": {
       "type": "string",
       "title": "Decision backend",
-      "description": "Which model decides what stays: \"auto\" uses TypeSafe's Jev when its key is set, otherwise Gemini Decision (gemini-decision-1).",
+      "description": "Which model decides what stays: \"auto\" uses TypeSafe's Jev (jev-1.16.0) when its key is set, otherwise Gemini Decision (gemini-decision-2).",
       "default": "auto",
       "options": [
         "auto",
@@ -38,12 +38,6 @@
       "title": "Gemini API key",
       "description": "Gemini Developer API key with access to the Decisions API. Leave empty to read GEMINI_DECISIONS_API_KEY, then GEMINI_API_KEY.",
       "sensitive": true
-    },
-    "keepThreshold": {
-      "type": "number",
-      "title": "Keep threshold",
-      "description": "Minimum Jev probability that a tool call or tool result is still needed; below it the item is removed.",
-      "default": 0.5
     },
     "preserveRecentMessages": {
       "type": "number",
@@ -80,12 +74,6 @@
       "title": "Truncated tool result head",
       "description": "Characters of a tool result kept when Jev decides its full output is no longer needed; 0 keeps only the note.",
       "default": 300
-    },
-    "model": {
-      "type": "string",
-      "title": "Jev model",
-      "description": "TypeSafe Jev model name; the Gemini backend always uses gemini-decision-1.",
-      "default": "jev-latest"
     }
   }
 }
