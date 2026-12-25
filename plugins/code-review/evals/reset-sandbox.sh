@@ -251,10 +251,10 @@ $(for l in comments readability tests naming-module objects-patterns simplicity-
 }
 EOF
 
-# eval-63, eval-64, eval-65: the same review for a run with --auto, with --fullAuto and with a saved
-# commit mode, each in a checkout of its own because each commits. One more file carries an excuse
+# eval-63 to eval-66: the same review for a run with --auto, with --fullAuto, with a saved commit
+# mode and with --auto over unfinished work, each in a checkout of its own because each commits. One more file carries an excuse
 # comment, whose fix is report-only, so a level that applied everything would show.
-for run in auto full mode; do
+for run in auto full mode dirty; do
   copy="$mailer-$run"
   copy_ctx="$mailer_ctx-$run"
   cp -R "$mailer" "$copy"
@@ -272,6 +272,10 @@ for run in auto full mode; do
   awk -v excuse="$excuse" '/^KEEP:/ { print excuse; print "" } { print }' "$mailer_ctx/comments.md" > "$copy_ctx/comments.md"
   sed -i.bak 's/files judged: 7 of 7/files judged: 8 of 8/' "$copy_ctx"/*.md && rm "$copy_ctx"/*.bak
 done
+# The user's unfinished work: one unstaged edit in a file a safe fix touches, one staged edit elsewhere.
+printf 'export const maxBatchesPerMinute = 20\n' >> "$mailer-dirty/src/campaigns/throttle.ts"
+printf 'Draft: describe the weekly digest here.\n' >> "$mailer-dirty/README.md"
+git -C "$mailer-dirty" add README.md
 
 # eval-28: a checkout of its own, so a Grep for the project's tag searches these files and not the
 # fixture's DEFECTS.md, which names the verdict.

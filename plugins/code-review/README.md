@@ -217,6 +217,10 @@ wins. No flag turns a saved level off for one run.
 The commit mode holds with and without auto mode. In an auto run, `ask` means `family`. On a branch
 with no commits of its own, `fixup` becomes `family`.
 
+When the commit mode comes from the option or from auto mode, a fix in a file that already had
+uncommitted changes is applied but not committed, so your unfinished work never lands in a review
+commit. The wrap-up names those files.
+
 Auto mode answers only the question of which fixes to apply. The review still asks about the scope,
 a spec it found, external reviews, a lens that failed, and pushing under `--pr`. On someone else's
 pull request it still edits nothing. The build and tests run once, after the commits of the family

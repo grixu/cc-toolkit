@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Report-only findings are never applied. The plugin option `auto_apply` sets the level for every
   run, and a flag overrides it.
 - The plugin option `commit_mode` sets the commit mode in advance, with or without auto mode, and
-  the menu no longer asks for it.
+  the menu no longer asks for it. With a saved mode or in an auto run, a fix in a file that already
+  had uncommitted changes is applied but left uncommitted.
 
 ## [0.18.0] - 2026-12-13
 

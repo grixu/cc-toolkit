@@ -485,6 +485,13 @@ question below out of the menu call and use that mode. With `ask` at apply level
 `full`, use `family`. `fixup` on a branch with no commits of its own above the base becomes `family`:
 say so in one line.
 
+**A commit mode the user did not pick in this run's menu never commits their unfinished work.** That
+is a saved mode, and `family` in an auto run. Before the first edit, record in the scratchpad file
+what `git status --porcelain --untracked-files=all` lists. A fix that touches a listed file is
+applied and left uncommitted in every file it touches, since half a fix in a commit can break the
+build; those files count as listed from then on. Every other fix is committed in the settled mode.
+The wrap-up names the files left uncommitted and says they held the user's own changes.
+
 **Otherwise ask the commit mode in the same call.** The same `AskUserQuestion` carries a second,
 single-select question — how the fixes get committed — so the apply phase can commit as it
 goes instead of rebuilding history afterwards:
@@ -636,7 +643,8 @@ build/tests run. Either way the wrap-up lists the commits made (`git log --oneli
 `git rebase -i --autosquash <base>` — never one the review runs.
 
 Stage only the files the apply phase edited, by path — `git add <paths>`, never `-A` or `.`
-— so the user's own uncommitted work and the review's scratchpad file stay out. Match the
+— and commit by path too, `git commit … -- <paths>`, since the index may already hold work the user
+staged. The user's other files and the review's scratchpad file stay out. Match the
 repository's commit style from `git log`; a message describes the change, never "address
 review findings". A hook that rejects a commit is reported with its output, never bypassed
 with `--no-verify`.

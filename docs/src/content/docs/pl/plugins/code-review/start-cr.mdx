@@ -174,7 +174,9 @@ To samo menu pyta, jak zacommitować to, co wejdzie:
 
 Żeby menu o to nie pytało, ustaw [opcję](/pl/plugins/code-review/reference/#opcje-pluginu) **Default commit mode**.
 
-Commity obejmują tylko pliki edytowane przez review, więc twoja własna niezacommitowana praca do nich nie trafia.
+Commity obejmują tylko pliki edytowane przez review, każdy w całości.
+Jeśli taki plik miał już twoje niezacommitowane zmiany, tryb commitowania wybrany w menu zacommituje także je.
+Tryb zapisany w opcjach i przebieg auto zostawiają ten plik bez commita, a podsumowanie go wymienia.
 Po edycjach twój build i testy uruchamiają się raz.
 Podsumowanie wymienia zrobione commity i każdą zatwierdzoną poprawkę, którą pominięto albo której nie dało się zastosować tak, jak ją zatwierdzono.
 

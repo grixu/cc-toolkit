@@ -174,7 +174,9 @@ The same menu asks how to commit what lands:
 
 To stop it asking, set the **Default commit mode** [option](/plugins/code-review/reference/#plugin-options).
 
-Commits stage only the files the review edited, so your own uncommitted work stays out of them.
+Commits take only the files the review edited, each one whole.
+If such a file already had your uncommitted changes, a commit mode you pick in the menu commits them too.
+A saved mode or an auto run leaves that file uncommitted, and the wrap-up names it.
 After the edits, your build and tests run once.
 The wrap-up lists the commits made and every approved fix that was skipped or could not be applied as approved.
 
