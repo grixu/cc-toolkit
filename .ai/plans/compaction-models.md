@@ -89,7 +89,7 @@ Kolejność kandydatów, jedna zmiana na raz, każda jako ramię z wpisem w `RUN
 - [x] 19. Zgodność z produkcją: hash każdego body z hooka wobec hashy z `run.mjs`, oba backendy, dev i sprawdzian. — dev 57/57, check-1 72/72, check-2 33/33, oba backendy.
 - [x] 20. Testy modu (`claude plugin test`), `verify-plugins`, `claude plugin validate`. — 40/40, verify-plugins OK, validate OK, docs build OK.
 - [x] 21. Świeży weryfikator (agent-engineer) wszystkich raportowanych liczb. — VERIFY.md: liczby potwierdzone; poprawki (6 pp na wynik, punkt dopasowany Gemini) dopisane.
-- [ ] 22. Lekcje: reguła (sekcja „What compaction added”, tylko nowe i ogólne), README zestawu, memory `gemini-decision-2-eval-outcome`; `pnpm eval:data push fast-jev-compaction/compaction`, `/verify`, commity chirurgiczne na `feat/gemini2` (PR #99), bez push.
+- [x] 22. Lekcje: reguła (sekcja „What compaction added”, tylko nowe i ogólne), README zestawu, memory `gemini-decision-2-eval-outcome`; `pnpm eval:data push fast-jev-compaction/compaction`, `/verify`, commity chirurgiczne na `feat/gemini2` (PR #99), bez push. — commity 89385c81, 2eaa4f38, 3498db71; R2 10ba742f; bez push.
 
 ## Założenia do cofnięcia przez właściciela
 - (a) Bez ślepej oceny właściciela proponuję drugiego etykietującego na innym modelu (np. gpt-6.3-astra przez collegium) dla ~40 wywołań z dawnego dev; rozbieżne etykiety nie liczą się. Jeśli to za drogo, zostają etykiety agenta i to piszę przy wynikach.
