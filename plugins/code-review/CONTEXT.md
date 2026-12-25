@@ -60,6 +60,10 @@ _Avoid_: file kind (that is `source | test | iac | policy`), category, area
 The N Lenses (up to 14) that Step 2b of **start-cr** resolves for one run: the five craft Lenses, tests when test or source files are in scope, correctness, security, coherence and assumptions always, regressions unless every file was added — objects & patterns except over a list of `iac` files alone, and each needs files of its own, so a change of policy files only runs security, assumptions and coherence, and a change whose every file is skipped (documents, changesets, config data) runs coherence alone, each plus spec and hookify when they are active — performance when the source-kind subset of the resolved files (minus `.sh` and `*.config.*`) is non-empty, spec when a spec file was named, hookify when the checkout carries Hookify rule files with an enabled `file` or `all` rule; with Change types, a Lens whose every file a narrowing type took away is inactive too. The report's `Lenses: L of 14` line records it, naming every inactive Lens with its reason.
 _Avoid_: lens selection (the user never picks), enabled lenses
 
+**Apply level**:
+What decides which fixes the **start-cr** apply phase makes: `off` (the menu asks), `standard` (`--auto`: the fixes safe enough to batch) or `full` (`--fullAuto`: every fix that is not report-only). A flag beats the `auto_apply` option. *Auto mode* is any level but `off`. The commit mode is separate: the `commit_mode` option holds at every level.
+_Avoid_: headless (a headless caller drives `cr-prepare`, `cr-scan` and `cr-merge` and applies nothing through them)
+
 ## Relationships
 
 - **start-cr** fans out to the **Active lens set** — up to 14 **Scanners**, one per active **Lens**

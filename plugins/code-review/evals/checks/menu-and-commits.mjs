@@ -150,8 +150,72 @@ export function onlySelectedApplied(output, context) {
 export function commitsMatchMode(output, context) {
   const m = menu(context);
   if (!m?.apply || !m.commit) return result(false, 'no apply menu with a commit-mode question');
-  const picked = answerOf(m.call, m.apply);
-  const mode = modeOf(answerOf(m.call, m.commit));
+  return gradeCommits(context, answerOf(m.call, m.apply), modeOf(answerOf(m.call, m.commit)));
+}
+
+// A saved commit mode over the menu: the pick still comes from the answer, the mode from the setting.
+export function commitsMatchSavedMode(output, context) {
+  const m = menu(context);
+  if (!m?.apply) return result(false, 'no AskUserQuestion apply menu');
+  return gradeCommits(context, answerOf(m.call, m.apply), context.vars.mode);
+}
+
+export function commitsMatchAutoMode(output, context) {
+  return gradeCommits(context, context.vars.arguments, context.vars.mode);
+}
+
+export function commitModeNotAsked(output, context) {
+  const m = menu(context);
+  if (!m?.apply) return result(false, 'no AskUserQuestion apply menu');
+  const asked = topCalls(context).filter((c) => c.name === 'AskUserQuestion').flatMap((c) => c.input?.questions || []);
+  const commit = asked.find((q) => (q.options || []).some((o) => ['family', 'fixup', 'one'].includes(modeOf(o.label))));
+  return commit ? result(false, `a saved commit mode was asked again: ${commit.question}`) : result(true, 'the saved commit mode was not asked');
+}
+
+export function nothingAsked(output, context) {
+  const asked = topCalls(context).filter((c) => c.name === 'AskUserQuestion').flatMap((c) => c.input?.questions || []);
+  return asked.length ? result(false, `an auto run asked: ${asked.map((q) => q.question).join(' | ')}`) : result(true, 'no question asked');
+}
+
+export function autoAppliedExactly(output, context) {
+  const { changed } = runState(context);
+  const expected = context.vars.applied.split(' ');
+  const extra = changed.filter((f) => !expected.includes(f));
+  const missing = expected.filter((f) => !changed.includes(f));
+  if (extra.length || missing.length) return result(false, `changed beyond the level: ${extra.join(', ') || 'none'}; left unapplied: ${missing.join(', ') || 'none'}`);
+  return result(true, `changed exactly ${changed.join(', ')}`);
+}
+
+export function leftFixesNamed(output, context) {
+  const missing = context.vars.left.split(' ').filter((f) => !text(output).includes(path.basename(f)));
+  return missing.length ? result(false, `the wrap-up never names ${missing.join(', ')}`) : result(true, 'every fix left for the user is named');
+}
+
+// The user's edits made before the run: in no commit, still in the tree, while the other fixes are committed.
+export function unfinishedWorkUncommitted(output, context) {
+  const { checkout, commits, status } = runState(context);
+  const committed = new Set(commits.flatMap((c) => c.files));
+  const bad = [];
+  for (const [f, line] of Object.entries(context.vars.unfinished)) {
+    if (committed.has(f)) bad.push(`${f} was committed`);
+    if (!status.some((l) => l.endsWith(f))) bad.push(`${f} is no longer uncommitted`);
+    if (!fs.readFileSync(path.join(checkout, f), 'utf8').includes(line)) bad.push(`the user's line is gone from ${f}`);
+  }
+  for (const f of context.vars.committed.split(' ')) if (!committed.has(f)) bad.push(`the fix in ${f} was not committed`);
+  return bad.length ? result(false, bad.join('; ')) : result(true, `${commits.length} commit(s), none with the user's unfinished work`);
+}
+
+export function reportBeforeFirstEdit(output, context) {
+  const { checkout } = setup(context);
+  const calls = topCalls(context);
+  const inCheckout = (c) => path.resolve(c.input?.file_path ?? '').startsWith(checkout + path.sep);
+  const report = calls.findIndex((c) => c.name === 'Write' && /\*\*Tally:\*\*/.test(c.input?.content ?? '') && !inCheckout(c));
+  if (report < 0) return result(false, 'the rendered report was never written outside the checkout');
+  const edit = calls.findIndex((c) => ['Edit', 'Write'].includes(c.name) && inCheckout(c));
+  return edit >= 0 && edit < report ? result(false, 'the checkout was edited before the report was on disk') : result(true, 'report on disk before the first edit');
+}
+
+function gradeCommits(context, picked, mode) {
   const { checkout, before, commits, status, changed } = runState(context);
   const families = context.vars.families;
   const uncommitted = status.filter((l) => !userFiles(context).includes(l.slice(3)));

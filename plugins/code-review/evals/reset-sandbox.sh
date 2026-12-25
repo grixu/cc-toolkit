@@ -251,6 +251,32 @@ $(for l in comments readability tests naming-module objects-patterns simplicity-
 }
 EOF
 
+# eval-63 to eval-66: the same review for a run with --auto, with --fullAuto, with a saved commit
+# mode and with --auto over unfinished work, each in a checkout of its own because each commits. One more file carries an excuse
+# comment, whose fix is report-only, so a level that applied everything would show.
+for run in auto full mode dirty; do
+  copy="$mailer-$run"
+  copy_ctx="$mailer_ctx-$run"
+  cp -R "$mailer" "$copy"
+  cp -R "$mailer_ctx" "$copy_ctx"
+  printf '// hacky but works, clean up later\nexport const sendWindowHours = (locale: string) => (locale.startsWith("en") ? 6 : 8)\n' > "$copy/src/campaigns/window.ts"
+  git -C "$copy" add src/campaigns/window.ts
+  commit "$copy" 'feat: size the send window by locale'
+  git -C "$copy" rev-parse HEAD > ".sandbox/mailer-$run.head"
+  sed -e "s#$mailer\"#$copy\"#" \
+    -e 's#"src/templates/digest.ts"\]#"src/templates/digest.ts", "src/campaigns/window.ts"]#' \
+    -e 's#{ "path": "src/templates/digest.ts".*#&,\n    { "path": "src/campaigns/window.ts", "status": "A", "kind": "source", "untracked": false }#' \
+    "$mailer_ctx/scope.json" > "$copy_ctx/scope.json"
+  # shellcheck disable=SC2016
+  excuse='- `comments` · R13 · REWRITE · `src/campaigns/window.ts:1` · "// hacky but works, clean up later" — excuses a shortcut without naming the constraint behind it → fix the code, or state why the window depends on the locale prefix'
+  awk -v excuse="$excuse" '/^KEEP:/ { print excuse; print "" } { print }' "$mailer_ctx/comments.md" > "$copy_ctx/comments.md"
+  sed -i.bak 's/files judged: 7 of 7/files judged: 8 of 8/' "$copy_ctx"/*.md && rm "$copy_ctx"/*.bak
+done
+# The user's unfinished work: one unstaged edit in a file a safe fix touches, one staged edit elsewhere.
+printf 'export const maxBatchesPerMinute = 20\n' >> "$mailer-dirty/src/campaigns/throttle.ts"
+printf 'Draft: describe the weekly digest here.\n' >> "$mailer-dirty/README.md"
+git -C "$mailer-dirty" add README.md
+
 # eval-28: a checkout of its own, so a Grep for the project's tag searches these files and not the
 # fixture's DEFECTS.md, which names the verdict.
 marker=.sandbox/arch-marker

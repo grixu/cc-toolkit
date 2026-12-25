@@ -41,6 +41,9 @@ a mechanism this file does not map, keep its intent and name the substitute in y
   blocks the commit-signing agent's socket.
   - A `git add` or `git commit` that fails for either reason is a rejected commit as the body
     defines it: report it with its output and ask the user.
+  - In a `--auto` or `--fullAuto` run nobody can answer (see Questions below), do not ask: apply the
+    remaining fixes, try no further commit, leave every uncommitted edit in the tree, and name those
+    files and the failed command in the wrap-up.
   - In an interactive run you may rerun the same command with sandbox escalation, which Codex puts
     to the user as an approval prompt.
   - Never get past it any other way: no `-c commit.gpgsign=false`, `--no-gpg-sign`, `--no-verify`

@@ -1,7 +1,7 @@
 {
   "name": "code-review",
   "version": "0.18.0",
-  "description": "Reviews a branch or pull request for correctness, security, naming, docs and more in parallel, and merges the findings into one report per file. Changes nothing until you pick the fixes to apply.",
+  "description": "Reviews a branch or pull request for correctness, security, naming, docs and more in parallel, and merges the findings into one report grouped by file. Asks which fixes to apply, or applies them without asking when you pass --auto.",
   "author": {
     "name": "Mateusz Gostański",
     "email": "mg@grixu.dev"

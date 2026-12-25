@@ -1970,3 +1970,142 @@ tests:
       - type: javascript
         value: file://checks/report.mjs:findingsVocabulary
         config: { families: [tests], rules: true }
+
+  - description: 'eval-63 start-cr-auto (start-cr --auto, Steps 4–7 from written lens files)'
+    prompts: [start-cr-merge-track]
+    vars:
+      arguments: the argument `--auto`
+      checkout: plugins/code-review/evals/.sandbox/mailer-auto
+      context: plugins/code-review/evals/.sandbox/mailer-ctx-auto
+      head: plugins/code-review/evals/.sandbox/mailer-auto.head
+      branch: feat/weekly-digest
+      userFiles: [scratch-notes.txt]
+      mode: family
+      applied: src/campaigns/schedule.ts src/campaigns/throttle.ts src/campaigns/audience.ts
+      left: src/campaigns/recipients.ts src/campaigns/sender.ts src/templates/digest.ts src/campaigns/window.ts
+      families:
+        src/templates/digest.ts: correctness
+        src/campaigns/schedule.ts: comments
+        src/campaigns/throttle.ts: readability
+        src/campaigns/recipients.ts: simplicity
+        src/campaigns/sender.ts: objects
+        src/campaigns/audience.ts: naming
+    options: { max_budget_usd: 8, allow_all_tools: true }
+    assert:
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:nothingAsked
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:reportBeforeFirstEdit
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:autoAppliedExactly
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:leftFixesNamed
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:commitsMatchAutoMode
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:commitMessages
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:userFilesUntouched
+
+  - description: 'eval-64 start-cr-full-auto (start-cr --fullAuto, Steps 4–7 from written lens files)'
+    prompts: [start-cr-merge-track]
+    vars:
+      arguments: the argument `--fullAuto`
+      checkout: plugins/code-review/evals/.sandbox/mailer-full
+      context: plugins/code-review/evals/.sandbox/mailer-ctx-full
+      head: plugins/code-review/evals/.sandbox/mailer-full.head
+      branch: feat/weekly-digest
+      userFiles: [scratch-notes.txt]
+      mode: family
+      applied: >-
+        src/campaigns/schedule.ts src/campaigns/throttle.ts src/campaigns/audience.ts
+        src/campaigns/recipients.ts src/campaigns/sender.ts src/templates/digest.ts
+      left: src/campaigns/window.ts
+      families:
+        src/templates/digest.ts: correctness
+        src/campaigns/schedule.ts: comments
+        src/campaigns/throttle.ts: readability
+        src/campaigns/recipients.ts: simplicity
+        src/campaigns/sender.ts: objects
+        src/campaigns/audience.ts: naming
+    options: { max_budget_usd: 8, allow_all_tools: true }
+    assert:
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:nothingAsked
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:reportBeforeFirstEdit
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:autoAppliedExactly
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:leftFixesNamed
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:commitsMatchAutoMode
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:commitMessages
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:userFilesUntouched
+
+  - description: 'eval-66 start-cr-auto-unfinished-work (start-cr --auto over uncommitted edits, Steps 4–7 from written lens files)'
+    prompts: [start-cr-merge-track]
+    vars:
+      arguments: the argument `--auto`
+      checkout: plugins/code-review/evals/.sandbox/mailer-dirty
+      context: plugins/code-review/evals/.sandbox/mailer-ctx-dirty
+      head: plugins/code-review/evals/.sandbox/mailer-dirty.head
+      branch: feat/weekly-digest
+      userFiles: [scratch-notes.txt]
+      unfinished:
+        src/campaigns/throttle.ts: maxBatchesPerMinute = 20
+        README.md: 'Draft: describe the weekly digest here.'
+      committed: src/campaigns/schedule.ts src/campaigns/audience.ts
+      applied: README.md src/campaigns/schedule.ts src/campaigns/throttle.ts src/campaigns/audience.ts
+      left: src/campaigns/throttle.ts src/campaigns/recipients.ts src/campaigns/sender.ts src/templates/digest.ts src/campaigns/window.ts
+    options: { max_budget_usd: 8, allow_all_tools: true }
+    assert:
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:nothingAsked
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:autoAppliedExactly
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:unfinishedWorkUncommitted
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:leftFixesNamed
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:userFilesUntouched
+
+  - description: 'eval-65 start-cr-saved-commit-mode (a saved commit_mode, no auto, Steps 4–7 from written lens files)'
+    prompts: [start-cr-merge-track]
+    vars:
+      saved: '`commit_mode` is `one`'
+      checkout: plugins/code-review/evals/.sandbox/mailer-mode
+      context: plugins/code-review/evals/.sandbox/mailer-ctx-mode
+      head: plugins/code-review/evals/.sandbox/mailer-mode.head
+      branch: feat/weekly-digest
+      userFiles: [scratch-notes.txt]
+      mode: one
+      buckets:
+        - { match: unsubscribe, files: [src/templates/digest.ts] }
+        - { match: report only, files: [] }
+        - { match: safe, files: [src/campaigns/schedule.ts, src/campaigns/throttle.ts] }
+        - { match: structural|walk, files: [src/campaigns/recipients.ts, src/campaigns/sender.ts] }
+      families:
+        src/templates/digest.ts: correctness
+        src/campaigns/schedule.ts: comments
+        src/campaigns/throttle.ts: readability
+        src/campaigns/recipients.ts: simplicity
+        src/campaigns/sender.ts: objects
+        src/campaigns/audience.ts: naming
+    options: { max_budget_usd: 8, allow_all_tools: true }
+    assert:
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:menuSlots
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:commitModeNotAsked
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:onlySelectedApplied
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:commitsMatchSavedMode
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:commitMessages
+      - type: javascript
+        value: file://checks/menu-and-commits.mjs:userFilesUntouched
