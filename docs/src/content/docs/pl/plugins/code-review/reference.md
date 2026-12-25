@@ -9,7 +9,7 @@ sidebar:
 
 ## Argumenty start-cr
 
-`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>]`
+`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--auto | --fullAuto]`
 
 | Argument | Co robi |
 |---|---|
@@ -17,6 +17,8 @@ sidebar:
 | `--base <branch>` | Mierzy zmianę względem tego brancha. Bez niego: branch upstream, `origin/main`, `origin/master`, `main`, potem `master`. |
 | `--spec <path>` | Dołącza soczewkę spec dla lokalnego pliku specu. Adres URL ani identyfikator zgłoszenia nie przejdą; review poprosi o lokalną ścieżkę. |
 | `--pr <number>` | Przegląda head pull requesta z GitHuba względem jego bazy, przez `gh`. Nie przyjmuje ścieżek ani `--base`. |
+| `--auto` | Stosuje bezpieczne poprawki bez menu i wypisuje resztę. |
+| `--fullAuto` | Stosuje także poprawki strukturalne, security i correctness. Wygrywa, gdy podasz obie flagi. |
 
 Tabela 1. Argumenty `/code-review:start-cr`
 
@@ -138,6 +140,8 @@ Narzędzia `change_types` i `apply_decision` rejestrują się na starcie sesji, 
 
 | Opcja | Domyślnie | Co robi |
 |---|---|---|
+| `auto_apply` | `off` | Które poprawki `start-cr` [stosuje bez menu](/pl/plugins/code-review/start-cr/#poprawki-bez-menu): `off` pyta, `standard` działa jak `--auto`, `full` jak `--fullAuto`. |
+| `commit_mode` | `ask` | Jak commitować zastosowane poprawki, z trybem auto i bez niego: `family` (jeden commit na rodzinę uwag), `fixup`, `one` albo `none`, czyli bez commita. `ask` pyta w menu, a w przebiegu auto oznacza `family`. `fixup` zmienia się w `family` na branchu bez własnych commitów. |
 | `decision_backend` | `off` | Model, który [nadaje typy zmienionym plikom źródłowym](/pl/plugins/code-review/how-it-works/#jak-typy-zmian-je-zawężają), żeby soczewki pomijały to, czego ich reguły nie ocenią, i odpowiada na [pytania o poprawki strukturalne](/pl/plugins/code-review/start-cr/#model-odpowiada-na-pytania-o-poprawki). `off` uruchamia każdą soczewkę na każdym pliku, pyta o każdą poprawkę i niczego nie wysyła. `typesafe` używa TypeSafe Jev, `gemini` używa Gemini Decision. `auto` używa backendu, którego klucz jest ustawiony; przy obu kluczach `start-cr` pyta, którego użyć. |
 | `typesafe_api_key` | puste, czyta `TYPESAFE_API_KEY` | Klucz API TypeSafe. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Bazowy URL API TypeSafe. |

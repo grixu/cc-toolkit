@@ -1,7 +1,7 @@
 {
   "name": "code-review",
   "version": "0.18.0",
-  "description": "Reviews a branch or pull request for correctness, security, naming, docs and more in parallel, and merges the findings into one report per file. Changes nothing until you pick the fixes to apply.",
+  "description": "Reviews a branch or pull request for correctness, security, naming, docs and more in parallel, and merges the findings into one report grouped by file. Asks which fixes to apply, or applies them without asking when you pass --auto.",
   "author": {
     "name": "Mateusz Gostański",
     "email": "mg@grixu.dev"
@@ -19,6 +19,30 @@
     "coding-standards"
   ],
   "userConfig": {
+    "auto_apply": {
+      "type": "string",
+      "title": "Apply fixes without asking",
+      "description": "Which fixes /start-cr applies without its menu. off asks every time; standard applies the safe fixes and lists the rest; full also applies the structural and security fixes it would otherwise ask about one at a time. --auto and --fullAuto override it for one run.",
+      "options": [
+        "off",
+        "standard",
+        "full"
+      ],
+      "default": "off"
+    },
+    "commit_mode": {
+      "type": "string",
+      "title": "Default commit mode",
+      "description": "How /start-cr commits the fixes it applies, with or without auto. ask asks in the menu, and means family in an auto run; family makes one commit per finding family; fixup targets the branch commits that introduced the lines; one makes a single commit; none leaves the edits uncommitted.",
+      "options": [
+        "ask",
+        "family",
+        "fixup",
+        "one",
+        "none"
+      ],
+      "default": "ask"
+    },
     "decision_backend": {
       "type": "string",
       "title": "Decision backend",

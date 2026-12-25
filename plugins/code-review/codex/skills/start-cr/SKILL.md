@@ -6,7 +6,8 @@ description: >-
   subagents over a change, merges them into one per-file report, and offers one apply menu.
   Reviews the current branch diff by default, or explicit paths, `--base <branch>`,
   `--spec <path>`, or a GitHub pull request with `--pr <number>`; on someone else's pull request
-  it drafts review comments instead of editing. Edits nothing during the review.
+  it drafts review comments instead of editing. `--auto` or `--fullAuto` applies the fixes without
+  the menu. Edits nothing during the review.
 ---
 
 # start-cr
@@ -23,7 +24,9 @@ as its Orchestrator under the host mapping.
    numbers, and a read that size loses its middle, which holds Step 3's dispatch and collect
    rules.
 4. Follow that body under the mapping. Its `$ARGUMENTS` is the text written after this skill's
-   mention, verbatim: paths, `--base <branch>`, `--spec <path>`, `--pr <number>`.
+   mention, verbatim: paths, `--base <branch>`, `--spec <path>`, `--pr <number>`,
+   `--auto`, `--fullAuto`. The body's `${user_config.…}` settings do not exist in Codex and stay
+   literal, so only the flags set the apply level.
 
 The notes below cover what the body needs from Codex beyond `host.md`.
 
@@ -55,6 +58,9 @@ every lens. Never end the turn while a child runs. In Codex nothing wakes an end
 `codex exec` exits with the children's findings lost.
 
 ## Step 6: the apply menu
+
+With `--auto` or `--fullAuto` there is no menu, under `codex exec` too: follow the body's auto
+selection. The rest of this section is for a run without them.
 
 The menu is multi-select, so ask it in chat, with the commit mode in the same message:
 

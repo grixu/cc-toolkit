@@ -31,7 +31,7 @@ W trakcie review nigdy nie edytuje kodu i startuje tylko wtedy, gdy go wywołasz
     { name: 'Wybór soczewek', does: 'Ustala, które soczewki ruszają, na podstawie plików i specu, nigdy z preferencji.', leaves: 'scope.json' },
     { name: 'Skan', does: 'Uruchamia równolegle jednego agenta scanner na każdą aktywną soczewkę.', leaves: '<lens>.md' },
     { name: 'Scalanie', does: 'Usuwa duplikaty, ponownie ocenia każdą uwagę według jednej tabeli i składa jeden raport.' },
-    { name: 'Poprawki', does: 'Jedno menu pyta, co zastosować i jak to zacommitować.', optional: true },
+    { name: 'Poprawki', does: 'Jedno menu pyta, co zastosować i jak to zacommitować, albo tryb auto stosuje poprawki sam.', optional: true },
   ]}
   next={['tester']}
 />
@@ -172,12 +172,45 @@ To samo menu pyta, jak zacommitować to, co wejdzie:
 - jeden commit na wszystko;
 - bez commita.
 
+Żeby menu o to nie pytało, ustaw [opcję](/pl/plugins/code-review/reference/#opcje-pluginu) **Default commit mode**.
+
 Commity obejmują tylko pliki edytowane przez review, więc twoja własna niezacommitowana praca do nich nie trafia.
 Po edycjach twój build i testy uruchamiają się raz.
 Podsumowanie wymienia zrobione commity i każdą zatwierdzoną poprawkę, którą pominięto albo której nie dało się zastosować tak, jak ją zatwierdzono.
 
 :::caution
 Gdy poprawka usuwa sekret ze źródeł, sam sekret nadal jest ważny. Jego rotacja to twój krok; review tego nie zrobi.
+:::
+
+## Poprawki bez menu
+
+Tryb auto to ustawienie tego pluginu; tryb uprawnień auto w Claude Code go nie włącza.
+Podaj `--auto`, żeby bezpieczne poprawki weszły bez pytania:
+
+<Strip cmd="/code-review:start-cr --auto" />
+
+Podaj `--fullAuto`, żeby weszły także te, o które review pytałoby po kolei:
+
+<Strip cmd="/code-review:start-cr --fullAuto" />
+
+| Poprawka | `--auto` | `--fullAuto` |
+|---|---|---|
+| Safe fixes oraz równie mechaniczne boy-scout extras | Zastosowane | Zastosowane |
+| Poprawki strukturalne, w tym każda security i correctness, oraz strukturalne boy-scout extras | Wypisane | Zastosowane po jednej |
+| Zweryfikowany problem, który dostałby własną opcję w menu | Wypisane | Zastosowane |
+| Uwagi tylko do raportu | Wypisane | Wypisane |
+
+Tabela 2. Co stosuje każdy poziom trybu auto
+
+Podsumowanie wymienia poprawki wprowadzone bez pytania i te zostawione tobie.
+Żeby włączyć poziom na stałe, ustaw [opcję](/pl/plugins/code-review/reference/#opcje-pluginu) **Apply fixes without asking**; flaga nadpisuje ją na jeden przebieg.
+Bez ustawionego domyślnego trybu commitów przebieg auto robi jeden commit na rodzinę uwag.
+
+Tryb auto rozstrzyga tylko, które poprawki zastosować.
+Review nadal pyta o zakres, znaleziony spec, zewnętrzne recenzje, soczewkę, która zawiodła, i wypchnięcie na pull request, a na cudzym pull requeście nadal niczego nie edytuje.
+
+:::caution
+`--fullAuto` wprowadza poprawki security i zmiany zachowania, których nikt wcześniej nie obejrzał. Build i testy uruchamiają się raz, po edycjach; gdy nie przejdą, review to zgłasza i niczego nie cofa.
 :::
 
 ## Co może pójść nie tak

@@ -2,7 +2,8 @@
 
 code-review is a Claude Code plugin that reviews a code change with up to fourteen focused reviewers
 running in parallel, then merges what they find into one report grouped by file. After the report,
-a short menu asks which fixes to apply. Nothing is edited until you choose.
+a short menu asks which fixes to apply. Nothing is edited until you choose, unless you turn on
+[auto mode](#apply-fixes-without-the-menu).
 
 ## Why not just ask Claude to review?
 
@@ -14,7 +15,7 @@ counts as a problem. This plugin instead:
 - merges the findings centrally: duplicates collapse, and severities follow one fixed table;
 - reads your project's conventions first, so a documented house style is not reported as a
   problem, and turns explicit rules in `CODING_STANDARDS.md` into findings;
-- ends with an apply menu sorted by risk, and edits only what you select.
+- ends with an apply menu sorted by risk, and edits only what you select or what the auto level you set allows.
 
 It reviews how code reads and is structured, whether it does what it evidently means to do,
 whether the change agrees with its own docs, contracts and config, and whether it relies on
@@ -48,6 +49,8 @@ Plugin commands carry the plugin's name as a prefix:
 /code-review:start-cr --base develop           # measure the change against develop
 /code-review:start-cr --spec docs/feature.md   # also check the change against a local spec
 /code-review:start-cr --pr 42                   # review GitHub pull request #42 against its base
+/code-review:start-cr --auto                    # apply the safe fixes without asking
+/code-review:start-cr --fullAuto                # apply the structural and security fixes too
 ```
 
 With no paths, it reviews your branch's changes. It finds the base branch in this order: the
@@ -181,11 +184,43 @@ as approved. When a fix removes a secret from the source, rotating that secret i
 The same menu asks how to commit what lands: one commit per finding family, made as each family
 lands (each security fix in a commit of its own); fixup commits onto the branch commits that
 introduced the edited lines, when the branch has commits of its own; one commit for everything; or
-nothing. With `--pr` it then offers to push the commits to the pull request's branch, when that
+nothing. Set the plugin option **Default commit mode** and the menu stops asking this; see the next
+section. With `--pr` it then offers to push the commits to the pull request's branch, when that
 branch is writable from here.
 
 Before applying anything, the review saves the report and your selection to the session's scratch
 directory, so a long apply walk survives a context compaction.
+
+## Apply fixes without the menu
+
+Auto mode replaces the menu with a level you set in advance. It is this plugin's own setting: Claude
+Code's auto permission mode does not turn it on.
+
+| Fix | `--auto` | `--fullAuto` |
+|---|---|---|
+| Safe fixes, and boy-scout extras of the same mechanical kind | applied | applied |
+| Structural fixes, every security and correctness fix included, and structural boy-scout extras | listed, not applied | applied one at a time, no question |
+| A verified problem that would get its own menu option | listed, not applied | applied |
+| Report-only findings | listed, not applied | listed, not applied |
+
+The flags work for one run. To turn auto mode on for every run, or to fix the commit mode, set the
+plugin options (`/plugin` → code-review → configure):
+
+| Option | Values | Default |
+|---|---|---|
+| **Apply fixes without asking** (`auto_apply`) | `off`, `standard` (as `--auto`), `full` (as `--fullAuto`) | `off` |
+| **Default commit mode** (`commit_mode`) | `ask`, `family` (one commit per finding family), `fixup`, `one`, `none` (leave uncommitted) | `ask` |
+
+A flag beats the saved level, so `--auto` lowers a saved `full` for that run. With both flags, full
+wins. No flag turns a saved level off for one run.
+
+The commit mode holds with and without auto mode. In an auto run, `ask` means `family`. On a branch
+with no commits of its own, `fixup` becomes `family`.
+
+Auto mode answers only the question of which fixes to apply. The review still asks about the scope,
+a spec it found, external reviews, a lens that failed, and pushing under `--pr`. On someone else's
+pull request it still edits nothing. The build and tests run once, after the commits of the family
+and fixup modes are made: when they fail, the review reports it and reverts nothing.
 
 ## Customize with your project's rules
 
@@ -397,7 +432,7 @@ new session.
 In Codex, a skill is mentioned with `$`:
 
 ```
-$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>]   # --pr needs network, see limits
+$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--auto | --fullAuto]   # --pr needs network, see limits
 ```
 
 `start-cr` runs only when you mention it. The headless `$code-review:cr-prepare`, `cr-scan` and
@@ -418,8 +453,10 @@ Limits under Codex:
   `agents.max_concurrent_threads_per_session` in `config.toml`.
 - `request_user_input` is unavailable in Default mode, so questions and the apply menu come as
   numbered chat messages. Answer in your next message.
+- The plugin options do not exist in Codex, so only `--auto` and `--fullAuto` turn on auto mode,
+  and an auto run commits per family.
 - Under `codex exec`, every question, the apply menu included, stops the run and nothing it gates
-  is applied. Answer with `codex exec resume <id> "<answer>"`. `resume` takes no `-C` or `-s`; set
+  is applied. `--auto` and `--fullAuto` skip the menu. Answer with `codex exec resume <id> "<answer>"`. `resume` takes no `-C` or `-s`; set
   the sandbox with `-c sandbox_mode=...`.
 - The `workspace-write` sandbox keeps `.git` read-only and blocks the gpg-agent socket, so a commit
   mode stops and asks instead of committing. Adding `<repo>/.git` to

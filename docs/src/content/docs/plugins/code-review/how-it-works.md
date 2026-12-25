@@ -165,6 +165,8 @@ The apply menu offers those classes as its options, at most four, and only those
 - **An unconfirmed finding is report only**, and never takes the headline.
 - **Some coherence and assumptions fixes are report only**, wherever the side the fix would rewrite may be the right one, or the fix lives outside the repository, such as a dependency bump.
 
+With `--auto` or `--fullAuto` the same classes decide [what is applied without the menu](/plugins/code-review/start-cr/#apply-fixes-without-the-menu).
+
 Before the first edit, the report and your selection go to a file in the session's scratch directory, so a long walk survives a context compaction.
 
 ## What stays on disk
@@ -178,7 +180,7 @@ Before the first edit, the report and your selection go to a file in the session
 
 Table 3. What a review leaves behind
 
-Nothing else is written, and nothing is committed unless you chose a commit mode.
+Nothing else is written, and nothing is committed unless you chose a commit mode or turned on auto mode.
 
 ## Next steps
 
