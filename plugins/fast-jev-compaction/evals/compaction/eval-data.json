@@ -3,7 +3,14 @@
   "root": "local",
   "paths": [
     "cases.jsonl",
-    "extract"
+    "extract",
+    "diag",
+    "models",
+    "check",
+    "heads",
+    "panel",
+    "r1",
+    "gd2-arms"
   ],
-  "sha256": "8a1b922bf94ab864be29d17ae8642fc4e99f3628efc7aad82fc135bfa30b4b08"
+  "sha256": "10ba742f6bfb1a03be685d25435633e9fcb1b410d98580ac9559b31b9dcc386b"
 }

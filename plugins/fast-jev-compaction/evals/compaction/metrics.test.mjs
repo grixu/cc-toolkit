@@ -39,12 +39,14 @@ test('a recorded compaction is asked about every call outside the pinned message
   ]
   const messages = [{ role: 'user', text: 'Fix the bug', toolUses: [] }, ...['a', 'b', 'c', 'd', 'e'].flatMap((id) => call(id, { file_path: id + '.ts' }))]
   const notes = []
-  const ask = async ({ input, questions }) => {
-    notes.push(JSON.stringify(input).includes('900 chars (omitted)'))
-    return Object.fromEntries(Object.keys(questions).map((key) => [key, { type: 'binary', p: key === 'result_t1' ? 0.9 : 0.2 }]))
+  const asker = {
+    async ask(state, questions) {
+      notes.push(JSON.stringify(state).includes('900 chars (omitted)'))
+      return { answers: Object.fromEntries(Object.keys(questions).map((key) => [key, { noul: key === 'result_t1' ? 0.9 : 0.2 }])) }
+    },
   }
 
-  const answers = await askCase({ messages, labels: [] }, ask)
+  const answers = await askCase({ messages, labels: [] }, asker)
 
   assert.deepEqual(answers, { t1: { call: 0.2, result: 0.9 }, t2: { call: 0.2, result: 0.2 } })
   assert.deepEqual(notes, [true])
