@@ -163,6 +163,25 @@ Numbers in `plugins/jev-skill-suggestion/evals/skill-choice/README.md`; run logs
   old `prose_suffices` key with its orientation set per backend, so the hook's requests matched the eval's byte for byte
   (550/550) and the frozen answers still apply.
 
+## What change-types added (2026-12-25)
+
+Numbers in `plugins/code-review/evals/change-types/README.md`; run logs in its git-ignored `local/models/RUNS.md`.
+
+- **For a tool that removes work, a raw count rewards its errors.** Both new models first missed the old models' count of
+  removed lens–file pairs. A blind Fable + Opus panel on the disputed pairs showed most of the old models' surplus was
+  wrong removals (Gemini v1: 107 wrong to 71 right), so the bar became "at least as many right and at most as many
+  wrong pairs as the old model at its own rule threshold".
+- **A reworded arm removes pairs no earlier label covers.** Label every pair a new arm removes before scoring it; three
+  more blind batches were needed as the rounds moved.
+- **Censor per pair, not per run.** Dropping every run where the tool was live lost 23 of 39 holdout runs; reading what
+  it removed from the tool results in the transcripts kept them, with only those pairs unscored.
+- **One synthetic negative set the threshold for both new models.** A framework config the app loads at startup read as
+  tooling at p 0.72–0.75; one clause per backend took it to 0.17 and let the rule pick 0.60 for both.
+- **A pass by one pair on a case the writer was shown is not yet a pass.** Gemini's 72 against 71 hung on one file
+  described in the brief; report the score with the writer's read set dropped from both arms (here 68/40 against 67/64).
+- **A billing error looks like a model that removes nothing.** The runner exited 0 and printed "removed 0" when TypeSafe
+  ran out of credits; check every call's status before reading a round.
+
 ## How to run the move
 
 1. Ask the owner up front for the error budget (as realized wrong in leave-one-run-out), the dev progress metric,
