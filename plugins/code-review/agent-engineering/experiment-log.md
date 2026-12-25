@@ -753,3 +753,22 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
   review: Gemini 0.25/0.125 (26.2%, margin 0.023 to the nearest declined fix, against 0.065/0.5 at 22.0% and 0.013);
   the margin stays under v1's median replay shift of 0.04, accepted until step 10 measures v2's. apply_decision always
   asks the measured models; typesafe_model sets only change_types.
+
+## 2026-12-25 — change-types on jev-1.16.0 and gemini-decision-2
+
+- Change: `change_types` pins jev-1.16.0 (wording jv1) and gemini-decision-2 (wording gd5) through
+  `CHANGE_MODELS` and `CHANGE_VARIANTS`; `CONFIDENT` 0.6 for both (was 0.8); `typesafe_model` removed.
+  Plan: `.ai/plans/change-types-models.md`.
+- Hypothesis: the new models type files as well once each gets its own wording of `tooling` and
+  `presentation_only` and a threshold from a pre-registered rule (lowest on 0.60–0.95 with no wrong exclusion and a
+  0.05 margin to every negative).
+- Data: 30 synthetic cases; dev replay of 24 past reviews (790 source files, 35 findings on answered files); holdout
+  replay of 36 reviews (96 uncensored findings). Blind Fable + Opus labels on every removed pair (54 + 50 + 2
+  file-types). Jev ×3 runs, Gemini once (deterministic). Cost not recorded.
+- Delta (dev, weighted pairs right/wrong): Gemini v1 @0.60 71/107 → v2+gd5 @0.60 72/62; Jev 1.14 @0.60 65.33/39 →
+  1.16+jv1 @0.60 68/12.67. 0 wrong exclusions everywhere. With the Gemini writer's 18 read files dropped: 68/40 vs 67/64.
+- Holdout (scored once after both freezes): 0 wrong exclusions for all arms, margins v2 0.59, Jev 0.58; removed pairs
+  v1 2823 → v2 456, Jev 1.14 1318.7 → 1.16 325.7 (no precision labels on the holdout). Upper bound at 0 wrong ≈ 3.1%, optimistic: the 96 findings are 79 distinct lens–file pairs. The old models also had 0 there.
+- Caveats: the Gemini pass is by one pair on a file described to its writer; dev precision is in-sample to the rounds.
+  Production hashes match the eval (dev 601/601, holdout 2807/2807).
+- Decision (owner, 2026-12-24): precision bar instead of the raw pair count; wired both models.

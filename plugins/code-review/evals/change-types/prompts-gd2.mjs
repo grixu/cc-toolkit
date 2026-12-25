@@ -1,6 +1,6 @@
-import { binary, promptVersion } from '../../../../scripts/decision-prompt-version.mjs'
+import { binary } from '../../../../scripts/decision-prompt-version.mjs'
 
-export const { apply, restoreAnswers } = promptVersion({
+export const variant = {
   questions: {
     database: binary(
       'Does the file at `path` define how data is stored in a database, or the queries the program runs against it?',
@@ -28,4 +28,4 @@ export const { apply, restoreAnswers } = promptVersion({
       'Strings are rendered as escaped text, or raw HTML appears only in lines the diff leaves as they were.',
     ),
   },
-})
+}
