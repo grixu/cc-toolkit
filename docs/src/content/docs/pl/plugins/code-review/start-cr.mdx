@@ -209,7 +209,9 @@ Podsumowanie wymienia poprawki wprowadzone bez pytania i te zostawione tobie.
 Bez ustawionego domyślnego trybu commitów przebieg auto robi jeden commit na rodzinę uwag.
 
 Tryb auto rozstrzyga tylko, które poprawki zastosować.
-Review nadal pyta o zakres, znaleziony spec, zewnętrzne recenzje, soczewkę, która zawiodła, i wypchnięcie na pull request, a na cudzym pull requeście nadal niczego nie edytuje.
+Review nadal pyta o zakres, znaleziony spec, zewnętrzne recenzje, soczewkę, która zawiodła, i wypchnięcie na pull request.
+Jako reviewer cudzego pull requesta nadal niczego nie edytuje, a gdy zamiast tego wybierzesz przejrzenie lokalnych zmian takiego brancha, wraca menu.
+Czyj to branch, review sprawdza przez `gh`; gdy to się nie uda, mówi o tym i wprowadza poprawki jak na twoim branchu.
 
 :::caution
 `--fullAuto` wprowadza poprawki security i zmiany zachowania, których nikt wcześniej nie obejrzał. Build i testy uruchamiają się raz, po edycjach; gdy nie przejdą, review to zgłasza i niczego nie cofa.

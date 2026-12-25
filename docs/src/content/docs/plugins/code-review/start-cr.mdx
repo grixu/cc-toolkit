@@ -209,7 +209,9 @@ To turn a level on for every run, set the **Apply fixes without asking** [option
 Unless you set a default commit mode, an auto run makes one commit per finding family.
 
 Auto mode decides only which fixes to apply.
-The review still asks about the scope, a spec it found, external reviews, a lens that failed and pushing to a pull request, and it still edits nothing on someone else's pull request.
+The review still asks about the scope, a spec it found, external reviews, a lens that failed and pushing to a pull request.
+As the reviewer of someone else's pull request it still edits nothing, and if you choose to review that branch's local changes instead, the menu comes back.
+The review learns whose branch it is from `gh`; when that check fails, it says so and applies fixes as on your own branch.
 
 :::caution
 `--fullAuto` applies security and behavior changes nobody looked at first. Your build and tests run once, after the edits; when they fail, the review reports it and reverts nothing.

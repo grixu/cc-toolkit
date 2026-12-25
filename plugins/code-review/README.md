@@ -222,8 +222,10 @@ uncommitted changes is applied but not committed, so your unfinished work never 
 commit. The wrap-up names those files.
 
 Auto mode answers only the question of which fixes to apply. The review still asks about the scope,
-a spec it found, external reviews, a lens that failed, and pushing under `--pr`. On someone else's
-pull request it still edits nothing. The build and tests run once, after the commits of the family
+a spec it found, external reviews, a lens that failed, and pushing under `--pr`. As the
+reviewer of someone else's pull request it still edits nothing, and when you choose to review such a
+branch's local changes instead, the menu comes back. It learns whose branch it is from `gh`: when
+that check fails, the review says so and applies fixes as on your own branch. The build and tests run once, after the commits of the family
 and fixup modes are made: when they fail, the review reports it and reverts nothing.
 
 ## Customize with your project's rules
