@@ -67,3 +67,13 @@ The baselines keep everything, drop every output, or keep only what `Read` retur
   simply be repeated, so it is expected to drop such outputs on purpose. Compare the arms on `used` first.
 - The weights run from 10 to 691. The 52 needed outputs carry about as much information as 26 equally weighted ones, and
   about 14 of those are in holdout. Expect wide intervals.
+
+## Moving to Jev 1.16 and Gemini Decision 2 (2026-12-25)
+
+Plan: `.ai/plans/compaction-models.md`. Run logs and every number: `local/models/RUNS.md` (git-ignored, in R2).
+
+- Production's two questions were at chance on every model (AUC 0.48–0.60): the result question's "re-running would not do" clause made a needed `Read` score 0.04–0.05, and every arm dropped every output at 0.5.
+- One question per output, "does it belong to work still in progress", worded per backend (R3), lifted AUC to about 0.77; the decision-basis question answered yes to almost everything, and wording rounds R4–R7, result heads (R6) and code facts did not beat R3.
+- Labels: a two-labeller panel (Opus, gpt-6.2-sol) settled by a third model; gpt cited copies Claude Code re-emits after a compaction boundary for 45 of 162 "needed" labels. Needed outputs are now almost all re-fetches.
+- Frozen on pooled dev + check-1: Gemini v2 result cutoff 0.28 (Read 0.23); Jev 1.16 asked twice and averaged, cutoff 0.78 (Read 0.38); calls never dropped. On untouched check-2 (33 compactions, one needed output ≈ 6 pp): Gemini 70.2% needed dropped / 7.0% unused kept / 0 fallbacks, Jev 75.9% / 6.6% / 0; keep-only-Read 63.4% / 12.1% / 3; old models 100% dropped.
+- They pass only under assumption A (compared with keep-only-Read at a matched share of unused kept), which the owner had not confirmed when it was wired. Jev's matched pass is robust; Gemini's holds only at cutoffs ≤ 0.21 and misses by one small output at the closest matched point. At the registered, unmatched condition both miss keep-only-Read.

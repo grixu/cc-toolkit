@@ -182,7 +182,18 @@ Numbers in `plugins/code-review/evals/change-types/README.md`; run logs in its g
 - **A billing error looks like a model that removes nothing.** The runner exited 0 and printed "removed 0" when TypeSafe
   ran out of credits; check every call's status before reading a round.
 
-## How to run the move
+## What compaction added (2026-12-25)
+
+Numbers in `plugins/fast-jev-compaction/evals/compaction/README.md`; run logs in its git-ignored `local/models/RUNS.md`.
+
+- **An escape clause in a question sends a literal model to the floor.** "Re-running the tool would not do" made both new models score a needed `Read` at 0.04–0.05; two hand-made cases with obvious answers showed it in four requests, before any round.
+- **Batching was not the cause of flat p.** One question per request moved AUC by under 0.02; test the cheap explanation before rebuilding context.
+- **A "was this the basis of a decision" question answers yes to nearly everything,** and combining questions by max lets one such question flood the rest. Score each question's AUC and drop the flat one before combining.
+- **A baseline that breaks the caps is not a bar.** Keep-only-Read kept 39% unused and fell back in 24 compactions; compare at a matched operating point, and ask the owner before the round, not after.
+- **Labellers read copies the host re-emits.** Claude Code re-pastes earlier tool output after a compaction boundary; one labeller cited only those copies for 45 of 162 needed labels. Tell labellers to ignore them.
+- **A fresh set from later sessions can be a different population.** After the owner moved to REPL mode, 98% of tool calls at the hook were `REPL`/`Poll`, so keep-only-Read equalled drop-everything there; check the tool mix before labelling a set.
+- **A non-deterministic model can need repeated asks in production.** Single Jev 1.16 runs failed the cross-run fit check; averaging two asks passed it, at twice the requests.
+
 
 1. Ask the owner up front for the error budget (as realized wrong in leave-one-run-out), the dev progress metric,
    the production scope and approval for live runs. Each one changed the outcome here.
