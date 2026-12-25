@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import type { Answers } from '../hooks/decision.ts'
+import { forProvider, type Answers } from '../hooks/decision.ts'
 import { CHANGE_QUESTIONS, CONFIDENT, FIELD_BUDGET, HEAD_LINES, changeTypesInput, changeTypesRequest, typesOf } from '../hooks/change-types.ts'
 import { classifyChange } from '../hooks/register.ts'
 
@@ -122,6 +122,32 @@ test('a failed request or a bad path leaves that file with no types', async () =
   const result = await classifyChange($, { checkout: '/work', files: ['src/a.ts', 'src/refused.ts', '../etc/passwd', 'src/missing/../../x'] }, OPTIONS)
   expect(result.files.map((f) => f.types)).toEqual([['tooling'], [], [], []])
   expect(result.files.slice(1).every((f) => /^no answer:/.test(f.reason))).toBe(true)
+})
+
+test('file types are judged by the models the threshold was measured on, whatever Jev model the user picked', async () => {
+  const jev = fake({ TYPESAFE_API_KEY: 'k' }, () => ALL_NO)
+  const gemini = fake({ GEMINI_DECISIONS_API_KEY: 'g' }, () => ALL_NO)
+
+  await classifyChange(jev.$, { checkout: '/work', files: ['src/a.ts'] }, { decision_backend: 'typesafe', typesafe_model: 'jev-latest' })
+  await classifyChange(gemini.$, { checkout: '/work', files: ['src/a.ts'] }, { decision_backend: 'gemini' })
+
+  expect(jev.sent[0].model).toBe('jev-1.16.0')
+  expect(gemini.sent[0].model).toBe('gemini-decision-2')
+})
+
+test('each backend is asked its own wording of tooling and presentation-only, and the shared wording of the rest', () => {
+  const request = changeTypesRequest({ path: 'a.vue', diff: '@@ -1 +1 @@\n+x' })
+
+  const jev = forProvider(request, 'typesafe').questions
+  const gemini = forProvider(request, 'gemini').questions
+
+  for (const asked of [jev, gemini]) {
+    expect(Object.keys(asked)).toEqual(Object.keys(CHANGE_QUESTIONS))
+    expect(asked.tooling).not.toEqual(CHANGE_QUESTIONS.tooling)
+    expect(asked.presentation_only).not.toEqual(CHANGE_QUESTIONS.presentation_only)
+    expect(asked.frontend).toEqual(CHANGE_QUESTIONS.frontend)
+  }
+  expect(jev.tooling).not.toEqual(gemini.tooling)
 })
 
 test('auto with both keys asks the user to choose', async () => {

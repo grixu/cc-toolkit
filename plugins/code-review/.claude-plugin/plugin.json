@@ -43,12 +43,6 @@
       "description": "Base URL of the TypeSafe API",
       "default": "https://api.typesafe.ai"
     },
-    "typesafe_model": {
-      "type": "string",
-      "title": "Jev model",
-      "description": "Model name or alias for change_types, such as jev-latest. apply_decision always asks jev-1.16.0, on which its thresholds were measured.",
-      "default": "jev-1.14.0"
-    },
     "gemini_api_key": {
       "type": "string",
       "title": "Gemini API key",

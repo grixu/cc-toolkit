@@ -140,8 +140,7 @@ The `change_types` and `apply_decision` tools are registered when a session star
 | `decision_backend` | `off` | The model that [types changed source files](/plugins/code-review/how-it-works/#how-change-types-narrow-them) so lenses skip what their rules can't judge, and answers [walk questions](/plugins/code-review/start-cr/#let-a-model-answer-walk-questions). `off` runs every lens on every file, asks about every fix and sends nothing anywhere. `typesafe` uses TypeSafe Jev, `gemini` uses Gemini Decision. `auto` uses the backend whose key is set; with both keys, `start-cr` asks which to use. |
 | `typesafe_api_key` | empty, reads `TYPESAFE_API_KEY` | The TypeSafe API key. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Base URL of the TypeSafe API. |
-| `typesafe_model` | `jev-1.14.0` | Model name or alias for `change_types`. `apply_decision` always asks `jev-1.16.0`, on which its thresholds were measured. |
-| `gemini_api_key` | empty, reads `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY` | A Gemini Developer API key with access to `gemini-decision-1` (`change_types`) and `gemini-decision-2` (`apply_decision`). |
+| `gemini_api_key` | empty, reads `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY` | A Gemini Developer API key with access to `gemini-decision-2`. |
 | `collegium_run` | `ask` | Adds an OpenAI Codex review through the [collegium](https://github.com/grixu/cc-toolkit/tree/main/plugins/collegium) plugin beside the lenses: `always`, `never`, or `ask` once per review. Sends the change to OpenAI. |
 | `omp_run` | `ask` | Adds an omp review through Collegium the same way, on its own. Sends the change to the providers the Collegium config maps for omp, such as MiniMax, Z.ai or OpenAI. |
 

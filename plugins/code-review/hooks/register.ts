@@ -1,7 +1,7 @@
 import { ask, limiter } from './decision.ts'
 import { CHOICE_NEEDED, chooseBackends, createProvider, hasAnyKey, providerKeys } from './providers/index.ts'
 import { APPLY_MODELS, INERT_CONVENTIONS, THRESHOLDS, alwaysWalked, applyDecisionRequest, excerptAround, hunksAround, linesOf, walkDecision, type Finding } from './apply-decision.ts'
-import { CHANGE_TYPES, CONFIDENT, changeTypesRequest, headOf, typesOf } from './change-types.ts'
+import { CHANGE_MODELS, CHANGE_TYPES, CONFIDENT, changeTypesRequest, headOf, typesOf } from './change-types.ts'
 
 const TOOL = 'apply_decision'
 export const TOOL_ID = 'mcp__code-review__apply_decision'
@@ -183,7 +183,7 @@ export async function decideWalk($, input, options) {
   return { backend: name, model: provider.model, thresholds, decisions }
 }
 
-// THRESHOLDS hold only for the models they were measured on, so typesafe_model is left to change_types.
+// THRESHOLDS hold only for the models they were measured on.
 function measuredModels(options) {
   return { ...options, typesafe_model: APPLY_MODELS.typesafe, gemini_model: APPLY_MODELS.gemini }
 }
@@ -239,7 +239,7 @@ export async function classifyChange($, input, options) {
   if (chosen === 'choose')
     return `${CHOICE_NEEDED} both a TypeSafe and a Gemini key are set and decision_backend is auto. Ask the user whether to use typesafe (Jev) or gemini, then call ${TYPES_TOOL_ID} again with \`backend\` set to the answer.`
   const name = chosen[0]
-  const provider = createProvider(name, keys, options)
+  const provider = createProvider(name, keys, { ...options, typesafe_model: CHANGE_MODELS.typesafe, gemini_model: CHANGE_MODELS.gemini })
   const confident = CONFIDENT[name]
   const limit = limiter(CONCURRENCY)
 
