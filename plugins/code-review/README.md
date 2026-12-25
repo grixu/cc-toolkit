@@ -462,7 +462,8 @@ Limits under Codex:
 - The plugin options do not exist in Codex, so only `--auto` and `--fullAuto` turn on auto mode,
   and an auto run commits per family.
 - Under `codex exec`, every question, the apply menu included, stops the run and nothing it gates
-  is applied. `--auto` and `--fullAuto` skip the menu. Answer with `codex exec resume <id> "<answer>"`. `resume` takes no `-C` or `-s`; set
+  is applied. `--auto` and `--fullAuto` skip the menu, and when the sandbox refuses their first
+  commit they leave all the fixes uncommitted instead of stopping. Answer with `codex exec resume <id> "<answer>"`. `resume` takes no `-C` or `-s`; set
   the sandbox with `-c sandbox_mode=...`.
 - The `workspace-write` sandbox keeps `.git` read-only and blocks the gpg-agent socket, so a commit
   mode stops and asks instead of committing. Adding `<repo>/.git` to
