@@ -435,7 +435,7 @@ on to the apply phase in the same turn without asking:
 | Safe fixes, and the boy-scout extras that travel as a batch | apply | apply |
 | The structural walk: every `security` fix and every boy-scout fix that joins the walk included | leave | apply |
 | A verified problem the menu would give its own option: one no rule names, or a `spec` · wrong-implementation with a one-edit fix | leave | apply |
-| A fix that failed a check under *Judge the fix*, even when the merge routed it to the walk | leave | leave |
+| A fix that failed a check under *Judge the fix*, even when the merge routed it to the walk. The change of behaviour the finding itself asks for, as in a `correctness` or `security` fix, is not a failure; a side effect it does not ask for is | leave | leave |
 | Report-only | leave | leave |
 
 Everything below the menu and the commit question binds an auto run too, with the level standing in
