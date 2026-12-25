@@ -6,11 +6,15 @@
 // Costly: an output the session used later, or fetched again, was dropped. Cheap: an output nothing used was kept.
 // Calls are weighted back to how often their kind occurs, since later-used ones were sampled on purpose.
 import path from 'node:path'
-import { DEFAULT_OPTIONS, decideCall } from '../../src/compact.ts'
+import { decideCall } from '../../src/compact.ts'
+import { geminiWording, jevWording } from '../../src/wordings.ts'
 import { auc, interval, joinAnswers, metricsArgs, percent, printTable, readJsonl, share, tune, withInterval } from '../../../../scripts/decision-eval.mjs'
 
-export const CURRENT = DEFAULT_OPTIONS.keepThreshold
-const GRID = [CURRENT, ...Array.from({ length: 19 }, (_, i) => Number(((i + 1) * 0.05).toFixed(2)))]
+const RESULT_CUTOFFS = Array.from({ length: 19 }, (_, i) => Number(((i + 1) * 0.05).toFixed(2)))
+
+export function productionCutoffs(backend) {
+  return (backend === 'gemini' ? geminiWording : jevWording).cutoffs
+}
 
 export function unitsOf(cases) {
   return cases.flatMap((c) =>
@@ -18,12 +22,12 @@ export function unitsOf(cases) {
   )
 }
 
-export function action(unit, keepThreshold) {
-  return decideCall({ id: unit.call, tool: unit.tool, pinned: false }, unit, { keepThreshold }).action
+export function action(unit, cutoffs) {
+  return decideCall({ id: unit.call, tool: unit.tool, pinned: false }, unit, cutoffs).action
 }
 
-export function score(units, cutoff) {
-  return tally(units, (u) => action(u, cutoff))
+export function score(units, cutoffs) {
+  return tally(units, (u) => action(u, cutoffs))
 }
 
 function tally(units, decide) {
@@ -37,33 +41,36 @@ function tally(units, decide) {
     lostUsed: rate(outputs.filter((u) => u.outcome === 'used'), lost),
     lostRefetched: rate(outputs.filter((u) => u.outcome === 'refetched'), lost),
     cheap: rate(outputs.filter((u) => u.outcome === 'unused'), (u) => !lost(u)) ?? 0,
-    lostCalls: rate(units.filter((u) => u.call_used), (u) => decide(u) === 'drop_call'),
   }
 }
 
 function report(args) {
-  const { answered, failed } = joinAnswers(readJsonl(args.data), readJsonl(args.answers))
+  const records = readJsonl(args.answers)
+  const { answered, failed } = joinAnswers(readJsonl(args.data), records)
+  const current = productionCutoffs(records[0]?.backend)
   const units = unitsOf(answered).filter((u) => !args['high-confidence'] || u.confidence === 'high')
-  const [dev, holdout] = ['dev', 'holdout'].map((split) => units.filter((u) => u.split === split))
-  const cap = args.maxCostly ?? score(dev, CURRENT).costly ?? 0
-  const tuned = tune(dev, GRID, score, cap)
+  const splits = Map.groupBy(units, (u) => u.split)
+  const dev = splits.get('dev') ?? []
+  const unseen = [...splits].filter(([split]) => split !== 'dev')
+  const cap = args.maxCostly ?? score(dev, current).costly ?? 0
+  const tuned = dev.length && unseen.length ? tune(dev, [current.result, ...RESULT_CUTOFFS].map((result) => ({ ...current, result })), score, cap) : undefined
 
   console.log(`${answered.length} compactions answered, ${failed} failed; ${units.length} labelled calls`)
   const row = (name, list, decide) => {
     const s = tally(list, decide)
     const range = (field) => interval(list, (l) => tally(l, decide)[field], args.rounds)
-    return [name, list.length, withInterval(s.costly, range('costly')), percent(s.lostUsed), percent(s.lostRefetched), withInterval(s.cheap, range('cheap')), percent(s.lostCalls)]
+    return [name, list.length, withInterval(s.costly, range('costly')), percent(s.lostUsed), percent(s.lostRefetched), withInterval(s.cheap, range('cheap'))]
   }
-  const at = (cutoff) => (u) => action(u, cutoff)
-  printTable(['Policy', 'Calls', 'Needed output dropped', 'of those used', 'of those fetched again', 'Unused output kept', 'Needed call dropped'], [
-    row(`current cutoff ${CURRENT}, dev`, dev, at(CURRENT)),
-    row(`current cutoff ${CURRENT}, holdout`, holdout, at(CURRENT)),
-    ...(tuned === undefined ? [] : [row(`tuned on dev to ${tuned}, holdout`, holdout, at(tuned))]),
-    row('keep everything, holdout', holdout, () => 'keep'),
-    row('drop every output, holdout', holdout, () => 'drop_result'),
-    row('keep only Read outputs, holdout', holdout, (u) => (u.tool === 'Read' ? 'keep' : 'drop_result')),
+  const at = (cutoffs) => (u) => action(u, cutoffs)
+  const readCutoff = Number((current.result - current.readOffset).toFixed(2))
+  printTable(['Policy', 'Calls', 'Needed output dropped', 'of those used', 'of those fetched again', 'Unused output kept'], [
+    ...[...splits].map(([split, list]) => row(`production cutoff ${current.result} (Read ${readCutoff}), ${split}`, list, at(current))),
+    ...(tuned === undefined ? [] : unseen.map(([split, list]) => row(`tuned on dev to ${tuned.result}, ${split}`, list, at(tuned)))),
+    row('keep everything, all', units, () => 'keep'),
+    row('drop every output, all', units, () => 'drop_result'),
+    row('keep only Read outputs, all', units, (u) => (u.tool === 'Read' ? 'keep' : 'drop_result')),
   ])
-  if (tuned === undefined) console.log(`No cutoff keeps dropped needed outputs within ${percent(cap)} on dev.`)
+  if (dev.length && unseen.length && tuned === undefined) console.log(`No cutoff keeps dropped needed outputs within ${percent(cap)} on dev.`)
 
   const p = (used) => units.filter((u) => u.outcome !== null && (u.outcome !== 'unused') === used).map((u) => u.keepResult)
   console.log(`\nAUC of "keep the output", needed against unused, all calls unweighted: ${auc(p(true), p(false))?.toFixed(3) ?? '—'}`)
