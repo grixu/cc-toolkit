@@ -85,12 +85,15 @@ function modelCandidates(req: ChoiceRequest): Candidate[] {
   return fitting
 }
 
+// model-choice has not been measured on Jev 1.16 yet, so it keeps the model its prompts were written for.
+const CHOICE_MODELS = { typesafe_model: 'jev-1.14.0' }
+
 // Keys come from the environment only, and two keys under `auto` take TypeSafe rather than asking anyone.
 async function decisionProvider($, backend: Backend): Promise<DecisionProvider | undefined> {
   const keys = await providerKeys($, undefined)
   if (!hasAnyKey(keys)) return undefined
   const chosen = chooseBackends({ decision_backend: backend }, undefined, keys, 'collegium')
-  return createProvider(chosen === 'choose' ? 'typesafe' : chosen[0], keys, undefined)
+  return createProvider(chosen === 'choose' ? 'typesafe' : chosen[0], keys, CHOICE_MODELS)
 }
 
 function describe(model: Model): string {
