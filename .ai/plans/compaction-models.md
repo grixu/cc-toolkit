@@ -103,3 +103,5 @@ Kolejność kandydatów, jedna zmiana na raz, każda jako ramię z wpisem w `RUN
 - Stare modele na tych samych etykietach: v1 90.6%, 1.14 96.8%; nowe w rundzie R3: 61–67%.
 - Bez zamrożenia, sprawdzian 2 nietknięty. Czekam na decyzję właściciela o warunku 1 (`local/models/RUNS.md`, wpis „panel labels final”).
 - R7 (pytanie wprost o powrót do treści): gorsze od R3 na obu backendach; mieszanki offline też nie przechodzą. Rundy brzmienia zatrzymane regułą; najlepsze pozostaje R3.
+
+Decyzja właściciela 2026-12-25: założenie A (porównanie z „zostaw tylko Read” w tym samym punkcie) zaakceptowane; wpięcie R3 na obu backendach zostaje.
