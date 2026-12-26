@@ -193,6 +193,8 @@ Numbers in `plugins/fast-jev-compaction/evals/compaction/README.md`; run logs in
 - **Labellers read copies the host re-emits.** Claude Code re-pastes earlier tool output after a compaction boundary; one labeller cited only those copies for 45 of 162 needed labels. Tell labellers to ignore them.
 - **A fresh set from later sessions can be a different population.** After the owner moved to REPL mode, 98% of tool calls at the hook were `REPL`/`Poll`, so keep-only-Read equalled drop-everything there; check the tool mix before labelling a set.
 - **A non-deterministic model can need repeated asks in production.** Single Jev 1.16 runs failed the cross-run fit check; averaging two asks passed it, at twice the requests.
+- **Fit a non-deterministic model's cutoffs jointly on at least three runs.** Jev's averaged cutoffs, fitted on one run, broke the unused cap on 2 of 3 later production runs. The joint refit holds on all three, by about one heavy output: near the cutoff, the run-to-run shift in p is as large as the gap to the cap.
+- **A question that decides nothing still shapes the others.** Dropping compaction's `call_` question, unused at its cutoff of 0, moved Gemini's `result_` answers (median Δp 0.006, up to 0.54) and broke its frozen cutoffs. Remove a question only with a re-measurement.
 
 
 1. Ask the owner up front for the error budget (as realized wrong in leave-one-run-out), the dev progress metric,
