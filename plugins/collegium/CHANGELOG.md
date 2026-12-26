@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The model and effort choice asks `jev-1.16.0` or `gemini-decision-2`, each in its own wording. Carrying out an
+  approved plan, bounded research and reviewing a whole change against a rule table are now described as medium-tier
+  work. Gemini mostly follows that; Jev, which used to send almost every task to the high tier, still picks high for
+  many of them.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added
