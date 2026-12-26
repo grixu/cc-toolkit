@@ -197,6 +197,24 @@ Numbers in `plugins/fast-jev-compaction/evals/compaction/README.md`; run logs in
 - **A question that decides nothing still shapes the others.** Dropping compaction's `call_` question, unused at its cutoff of 0, moved Gemini's `result_` answers (median Δp 0.006, up to 0.54) and broke its frozen cutoffs. Remove a question only with a re-measurement.
 
 
+## What model-choice added (2026-12-26)
+
+Numbers in `plugins/collegium/evals/model-choice/README.md`; run logs in its git-ignored `local/rounds/RUNS.md`.
+
+- **Group a round's errors by the choice behind the label before the next round.** 6 of jv2's 8 too-weak picks were one
+  instruction from one session, and its label contradicted the owner's stated rule. The label was wrong, not the wording.
+- **"Already settled" matches nearly every brief.** A literal model took a clear goal for a settled approach and sent 10
+  of 17 hard tasks down (final labels). Say that the method is decided, not only what is wanted.
+- **An old model that always gives the safe answer sets a bar nothing useful can meet.** Jev 1.14 sent almost everything
+  to high, so its 0-1 weaker picks were a constant, not skill. Put the constant baselines in the table and ask the owner
+  for a limit before the first round.
+- **Scale a limit to the size of the check set before running it.** 3 of 51 became 1 of 26 by rounding down, and the arm
+  missed by one task in two of three runs.
+- **Check that every option still gets picked.** Both new arms gained hits overall while never choosing low, which the old
+  Gemini did; the total hid it until a verifier counted picks per option.
+
+## How to run the move
+
 1. Ask the owner up front for the error budget (as realized wrong in leave-one-run-out), the dev progress metric,
    the production scope and approval for live runs. Each one changed the outcome here.
 2. Baseline every model (old and new, both backends) on the current prompt, on dev. A holdout scored now counts as
