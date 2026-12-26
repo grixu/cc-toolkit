@@ -41,9 +41,11 @@ What happens:
 1. The skill measures the branch against the base named in the request, or else the base of its open PR, the nearest stacked PR or the default branch.
 2. It reads the diff, the PR and its reviews, the tickets and specs it is given, and the code around the change.
 3. It writes one chapter per mechanism, assembles the page, checks it and publishes it.
-4. When the branch already has a story, given as a link in the request (`story <link>`), published earlier in the session or linked in the PR body under `## Code story`, it updates the changed chapters and publishes a new version under the same link.
+4. When the branch already has a story, given as a link in the request (`story <link>`), published earlier in the session or linked in the PR body under `## Code story`, it updates the changed chapters and publishes a new version under the same link. The link can be a claude.ai page or an artifact of the branch's pull request.
 
 A new story is private. Share it on claude.ai before its link goes into a PR. With `dev-kit` installed, `/dev-kit:pr-open` asks for a story in a subagent and puts the link into the PR body.
+
+With `pr-artifact` in the request, the skill publishes nothing. It also writes `story-static.html`, the same story without JavaScript, and ends with its path. `pr-open` uses this to put the story in the pull request's **Artifacts** tab when its **Pull request artifacts** option is on.
 
 ## Settings
 

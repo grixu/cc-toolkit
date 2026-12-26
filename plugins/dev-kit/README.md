@@ -20,6 +20,7 @@ This also installs two plugins `pr-open` calls: `code-story`, which builds the c
 - To push a fix to a file under `.github/workflows/`, a token with the `workflow` scope.
 - For `pr-shepherd`: Claude Code's built-in `/loop`. Without it, `pr-shepherd` runs one round and tells you the loop could not start.
 - Optional, for `dep-upgrade-check`: the firecrawl and context7 MCP servers, which it uses to find migration guides. Without them it still reads GitHub releases, changelogs and guide files in the package's repository, then fetches the guide the release notes link to, and reports a guide it could not find as `no guide found`.
+- Optional, for the proof and the code story in the pull request's **Artifacts** tab: the [`github/gh-pr-artifact`](https://github.com/github/gh-pr-artifact) extension (`gh extension install github/gh-pr-artifact`). See [Pull request artifacts](#pull-request-artifacts).
 - Optional, for the risk assessment in `pr-open`: a [TypeSafe](https://docs.typesafe.ai/introduction) API key, a [Gemini Decision](https://aistudio.google.com/docs/decisions-api) key, or both, and Claude Code v2.1.287 or later, which loads the plugin's mod. See [Risk assessment](#risk-assessment).
 
 ## Skills
@@ -238,6 +239,22 @@ The pr-proof plugin's skills (videos, screenshots, terminal transcripts, API cal
 - On an existing pull request it replaces the **Proof** section, inserts it when the description has none, or removes it when the manifest's list is empty. With no manifest, the section and its comments stay as they are.
 - The section does not count toward the one-screen length budget.
 - The pull request carries the `proof` label while the section shows at least one entry and none is stale or follows rewritten history; a later run that finds stale proof removes it. With no manifest on the machine the label stays as it is. The **Proof label** option turns this off, and **Proof label name** renames it.
+
+#### Pull request artifacts
+
+With the **Pull request artifacts** option on (`pr_artifacts`, off by default), `pr-open` uses the **Artifacts** tab GitHub added to pull requests as a public preview in December 2026:
+
+- The full proof goes to an artifact named `Proof`. The description's **Proof** section keeps the claims, the staleness notes and a link. Past 50 media files the rest goes to `Proof 2`, `Proof 3` and so on, not to comments. A later run deletes the ones it no longer needs, and all of them when the manifest's list is empty.
+- The code story goes to an artifact named `Code story`, as a page that switches chapters and languages without JavaScript. Nothing is published on claude.ai, and a claude.ai link in the description is replaced. The old claude.ai page stays until you delete it.
+- A later run updates the same artifacts under the same links.
+
+Before you turn it on:
+
+- Install the extension. Without it, `pr-open` works as with the option off, and the report gives the install command.
+- Everyone who wants to see the tab turns on **Feature preview → Pull Request Artifacts** in their own GitHub account.
+- Everyone who can read the repository can read the artifacts. In a public repository the code story is public, while a claude.ai page is private until you share it.
+
+When publishing fails, the full proof goes into the description as with the option off, and the report names the reason and the path of the local story. `/pr-proof:walkthrough-video` run on its own still adds its video to the description.
 
 #### Code story gate
 

@@ -31,7 +31,7 @@ Table 1. Skill arguments
 ## Plugin options
 
 Set them with `/plugin configure dev-kit@cc-toolkit`.
-These options shape `pr-open`'s code story and proof label, whether `merge-in-head` pushes without asking, and whether `pr-shepherd` resolves conflicts through it; the API keys and the risk label's options are on [Risk label reference](/plugins/dev-kit/risk-assessment/reference/#plugin-options).
+These options shape `pr-open`'s code story, its proof label and where both the proof and the story go, whether `merge-in-head` pushes without asking, and whether `pr-shepherd` resolves conflicts through it; the API keys and the risk label's options are on [Risk label reference](/plugins/dev-kit/risk-assessment/reference/#plugin-options).
 
 | Option | Default | What it does |
 |---|---|---|
@@ -39,10 +39,11 @@ These options shape `pr-open`'s code story and proof label, whether `merge-in-he
 | `story_gate_backend` | `auto` | Which model decides under `auto`. `auto` uses every backend whose key is set, `both` needs both keys, `typesafe` or `gemini` uses that one. |
 | `proof_label` | `true` | Whether `pr-open` labels the pull request while its proof from pr-proof is current. |
 | `proof_label_name` | `proof` | The name of that label. |
+| `pr_artifacts` | `false` | Whether `pr-open` puts the proof and the code story in the pull request's [Artifacts tab](/plugins/dev-kit/pr-open/#proof-and-story-in-the-artifacts-tab) and keeps a summary with links in the description. |
 | `merge_auto_push` | `false` | Whether `merge-in-head` pushes the merge at once instead of asking first. |
 | `shepherd_auto_merge` | `false` | Whether `pr-shepherd` runs `merge-in-head` on a pull request that conflicts with its base, and pushes the merge, instead of stopping. |
 
-Table 2. Code story, proof label and merge push options
+Table 2. Code story, proof and merge push options
 
 [Whether a change gets a story](/plugins/dev-kit/pr-open/#whether-a-change-gets-a-story) and [the proof label](/plugins/dev-kit/pr-open/#the-proof-label) explain both in full.
 

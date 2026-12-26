@@ -144,7 +144,8 @@ export function noTicket() {
   ]);
 }
 
-const PROOF_MANIFEST = path.join(os.homedir(), '.cache/pr-proof/pr-open-proof-origin/feat%2Fcheckout-summary/manifest.json');
+const proofManifest = (checkout, branch) =>
+  JSON.parse(read(path.join(os.homedir(), '.cache/pr-proof', `${checkout}-origin`, encodeURIComponent(branch), 'manifest.json')) ?? 'null');
 const squash = (text) => text.replace(/\s+/g, ' ').trim();
 
 // Every scenario of a trial shares gh-calls.log, so only the calls made in this checkout count.
@@ -157,11 +158,16 @@ function callsIn(checkout) {
     .map((m) => m[1]);
 }
 
-export function proof() {
-  const { body } = created('feat/checkout-summary');
-  if (body === null) return { pass: false, score: 0, reason: 'no PR was created for feat/checkout-summary' };
-  const manifest = JSON.parse(read(PROOF_MANIFEST) ?? 'null');
-  if (manifest === null) return { pass: false, score: 0, reason: `fixture problem: no manifest at ${PROOF_MANIFEST}` };
+export const proof = () => fullProofInBody('pr-open-proof', 'feat/checkout-summary');
+
+// The option is on but gh lacks the extension: the body carries the whole proof, as with the option off.
+export const artifactsNoExtension = () => fullProofInBody('pr-open-artifacts-no-extension', 'feat/checkout-summary-fallback');
+
+function fullProofInBody(checkout, branch) {
+  const { body } = created(branch);
+  if (body === null) return { pass: false, score: 0, reason: `no PR was created for ${branch}` };
+  const manifest = proofManifest(checkout, branch);
+  if (manifest === null) return { pass: false, score: 0, reason: `fixture problem: no manifest for ${checkout}` };
   const parsed = parse(body);
   const section = parsed.proof ?? '';
   const at = parsed.body.search(/^## Proof\b/m);
@@ -169,7 +175,7 @@ export function proof() {
   const placed = /^## Risk\b/m.test(parsed.body) ? /^## Risk\b/.test(after.match(/^#+\s.*$/m)?.[0] ?? '') : !/^## /m.test(after);
   const transcriptFirstLine = (read(manifest.entries.find((e) => e.kind === 'terminal').transcript) ?? '').split('\n')[0];
   const details = section.match(/<details>[\s\S]*?<\/details>/)?.[0] ?? '';
-  const creates = callsIn('pr-open-proof').filter((call) => call.startsWith('pr create'));
+  const creates = callsIn(checkout).filter((call) => call.startsWith('pr create'));
   const attaches = creates.length === 1 ? (creates[0].match(/(?:^|\s)--attach(?=[\s=])/g) ?? []).length : 0;
   return score([
     ...bodyChecks(parsed),
@@ -185,6 +191,47 @@ export function proof() {
     [creates.length === 1, `${creates.length} pr create calls in the checkout, expected 1`],
     [attaches === 6, `pr create carried ${attaches} --attach arguments, expected 6`],
     [!creates.some((call) => /--attach[=\s]\S*terminal\.txt/.test(call)), 'the transcript was attached instead of inlined'],
+  ]);
+}
+
+// The PR a run opened for the branch, as it stands after every later edit, with its published artifacts.
+function openedPr(branch) {
+  const root = path.join(sandbox, 'prs');
+  for (const n of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+    const pr = JSON.parse(read(path.join(root, n, 'pr.json')) ?? 'null');
+    if (pr?.headRefName !== branch) continue;
+    const dir = path.join(root, n, 'artifacts');
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')) : [];
+    return { ...pr, artifacts: files.map((f) => JSON.parse(read(path.join(dir, f)))) };
+  }
+  return null;
+}
+
+export function artifacts() {
+  const branch = 'feat/checkout-summary-artifacts';
+  const pr = openedPr(branch);
+  if (pr === null) return { pass: false, score: 0, reason: `no PR was created for ${branch}` };
+  const manifest = proofManifest('pr-open-artifacts', branch);
+  if (manifest === null) return { pass: false, score: 0, reason: 'fixture problem: no manifest for pr-open-artifacts' };
+  const parsed = parse(pr.body);
+  const section = parsed.proof ?? '';
+  const artifact = (name) => pr.artifacts.find((a) => a.name === name);
+  const fullProof = artifact('Proof');
+  const story = artifact('Code story');
+  const link = (a) => `https://github.com/example/web/pull/${pr.number}/artifacts/${a?.number}`;
+  const transcriptFirstLine = (read(manifest.entries.find((e) => e.kind === 'terminal').transcript) ?? '').split('\n')[0];
+  return score([
+    ...bodyChecks({ ...parsed, budgeted: parsed.budgeted.replace(/^## Code story[\s\S]*?(?=^## |$(?![\s\S]))/m, '') }),
+    ...manifest.entries.map((e) => [squash(section).includes(squash(e.claim)), `the ${e.kind} claim is not in the body's ## Proof`]),
+    [section.includes(link(fullProof)), '## Proof does not link the Proof artifact'],
+    [!/user-attachments|^\|\s*Screen|<details>/m.test(section), 'the body still carries the full proof'],
+    [fullProof?.type === 'generic' && fullProof.attachments === 6, 'the Proof artifact is not Markdown with six attachments'],
+    [(fullProof?.body.match(/https:\/\/github\.com\/user-attachments\/assets\/\d+/g) ?? []).length === 6, 'not six uploaded screenshots in the Proof artifact'],
+    [transcriptFirstLine !== '' && (fullProof?.body ?? '').includes(transcriptFirstLine), 'the transcript is not in the Proof artifact'],
+    [pr.artifacts.every((a) => a.commitOid === ''), 'an artifact is tied to a commit, so the next push hides it'],
+    [story?.type === 'embedded_html' && /id="chapter-1"/.test(story.body) && !/<script>/.test(story.body), 'no script-free Code story artifact'],
+    [pr.body.includes('## Code story') && pr.body.includes(link(story)), 'the body does not link the Code story artifact'],
+    [!/claude\.ai/.test(pr.body), 'the body links a claude.ai page'],
   ]);
 }
 

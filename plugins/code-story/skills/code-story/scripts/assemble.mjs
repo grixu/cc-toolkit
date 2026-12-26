@@ -1,16 +1,20 @@
 #!/usr/bin/env node
 // Builds <dir>/story.html from <dir>/story.json, <dir>/chapters/*.html and <dir>/diagrams/,
 // filling every fact git can answer, then runs check.mjs on the result.
-// Usage: node assemble.mjs <dir>   (run inside the repository the story describes)
+// Usage: node assemble.mjs <dir> [--static]   (run inside the repository the story describes)
+// --static also writes <dir>/story-static.html, the same story without JavaScript.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PLACEHOLDER, check, report } from './check.mjs'
+import { PLACEHOLDER, check, checkStatic, report } from './check.mjs'
+import { toStatic } from './static-page.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const dir = process.argv[2]
-if (!dir) fail('usage: node assemble.mjs <story-dir>')
+const args = process.argv.slice(2)
+const wantsStatic = args.includes('--static')
+const dir = args.find((arg) => !arg.startsWith('--'))
+if (!dir) fail('usage: node assemble.mjs <story-dir> [--static]')
 
 const story = JSON.parse(readFileSync(join(dir, 'story.json'), 'utf8'))
 const languages = story.languages?.length ? story.languages : ['en']
@@ -81,7 +85,17 @@ const out = join(dir, 'story.html')
 writeFileSync(out, html)
 const result = check(html)
 console.log(`${out}\n${report(result)}`)
-process.exit(result.errors.length ? 1 : 0)
+if (result.errors.length) process.exit(1)
+if (wantsStatic) writeStaticPage()
+
+function writeStaticPage() {
+  const staticHtml = toStatic(html)
+  const staticOut = join(dir, 'story-static.html')
+  writeFileSync(staticOut, staticHtml)
+  const staticResult = checkStatic(staticHtml)
+  console.log(`${staticOut}\n${report(staticResult)}`)
+  if (staticResult.errors.length) process.exit(1)
+}
 
 function git(...args) {
   try {

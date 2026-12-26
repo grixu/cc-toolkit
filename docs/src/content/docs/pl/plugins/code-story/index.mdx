@@ -99,7 +99,7 @@ Gdy uruchomisz skill ponownie, szuka istniejącej historii w tej kolejności:
 
 1. Link do historii w twojej prośbie.
 2. Historia, którą opublikował dla tego brancha wcześniej w tej samej rozmowie.
-3. Sekcja `## Code story` z linkiem `claude.ai` w opisie pull requesta.
+3. Sekcja `## Code story` w opisie pull requesta, z linkiem `claude.ai` albo linkiem do artefaktu tego pull requesta.
 
 Strona zapisuje swoje repozytorium, branch, bazę i commit head.
 Gdy repozytorium i branch się zgadzają, skill aktualizuje historię, zamiast zaczynać od nowa.
@@ -133,6 +133,9 @@ Nowa historia to prywatny Artifact na claude.ai.
 Dopóki jej nie udostępnisz, otworzysz ją tylko ty.
 Udostępnij ją na claude.ai, zanim link trafi do pull requesta, bo inaczej reviewerzy jej nie otworzą.
 pr-open przypomina o tym, gdy dodaje link do nowej historii.
+
+Gdy w dev-kit włączona jest opcja [Pull request artifacts](/pl/plugins/dev-kit/pr-open/#dowód-i-historia-w-zakładce-artifacts), historia trafia do zakładki **Artifacts** pull requesta, a nie na claude.ai.
+Przeczyta ją wtedy każdy, kto ma dostęp do odczytu repozytorium.
 
 Strona cytuje linie twojego kodu i zawiera nazwę repozytorium, branch, bazę i commit head.
 Widzi je każdy, komu ją udostępnisz.

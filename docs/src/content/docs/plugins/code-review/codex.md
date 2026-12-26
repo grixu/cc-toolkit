@@ -30,7 +30,7 @@ After an edit, run `codex plugin add code-review@cc-toolkit` again, which refres
 In Codex, a skill is mentioned with `$`, not `/`:
 
 ```
-$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>]
+$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--auto | --fullAuto]
 ```
 
 The arguments mean what they mean for [`/code-review:start-cr`](/plugins/code-review/reference/#arguments-of-start-cr).
@@ -58,11 +58,12 @@ So the lens rules have one source, and a fix to a rule reaches both hosts.
 |---|---|
 | Parallel lenses | Scanners run as Codex sub-agents, so the lenses run in waves. Six run at a time under multi-agent v1; under v2, the session's slots minus one, three by default. Codex picks the version for the model. Raise the cap with `agents.max_concurrent_threads_per_session` in `config.toml`. |
 | Questions | `request_user_input` is unavailable in Default mode, so questions and the apply menu come as numbered chat messages. Answer in your next message. |
-| `codex exec` | Every question, the apply menu included, stops the run, and nothing it gates is applied. Answer with `codex exec resume <id> "<answer>"`. `resume` takes no `-C` or `-s`; set the sandbox with `-c sandbox_mode=...`. |
-| Commits | The `workspace-write` sandbox keeps `.git` read-only and blocks the gpg-agent socket, so a commit mode stops and asks instead of committing. |
+| `codex exec` | Every question, the apply menu included, stops the run, and nothing it gates is applied. `--auto` and `--fullAuto` skip the menu. Answer with `codex exec resume <id> "<answer>"`. `resume` takes no `-C` or `-s`; set the sandbox with `-c sandbox_mode=...`. |
+| Commits | The `workspace-write` sandbox keeps `.git` read-only and blocks the gpg-agent socket, so a commit mode stops and asks instead of committing. Under `codex exec`, an auto run applies every fix its level allows and leaves them uncommitted. |
 | `--pr` | It needs network for `gh` and `git fetch`, a writable `.git`, and a writable directory beside the repository for the pull request's worktree. `workspace-write` gives none of them, and this path is untested under Codex. |
 | Scanner tools | Codex has no per-agent tool list, so a Scanner gets Codex's full toolset. That it edits nothing rests on its prompt alone. |
 | `/security-review`, `/code-review` | Claude Code's built-in commands don't exist in Codex and are never offered. |
+| Auto mode | The plugin options don't exist in Codex, so only `--auto` and `--fullAuto` turn it on, and an auto run commits per finding family. |
 | Decision backend | It is a Claude Code plugin option, so under Codex no file is skipped by change type and every structural fix in the walk is asked one at a time. |
 
 Table 1. What works differently under Codex

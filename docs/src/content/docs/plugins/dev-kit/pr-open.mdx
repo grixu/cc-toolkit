@@ -124,6 +124,26 @@ When the repository has no such label yet, `pr-open` creates it once. It never e
 The label is on by default.
 Set the **Proof label** option (`proof_label`) to off to stop it, or **Proof label name** (`proof_label_name`) to rename it, with `/plugin configure dev-kit@cc-toolkit`.
 
+## Proof and story in the Artifacts tab
+
+GitHub added an **Artifacts** tab to pull requests as a public preview in December 2026.
+With the **Pull request artifacts** option on (`pr_artifacts`, off by default), `pr-open` publishes there:
+
+- **The full proof**, as an artifact named `Proof`. The description's **Proof** section keeps the claims, the staleness notes and a link. Past 50 media files the rest goes to `Proof 2`, `Proof 3` and so on, not to comments. A later run deletes the ones it no longer needs, and all of them when the manifest's list is empty.
+- **The code story**, as an artifact named `Code story`. The page switches chapters and languages without JavaScript. Nothing is published on claude.ai, and a claude.ai link in the description is replaced. The old page stays on claude.ai until you delete it.
+
+A later run updates the same artifacts under the same links.
+
+Before you turn it on with `/plugin configure dev-kit@cc-toolkit`:
+
+1. Install GitHub's extension for `gh`: `gh extension install github/gh-pr-artifact`. Without it, `pr-open` works as with the option off, and the report gives this command.
+2. Turn on **Feature preview → Pull Request Artifacts** in your GitHub account. Everyone who wants to see the tab does this in their own account.
+
+:::caution
+Everyone who can read the repository can read the artifacts.
+In a public repository the code story is public, while a claude.ai page is private until you share it.
+:::
+
 ## The code story
 
 A background subagent builds the branch's [code story](/plugins/code-story/): a page that explains the change chapter by chapter.
@@ -289,6 +309,7 @@ The report ends with a one-line suggestion to run `/dev-kit:pr-shepherd`.
 - **The assignment or the label fails.** The pull request stays open, and the report says why.
 - **Your `gh` is older than 2.99.0.** With a **Proof** section, `gh pr create` fails on the `--attach` flag. Update `gh` and run `pr-open` again.
 - **A proof file is missing or fails to upload.** A missing file leaves its entry out of the **Proof** section. An upload that fails is named in the report.
+- **Publishing to the Artifacts tab fails.** The full proof goes into the description, as with the option off. For the story, the report gives the reason and the path of the local file.
 - **The code story fails.** The pull request opens without a **Code story** section, and the report says why.
 - **The gate skipped a story you wanted.** The report names the answer that decided it. Set `code_story` to `always` and run `pr-open` again. Once the description links the story, later runs keep it up to date even under `auto`.
 

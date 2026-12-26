@@ -124,6 +124,26 @@ Gdy repozytorium nie ma jeszcze takiej etykiety, `pr-open` tworzy ją raz. Nigdy
 Etykieta jest domyślnie włączona.
 Żeby ją wyłączyć, ustaw opcję **Proof label** (`proof_label`) na off, a żeby zmienić jej nazwę, ustaw **Proof label name** (`proof_label_name`). Obie zmienisz przez `/plugin configure dev-kit@cc-toolkit`.
 
+## Dowód i historia w zakładce Artifacts
+
+W grudniu 2026 GitHub dodał do pull requestów zakładkę **Artifacts** (public preview).
+Z włączoną opcją **Pull request artifacts** (`pr_artifacts`, domyślnie wyłączona) `pr-open` publikuje w niej:
+
+- **Pełny dowód** jako artefakt `Proof`. W sekcji **Proof** w opisie zostają twierdzenia, notki o nieaktualności i link. Powyżej 50 plików multimediów reszta trafia do `Proof 2`, `Proof 3` i tak dalej, a nie do komentarzy. Późniejsze uruchomienie usuwa te, które są już zbędne, a przy pustej liście w manifeście wszystkie.
+- **Historię zmiany** jako artefakt `Code story`. Strona przełącza rozdziały i języki bez JavaScriptu. Na claude.ai nic nie jest publikowane, a link do claude.ai w opisie zostaje zastąpiony. Stara strona zostaje na claude.ai, dopóki jej nie usuniesz.
+
+Późniejsze uruchomienie aktualizuje te same artefakty pod tymi samymi linkami.
+
+Zanim włączysz opcję przez `/plugin configure dev-kit@cc-toolkit`:
+
+1. Zainstaluj rozszerzenie GitHuba do `gh`: `gh extension install github/gh-pr-artifact`. Bez niego `pr-open` działa jak przy wyłączonej opcji, a raport podaje to polecenie.
+2. Włącz **Feature preview → Pull Request Artifacts** na swoim koncie GitHub. Każdy, kto chce widzieć zakładkę, robi to na własnym koncie.
+
+:::caution
+Artefakty przeczyta każdy, kto ma dostęp do odczytu repozytorium.
+W publicznym repozytorium historia zmiany jest publiczna, a strona na claude.ai jest prywatna, dopóki jej nie udostępnisz.
+:::
+
 ## Historia zmiany
 
 Subagent w tle buduje [historię zmiany](/pl/plugins/code-story/) brancha: stronę, która wyjaśnia zmianę rozdział po rozdziale.
@@ -289,6 +309,7 @@ Raport kończy się jednolinijkową sugestią, żeby uruchomić `/dev-kit:pr-she
 - **Przypisanie albo etykieta się nie udają.** Pull request zostaje otwarty, a raport mówi dlaczego.
 - **Twoje `gh` jest starsze niż 2.99.0.** Przy sekcji **Proof** `gh pr create` pada na fladze `--attach`. Zaktualizuj `gh` i uruchom `pr-open` ponownie.
 - **Brakuje pliku dowodu albo nie udaje się go wysłać.** Wpis z brakującym plikiem wypada z sekcji **Proof**. Nieudane wysłanie jest wymienione w raporcie.
+- **Publikacja w zakładce Artifacts się nie udaje.** Pełny dowód trafia do opisu, jak przy wyłączonej opcji. Dla historii raport podaje powód i ścieżkę lokalnego pliku.
 - **Historia zmiany się nie udaje.** Pull request otwiera się bez sekcji **Code story**, a raport mówi dlaczego.
 - **Bramka pominęła potrzebną historię.** Raport podaje odpowiedź, która o tym zdecydowała. Ustaw `code_story` na `always` i uruchom `pr-open` ponownie. Gdy opis linkuje już historię, kolejne uruchomienia aktualizują ją także przy `auto`.
 

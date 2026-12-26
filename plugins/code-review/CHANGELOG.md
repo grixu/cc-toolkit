@@ -25,6 +25,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The `typesafe_model` option: both decision tools pin the models their thresholds were measured on.
 
+## [0.19.0] - 2026-12-25
+
+### Added
+
+- Auto mode for `/start-cr`. `--auto` applies the safe fixes without the menu and lists the rest;
+  `--fullAuto` also applies the structural, security and correctness fixes the walk would ask about.
+  Report-only findings are never applied. The plugin option `auto_apply` sets the level for every
+  run, and a flag overrides it.
+- The plugin option `commit_mode` sets the commit mode in advance, with or without auto mode, and
+  the menu no longer asks for it. With a saved mode or in an auto run, a fix in a file that already
+  had uncommitted changes is applied but left uncommitted.
+
 ## [0.18.0] - 2026-12-13
 
 ### Changed

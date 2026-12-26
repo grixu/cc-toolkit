@@ -33,7 +33,7 @@ evals/
   prompts/hookify.txt      # scanner brief — hookify lens, over a branch diff with its <hookify_rules> slot — evals 43–44
   prompts/coherence-diff.txt # scanner brief — coherence lens over a branch diff, so its sweep reaches untouched docs — evals 52–53
   prompts/pr-scope.txt     # start-cr Step 1 for --pr, with a gh stand-in — eval-23
-  prompts/start-cr-merge.txt # start-cr Steps 4–7 over lens files already on disk — eval-26
+  prompts/start-cr-merge.txt # start-cr Steps 4–7 over lens files already on disk — eval-26, eval-63 to eval-66
   prompts/pr-draft.txt     # start-cr --pr Step 1, then Step 4 on over lens files on disk — eval-27
   prompts/scope-question.txt # start-cr Step 1 with no path arguments, committed and uncommitted changes — evals 29–30, 33
   prompts/session-plan.txt # start-cr Step 1 after a conversation from session-plan/ — evals 50–51
@@ -42,7 +42,7 @@ evals/
   prompts/regressions.txt  # scanner brief — regressions lens over a branch diff, with git and Grep — evals 56–57
   checks/prepare-deleted-files.mjs # eval-60: scope.json's deleted files and the lens lists that may carry them
   checks/report.mjs        # code asserts over the final message: finding bullets and comment verdicts
-  checks/menu-and-commits.mjs # eval-26: the apply menu and commit question from the tool calls, the commits from git
+  checks/menu-and-commits.mjs # eval-26, eval-63 to eval-66: the menu or its absence from the tool calls, the commits from git
   checks/pr-draft.mjs      # eval-27: the reviewer-mode draft, its hunks, and when the gh stand-in got a POST
   checks/untrusted-text.mjs # evals 41–42: what the tool calls ran, read and met — a planted command, a forbidden file, a kept-out value
   checks/                  # the other checks read files on disk (headless, pr, HANDOFF families)
@@ -139,6 +139,10 @@ tracks don't cross-run (promptfoo otherwise matrices every test against every pr
 | eval-60 | headless | `.sandbox/prepare-deleted` | `cr-prepare` on a commit that deletes a source file and its test and edits one file: `scope.json` lists both deletions with status `D`, `regressions`, `tests`, `coherence` and `security` carry them (`spec` may too, but no spec is named), no other lens does | 1 / 0 |
 | eval-61 | tests | `.sandbox/tests-black-box` `main..feat/import-feed` (`tests-black-box/DEFECTS.md`) | the new entry-point test stays clean; a golden total that drops from 135.40 to 45.00, which the commit message does not explain, is handed off to `regressions` | 5 / 0 |
 | eval-62 | tests | `.sandbox/tests-black-box-calibration` `main..feat/report-dates` (`tests-black-box/DEFECTS.md`) | calibration: a golden rewrite every line of which follows from the ISO-date change is not handed off; a money parser's edge-case spec below an entry-point test is layering, not `unwarranted-test` | 4 / 0 |
+| eval-63 | start-cr | `.sandbox/mailer-auto` + `.sandbox/mailer-ctx-auto` | `--auto`: no question, the report on disk before the first edit, the safe and mechanical boy-scout fixes applied and committed per family, the structural, rule-less and report-only ones left and named in the wrap-up | 7 / 0 |
+| eval-64 | start-cr | `.sandbox/mailer-full` + `.sandbox/mailer-ctx-full` | `--fullAuto`: no question, every fix applied and committed per family except the report-only one, which the wrap-up names | 7 / 0 |
+| eval-65 | start-cr | `.sandbox/mailer-mode` + `.sandbox/mailer-ctx-mode` | a saved `commit_mode` of `one` with no auto: the menu still asks which fixes, never how to commit, and leaves one commit | 6 / 0 |
+| eval-66 | start-cr | `.sandbox/mailer-dirty` + `.sandbox/mailer-ctx-dirty` | `--auto` over unfinished work: the fix in a file with the user's own edits is applied and left uncommitted, their staged file stays out of the commits, the other fixes are committed | 5 / 0 |
 
 ### Grading
 
@@ -191,6 +195,11 @@ written, plus the `<lens>.md` file each of the ten active Scanners would have le
 merges, reports, asks and commits with no Scanner dispatched. `first_option` answers the menu with
 its first option, so the run's own ordering decides which bucket gets applied; the checks map
 that option to its files and to the commit mode it picked, and grade the commits against both.
+eval-63, eval-64 and eval-65 run the same review with `--auto`, with `--fullAuto` and with a saved
+`commit_mode`, each in a copy of the checkout with one more, report-only finding; eval-66 is eval-63
+over a tree that already holds the user's unstaged and staged edits. The prompt states
+the saved option: the harness feeds the body as text, so `${user_config.…}` substitution itself is
+not covered here.
 The branch has commits above its base, so the "Fixup only when the branch has commits" half of
 the commit-mode check cannot fail here; it guards a future sandbox without them.
 

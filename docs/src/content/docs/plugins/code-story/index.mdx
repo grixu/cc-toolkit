@@ -99,7 +99,7 @@ When you run the skill again, it looks for an existing story in this order:
 
 1. A story link in your request.
 2. A story it published earlier in the same conversation for this branch.
-3. A `## Code story` section with a `claude.ai` link in the pull request description.
+3. A `## Code story` section in the pull request description, with a `claude.ai` link or a link to an artifact of that pull request.
 
 The page records its repository, branch, base, and head commit.
 When the repository and branch match, the skill updates the story instead of starting over.
@@ -133,6 +133,9 @@ A new story is a private Artifact on claude.ai.
 Only you can open it until you share it.
 Share it on claude.ai before its link goes into a pull request, or reviewers can't open it.
 pr-open reminds you of this when it adds a new story's link.
+
+With dev-kit's [Pull request artifacts](/plugins/dev-kit/pr-open/#proof-and-story-in-the-artifacts-tab) option on, the story goes to the pull request's **Artifacts** tab, not to claude.ai.
+Everyone who can read the repository can then read it.
 
 The page quotes lines of your code and carries the repository name, branch, base, and head commit.
 Anyone you share it with sees those.
