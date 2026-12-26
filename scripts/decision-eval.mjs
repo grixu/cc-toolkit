@@ -68,7 +68,8 @@ function apiKey(args) {
 export function asker({ provider, prompts, client, limit, host, requests = [] }) {
   return async (production) => {
     const request = prompts.apply(production)
-    const body = provider.encode(request).init.body
+    // Hashes what client.ask sends; ask gets the unresolved request, so it can turn flipped answers back.
+    const body = provider.encode(client.forProvider(request, provider.name)).init.body
     const entry = { requestSha256: sha256(body), bodyChars: body.length, questions: Object.keys(request.questions).length }
     requests.push(entry)
     const started = Date.now()

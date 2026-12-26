@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import { test } from 'node:test'
 import * as client from '../plugins/pr-proof/hooks/decision.ts'
 import { gemini } from '../plugins/pr-proof/hooks/providers/gemini.ts'
-import { asker, auc, dryHost, interval, joinAnswers, runnerArgs, tune } from './decision-eval.mjs'
+import { asker, auc, interval, joinAnswers, runnerArgs, tune } from './decision-eval.mjs'
 import { binary, loadPrompts, promptVersion } from './decision-prompt-version.mjs'
 
 const request = { input: { diff: '+x' }, questions: { changes: { type: 'binary', instructions: 'It changes.' } } }
+const worded = { ...request, variants: { gemini: { questions: { changes: binary('Is it unchanged?', 'Same.', 'Different.') }, flipped: ['changes'] } } }
 const answering = (answers) => ({ http: { fetch: async () => ({ ok: true, status: 200, headers: {}, text: JSON.stringify({ answers }) }) } })
+const recording = (sent, answers) => ({ http: { fetch: async (url, init) => (sent.push(init.body), answering(answers).http.fetch(url, init)) } })
 const asking = (over) => asker({ provider: gemini('key', { model: 'gemini-decision-1' }), client, limit: client.limiter(1), ...over })
 
 test('a question asked the other way round comes back in the production direction', async () => {
@@ -20,11 +23,21 @@ test('a question asked the other way round comes back in the production directio
 test('each request records the model that answered and the hash of what was sent', async () => {
   const prompts = await loadPrompts({ prompts: 'current', backend: 'gemini' })
   const requests = []
+  const sent = []
 
-  await asking({ prompts, host: dryHost, requests })(request)
+  await asking({ prompts, host: recording(sent, { changes: { noul: 0.25 } }), requests })(worded)
 
   assert.equal(requests[0].model, 'gemini-decision-1')
-  assert.match(requests[0].requestSha256, /^[0-9a-f]{64}$/)
+  assert.equal(requests[0].requestSha256, crypto.createHash('sha256').update(sent[0]).digest('hex'))
+  assert.equal(requests[0].bodyChars, sent[0].length)
+})
+
+test("a question a backend's variant asks the other way round comes back in the production direction", async () => {
+  const prompts = await loadPrompts({ prompts: 'current', backend: 'gemini' })
+
+  const answers = await asking({ prompts, host: answering({ changes: { noul: 0.25 } }) })(worded)
+
+  assert.equal(answers.changes.p, 0.75)
 })
 
 test('a missing answer fails the case', async () => {

@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { applyDecisionRequest } from '../../hooks/apply-decision.ts'
-import { DecisionError, ask, limiter } from '../../hooks/decision.ts'
+import { DecisionError, ask, forProvider, limiter } from '../../hooks/decision.ts'
 import { gemini } from '../../hooks/providers/gemini.ts'
 import { typesafe } from '../../hooks/providers/typesafe.ts'
 import { loadCases } from './cases.mjs'
@@ -68,7 +68,9 @@ let failed = 0
 await Promise.all(
   cases.map(async (c) => {
     const request = apply(applyDecisionRequest(c.finding, c.review))
-    const body = provider.encode(request).init.body
+    // What ask sends; ask gets the unresolved request, so it can turn flipped answers back.
+    const sent = forProvider(request, provider.name)
+    const body = provider.encode(sent).init.body
     const started = Date.now()
     let record
     try {
@@ -78,7 +80,7 @@ await Promise.all(
       failed++
       record = { id: c.id, label: c.label, ok: false, error: e instanceof DecisionError ? `${e.kind}: ${e.message}` : String(e) }
     }
-    out.write(JSON.stringify({ ...record, backend: args.backend, prompts: args.prompts, ms: Date.now() - started, requestSha256: sha256(body), inputChars: JSON.stringify(request.input).length }) + '\n')
+    out.write(JSON.stringify({ ...record, backend: args.backend, prompts: args.prompts, ms: Date.now() - started, requestSha256: sha256(body), inputChars: JSON.stringify(sent.input).length }) + '\n')
     if (++done % 20 === 0) console.error(`${done}/${cases.length}`)
   }),
 )
