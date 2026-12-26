@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-27
+
 ### Changed
 
 - `pr_risk` asks Gemini Decision 2 instead of Gemini Decision 1, with the impact and complexity questions worded for it. On 630 fresh pull requests rated by two LLM judges, its level matched theirs in 67.0% of cases against 60.8% for Gemini Decision 1, and it rated fewer high-risk changes too low.
