@@ -35,7 +35,7 @@ export const jevWording: Wording = {
     };
   },
   answerFor,
-  cutoffs: { result: 0.78, readOffset: 0.4, call: 0 },
+  cutoffs: { result: 0.9, readOffset: 0.5, call: 0 },
   asks: 2,
 };
 
