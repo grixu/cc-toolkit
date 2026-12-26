@@ -1259,12 +1259,12 @@ async function judgeCoverage(open, label) {
   )
   const byPanel = forPanel
     .map(({ item }, index) => ({ id: item.id, verdict: verdicts[index] }))
-    .filter(({ verdict }) => verdict && !['none', 'unscored'].includes(verdict.verdict))
+    .filter(({ verdict }) => verdict && ['accepted', 'rejected'].includes(verdict.decision))
     .map(({ id, verdict }) => ({ id, closed: verdict.decision === 'accepted' }))
   const leftToAgent = asked.map((entry) => entry.item).filter((item) => !byPanel.some((result) => result.id === item.id))
   if (!leftToAgent.length) return { items: byPanel, completeness: null }
 
-  notes.push('The decision panel gave no coverage verdict for ' + leftToAgent.map((item) => item.id).join(', ') + '; an agent judged coverage there.')
+  notes.push('The decision panel did not settle coverage for ' + leftToAgent.map((item) => item.id).join(', ') + '; an agent judged coverage there.')
   const byAgent = await agentCoverage(leftToAgent, label)
   return { items: [...byPanel, ...byAgent.items], completeness: null }
 }

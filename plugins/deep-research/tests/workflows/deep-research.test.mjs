@@ -85,6 +85,18 @@ test('a failed gate opens a gap round on the open sub-question only, and the rou
   assert.deepEqual(scenario.decisions.sub_questions.map((item) => item.closed), [false, true])
 })
 
+test('coverage the panel leaves undecided, as a lone backend always does, is judged by an agent and can pass the gate', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.judge.coverage = (call) => ({ verdict: 'single', decision: 'undecided', claim_id: call.claim_id })
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.equal(done.has(/^coverage:r1$/), true)
+  assert.equal(done.result.gate.passed, true)
+  assert.equal(done.result.rounds, 1)
+})
+
 test('a spent fetch budget ends the loop before another round', async () => {
   const scenario = new Scenario()
   scenario.retrievals = twoPlainClaims()
