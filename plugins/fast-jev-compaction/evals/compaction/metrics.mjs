@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Scores recorded keep/drop answers against what the session did with each tool call afterwards.
 //
-//   node plugins/fast-jev-compaction/evals/compaction/metrics.mjs plugins/fast-jev-compaction/evals/.results/compaction/<tag>/answers.jsonl
+//   node plugins/fast-jev-compaction/evals/compaction/metrics.mjs plugins/fast-jev-compaction/evals/compaction/local/models/answers/<tag>/answers.jsonl
 //
 // Costly: an output the session used later, or fetched again, was dropped. Cheap: an output nothing used was kept.
 // Calls are weighted back to how often their kind occurs, since later-used ones were sampled on purpose.

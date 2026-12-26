@@ -9,19 +9,21 @@ From the repository root, with a Node version that strips TypeScript types:
 
 ```sh
 node --test plugins/fast-jev-compaction/evals/compaction/metrics.test.mjs scripts/decision-eval.test.mjs
-node plugins/fast-jev-compaction/evals/compaction/run.mjs --dry-run
-node plugins/fast-jev-compaction/evals/compaction/run.mjs --backend gemini --model gemini-decision-1 --prompts current --tag gd1-current
-node plugins/fast-jev-compaction/evals/compaction/run.mjs --backend gemini --model gemini-decision-2 --prompts current --tag gd2-current
-node plugins/fast-jev-compaction/evals/compaction/run.mjs --backend gemini --model gemini-decision-2 --prompts gd2 --tag gd2-gd2
-node plugins/fast-jev-compaction/evals/compaction/run.mjs --backend typesafe --prompts current --tag jev-current
-node plugins/fast-jev-compaction/evals/compaction/metrics.mjs plugins/fast-jev-compaction/evals/.results/compaction/gd2-gd2/answers.jsonl
+node plugins/fast-jev-compaction/evals/compaction/run.mjs --backend gemini --model gemini-decision-2 --dry-run
+node plugins/fast-jev-compaction/evals/compaction/run.mjs --backend typesafe --model jev-1.16.0 --dry-run
+node plugins/fast-jev-compaction/evals/compaction/run.mjs --backend gemini --model gemini-decision-2 --tag gd2-prod
+node plugins/fast-jev-compaction/evals/compaction/run.mjs --backend typesafe --model jev-1.16.0 --tag jev116-prod
+node plugins/fast-jev-compaction/evals/compaction/metrics.mjs plugins/fast-jev-compaction/evals/compaction/local/models/answers/gd2-prod/answers.jsonl
+node plugins/fast-jev-compaction/evals/compaction/metrics.mjs plugins/fast-jev-compaction/evals/compaction/local/models/answers/jev116-prod/answers.jsonl
 ```
 
 `--dry-run` builds every request, sends nothing and prints counts and sizes. A live run sends the cases to the model's
 provider and reads `GEMINI_DECISIONS_API_KEY`, `GEMINI_API_KEY` or `TYPESAFE_API_KEY`. `--limit`, `--concurrency` and
-`--data` do what they say. Each line of `answers.jsonl` holds the model, the prompt version and the SHA-256 of every
-request body. `metrics.mjs` takes `--high-confidence` to score only the surest labels, and `--max-costly 0.1` to cap
-the costly error when it tunes the cutoffs on dev; the default cap is what the current cutoffs reach there. Intervals are 95%
+`--data` do what they say. A run asks production's wording from `src/wordings.ts`, or with `--wording <module>` the
+`wording` that module exports. Answers go to the ignored `local/models/answers/<tag>/`: each line of `answers.jsonl` holds
+the model and the SHA-256 of every request body, and `run.json` names the wording. `metrics.mjs` takes
+`--high-confidence` to score only the surest labels, and `--max-costly 0.1` to cap the costly error when it tunes the
+cutoffs on dev; the default cap is what the current cutoffs reach there. Intervals are 95%
 bootstraps over whole sessions.
 
 Every request is production's full batch, with two questions for each call outside the pinned messages. Only the
