@@ -53,8 +53,8 @@ The plugin's settings (`/plugin`, then Deep Research):
 | Setting | Default | Meaning |
 |---|---|---|
 | `artifact_target` | `claude-artifacts` | `claude-artifacts` publishes a private artifact; `html` writes `report.html` and opens it. When the artifacts server is missing or a publish fails, the skill falls back to `html` and says so. |
-| `typesafe_api_key` | empty | Key for the TypeSafe decision model. Empty reads `TYPESAFE_API_KEY`. |
-| `gemini_api_key` | empty | Key for Gemini Decision 2 (`gemini-decision-2`). Empty reads `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`. |
+
+The decision panel reads its keys only from the environment: `TYPESAFE_API_KEY` for Jev (`jev-1.16.0`) and `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`, for Gemini Decision 2 (`gemini-decision-2`).
 
 The workflow's agents call the panel tool, so allow it or the run pauses on a permission prompt:
 

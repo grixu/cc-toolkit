@@ -1,6 +1,6 @@
 import { readWireAnswers, RETRYABLE_STATUSES, type DecisionProvider, type DecisionRequest, type Failure, type Question } from '../decision.ts'
 
-export const TYPESAFE_MODEL = 'jev-1.14.0'
+export const TYPESAFE_MODEL = 'jev-1.16.0'
 const DEFAULT_ENDPOINT = 'https://api.typesafe.ai'
 const SYSTEMONE_PATH = '/v1/systemone'
 

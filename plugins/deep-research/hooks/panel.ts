@@ -12,6 +12,7 @@ export const TRUNCATION_MARKER = '\n[truncated]'
 const QUESTION_KEY = 'answer'
 // The support cutoffs were fitted on Jev 1.16; the shared provider still defaults to an older Jev.
 export const JEV_MODEL = 'jev-1.16.0'
+export const GEMINI_PANEL_MODEL = 'gemini-decision-2'
 const COMPARE_LOG = '.cache/deep-research/compare.jsonl'
 
 type Cutoffs = { center: number; band: number; singleBand: number }
@@ -99,7 +100,7 @@ const isText = (value: unknown) => typeof value === 'string' && value.trim() !==
 // fixed number of requests in flight.
 export async function judge($, call: Call, options, limits: Record<ProviderName, Limit>) {
   const started = Date.now()
-  const keys = await providerKeys($, options)
+  const keys = await providerKeys($)
   const names = PROVIDER_NAMES.filter((name) => keys[name])
   const sent = clip(call.input)
   const request = { input: { input: sent.text }, questions: { [QUESTION_KEY]: call.question } }
@@ -108,7 +109,7 @@ export async function judge($, call: Call, options, limits: Record<ProviderName,
     names.map(async (name) => {
       const begun = Date.now()
       try {
-        const response = await ask($, createProvider(name, keys, { ...options, typesafe_model: options?.typesafe_model || JEV_MODEL }), request, limits[name])
+        const response = await ask($, createProvider(name, keys, { ...options, typesafe_model: options?.typesafe_model || JEV_MODEL, gemini_model: GEMINI_PANEL_MODEL }), request, limits[name])
         const reading = readAnswer(call.question, response.answers[QUESTION_KEY])
         return { name, reading, result: present(call.question, response.answers[QUESTION_KEY], response.model, Date.now() - begun) }
       } catch (error) {

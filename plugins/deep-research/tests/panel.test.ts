@@ -175,10 +175,21 @@ test('when every backend fails the verdict is none', async () => {
   expect(Object.keys(out.backends)).toEqual(['typesafe', 'gemini'])
 })
 
-test('keys come from the plugin options before the environment', async () => {
+test('a key in the plugin options is ignored, so without one in the environment nothing is sent', async () => {
   const { $, sent } = fake({ HOME: '/home/u' }, { typesafe: { noul: 0.9 } })
-  await ask($, SUPPORT, {}, PAGE_TEXT, { typesafe_api_key: 'from-options' })
-  expect(sent.map((s) => s.backend)).toEqual(['typesafe'])
+
+  const out = await ask($, SUPPORT, {}, PAGE_TEXT, { typesafe_api_key: 'from-options' })
+
+  expect(sent).toEqual([])
+  expect(out.verdict).toBe('none')
+})
+
+test('the panel asks jev-1.16.0 and gemini-decision-2 whatever model the options name', async () => {
+  const { $, sent } = fake(BOTH_KEYS, { typesafe: { noul: 0.9 }, gemini: { noul: 0.9 } })
+
+  await ask($, SUPPORT, {}, PAGE_TEXT, { typesafe_model: 'jev-1.16.0', gemini_model: 'gemini-decision-1' })
+
+  expect(sent.find((s) => s.backend === 'gemini').body.model).toBe('gemini-decision-2')
 })
 
 test('a size split picks the larger size', async () => {
