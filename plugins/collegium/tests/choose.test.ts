@@ -18,7 +18,7 @@ function request({ palette = PALETTE, config = { tiers: {}, exclude: [] }, ...ov
   return { palettes: [{ palette, config }], backend: 'auto', task: 'Fix the bug.', ...over }
 }
 
-type Asked = { url: string; options: Record<string, string>; state: Record<string, unknown> }
+type Asked = { url: string; model: string; instructions: string; options: Record<string, string>; state: Record<string, unknown> }
 
 function backendHost(keys: Record<string, string>, prefer: string[], fallback?: string) {
   const { $, on } = stubbedHost()
@@ -27,7 +27,7 @@ function backendHost(keys: Record<string, string>, prefer: string[], fallback?: 
   on('http.fetch', (_, e) => {
     const body = JSON.parse(e.init.body)
     const options = body.questions.choice.criteria
-    asked.push({ url: e.url, options, state: body.state })
+    asked.push({ url: e.url, model: body.model, instructions: body.questions.choice.instructions, options, state: body.state })
     const choice = prefer.find((p) => p in options) ?? fallback ?? Object.keys(options)[0]
     return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ model: 'jev', answers: { choice: { choice, probabilities: {} } } }) } }
   })
@@ -115,16 +115,36 @@ test('a caller giving only the effort gets a model that supports it', async () =
   expect(Object.keys(asked[0].options)).toEqual(['openai/sol', 'openai/luna'])
 })
 
-test('auto with both keys takes TypeSafe instead of asking anyone', async () => {
+test('auto with both keys asks Gemini, the better backend in the eval, instead of asking anyone', async () => {
   const { $, asked } = backendHost({ TYPESAFE_API_KEY: 'k', GEMINI_API_KEY: 'g' }, ['openai/luna', 'low'])
-  expect(await choose($, request())).toMatchObject({ chosenBy: 'typesafe' })
-  expect(asked.every((a) => a.url.includes('api.typesafe.ai'))).toBe(true)
+  expect(await choose($, request())).toMatchObject({ chosenBy: 'gemini' })
+  expect(asked.every((a) => a.url.includes('generativelanguage.googleapis.com'))).toBe(true)
 })
 
 test('a configured gemini backend is the one asked', async () => {
   const { $, asked } = backendHost({ TYPESAFE_API_KEY: 'k', GEMINI_API_KEY: 'g' }, ['openai/luna', 'low'])
   expect(await choose($, request({ backend: 'gemini' }))).toMatchObject({ chosenBy: 'gemini' })
   expect(asked.every((a) => a.url.includes('generativelanguage.googleapis.com'))).toBe(true)
+})
+
+test('each backend is asked its measured model in its own wording', async () => {
+  const tiers = { tiers: { high: 'openai/sol', medium: 'openai/luna' }, exclude: [] }
+  const jev = backendHost({ TYPESAFE_API_KEY: 'k' }, ['high'])
+  const gemini = backendHost({ GEMINI_API_KEY: 'g' }, ['high'])
+  await choose(jev.$, request({ config: tiers }))
+  await choose(gemini.$, request({ config: tiers }))
+
+  expect(jev.asked.map((a) => a.model)).toEqual(['jev-1.16.0', 'jev-1.16.0'])
+  expect(gemini.asked.map((a) => a.model)).toEqual(['gemini-decision-2', 'gemini-decision-2'])
+  expect(jev.asked[0].options.high).not.toContain('openai/sol')
+  expect(gemini.asked[0].options.high).toContain('Model: openai/sol; efforts low, medium, high, ultra')
+  expect(gemini.asked[1].options.high).toContain("This is the model's default.")
+})
+
+test('an effort without a measured wording is offered as the harness names it', async () => {
+  const { $, asked } = backendHost({ GEMINI_API_KEY: 'g' }, ['low'])
+  await choose($, request({ model: 'openai/sol' }))
+  expect(asked[0].options.ultra).toBe('ultra')
 })
 
 test('with no key one Haiku call chooses both from the allowed set', async () => {
@@ -209,7 +229,7 @@ test('an effort no palette model supports is an error', async () => {
 const ZAI = { provider: 'zai', models: [{ id: 'zai/glm-5.4', hidden: false, efforts: ['low', 'high', 'max'] }, { id: 'zai/glm-4', hidden: false, efforts: [] }] }
 const MINIMAX = { provider: 'minimax-code', models: [{ id: 'minimax-code/MiniMax-M3.1-Flash', hidden: false, efforts: ['low', 'medium', 'high'] }] }
 
-test('across several palettes the options are model ids labelled with their tier, and the effort follows the pick', async () => {
+test('across several palettes the options are model ids described by their tier, and the effort follows the pick', async () => {
   const { $, asked } = backendHost({ TYPESAFE_API_KEY: 'k' }, ['zai/glm-5.4', 'max'])
   const palettes = [
     { palette: PALETTE, config: { tiers: { high: 'openai/sol' }, exclude: [] } },
@@ -222,11 +242,10 @@ test('across several palettes the options are model ids labelled with their tier
     chosenBy: 'typesafe',
     source: { model: 'decision', effort: 'decision' },
   })
-  expect(asked[0].options).toEqual({
-    'openai/sol': 'tier high: openai/sol; efforts low, medium, high, ultra; default effort high',
-    'zai/glm-5.4': 'tier medium: zai/glm-5.4; efforts low, high, max',
-    'minimax-code/MiniMax-M3.1-Flash': 'tier low: minimax-code/MiniMax-M3.1-Flash; efforts low, medium, high',
-  })
+  expect(Object.keys(asked[0].options)).toEqual(['openai/sol', 'zai/glm-5.4', 'minimax-code/MiniMax-M3.1-Flash'])
+  expect(asked[0].options['openai/sol']).toContain('reach the conclusions or decisions itself')
+  expect(asked[0].options['zai/glm-5.4']).toContain('already designed')
+  expect(asked[0].options['minimax-code/MiniMax-M3.1-Flash']).toContain('mechanical work')
   expect(Object.keys(asked[1].options)).toEqual(['low', 'high', 'max'])
 })
 

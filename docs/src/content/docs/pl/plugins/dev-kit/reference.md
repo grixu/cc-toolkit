@@ -32,12 +32,11 @@ Tabela 1. Argumenty skilli
 ## Opcje pluginu
 
 Ustawiasz je przez `/plugin configure dev-kit@cc-toolkit`.
-Te opcje sterują historią zmiany i etykietą dowodu w `pr-open`, miejscem publikacji dowodu i historii, tym, czy `merge-in-head` pushuje bez pytania, oraz tym, czy `pr-shepherd` rozwiązuje przez niego konflikty; klucze API i opcje etykiety ryzyka są na stronie [Etykieta ryzyka: referencja](/pl/plugins/dev-kit/risk-assessment/reference/#opcje-pluginu).
+Te opcje sterują historią zmiany i etykietą dowodu w `pr-open`, miejscem publikacji dowodu i historii, tym, czy `merge-in-head` pushuje bez pytania, oraz tym, czy `pr-shepherd` rozwiązuje przez niego konflikty; zmienne z kluczami i opcje etykiety ryzyka, w tym `decision_backend`, którą czyta też bramka historii, są na stronie [Etykieta ryzyka: referencja](/pl/plugins/dev-kit/risk-assessment/reference/#opcje-pluginu).
 
 | Opcja | Domyślnie | Co robi |
 |---|---|---|
 | `code_story` | `auto` | Kiedy `pr-open` pisze historię zmiany. `auto` pyta model decyzyjny, czy zmiana jest jej warta, i wymaga klucza TypeSafe albo Gemini; bez klucza historia powstaje. `always` pisze ją dla każdego pull requesta, `never` nie pisze żadnej. |
-| `story_gate_backend` | `auto` | Który model decyduje przy `auto`. `auto` używa każdego backendu z ustawionym kluczem, `both` wymaga obu kluczy, `typesafe` albo `gemini` używa tego jednego. |
 | `proof_label` | `true` | Czy `pr-open` dodaje etykietę do pull requesta, dopóki jego dowód z pr-proof jest aktualny. |
 | `proof_label_name` | `proof` | Nazwa tej etykiety. |
 | `pr_artifacts` | `false` | Czy `pr-open` umieszcza dowód i historię zmiany w [zakładce Artifacts](/pl/plugins/dev-kit/pr-open/#dowód-i-historia-w-zakładce-artifacts) pull requesta, a w opisie zostawia skrót z linkami. |

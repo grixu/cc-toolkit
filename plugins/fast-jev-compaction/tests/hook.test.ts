@@ -58,12 +58,12 @@ function jevFetch(answer: (name: string) => number, bodies: string[] = []) {
 
 describe('hook config', () => {
   it('reads userConfig values and falls back to defaults', () => {
-    expect(resolveHookConfig({})).toEqual({ compactAtPercent: 60, minReductionRatio: 0.25, model: 'jev-latest', backend: 'auto' });
+    expect(resolveHookConfig({})).toEqual({ compactAtPercent: 60, minReductionRatio: 0.25, backend: 'auto' });
     expect(
       resolveHookConfig({
         apiKey: 'k',
         geminiApiKey: 'g-k',
-        backend: 'gemini',
+        decision_backend: 'gemini',
         keepThreshold: 0.3,
         maxStateTokens: 1000,
         model: 'jev-x',
@@ -71,22 +71,18 @@ describe('hook config', () => {
         compactAtPercent: 'no',
       }),
     ).toEqual({
-      apiKey: 'k',
-      geminiApiKey: 'g-k',
       backend: 'gemini',
-      keepThreshold: 0.3,
       maxStateTokens: 1000,
-      model: 'jev-x',
       goal: 'g',
       compactAtPercent: 60,
       minReductionRatio: 0.25,
     });
-    expect(resolveHookConfig({ backend: 'openai' }).backend).toBe('auto');
+    expect(resolveHookConfig({ decision_backend: 'openai' }).backend).toBe('auto');
   });
 });
 
 describe('backend choice', () => {
-  it('prefers TypeSafe under auto and honours a forced backend only when its key is set', () => {
+  it('prefers TypeSafe, the better backend in the eval, under auto and honours a forced backend only when its key is set', () => {
     expect(compactionBackend({ backend: 'auto', apiKey: 't', geminiApiKey: 'g' })).toBe('typesafe');
     expect(compactionBackend({ backend: 'auto', geminiApiKey: 'g' })).toBe('gemini');
     expect(compactionBackend({ backend: 'gemini', apiKey: 't', geminiApiKey: 'g' })).toBe('gemini');
@@ -101,20 +97,14 @@ describe('key lookup', () => {
     env: { get: async (name: string) => env[name] },
     settings: { read: async () => ({ env: settingsEnv }) },
   });
-  const config = resolveHookConfig({});
-
-  it('reads the plugin options first, then the environment, then settings.json for TypeSafe', async () => {
+  it('reads the environment, then settings.json for TypeSafe', async () => {
     const env = { TYPESAFE_API_KEY: 'env-t', GEMINI_DECISIONS_API_KEY: 'env-gd', GEMINI_API_KEY: 'env-g' };
-    expect(await resolveKeys(host(env), { ...config, apiKey: 'opt-t', geminiApiKey: 'opt-g' })).toEqual({
-      apiKey: 'opt-t',
-      geminiApiKey: 'opt-g',
-    });
-    expect(await resolveKeys(host(env), config)).toEqual({ apiKey: 'env-t', geminiApiKey: 'env-gd' });
-    expect(await resolveKeys(host({ GEMINI_API_KEY: 'env-g' }, { TYPESAFE_API_KEY: 'set-t' }), config)).toEqual({
+    expect(await resolveKeys(host(env))).toEqual({ apiKey: 'env-t', geminiApiKey: 'env-gd' });
+    expect(await resolveKeys(host({ GEMINI_API_KEY: 'env-g' }, { TYPESAFE_API_KEY: 'set-t' }))).toEqual({
       apiKey: 'set-t',
       geminiApiKey: 'env-g',
     });
-    expect(await resolveKeys(host({}), config)).toEqual({ apiKey: undefined, geminiApiKey: undefined });
+    expect(await resolveKeys(host({}))).toEqual({ apiKey: undefined, geminiApiKey: undefined });
   });
 });
 
@@ -123,8 +113,8 @@ describe('session message mapping', () => {
     const messages = transcript();
     const calls = collectToolCalls(messages, 0);
     const decisions = [
-      decideCall(calls[0]!, { keepCall: 0.9, keepResult: 0.1 }, { keepThreshold: 0.5 }),
-      decideCall(calls[1]!, { keepCall: 0.9, keepResult: 0.9 }, { keepThreshold: 0.5 }),
+      decideCall(calls[0]!, { keepCall: 0.9, keepResult: 0.1 }),
+      decideCall(calls[1]!, { keepCall: 0.9, keepResult: 0.9 }),
     ];
     messages[1]!.toolUses[0]!.text = 'x'.repeat(2000);
     messages[2]!.toolResults![0]!.text = 'x'.repeat(2000);
@@ -150,8 +140,8 @@ describe('session message mapping', () => {
     messages[2]!.toolResults![0]!.text = 'y'.repeat(100);
     const calls = collectToolCalls(messages, 0);
     const decisions = [
-      decideCall(calls[0]!, { keepCall: 0.9, keepResult: 0.1 }, { keepThreshold: 0.5 }),
-      decideCall(calls[1]!, { keepCall: 0.9, keepResult: 0.9 }, { keepThreshold: 0.5 }),
+      decideCall(calls[0]!, { keepCall: 0.9, keepResult: 0.1 }),
+      decideCall(calls[1]!, { keepCall: 0.9, keepResult: 0.9 }),
     ];
     const out = toSessionMessages(messages, applyDecisions(messages, decisions, calls, 300));
     expect(out[1]).toBe(messages[1]);
@@ -162,18 +152,18 @@ describe('session message mapping', () => {
 describe('compactSession', () => {
   it('runs the library over the engine fetch and reports the outcome', async () => {
     const bodies: string[] = [];
-    const config = { ...resolveHookConfig({ preserveRecentMessages: 1 }), apiKey: 'k', model: 'jev-x' };
+    const config = { ...resolveHookConfig({ preserveRecentMessages: 1 }), apiKey: 'k' };
     const { result: output, messages } = await compactSession(
       transcript(),
       config,
-      jevFetch((name) => (name === 'call_t2' || name === 'result_t2' ? 0.9 : 0.1), bodies),
+      jevFetch((name) => (name.endsWith('t2') ? 0.9 : 0.1), bodies),
     );
-    expect(bodies).toHaveLength(1);
-    expect(JSON.parse(bodies[0]!).model).toBe('jev-x');
-    expect(output.decisions.map((d) => d.action)).toEqual(['drop_call', 'keep']);
-    expect(messages.map((m) => m.handle)).toEqual(['h-0', 'h-tool-2', 'r-tool-2', 'h-5', 'h-6']);
-    expect(summarize(output)).toMatch(/^\d+% reduction; 1 kept, 1 call_dropped; state ~\d+ tokens \(full\) in 1 request\(s\)$/);
-    expect(decisionLog(output)).toBe('t1:Read:drop_call/call=0.10/result=0.10 t2:Bash:keep/call=0.90/result=0.90');
+    expect(bodies).toHaveLength(2);
+    expect(JSON.parse(bodies[0]!).model).toBe('jev-1.16.0');
+    expect(output.decisions.map((d) => d.action)).toEqual(['drop_result', 'keep']);
+    expect(messages.map((m) => m.handle)).toEqual(['h-0', undefined, undefined, 'h-tool-2', 'r-tool-2', 'h-5', 'h-6']);
+    expect(summarize(output)).toMatch(/^\d+% reduction; 1 kept, 1 results truncated; state ~\d+ tokens \(full\) in 2 request\(s\)$/);
+    expect(decisionLog(output)).toBe('t1:Read:drop_result/call=0.10/result=0.10 t2:Bash:keep/call=0.90/result=0.90');
     expect(decisionLogLines(output)).toEqual([`decisions: ${decisionLog(output)}`]);
   });
 
@@ -182,8 +172,8 @@ describe('compactSession', () => {
     const { result: output } = await compactSession(transcript(), config, jevFetch(() => 0.1));
     const lines = decisionLogLines(output, 60);
     expect(lines).toEqual([
-      'decisions (1/2): t1:Read:drop_call/call=0.10/result=0.10',
-      'decisions (2/2): t2:Bash:drop_call/call=0.10/result=0.10',
+      'decisions (1/2): t1:Read:drop_result/call=0.10/result=0.10',
+      'decisions (2/2): t2:Bash:drop_result/call=0.10/result=0.10',
     ]);
     expect(lines.every((line) => line.length <= 60)).toBe(true);
     expect(decisionLogLines({ ...output, decisions: [] })).toEqual(['decisions: (none)']);
@@ -199,7 +189,7 @@ describe('compactSession', () => {
 
   it('asks Gemini Decision the same questions when it is the backend', async () => {
     const requests: { url: string; headers?: Record<string, string>; body: string }[] = [];
-    const config = { ...resolveHookConfig({ preserveRecentMessages: 1, backend: 'gemini' }), apiKey: 't', geminiApiKey: 'g' };
+    const config = { ...resolveHookConfig({ preserveRecentMessages: 1, decision_backend: 'gemini' }), apiKey: 't', geminiApiKey: 'g' };
     const { result: output } = await compactSession(transcript(), config, async (url, init) => {
       requests.push({ url, headers: init?.headers, body: init?.body ?? '' });
       const { questions } = JSON.parse(init?.body ?? '{}') as { questions: Record<string, unknown> };
@@ -210,10 +200,10 @@ describe('compactSession', () => {
     expect(requests[0]!.url).toBe('https://generativelanguage.googleapis.com/v1beta/decisions');
     expect(requests[0]!.headers?.['x-goog-api-key']).toBe('g');
     const body = JSON.parse(requests[0]!.body);
-    expect(body.model).toBe('gemini-decision-1');
+    expect(body.model).toBe('gemini-decision-2');
     expect(JSON.parse(body.input).history.length).toBeGreaterThan(0);
     expect(body.questions.call_t1).toMatchObject({ type: 'noul' });
-    expect(output.decisions.map((d) => d.action)).toEqual(['drop_call', 'keep']);
+    expect(output.decisions.map((d) => d.action)).toEqual(['drop_result', 'keep']);
   });
 
   it('turns a Gemini error into a thrown message', async () => {

@@ -1,7 +1,7 @@
 import type { JevAnswer, JevQuestions, JevResponse, JevState } from './types.ts';
 
 export const SYSTEM_ONE_URL = 'https://api.typesafe.ai/v1/systemone';
-export const DEFAULT_MODEL = 'jev-latest';
+export const DEFAULT_MODEL = 'jev-1.16.0';
 
 export interface JevRequest {
   url: string;

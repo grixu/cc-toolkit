@@ -149,8 +149,15 @@ The decision backend is set by `decision.backend` in the config file:
 
 | `decision.backend` | Backend |
 |---|---|
-| `auto` (default) | TypeSafe when `TYPESAFE_API_KEY` is set, else Gemini when `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY` is set |
+| `auto` (default) | Gemini when `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY` is set, else TypeSafe when `TYPESAFE_API_KEY` is set |
 | `typesafe`, `gemini` | that backend; its key must be set |
+
+Keys come only from environment variables. `auto` asks Gemini first: on a 26-task check it picked the labelled tier 17 times, Jev 12 to 15. The set is small,
+so the margin is thin.
+
+TypeSafe is asked with `jev-1.16.0` and Gemini with `gemini-decision-2`, each in its own wording. High is for work
+whose approach is still open, medium for carrying out something already settled, low for small mechanical work. In
+our tests neither backend picked low, and Jev still leaned towards high, so pass `--model` when the tier matters.
 
 With no key, or when the backend fails or answers outside the list, Collegium asks Claude Haiku.
 When Haiku names no usable model either, Codex runs with its own default model, and omp takes the

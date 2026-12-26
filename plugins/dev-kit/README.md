@@ -258,7 +258,7 @@ When publishing fails, the full proof goes into the description as with the opti
 
 #### Code story gate
 
-The mod's `story_signals` tool (`mcp__dev-kit__story_signals`) decides whether a branch is worth a code story. It sends the diff, its diffstat, the commit messages and the drafted title and description (without the **Code story**, **Proof** and **Risk** sections) to Jev or Gemini Decision and asks thirteen yes/no questions about the change. Nine say it is too plain for a story: cosmetic, documentation, tests only, one local fix, more of an existing pattern, mostly a removal, behaviour preserved, unrelated small edits, or configuration values. Four say a reader needs one: a new flow across files, a change to what an agent does, removing a mechanism that was doing work, or a defect whose cause sits outside the changed lines. The story is skipped when a skip answer clears its threshold and no story answer clears its own. `pr-open` calls it after drafting the description, so a new story starts a little later than before.
+The mod's `story_signals` tool (`mcp__dev-kit__story_signals`) decides whether a branch is worth a code story. It sends the diff, its diffstat, the commit messages and the drafted title and description (without the **Code story**, **Proof** and **Risk** sections) to Jev or Gemini Decision, with what the repository is for (its GitHub description, or the opening of its README), and asks fifteen yes/no questions about the change. Nine say it is too plain for a story: cosmetic, documentation, tests only, one local fix, more of an existing pattern, mostly a removal, behaviour preserved, unrelated small edits, or configuration values. Six say a reader needs one: a new flow across files, a change to what an agent does, removing a mechanism that was doing work, text the public or customers read, a change to releases, dependency update policy or deployed infrastructure, or a defect whose cause sits outside the changed lines. The story is skipped when a skip answer clears its threshold and no story answer clears its own. `pr-open` calls it after drafting the description, so a new story starts a little later than before.
 
 The **Code story** option sets the behaviour:
 
@@ -268,9 +268,9 @@ The **Code story** option sets the behaviour:
 | `always` | Every pull request gets a story. |
 | `never` | No story. |
 
-An existing pull request whose description already links a story always gets it updated. The **Code story gate backend** option picks the model: `auto` (default) uses every backend with a key and averages their answers, `both` requires both keys, and `typesafe` or `gemini` uses one. Each decision, without the diff, is appended to `~/.cache/dev-kit/story-gate.jsonl`.
+An existing pull request whose description already links a story always gets it updated. The gate reads the **Decision backend** option (`decision_backend`), the same one `pr_risk` reads. `auto` (default) and `both` ask Gemini Decision 2 when its key is set, and Jev 1.16 when it is not or when Gemini fails; `typesafe` or `gemini` asks only that one. Each decision, without the diff, is appended to `~/.cache/dev-kit/story-gate.jsonl`.
 
-The questions and thresholds were calibrated on the plugin author's own 37 pull requests and checked once on 24 more that played no part in the fit. On those 24, both backends together skipped 8 of the 13 pull requests the author would skip, Jev alone 7 and Gemini alone 10, and none of them skipped any of the 11 that should have a story. Only the pair's thresholds were fixed before that check. That is one person's judgement on a small sample; see the [evaluation guide](evals/story-gate/README.md).
+The questions and thresholds were calibrated on 158 pull requests the plugin author labelled and checked once on 62 more that played no part in the fit. On those 62, Gemini Decision 2 skipped 16 of the 32 the author would skip and 2 of the 30 that should have a story; Jev 1.16 skipped 11 or 12 and 2 over three runs; Gemini Decision 1 on the earlier questions skipped 21 and 4. Each model asks some questions in its own wording. That is one person's judgement on a small sample; see the [evaluation guide](evals/story-gate/README.md).
 
 ### merge-in-head: merge the base into your branch
 
@@ -301,12 +301,11 @@ dev-kit includes a mod that gives Claude the `pr_risk` tool (`mcp__dev-kit__pr_r
 
 **The diff, the commit messages and the pull request and ticket descriptions passed as `context` leave your machine.** The tool exists only when a key is configured, so without one nothing is sent.
 
-Set a key in one of two ways:
+Set a key as an environment variable. The plugin has no option for keys.
 
-- Export `TYPESAFE_API_KEY`, or `GEMINI_DECISIONS_API_KEY` (falling back to `GEMINI_API_KEY`), in the shell you start Claude Code from (the default).
-- Or enter it as the plugin's **TypeSafe API key** or **Gemini API key** option (`/plugin configure dev-kit@cc-toolkit`), which Claude Code keeps in your system's credential store. It takes precedence over the variable.
+Export `TYPESAFE_API_KEY`, or `GEMINI_DECISIONS_API_KEY` (falling back to `GEMINI_API_KEY`) before you start `claude`, for example in your shell profile.
 
-With both keys set, `pr-open` asks which backend to use, TypeSafe, Gemini or both, until you save the answer as the **Decision backend** option. With both, the **Primary backend** option (TypeSafe by default) sets the level and label, the other backend's level appears beside it in the **Risk** section, and each pair is logged to `~/.cache/dev-kit/compare.jsonl` for later comparison. The levels were calibrated on Jev. On the development cohort Gemini matches Jev's overall cost but rates more high-risk changes too low, so keep TypeSafe as the primary backend for now; see the [evaluation guide](evals/pr-risk/README.md#gemini-decision-on-v5-2026-11-12).
+With both keys set, `auto` rates the risk with Jev. Set the **Decision backend** option to `both` to run the two side by side. Then the **Primary backend** option (TypeSafe by default) sets the level and label, the other backend's level appears beside it in the **Risk** section, and each pair is logged to `~/.cache/dev-kit/compare.jsonl` for later comparison. The levels were calibrated on Jev. `pr_risk` asks Gemini Decision 2, with the impact and complexity questions worded for it, and Jev 1.16, with the impact question worded for it. On 630 fresh pull requests rated by two LLM judges, Gemini Decision 2 matched their level in 67.0% of cases against 60.8% for Gemini Decision 1. Jev 1.16 matched it in 69.4% and 68.9% on two runs against 65.2% and 65.6% for Jev 1.14, on pull requests already used once, so that figure is not a confirmation. Weighted dangerous misses were 58 and 60 for Jev and 79 for Gemini Decision 2, so `auto` uses Jev first. With `both`, keep TypeSafe as the primary backend, since the levels were calibrated on Jev. See the [evaluation guide](evals/pr-risk/README.md#gemini-decision-2-on-v9-2026-12-22).
 
 A key set or changed during a session takes effect after `/reload-plugins`.
 

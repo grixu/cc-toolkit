@@ -236,9 +236,7 @@ with `ToolSearch`; it exists only when the user configured a decision backend), 
 `checkout` the absolute checkout path, `diff_args` from the script (left out for a review of named
 paths), `files` the `source` paths minus deleted ones (status `D` has no head file to type) and
 `changed_files` every resolved path, judged or skipped. It
-returns each file's change types, which Step 2b uses to narrow the Lenses' `<files>`. A `Backend
-choice needed:` result gets one `AskUserQuestion` — **Jev (TypeSafe)** or **Gemini** — and a
-second call with `backend` set to the answer. A result starting `Change types unavailable:`, or no
+returns each file's change types, which Step 2b uses to narrow the Lenses' `<files>`. A result starting `Change types unavailable:`, or no
 tool at all, means nothing is narrowed; note the reason for the Tally. With no `source` file left once deleted ones are removed, skip
 the call.
 
@@ -616,8 +614,6 @@ you would ask: the model's thresholds were measured on report bullets. Then:
   said yes; the user's pick of the walk bucket is the consent, the model only spares the question.
 - **`ask`** — walk it as above. The tool returns `ask` for every `security`, `spec` and boy-scout
   finding, and for any it could not decide.
-- **A "Backend choice needed" result** — one `AskUserQuestion`, **Jev (TypeSafe)** or **Gemini
-  Decision**, then call again with `backend` set to `typesafe` or `gemini`.
 - **No tool, or a result that opens "Apply decision unavailable"** — walk every fix, and say why in
   one line.
 

@@ -136,7 +136,7 @@ Most plugins need only Claude Code. These need more:
 | code-story | Node.js 22 or later, git, `gh`; installs anti-slop with it |
 | anti-slop | Node.js 22 or later for its scan script |
 | pr-proof | A web app that runs locally; Node.js 22.18 or later, `pnpm`, `ffmpeg` with libass, `timeout` (coreutils on macOS), `gh` 2.103 or later |
-| jev-skill-suggestion | Claude Code 2.1.278 or later; optional `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY` (without one, Claude Code's small model picks the skill) |
+| jev-skill-suggestion | Claude Code 2.1.278 or later; optional `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY`, `GEMINI_API_KEY` or `AI_GATEWAY_API_KEY` (without one, Claude Code's small model picks the skill) |
 | fast-jev-compaction | `TYPESAFE_API_KEY`, or `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY` (without one, Claude Code's own summary runs) |
 | code-index | [zvec-grep](https://github.com/zvec-ai/zvec-grep) 0.3 or later; for a GPU build, Metal on Apple Silicon or CUDA or Vulkan on Linux; Perl 5 (ships with macOS and most Linux distributions) |
 

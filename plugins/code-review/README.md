@@ -302,9 +302,13 @@ lenses, as the previous section describes:
 | Value | What happens |
 |---|---|
 | `off` (default) | Every lens reads every file and every fix gets its own question. Nothing is sent anywhere. |
-| `typesafe` | TypeSafe Jev decides. Needs `TYPESAFE_API_KEY` or the plugin's key option. |
-| `gemini` | Gemini Decision decides. Needs `GEMINI_DECISIONS_API_KEY`, `GEMINI_API_KEY` or the plugin's key option. |
-| `auto` | Uses whichever key is set, and asks you to pick Jev or Gemini when both are. |
+| `typesafe` | TypeSafe Jev decides. Needs `TYPESAFE_API_KEY`. |
+| `gemini` | Gemini Decision decides. Needs `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY`. |
+| `auto` | Uses Jev when `TYPESAFE_API_KEY` is set, otherwise Gemini. |
+
+API keys come only from environment variables: `TYPESAFE_API_KEY`, and `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY`. Export them before you start `claude`, for example in your shell profile.
+
+`auto` puts Jev first because it scored better in both evals. On walk fixes it answered 36.4% without a question against Gemini's 28.8%, at one wrong, leaving one run out. On change types, on the dev set, it removed 68 lens-file pairs rightly and 12.67 wrongly, Gemini 72 and 62.
 
 For each fix the model is sent the report bullet, the finding's lines with 12 more on
 either side, their diff hunk, the list of changed file paths and the report's scope and

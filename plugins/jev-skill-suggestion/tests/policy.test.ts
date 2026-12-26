@@ -46,6 +46,7 @@ import {
   canonical,
   wideQuestions,
 } from '../hooks/policy.ts'
+import { skillKeys } from '../hooks/jev-skill-suggestion.ts'
 import type { Candidate, PolicyConfig, Skill } from '../hooks/policy.ts'
 
 const config: PolicyConfig = { shortlist: 3, gateThreshold: 0.3, fitsThreshold: 0.3 }
@@ -150,18 +151,36 @@ test('the first request ranks every skill and asks the three gate nouls, boolean
 })
 
 test('the gate is the mean of the oriented nouls, and an action passes it', () => {
-  const action = readWide(wideAnswer('powerpoint', DECK, ACTION))
+  const action = readWide(wideAnswer('powerpoint', DECK, ACTION), 'gemini')
 
   expect(Math.abs((action?.gate) - ((0.8 + 0.9 + 0.9) / 3)) < 0.005).toBe(true)
   expect(passesGate(action!, config)).toBe(true)
 })
 
 test('a prose question fails the gate and gets no suggestion', () => {
-  const prose = readWide(wideAnswer('commit', { commit: 0.6, pdf: 0.4 }, PROSE))
+  const prose = readWide(wideAnswer('commit', { commit: 0.6, pdf: 0.4 }, PROSE), 'gemini')
 
   expect(Math.abs((prose?.gate) - ((0.05 + 0.2 + 0.05) / 3)) < 0.005).toBe(true)
   expect(passesGate(prose!, config)).toBe(false)
   expect(decide(prose, null, skills, config)).toEqual({ name: null, reason: 'needs a skill 0.10 < 0.3' })
+})
+
+test("Jev's gate counts a named skill or method towards a skill, where Gemini's prose question counts the other way", () => {
+  const named = { acts_on_user_system: 0.1, would_follow_documented_procedure: 0.2, prose_suffices: 0.9 }
+
+  const wide = readWide(wideAnswer('commit', { commit: 1 }, named), 'typesafe')
+
+  expect(Math.abs((wide?.gate) - ((0.1 + 0.2 + 0.9) / 3)) < 0.005).toBe(true)
+})
+
+test("Jev's fits question asks whether the request wants the job the skill does", () => {
+  const candidate: Candidate = { name: 'pdf', description: 'Fill and merge PDF forms', detail: 'Fill and merge PDF forms — # PDF' }
+
+  const questions = rerankQuestions('typesafe', [candidate]) as Record<string, { instructions: string }>
+
+  expect(questions['fits::pdf']?.instructions).toBe(
+    "The skill 'pdf' is described as: Fill and merge PDF forms\nIs the job this skill does one that `request` asks to have done?",
+  )
 })
 
 test('a gate exactly at the threshold passes', () => {
@@ -169,27 +188,27 @@ test('a gate exactly at the threshold passes', () => {
 })
 
 test('the ranking is the distribution, surest first', () => {
-  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION))
+  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION), 'gemini')
 
   expect(wide?.ranked.slice(0, 2).map((e) => e.name)).toEqual(['powerpoint', 'pptx-author'])
   expect(shortlistOf(wide!, skills, 3).map((s) => s.name)).toEqual(['powerpoint', 'pptx-author', 'commit'])
 })
 
 test('without a distribution the named choice stands alone', () => {
-  const bare = readWide(wideAnswer('commit', undefined, ACTION))
+  const bare = readWide(wideAnswer('commit', undefined, ACTION), 'gemini')
 
   expect(bare?.ranked).toEqual([{ name: 'commit', probability: 0.9 }])
 })
 
 test('a gate with no nouls answered is null and does not block', () => {
-  const ungated = readWide(wideAnswer('commit', undefined))
+  const ungated = readWide(wideAnswer('commit', undefined), 'gemini')
 
   expect(ungated?.gate).toBeNull()
   expect(passesGate(ungated!, config)).toBe(true)
 })
 
 test('the rerank can flip the winner', () => {
-  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION))
+  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION), 'gemini')
   const flipped = readRerank(
     rerankAnswer('pptx-author', { powerpoint: 0.73, 'pptx-author': 0.38, commit: 0.02 }),
   )
@@ -201,7 +220,7 @@ test('the rerank can flip the winner', () => {
 })
 
 test('the fits nouls can reject the whole shortlist', () => {
-  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION))
+  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION), 'gemini')
   const rejected = readRerank(
     rerankAnswer('powerpoint', { powerpoint: 0.2, 'pptx-author': 0.1, commit: 0.0 }),
   )
@@ -213,21 +232,21 @@ test('the fits nouls can reject the whole shortlist', () => {
 })
 
 test('a best fit exactly at the threshold is still suggested', () => {
-  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION))
+  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION), 'gemini')
   const borderline = readRerank(rerankAnswer('powerpoint', { powerpoint: 0.3, 'pptx-author': 0.1 }))
 
   expect(decide(wide, borderline, skills, config).name).toBe('powerpoint')
 })
 
 test('a winner that was never on the shortlist is not trusted', () => {
-  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION))
+  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION), 'gemini')
   const stray = readRerank(rerankAnswer('made-up', { powerpoint: 0.9 }))
 
   expect(decide(wide, stray, skills, config).name).toBeNull()
 })
 
 test('with the rerank off the top of the ranking is suggested; with it attempted and failed, nothing is', () => {
-  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION))
+  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION), 'gemini')
   expect(decide(wide, null, skills, config)).toEqual({
     name: 'powerpoint',
     reason: 'top of 4 (0.70), no rerank',
@@ -332,12 +351,12 @@ test('the request carries the prompt as state and the model where each backend e
 test('Gemini gets the state as JSON text, the TypeSafe question shapes and its key in x-goog-api-key', () => {
   const questions = wideQuestions('gemini', skills) as Record<string, { type: string }>
 
-  const body = JSON.parse(requestBody('gemini', 'fix the tests', questions, 'gemini-decision-1'))
+  const body = JSON.parse(requestBody('gemini', 'fix the tests', questions, 'gemini-decision-2'))
 
   expect(questions['gate::prose_suffices']?.type).toBe('noul')
-  expect(body.model).toBe('gemini-decision-1')
+  expect(body.model).toBe('gemini-decision-2')
   expect(JSON.parse(body.input)).toEqual({ request: 'fix the tests', recent_context: '' })
-  expect(requestHeaders('gemini', 'g', 'gemini-decision-1')).toEqual({ 'content-type': 'application/json', 'x-goog-api-key': 'g' })
+  expect(requestHeaders('gemini', 'g', 'gemini-decision-2')).toEqual({ 'content-type': 'application/json', 'x-goog-api-key': 'g' })
   expect(endpoint('gemini', 'https://ignored.example')).toBe('https://generativelanguage.googleapis.com/v1beta/decisions')
 })
 
@@ -346,8 +365,8 @@ test('Gemini question ids go out as q0, q1, … and come back under their own na
   const keys = Object.keys(questions)
   const answers = Object.fromEntries(keys.map((_, i) => [`q${i}`, i === 0 ? { choice: 'pdf', probabilities: { pdf: 0.9 } } : { noul: 0.8 }]))
 
-  const body = JSON.parse(requestBody('gemini', 'fix the tests', questions, 'gemini-decision-1'))
-  const wide = readWide(restoreGeminiIds(JSON.stringify({ answers }), questions))
+  const body = JSON.parse(requestBody('gemini', 'fix the tests', questions, 'gemini-decision-2'))
+  const wide = readWide(restoreGeminiIds(JSON.stringify({ answers }), questions), 'gemini')
 
   expect(Object.keys(body.questions)).toEqual(keys.map((_, i) => `q${i}`))
   expect(Object.keys(body.questions).every((id) => /^[A-Za-z0-9_-]{1,64}$/.test(id))).toBe(true)
@@ -423,7 +442,7 @@ test('the log lines name the backend, the gate, the ranking, the rerank and the 
   expect(describeSetup(null, '', false, true)).toBe(
     'ready on the built-in classifier, by choice; leaving the skill listing in place',
   )
-  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION))
+  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION), 'gemini')
   expect(describeWide(wide, 4, 160)).toBe(
     'needs a skill 0.87 · top of 4: powerpoint (0.70), pptx-author (0.30), commit (0.00) · 160ms',
   )
@@ -581,4 +600,12 @@ test('only a file with the backup\'s own shape is treated as a reusable backup',
   expect(validBackup('{"skillOverrides":{}}')).toBe(false)
   expect(validBackup('{nope')).toBe(false)
   expect(validBackup('[]')).toBe(false)
+})
+
+test('AI_GATEWAY_API_KEY alone in the environment selects the gateway under auto', async () => {
+  const env: Record<string, string> = { AI_GATEWAY_API_KEY: ' gw-key ' }
+  const keys = await skillKeys({ env: { get: async (name: string) => env[name] } })
+
+  expect(keys.gateway).toBe('gw-key')
+  expect(selectProvider('auto', keys.typesafe, keys.gateway, keys.gemini)).toBe('gateway')
 })

@@ -67,18 +67,17 @@ const fit = {
 describe('options', () => {
   it('fills in defaults and ignores non-finite values', () => {
     expect(resolveOptions()).toMatchObject({
-      keepThreshold: 0.5,
       preserveRecentMessages: 6,
       maxStateTokens: 25_000,
       maxRequestTokens: 30_000,
       truncateHeadChars: 300,
     });
     expect(resolveOptions({
-      keepThreshold: Number.NaN,
       preserveRecentMessages: 2.7,
       truncateHeadChars: -1.2,
+      maxStateTokens: Number.NaN,
     })).toMatchObject({
-      keepThreshold: 0.5,
+      maxStateTokens: 25_000,
       preserveRecentMessages: 2,
       truncateHeadChars: 0,
     });
@@ -268,7 +267,7 @@ describe('question batching', () => {
 });
 
 describe('decisions', () => {
-  const options = { keepThreshold: 0.5 };
+  const options = { result: 0.5, readOffset: 0, call: 0.5 };
   const unpinned = { id: 't1', tool: 'Read', pinned: false };
 
   it('keeps, drops the result, or drops the call based on the keep probabilities', () => {
@@ -279,6 +278,19 @@ describe('decisions', () => {
       action: 'keep',
       reason: 'pinned',
     });
+  });
+
+  it('lowers the result cutoff for Read outputs by the read offset only', () => {
+    const cutoffs = { result: 0.78, readOffset: 0.4, call: 0 };
+
+    expect(decideCall(unpinned, { keepCall: 0, keepResult: 0.38 }, cutoffs).action).toBe('keep');
+    expect(decideCall({ ...unpinned, tool: 'Bash' }, { keepCall: 0, keepResult: 0.38 }, cutoffs).action).toBe('drop_result');
+  });
+
+  it('never drops a call when the call cutoff is 0', () => {
+    const cutoffs = { result: 0.5, readOffset: 0, call: 0 };
+
+    expect(decideCall(unpinned, { keepCall: 0, keepResult: 0 }, cutoffs).action).toBe('drop_result');
   });
 
   it('keeps a probability equal to the threshold', () => {
@@ -359,7 +371,7 @@ describe('decisions', () => {
   it('honours truncateHeadChars, including a zero head', () => {
     const messages = transcript();
     const calls = collectToolCalls(messages, 0);
-    const decisions = [decideCall(calls[0]!, { keepCall: 0.9, keepResult: 0.1 }, { keepThreshold: 0.5 })];
+    const decisions = [decideCall(calls[0]!, { keepCall: 0.9, keepResult: 0.1 })];
     const original = messages[2]!.toolResults![0]!.text;
     const total = original.length;
 
@@ -441,7 +453,7 @@ describe('HTTP client', () => {
     expect(request.url).toBe('https://api.typesafe.ai/v1/systemone');
     expect(request.headers.authorization).toBe('Bearer k');
     expect(JSON.parse(request.body)).toEqual({
-      model: 'jev-latest',
+      model: 'jev-1.16.0',
       state: { a: 1 },
       questions: { q: { type: 'noul', instructions: 'x' } },
     });

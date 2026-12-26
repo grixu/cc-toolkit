@@ -1,0 +1,21 @@
+{
+  "prefix": "collegium/model-choice",
+  "root": "local",
+  "paths": [
+    "answers",
+    "cases.dev.jsonl",
+    "cases.fresh-dev.jsonl",
+    "cases.fresh-holdout.jsonl",
+    "cases.fresh.jsonl",
+    "cases.holdout.jsonl",
+    "cases.jsonl",
+    "cases.lens-dev.jsonl",
+    "cases.lens-holdout.jsonl",
+    "cases.lens.jsonl",
+    "extract",
+    "palettes.json",
+    "panel40",
+    "review"
+  ],
+  "sha256": "64eb89ce622ec81f5fce0d8fdf0be7ec531cc3b9bb8b61fba3d4e370b0c35b7f"
+}

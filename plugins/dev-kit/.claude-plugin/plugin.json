@@ -22,34 +22,16 @@
     "merge"
   ],
   "userConfig": {
-    "typesafe_api_key": {
-      "type": "string",
-      "title": "TypeSafe API key",
-      "description": "Key for the Jev risk assessment. Leave empty to read TYPESAFE_API_KEY; with neither set, no diff is sent anywhere.",
-      "sensitive": true
-    },
     "typesafe_endpoint": {
       "type": "string",
       "title": "TypeSafe endpoint",
       "description": "Base URL of the TypeSafe API",
       "default": "https://api.typesafe.ai"
     },
-    "typesafe_model": {
-      "type": "string",
-      "title": "Jev model",
-      "description": "Model name or alias, such as jev-latest or jev-1.14.0",
-      "default": "jev-1.14.0"
-    },
-    "gemini_api_key": {
-      "type": "string",
-      "title": "Gemini API key",
-      "description": "Gemini Developer API key for Gemini Decision. Leave empty to read GEMINI_DECISIONS_API_KEY, then GEMINI_API_KEY.",
-      "sensitive": true
-    },
     "decision_backend": {
       "type": "string",
       "title": "Decision backend",
-      "description": "Which model answers the risk assessment: auto uses the one key that is set and asks when both are; both runs TypeSafe and Gemini side by side and logs the pair for comparison.",
+      "description": "Which model answers the risk assessment and the code story gate: auto uses, for each, the backend that scored best in its eval among those whose key is set, and the story gate asks the other one when it fails; both runs TypeSafe and Gemini side by side on the risk assessment and logs the pair for comparison. Keys come only from the environment: TYPESAFE_API_KEY and GEMINI_DECISIONS_API_KEY (or GEMINI_API_KEY).",
       "options": [
         "auto",
         "typesafe",
@@ -88,18 +70,6 @@
         "auto",
         "always",
         "never"
-      ],
-      "default": "auto"
-    },
-    "story_gate_backend": {
-      "type": "string",
-      "title": "Code story gate backend",
-      "description": "Which model decides whether a change is worth a code story: auto uses every key that is set, both needs both keys, typesafe or gemini uses that one.",
-      "options": [
-        "auto",
-        "typesafe",
-        "gemini",
-        "both"
       ],
       "default": "auto"
     },

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { answersOf, decodeRows, metrics, pairedCI, predict } from './fe-eval.mjs'
+import { answersOf, constantRounds, decodeRows, metrics, pairedCI, predict } from './fe-eval.mjs'
 
 const wireAt = (level) => ({ score: level, probabilities: { [String(level)]: 1 } })
 const at = (level) => ({ type: 'scale', expected: level, probabilities: [0, 1, 2, 3, 4].map((i) => +(i === level)) })
@@ -26,6 +26,24 @@ test('counts under-estimates twice and an unpredicted case as medium', () => {
   assert.equal(m.under, 0.5)
   assert.equal(m.dangerousW, 1)
   assert.deepEqual(pairedCI([{ a: { level: 'low' } }], [{ a: { level: 'high' } }], labels, { a: 'r', b: 'r' }).delta, -2)
+})
+
+test('pairs exact agreement per case, so a candidate that fixes one of two misses gains half', () => {
+  const labels = [{ id: 'a', level: 'high', weight: 1 }, { id: 'b', level: 'low', weight: 1 }]
+  const base = [{ a: { level: 'low' }, b: { level: 'medium' } }]
+  const cand = [{ a: { level: 'high' }, b: { level: 'medium' } }]
+
+  const paired = pairedCI(base, cand, labels, { a: 'r', b: 'r' }, 'exact')
+
+  assert.equal(paired.delta, 0.5)
+})
+
+test('a constant medium scorer is exact only on medium labels', () => {
+  const labels = [{ id: 'a', level: 'medium', weight: 3 }, { id: 'b', level: 'critical', weight: 1 }]
+
+  const m = metrics(constantRounds(labels, 'medium'), labels)
+
+  assert.equal(m.exact, 0.75)
 })
 
 test('scores a case from its bindings and falls back when no part answered', () => {

@@ -20,8 +20,7 @@ Work dir: the manifest's directory, `~/.cache/pr-proof/<repo>/<branch>/`, comput
 
 1. **Refuse** on the default branch or a detached HEAD: the manifest path needs a branch, and there is no change to prove.
 2. **Signals.** Look up `mcp__pr-proof__proof_signals` with tool search and call it with `base` and `repo`, the absolute path of the branch's working tree (`git rev-parse --show-toplevel` there): the tool otherwise reads the session's directory, which may be another checkout of the same repository, such as `main` beside the branch's worktree. When the tool is absent, or its result starts `Proof signals unavailable:`, judge from the diff alone and note "signals not used" with the reason for the report. A result with `coverage.partial` true assessed only part of the diff; read the rest yourself.
-   - A result starting `Backend choice needed:` means both a TypeSafe and a Gemini key are set and no backend is configured. Ask the user in one question whether to use TypeSafe, Gemini or both, then call the tool again with `backend` set to `typesafe`, `gemini` or `both`. Under an agent caller, this question is a `Confirmation needed` block of its own, before the plan. The report suggests saving the answer as the pr-proof option `decision_backend` in `/config`.
-   - The result's `backend` and `model` name who answered. With `comparison`, every backend's signals sit there, one entry per backend, or its `error`; the top-level signals belong to the top-level `backend`: the primary, unless the primary failed and the other one answered. A kind on which two backends disagree, one `suggest` and the other `reject`, counts as `uncertain`.
+   - The result's `backend` and `model` name who answered; `failed`, when present, names a backend that failed before it.
 3. **Judge each kind** on its own, as the next section says, then set the signals beside your decisions:
    - A kind whose signal is `suggest` that you do not plan, or whose signal is `reject` that you do plan, is an overrule: state its reason in one line.
    - `uncertain` is your call.
@@ -31,7 +30,7 @@ Work dir: the manifest's directory, `~/.cache/pr-proof/<repo>/<branch>/`, comput
    When no kind applies, the plan is **no proof**.
 4. **Assign files.** Give each planned kind the diff's files it proves (`git diff --name-only "origin/$base...HEAD"`, or `"$base...HEAD"` when origin has no such branch). A file may serve several kinds. The executors confirm and correct them.
 5. **Confirm the plan once.** Show the whole plan in the user's language and wait for a yes or corrections:
-   - each kind, planned or not, with its reason, its signal and any overrule, and with `comparison` each backend's signal beside it;
+   - each kind, planned or not, with its reason, its signal and any overrule;
    - each planned kind's `files`;
    - what will run, in order: `terminal-proof terminal`, `terminal-proof api`, `screenshot-proof`, `walkthrough-video record-only`;
    - whether a stack is needed, and whether one for this checkout is already up or will be started.
@@ -41,7 +40,7 @@ Work dir: the manifest's directory, `~/.cache/pr-proof/<repo>/<branch>/`, comput
    - a second stack you start from a temporary worktree of `base`, which the plan names: `~/.cache/pr-proof/<repo>/<branch>/base-worktree`;
    - neither, so the before shots are skipped.
 
-   Under an agent caller, end your turn with a `Confirmation needed` block as the rules' agent-caller section says, and continue when the caller resumes you with the answers. Besides step 2's backend choice, this is the only question prepare-proof itself asks before producing proof. The skills it runs keep their own gates, such as `walkthrough-video`'s confirmation of derived requirements and the approval of each video and screenshot.
+   Under an agent caller, end your turn with a `Confirmation needed` block as the rules' agent-caller section says, and continue when the caller resumes you with the answers. This is the only question prepare-proof itself asks before producing proof. The skills it runs keep their own gates, such as `walkthrough-video`'s confirmation of derived requirements and the approval of each video and screenshot.
 
    For **no proof**, the yes takes you straight to step 8.
 6. **Stack.** Only when a planned kind needs the running app: `screenshots` and `video` always do, `api` always does, `terminal` when the command it runs talks to the app. With none of those planned, start nothing.
@@ -71,7 +70,7 @@ Work dir: the manifest's directory, `~/.cache/pr-proof/<repo>/<branch>/`, comput
    - **Video**, once `walkthrough-video` reports an accepted video: `<work dir>/entry.json` holds `{"kind": "video", "claim": "<one sentence: what the video shows the change doing>", "files": [<the files it reported>], "media": [{"path": "<the MP4's absolute path>"}]}`. No accepted video, no entry.
    - **No proof**: write the manifest with `entries: []` as the rules show.
 9. **Report**, in the user's language:
-   - which backend answered, or both, and why no signals were used when none were;
+   - which backend answered, and why no signals were used when none were;
    - each kind with its reason, its signal and any overrule;
    - each failure, dropped entry or rejected proof, and the before shots skipped and why;
    - each executor's corrections to `files`;
@@ -86,7 +85,7 @@ Proof shows a reviewer that the change does what it claims, in a form they can c
 
 - **screenshots**: the change alters how a screen looks at rest: layout, styling, spacing, visible text, a new or changed component, page or state, or the rendering of an email. One still image per state can show it.
 - **video**: the change alters something a user does across steps in the UI: a new or changed flow, or an interaction whose result appears only after input such as a click, typing, pasting or a choice in a dialog. A still image of one state cannot show it.
-- **api**: the change alters what an HTTP or RPC endpoint returns to its caller: status, body, fields, error code or headers, which callers may read or write it, or a file a site serves.
+- **api**: the change alters backend behaviour a request and its response can show: what an HTTP or RPC endpoint returns to its caller (status, body, fields, error code or headers, which callers may read or write it, or a file a site serves), a call the backend makes to an external API, or what a background worker or job does.
 - **terminal**: the change alters what a command, script, migration, job, build or a log line prints or does when run from a terminal.
 
 Choose **no proof** when the change does not affect program behaviour: documentation and its content, agent instructions and rules, comments, refactors that keep behaviour, dead-code removal, version bumps and changelogs, and local toolchain pins.

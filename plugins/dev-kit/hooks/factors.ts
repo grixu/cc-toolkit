@@ -2,7 +2,7 @@
 // get, the impact of a mistake, which manual evidence would show it works, whether a test could check it), and the
 // level comes from the impact and the complexity of the riskiest parts. A PR description that carries the evidence a
 // low-stakes part needs lowers that part's likelihood one step.
-import type { Answer, Answers, BinaryAnswer, DecisionRequest, Questions, ScaleAnswer } from './decision.ts'
+import type { Answer, Answers, BinaryAnswer, DecisionRequest, ProviderName, Questions, ScaleAnswer } from './decision.ts'
 import { AGENT_FILE, PROSE_FILE, TEST_FILE } from './paths.ts'
 import { IMPACT_LEVELS, LIKELIHOOD_LEVELS, RISK_MATRIX, pYes, questions, type FileStatus, type Slice } from './risk.ts'
 
@@ -195,6 +195,74 @@ const TESTABLE_QUESTION: Questions = {
   },
 }
 
+// Gemini Decision 2 reads criteria literally, and on the shared wording it rated below v1. This wording of the two
+// scored questions, written for it alone, passed the V9 check; Jev keeps the shared one.
+export const GEMINI_RISK_MODEL = 'gemini-decision-2'
+const GEMINI_SCORE_WORDING: Questions = {
+  defect_impact: {
+    type: 'scale',
+    instructions:
+      "If the change in `diff` contains a mistake, what is the worst consequence for the product's users, its stored data and its running services? Judge each file by what it does when it runs, not by where it sits. Checks that only report to the team, such as linters, tests, git hooks, pull-request checks and configuration of developers' own tools, reach no user: a mistake there costs the team a failed check or a rerun. Code that deploys, releases, sends messages, writes data or serves traffic reaches users wherever it sits in the repository.",
+    levels: [
+      'None: users, stored data and running services stay unaffected.',
+      "Minor: wrong text or layout on a screen that people notice quickly and that costs no work or data, or the team's own development tooling misbehaves until someone fixes it.",
+      "One feature is broken or degraded for some users, or this repository's deployments stop until the pipeline is fixed, and reverting restores everything.",
+      {
+        description: "A core flow is broken for most users, a deployed service is down, or other teams' builds or deployments that consume this repository's packages or services are blocked, and reverting restores everything.",
+        notFor: "A failure confined to this team's own checks or tooling.",
+      },
+      {
+        description: 'Lasting harm: data or access exposed to the wrong people, stored data lost or corrupted, or effects a revert leaves in place, such as messages sent to customers, payments or deleted records.',
+        notFor: 'A broken feature or an outage that writes, sends or deletes nothing, so reverting fully undoes it.',
+      },
+    ],
+  },
+  complexity: {
+    type: 'scale',
+    instructions:
+      'How much must a reader understand together to know that the change in `diff` is right? Pick the highest level that any part of the change reaches.',
+    levels: [
+      'Nothing beyond each edit: every one replaces a value, a name, a piece of text or a location and can be checked on its own.',
+      'One small piece of straightforward logic, followed from start to end within the diff.',
+      'Several conditions, paths or transformations that must agree with each other, traced together within the diff.',
+      {
+        description: 'Behaviour outside the diff that the changed logic newly relies on, such as how a library, tool, platform or another component works, while everything happens in one step and in one place.',
+        notFor: 'Calling code outside the diff the same way it was called before, or setting a value whose whole effect is visible in the diff.',
+      },
+      'Correctness depends on the order or timing in which things happen, or on state that several steps, runs, components or deployments read and change.',
+    ],
+  },
+}
+
+// On the shared wording Jev 1.16 rated changes that never reach users (checks, hooks, agent instructions, local scripts),
+// lost alerts and look-only changes at feature or core. This impact wording, written for it alone, was kept after the
+// development rounds; complexity stays shared.
+export const JEV_RISK_MODEL = 'jev-1.16.0'
+
+// Under `auto`, best first: on V9's 630-PR check Jev matched the panel's level on 69.4% and 68.9% (weighted dangerous
+// misses 58 and 60), Gemini on 67.0% (79).
+export const RISK_AUTO_ORDER: readonly ProviderName[] = ['typesafe', 'gemini']
+const JEV_IMPACT_WORDING: Questions = {
+  defect_impact: {
+    type: 'scale',
+    instructions:
+      'If the change in `diff` contains a mistake, what is the worst consequence once it is deployed? Follow the change to where it runs: in what users or production systems run, or only in tools the team itself uses while working on the code.',
+    levels: [
+      'A mistake in this change would not affect users, stored data or running systems.',
+      'A mistake in this change would cause a minor glitch that people notice quickly and that loses no work or data, such as wrong text, styling or layout while every action still works, a lost alert that nothing automatic acts on, or a disruption of tools only the team uses.',
+      {
+        description: 'A mistake in this change would break or degrade one feature for some users until a fix or revert ships, and reverting restores everything.',
+        notFor: 'A wording or visual glitch while every action still works, or a failure of checks, hooks, scripts or agent instructions that only the team uses and that no deployment waits on.',
+      },
+      {
+        description: "A mistake in this change would break a core flow for most users, take a service down, or block other teams' builds or deployments, and reverting restores everything.",
+        notFor: 'A failure of checks, hooks, scripts or agent instructions that only the team uses and that no deployment waits on.',
+      },
+      'A mistake in this change would expose data or access to the wrong people, lose or corrupt stored data, or cause effects a revert cannot undo, such as sent messages, payments or deleted records.',
+    ],
+  },
+}
+
 // A test runner contains its own failures and tests need no manual evidence, so a part of tests alone skips those
 // questions. Testability goes in its own request, with the change's tests listed beside the diff.
 export function factorQuestions(testOnly: boolean): { factor: Questions; testable?: Questions } {
@@ -210,7 +278,7 @@ export function factorRequests(state: State, tests: string[]): { testOnly: boole
   return {
     testOnly: assessed.testOnly,
     requests: [
-      { input: assessed.state, questions: q.factor },
+      { input: assessed.state, questions: q.factor, variants: { gemini: { questions: GEMINI_SCORE_WORDING }, typesafe: { questions: JEV_IMPACT_WORDING } } },
       ...(q.testable ? [{ input: { ...assessed.state, tests_in_change: tests }, questions: q.testable }] : []),
     ],
   }

@@ -1,5 +1,6 @@
 import { effectivePalette, TIERS, type Backend, type PaletteConfig } from './config.ts'
-import { ask, limiter, type DecisionProvider, type Question } from './decision.ts'
+import { effortVariants, modelVariants } from './choice-wording.ts'
+import { ask, limiter, type DecisionProvider, type DecisionRequest, type ProviderName, type Question } from './decision.ts'
 import type { Model, Palette } from './harness.ts'
 import { chooseBackends, createProvider, hasAnyKey, providerKeys } from './providers/index.ts'
 
@@ -85,12 +86,18 @@ function modelCandidates(req: ChoiceRequest): Candidate[] {
   return fitting
 }
 
-// Keys come from the environment only, and two keys under `auto` take TypeSafe rather than asking anyone.
+// The models the wordings in choice-wording.ts were measured on.
+const CHOICE_MODELS = { typesafe_model: 'jev-1.16.0', gemini_model: 'gemini-decision-2' }
+
+// Under `auto`, best first: on the 26-task check Gemini picked the labelled tier 17 times, Jev 12 to 15 over three runs.
+// The check is small, so the margin is thin.
+const CHOICE_AUTO_ORDER: readonly ProviderName[] = ['gemini', 'typesafe']
+
 async function decisionProvider($, backend: Backend): Promise<DecisionProvider | undefined> {
-  const keys = await providerKeys($, undefined)
+  const keys = await providerKeys($)
   if (!hasAnyKey(keys)) return undefined
-  const chosen = chooseBackends({ decision_backend: backend }, undefined, keys, 'collegium')
-  return createProvider(chosen === 'choose' ? 'typesafe' : chosen[0], keys, undefined)
+  const [name] = chooseBackends({ decision_backend: backend }, undefined, keys, CHOICE_AUTO_ORDER)
+  return createProvider(name, keys, CHOICE_MODELS)
 }
 
 function describe(model: Model): string {
@@ -109,8 +116,8 @@ const EFFORT_INSTRUCTIONS =
 
 async function askBackend($, provider: DecisionProvider, req: ChoiceRequest, given: Model | undefined, candidates: Candidate[]): Promise<Choice> {
   const limit = limiter(1)
-  const pick = async (question: Question & { type: 'choice' }, input: Record<string, unknown>): Promise<string> => {
-    const res = await ask($, provider, { input, questions: { choice: question } }, limit)
+  const pick = async (question: Question & { type: 'choice' }, variants: DecisionRequest['variants'], input: Record<string, unknown>): Promise<string> => {
+    const res = await ask($, provider, { input, questions: { choice: question }, variants }, limit)
     const answer = res.answers.choice
     if (answer?.type !== 'choice' || !(answer.choice in question.options)) throw new Error('the backend answered outside the options')
     return answer.choice
@@ -118,13 +125,16 @@ async function askBackend($, provider: DecisionProvider, req: ChoiceRequest, giv
   let model = given
   if (!model) {
     const options = Object.fromEntries(candidates.map((c) => [c.key, describeCandidate(c, c.key !== c.tier)]))
-    const key = await pick({ type: 'choice', instructions: MODEL_INSTRUCTIONS, options }, { task: req.task })
+    const question = { type: 'choice' as const, instructions: MODEL_INSTRUCTIONS, options }
+    const tierOf = (key: string) => candidates.find((c) => c.key === key)?.tier
+    const key = await pick(question, modelVariants(question, tierOf), { task: req.task })
     model = candidates.find((c) => c.key === key)!.model
   }
   let effort = req.effort
   if (!effort && model.efforts.length) {
     const options = Object.fromEntries(model.efforts.map((e) => [e, e === model!.defaultEffort ? `${e} (the model's default)` : e]))
-    effort = await pick({ type: 'choice', instructions: EFFORT_INSTRUCTIONS, options }, { task: req.task, model: model.id })
+    const question = { type: 'choice' as const, instructions: EFFORT_INSTRUCTIONS, options }
+    effort = await pick(question, effortVariants(question, model.defaultEffort), { task: req.task, model: model.id })
   }
   return withEffort(model.id, effort, provider.name, req)
 }

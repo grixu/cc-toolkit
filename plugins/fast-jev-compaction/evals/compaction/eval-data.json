@@ -1,0 +1,16 @@
+{
+  "prefix": "fast-jev-compaction/compaction",
+  "root": "local",
+  "paths": [
+    "cases.jsonl",
+    "extract",
+    "diag",
+    "models",
+    "check",
+    "heads",
+    "panel",
+    "r1",
+    "gd2-arms"
+  ],
+  "sha256": "dd562a02f4a8facfef3803f46b3856b517743729a55c2596684a1652232ab4a3"
+}
