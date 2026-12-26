@@ -34,7 +34,7 @@ Plugin potrzebuje klucza do jednego z dwóch backendów:
 Klucze nie są opcjami pluginu. Wyeksportuj je przed uruchomieniem `claude`, na przykład w profilu powłoki.
 Bez żadnego z nich każde kompaktowanie przechodzi na podsumowanie Claude Code.
 
-`auto` pyta najpierw Jev: w ewaluacji usunął więcej wyników niż Gemini i zostawił mniej nieużytych, choć wysyła dwa zapytania, a Gemini jedno.
+`auto` pyta najpierw Jev: jego wynik w ewaluacji przy dopasowanym udziale nieużytych wyników się utrzymuje, a wynik Gemini tylko przy niższych progach. Gemini usunął mniej potrzebnych wyników na nietkniętym zbiorze kontrolnym i wysyła jedno zapytanie, a Jev dwa.
 
 ## Jak działa
 

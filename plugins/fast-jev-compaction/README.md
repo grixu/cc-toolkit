@@ -36,7 +36,7 @@ Every option may stay empty or at its default.
 | `maxRequestTokens` | `30000` | Estimated token budget for the conversation plus one batch of questions. |
 | `truncateHeadChars` | `300` | Characters kept from a tool output that is dropped; `0` keeps only the note. |
 
-`auto` asks Jev first: in the eval it dropped more outputs than Gemini and kept less unused, though it sends two requests where Gemini sends one.
+`auto` asks Jev first: its eval pass at a matched share of unused output holds, while Gemini's holds only at lower cutoffs. Gemini dropped fewer needed outputs on the untouched check and sends one request where Jev sends two.
 
 ## How it works
 

@@ -145,9 +145,9 @@ export function geminiAsker(fetchFn: HookFetch, apiKey: string, model: string = 
 }
 
 /**
- * The backend to ask: the configured one, or under `auto` TypeSafe and then Gemini, whichever has a key. Jev goes first:
- * on the untouched check it dropped 75.9% of outputs against Gemini's 70.2% and kept less unused (6.6% against 7.0%),
- * and its matched pass holds where Gemini's needs cutoffs at or below 0.21. It costs two requests where Gemini needs one.
+ * The backend to ask: the configured one, or under `auto` TypeSafe and then Gemini, whichever has a key. Jev goes first
+ * because its pass at a matched share of unused output holds, while Gemini's holds only at cutoffs at or below 0.21.
+ * Gemini dropped fewer needed outputs on the untouched check (70.2% against 75.9%) with one request where Jev needs two.
  */
 export function compactionBackend(config: Pick<HookConfig, 'backend' | 'apiKey' | 'geminiApiKey'>): Backend {
   if (config.backend === 'typesafe' && !config.apiKey) throw new Error('TYPESAFE_API_KEY is not configured');

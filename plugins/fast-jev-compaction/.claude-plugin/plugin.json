@@ -19,7 +19,7 @@
     "decision_backend": {
       "type": "string",
       "title": "Decision backend",
-      "description": "Which model decides what stays: \"auto\" uses TypeSafe's Jev (jev-1.16.0), which scored best in the eval, when its key is set, otherwise Gemini Decision (gemini-decision-2). Keys come only from the environment: TYPESAFE_API_KEY and GEMINI_DECISIONS_API_KEY (or GEMINI_API_KEY).",
+      "description": "Which model decides what stays: \"auto\" uses TypeSafe's Jev (jev-1.16.0) when its key is set, otherwise Gemini Decision (gemini-decision-2). Keys come only from the environment: TYPESAFE_API_KEY and GEMINI_DECISIONS_API_KEY (or GEMINI_API_KEY).",
       "default": "auto",
       "options": [
         "auto",

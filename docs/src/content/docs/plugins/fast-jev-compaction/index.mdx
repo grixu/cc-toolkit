@@ -34,7 +34,7 @@ It needs a key for one of two backends:
 Keys are not plugin options. Export them before you start `claude`, for example in your shell profile.
 With neither, every compaction falls back to Claude Code's summary.
 
-`auto` asks Jev first: in the eval it dropped more outputs than Gemini and kept less unused, though it sends two requests where Gemini sends one.
+`auto` asks Jev first: its eval pass at a matched share of unused output holds, while Gemini's holds only at lower cutoffs. Gemini dropped fewer needed outputs on the untouched check and sends one request where Jev sends two.
 
 ## How it works
 
