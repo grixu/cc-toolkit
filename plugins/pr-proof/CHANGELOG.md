@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
 ### Changed
 
 - `proof_signals` asks `gemini-decision-2` or `jev-1.16.0`, the models its cutoffs were measured on, whatever model the options name, and reads each backend with its own cutoffs, picked on 36 pull requests the owner labelled. Each model gets its own wording of the screen, flow and endpoint questions; Gemini's counts calls to external APIs and background workers as api proof, and pages the backend serves as screens. TypeSafe retires `jev-1.14.0`
