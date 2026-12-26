@@ -47,7 +47,7 @@ It ends the description with a **Risk** section and labels the pull request, suc
 A reviewer then knows how closely to look before they open the diff.
 
 The diff, the commit messages and the pull request and ticket descriptions are sent to the backend you chose: TypeSafe, Google, or both.
-The same key lets `pr-open` ask whether the change is worth a [code story](/plugins/dev-kit/pr-open/#whether-a-change-gets-a-story), which sends the diff, the commit messages and the drafted description too.
+The same key lets `pr-open` ask whether the change is worth a [code story](/plugins/dev-kit/pr-open/#whether-a-change-gets-a-story), which sends the diff, the commit messages, the drafted title and description and what the repository is for. Under the default `story_gate_backend`, it goes to Google when a Gemini key is set, whichever backend rates the risk.
 Without either key, nothing is sent, the pull request opens without a label, and every pull request gets a story.
 [The risk label](/plugins/dev-kit/risk-assessment/) explains what the label means and how to turn it on.
 

@@ -36,7 +36,7 @@ These options shape `pr-open`'s code story, its proof label and where both the p
 | Option | Default | What it does |
 |---|---|---|
 | `code_story` | `auto` | When `pr-open` writes a code story. `auto` asks a decision model whether the change is worth one and needs a TypeSafe or Gemini key; without one, the story is written. `always` writes one for every pull request, `never` writes none. |
-| `story_gate_backend` | `auto` | Which model decides under `auto`. `auto` uses every backend whose key is set, `both` needs both keys, `typesafe` or `gemini` uses that one. |
+| `story_gate_backend` | `auto` | Which model decides when `code_story` is `auto`. `auto` asks Gemini when its key is set, and TypeSafe when it is not or when Gemini fails; `typesafe` or `gemini` asks only that one. |
 | `proof_label` | `true` | Whether `pr-open` labels the pull request while its proof from pr-proof is current. |
 | `proof_label_name` | `proof` | The name of that label. |
 | `pr_artifacts` | `false` | Whether `pr-open` puts the proof and the code story in the pull request's [Artifacts tab](/plugins/dev-kit/pr-open/#proof-and-story-in-the-artifacts-tab) and keeps a summary with links in the description. |

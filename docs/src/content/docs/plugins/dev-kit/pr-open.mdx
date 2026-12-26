@@ -192,35 +192,35 @@ With `auto`, `pr-open` calls the `story_signals` tool once the description is dr
 An existing pull request keeps its description unless you ask for a rewrite.
 When it keeps it, there is nothing to draft, so `pr-open` calls the tool right after the Check step, with the current title and description.
 
-The tool sends the diff, its diffstat, the commit messages, and the title and description to TypeSafe or Gemini, the same services the risk label uses.
+The tool sends the diff, its diffstat, the commit messages, and the title and description to Gemini or TypeSafe, the same services the risk label uses.
 It drops the **Code story**, **Proof** and **Risk** sections first.
-It asks thirteen yes/no questions about the change, and each backend answers every question with the probability of yes:
+It also sends what the repository is for: its name, its GitHub description (or the opening of its README when there is none) and its topics.
+It asks fifteen yes/no questions about the change, and the backend answers each with the probability of yes:
 
 - Nine say the change is too plain for a story: only cosmetic edits, only documentation, only tests, one local fix, more of an existing pattern, mostly a removal, behaviour preserved, unrelated small edits, or only configuration values.
-- Four say a reader needs one: a new flow across files, a change to what an agent does in a run, the removal of a mechanism that was doing work, or a defect whose cause sits outside the changed lines.
+- Six say a reader needs one: a new flow across files, a change to what an agent does in a run, the removal of a mechanism that was doing work, text the public or customers read, a change to releases, dependency update policy or deployed infrastructure, or a defect whose cause sits outside the changed lines.
 
-The story is skipped when the probability for one of the nine skip questions clears its threshold and none of the four story questions clears its own.
+The story is skipped when the probability for one of the nine skip questions clears its threshold and none of the six story questions clears its own.
 In that case the report says `Code story: skipped (<reason>, decided by <backend>)`.
-The thresholds are fixed in the plugin, one set for each backend and one for the pair, and no option changes them.
+The thresholds are fixed in the plugin, one set for each backend, and no option changes them.
 
 The diff goes out in requests of about 50,000 characters each.
 When it would need more than four, about 200,000 characters, nothing is sent and the story is written.
 
 The **Code story gate backend** option (`story_gate_backend`) picks the model:
 
-- `auto`, the default, uses every backend with a key. With both keys set, it averages the probabilities from the two, and acts the same as `both`.
-- `both` uses both backends and requires both keys. With one key missing, the gate fails and the story is written.
-- `typesafe` (TypeSafe's Jev model) or `gemini` uses only that backend.
+- `auto`, the default, asks Gemini Decision 2 when its key is set, and Jev 1.16 when it is not or when Gemini fails.
+- `typesafe` (TypeSafe's Jev model) or `gemini` asks only that backend.
 
 Unlike the [risk label](#the-risk-label) below, `pr-open` never asks which backend the gate should use.
-When one of two backends fails during a run, the other decides alone, and the report names the failure.
+One backend decides, judged by its own thresholds. When Gemini fails under `auto` and Jev answers instead, the report names the failure.
 Each decision, without the diff, is appended to `~/.cache/dev-kit/story-gate.jsonl`.
 
 :::note[How far to trust the gate]
-The questions and thresholds were calibrated on the plugin author's own 37 pull requests, then checked once on 24 more that played no part in the fit.
-On those 24, neither backend alone nor the pair skipped any of the 11 pull requests that should have a story.
-Of the 13 the author would skip, both backends together skipped 8, TypeSafe's Jev alone 7 and Gemini alone 10.
-Only the pair's thresholds were fixed before that check; each backend's own thresholds were set afterwards, from the 37 alone, so their numbers are weaker evidence.
+The questions and thresholds were calibrated on 158 pull requests the plugin author labelled, then checked once on 62 more that played no part in the fit.
+On those 62, Gemini Decision 2 skipped 16 of the 32 the author would skip and 2 of the 30 that should have a story.
+Jev 1.16 skipped 11 or 12 and 2 over three runs.
+Each model asks some questions in its own wording.
 That is one person's judgement on a small sample.
 When every pull request in your repository should carry a story, set `code_story` to `always`.
 :::

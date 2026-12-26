@@ -39,7 +39,7 @@ The plugin withholds the listing from the first prompt on, even before `setup`.
 
 | Backend | Model | Key |
 |---|---|---|
-| `typesafe` | `jev-latest` | `typesafeApiKey`, else `TYPESAFE_API_KEY` |
+| `typesafe` | `jev-1.16.0` | `typesafeApiKey`, else `TYPESAFE_API_KEY` |
 | `gemini` | `gemini-decision-2` | `geminiApiKey`, else `GEMINI_DECISIONS_API_KEY`, else `GEMINI_API_KEY` |
 | `gateway` | `typesafe-ai/jev` on the Vercel AI Gateway | `gatewayApiKey` |
 | `builtin` | Claude Code's small model | none |
@@ -47,7 +47,7 @@ The plugin withholds the listing from the first prompt on, even before `setup`.
 Table 1. jev-skill-suggestion backends.
 
 With `provider` set to `auto`, the default, the first backend with a key answers, in the table's order.
-The thresholds were tuned on Jev, which is why TypeSafe comes first.
+TypeSafe comes first because on the [skill-choice eval](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/evals/skill-choice/README.md) Jev 1.16 suggested the right skill more often than Gemini Decision 2 at a similar error rate.
 Gemini takes 2 to 255 options in one question, so with a single skill or more than 255 the built-in model picks instead.
 A `provider` forced onto a backend with no key falls back to the built-in model and says so once in the transcript.
 
@@ -57,8 +57,19 @@ The built-in model gives one answer, with no gate and no second request.
 
 Each prompt gets two requests, following TypeSafe's [skill-suggestion cookbook](https://docs.typesafe.ai/cookbooks/skill_suggestion).
 
-1. **Rank every skill.** The model ranks all candidate skills by their one-line descriptions. Alongside, it answers three questions about the prompt itself: does it ask Claude to act on your files or services, would an expert follow a documented procedure, could a generalist answer in prose alone. When their mean is under `gateThreshold` (0.3), nothing is suggested.
-2. **Re-read the top three.** The model reads the first 700 characters of each shortlisted skill's `SKILL.md` and answers, for each one separately, whether it does what the prompt asks. When the best answer is under `fitsThreshold` (0.3), nothing is suggested. Otherwise the winner goes in with the prompt.
+1. **Rank every skill.** The model ranks all candidate skills by their one-line descriptions. Alongside, it answers three yes/no questions about the prompt itself, and their mean is the gate. Under the backend's gate cutoff, nothing is suggested.
+2. **Re-read the top three.** The model reads the first 700 characters of each shortlisted skill's `SKILL.md` and scores each one separately on whether it fits the prompt. When the best score is under the backend's fits cutoff, nothing is suggested. Otherwise the winner goes in with the prompt.
+
+Each backend has its own wording and cutoffs, measured on its model, so no option changes them.
+Gemini is asked whether the prompt asks Claude to act on your files or services, whether an expert would follow a documented procedure, and whether a generalist could answer in prose alone, then whether each skill does the specific thing you ask for.
+Jev is asked whether the prompt wants something created, changed or run, whether it wants a document written, edited or checked as a file, and whether it names a skill, command, template or method, then whether each skill's job is one you ask to have done.
+
+| Backend | Gate | Fits |
+|---|---|---|
+| Jev 1.16 (`typesafe`, `gateway`) | 0.08 | 0.91 |
+| Gemini Decision 2 | 0.63 | 0.76 |
+
+Table 2. Cutoffs per backend.
 
 The second request separates skills that look alike on one line, such as one that edits `.pptx` files and one that authors them.
 
@@ -102,16 +113,14 @@ Keys set in `/plugin` are stored as secrets.
 | `inject` | `content` | `content` attaches the chosen skill's `SKILL.md`; `suggest` only names it for the Skill tool |
 | `hideListing` | `true` | Withhold Claude Code's skill listing |
 | `rerank` | `true` | Send the second request over the shortlist |
-| `gateThreshold` | `0.3` | Mean of the three prompt questions under which nothing is suggested |
-| `fitsThreshold` | `0.3` | Best fit under which the shortlist is dropped |
 | `alwaysListed` | none | Comma-separated skills that stay in the listing |
 | `neverSuggested` | none | Comma-separated skills never offered to the model |
 | `timeoutMs` | `800` | Time limit per request |
 | `logDecisions` | `true` | Write each decision to the transcript |
 
-Table 2. Main jev-skill-suggestion options.
+Table 3. Main jev-skill-suggestion options.
 
-The [plugin README](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/README.md#options) lists the rest: keys, base URLs, models, `shortlist` and `excerptChars`.
+The [plugin README](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/README.md#options) lists the rest: keys, base URLs, the Gateway model, `shortlist` and `excerptChars`.
 `inject: "suggest"` with `hideListing: false` runs the cookbook as published: the listing stays and the suggestion is added on top.
 
 ## Next steps

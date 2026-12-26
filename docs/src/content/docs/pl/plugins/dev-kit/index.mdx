@@ -47,7 +47,7 @@ Kończy opis sekcją **Risk** i dodaje do pull requesta etykietę, na przykład 
 Reviewer wie wtedy, jak uważnie patrzeć, zanim otworzy diff.
 
 Diff, opisy commitów oraz opisy pull requesta i ticketu trafiają do wybranego backendu: TypeSafe, Google albo obu.
-Ten sam klucz pozwala `pr-open` zapytać, czy zmiana jest warta [historii zmiany](/pl/plugins/dev-kit/pr-open/#czy-zmiana-dostaje-historię), i wtedy również diff, opisy commitów i szkic opisu trafiają do backendu.
+Ten sam klucz pozwala `pr-open` zapytać, czy zmiana jest warta [historii zmiany](/pl/plugins/dev-kit/pr-open/#czy-zmiana-dostaje-historię), i wtedy do backendu trafiają diff, opisy commitów, szkic tytułu i opisu oraz informacja, czemu służy repozytorium. Przy domyślnym `story_gate_backend` idą one do Google, gdy jest klucz Gemini, niezależnie od tego, który backend ocenia ryzyko.
 Bez żadnego z kluczy nic nie jest wysyłane, pull request otwiera się bez etykiety, a każdy pull request dostaje historię zmiany.
 [Etykieta ryzyka](/pl/plugins/dev-kit/risk-assessment/) wyjaśnia, co znaczy etykieta i jak ją włączyć.
 
