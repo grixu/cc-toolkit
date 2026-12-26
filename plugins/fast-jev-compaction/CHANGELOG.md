@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
 ### Changed
 
 - Jev is pinned to `jev-1.16.0` and Gemini Decision to `gemini-decision-2`; each backend asks its own wording of one question, whether the output belongs to work still in progress, and has its own measured cutoffs. Tool calls are no longer dropped, only their outputs cut. Jev is asked twice per compaction and its answers averaged.
