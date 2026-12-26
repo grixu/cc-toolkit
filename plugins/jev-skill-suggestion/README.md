@@ -151,12 +151,12 @@ With `logDecisions` on (the default), the mod reports every step of its own work
 ```
 [jev-skill-suggestion] ready on typesafe (https://api.typesafe.ai/v1/systemone); withholding the skill listing
 [jev-skill-suggestion] jev: needs a skill 0.76 · top of 58: powerpoint (0.70), pptx-author (0.30), chroma (0.00) · 160ms
-[jev-skill-suggestion] jev: rerank → pptx-author (0.81) · fits powerpoint 0.73, pptx-author 0.38, chroma 0.02 · 90ms · 3/3 bodies read
-[jev-skill-suggestion] suggesting /pptx-author: rerank of 3, fits 0.38
+[jev-skill-suggestion] jev: rerank → pptx-author (0.81) · fits powerpoint 0.73, pptx-author 0.94, chroma 0.02 · 90ms · 3/3 bodies read
+[jev-skill-suggestion] suggesting /pptx-author: rerank of 3, fits 0.94
 [jev-skill-suggestion] injected /pptx-author from /home/me/.claude/skills/pptx-author/SKILL.md (4210 characters)
 [jev-skill-suggestion] withheld the skill listing (58 skills, 9127 characters); kept listed: none
-[jev-skill-suggestion] jev: needs a skill 0.12 · top of 58: debug (0.41), code-review (0.22), commit (0.05) · 150ms
-[jev-skill-suggestion] no suggestion: needs a skill 0.12 < 0.3
+[jev-skill-suggestion] jev: needs a skill 0.05 · top of 58: debug (0.41), code-review (0.22), commit (0.05) · 150ms
+[jev-skill-suggestion] no suggestion: needs a skill 0.05 < 0.08
 ```
 
 - The first line appears once per session, the first time a hook runs. It is the proof the module loaded and which backend answers it.

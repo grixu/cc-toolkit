@@ -43,7 +43,7 @@ With neither, every compaction falls back to Claude Code's summary.
 3. When the conversation doesn't fit into `maxStateTokens`, it's shortened in stages, each only when the one before wasn't enough: tool inputs truncated, long texts abridged oldest first, old messages collapsed to a note, old tool calls cut to one line, old messages with no calls left out.
 4. For every call that may go, the model answers one question, worded for each backend: does the output belong to work Claude is still doing? Jev is asked twice and its two answers are averaged, because they vary between runs.
 5. The questions are split across as many requests as `maxRequestTokens` needs, and the requests run at once.
-6. When the answer reaches the backend's cutoff, the output stays. Otherwise it is cut to `truncateHeadChars` characters plus a note. A `Read` output gets a slightly lower cutoff, and calls always stay. Models and cutoffs are fixed, because the cutoffs were measured on these models.
+6. When the answer reaches the backend's cutoff, the output stays. Otherwise it is cut to `truncateHeadChars` characters plus a note. A `Read` output gets a lower cutoff (0.40 instead of 0.90 on Jev, 0.23 instead of 0.28 on Gemini), and calls always stay. Models and cutoffs are fixed, because the cutoffs were measured on these models.
 7. The message list is rebuilt. No output is ever left without its call.
 
 Each outcome shows as a toast, and a `decisions:` log line lists every call with its probability.

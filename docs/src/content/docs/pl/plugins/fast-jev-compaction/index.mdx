@@ -43,7 +43,7 @@ Bez żadnego z nich każde kompaktowanie przechodzi na podsumowanie Claude Code.
 3. Gdy rozmowa nie mieści się w `maxStateTokens`, jest skracana etapami, każdy tylko wtedy, gdy poprzedni nie wystarczył: przycięte wejścia narzędzi, skrócone długie teksty od najstarszych, stare wiadomości zwinięte do notki, stare wywołania skrócone do jednej linii, pominięte stare wiadomości bez wywołań.
 4. Dla każdego wywołania, które może zniknąć, model odpowiada na jedno pytanie, osobno sformułowane dla każdego backendu: czy wynik należy do pracy, którą Claude wciąż wykonuje? Jev dostaje je dwa razy, a odpowiedzi są uśredniane, bo różnią się między przebiegami.
 5. Pytania są dzielone na tyle zapytań, ile wymaga `maxRequestTokens`, a zapytania idą równolegle.
-6. Gdy odpowiedź osiąga próg backendu, wynik zostaje. W przeciwnym razie jest przycinany do `truncateHeadChars` znaków z notką. Wynik `Read` ma nieco niższy próg, a wywołania zostają zawsze. Modele i progi są stałe, bo progi zmierzono na tych modelach.
+6. Gdy odpowiedź osiąga próg backendu, wynik zostaje. W przeciwnym razie jest przycinany do `truncateHeadChars` znaków z notką. Wynik `Read` ma niższy próg (0,40 zamiast 0,90 u Jev, 0,23 zamiast 0,28 u Gemini), a wywołania zostają zawsze. Modele i progi są stałe, bo progi zmierzono na tych modelach.
 7. Lista wiadomości jest budowana od nowa. Żaden wynik nie zostaje bez swojego wywołania.
 
 Każdy wynik pokazuje się jako toast, a linia logu `decisions:` wymienia każde wywołanie z jego prawdopodobieństwem.
