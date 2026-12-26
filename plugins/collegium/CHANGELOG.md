@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
 ### Changed
 
 - The model and effort choice asks `jev-1.16.0` or `gemini-decision-2`, each in its own wording. Carrying out an
