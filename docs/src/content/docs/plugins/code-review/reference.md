@@ -8,7 +8,7 @@ sidebar:
 
 ## Arguments of start-cr
 
-`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>]`
+`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--auto | --fullAuto]`
 
 | Argument | What it does |
 |---|---|
@@ -16,6 +16,8 @@ sidebar:
 | `--base <branch>` | Measures the change against this branch. Without it: the upstream branch, `origin/main`, `origin/master`, `main`, then `master`. |
 | `--spec <path>` | Adds the spec lens for a local spec file. A URL or a ticket ID is not accepted; the review asks for a local path. |
 | `--pr <number>` | Reviews a GitHub pull request's head against its base, using `gh`. Takes no paths and no `--base`. |
+| `--auto` | Applies the safe fixes without the menu and lists the rest. |
+| `--fullAuto` | Also applies the structural, security and correctness fixes. Wins when both flags are given. |
 
 Table 1. Arguments of `/code-review:start-cr`
 
@@ -137,17 +139,19 @@ The `change_types` and `apply_decision` tools are registered when a session star
 
 | Option | Default | What it does |
 |---|---|---|
-| `decision_backend` | `off` | The model that [types changed source files](/plugins/code-review/how-it-works/#how-change-types-narrow-them) so lenses skip what their rules can't judge, and answers [walk questions](/plugins/code-review/start-cr/#let-a-model-answer-walk-questions). `off` runs every lens on every file, asks about every fix and sends nothing anywhere. `typesafe` uses TypeSafe Jev, `gemini` uses Gemini Decision. `auto` uses the backend whose key is set; with both keys, `start-cr` asks which to use. |
-| `typesafe_api_key` | empty, reads `TYPESAFE_API_KEY` | The TypeSafe API key. |
+| `auto_apply` | `off` | Which fixes `start-cr` [applies without its menu](/plugins/code-review/start-cr/#apply-fixes-without-the-menu): `off` asks, `standard` works like `--auto`, `full` like `--fullAuto`. |
+| `commit_mode` | `ask` | How applied fixes are committed, with or without auto mode: `family` (one commit per finding family), `fixup`, `one`, or `none` to leave them uncommitted. `ask` asks in the menu and means `family` in an auto run. `fixup` becomes `family` on a branch with no commits of its own. |
+| `decision_backend` | `off` | The model that [types changed source files](/plugins/code-review/how-it-works/#how-change-types-narrow-them) so lenses skip what their rules can't judge, and answers [walk questions](/plugins/code-review/start-cr/#let-a-model-answer-walk-questions). `off` runs every lens on every file, asks about every fix and sends nothing anywhere. `typesafe` uses TypeSafe Jev, `gemini` uses Gemini Decision. `auto` uses Jev when `TYPESAFE_API_KEY` is set, otherwise Gemini, because Jev scored better in the evals of both decisions. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Base URL of the TypeSafe API. |
-| `typesafe_model` | `jev-1.14.0` | Model name or alias. The thresholds were measured on `jev-1.14.0`. |
-| `gemini_api_key` | empty, reads `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY` | A Gemini Developer API key with access to `gemini-decision-1`. |
 | `collegium_run` | `ask` | Adds an OpenAI Codex review through the [collegium](https://github.com/grixu/cc-toolkit/tree/main/plugins/collegium) plugin beside the lenses: `always`, `never`, or `ask` once per review. Sends the change to OpenAI. |
 | `omp_run` | `ask` | Adds an omp review through Collegium the same way, on its own. Sends the change to the providers the Collegium config maps for omp, such as MiniMax, Z.ai or OpenAI. |
 
 Table 8. Plugin options
 
 A backend without a key is treated as off.
+
+API keys come only from environment variables: `TYPESAFE_API_KEY`, and `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY`. Export them before you start `claude`, for example in your shell profile.
+A Gemini key needs access to `gemini-decision-2`.
 
 ## Limits
 

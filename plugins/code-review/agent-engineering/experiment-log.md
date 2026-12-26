@@ -731,3 +731,44 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
   replaced by `toEqual`/`toBe` on the same subject. V3: no read-call assertions (no mocked reads).
   Same verdict: no base rate of owner action.
 - Decision: all three stop at step 0 (`.ai/plans/tests-lens-refactor-tests.md`); no rule change.
+
+## 2026-12-18 — apply-decision on jev-1.16.0 and gemini-decision-2
+
+- Change: `apply_decision` asks jev-1.16.0 (shared questions) and gemini-decision-2 (own wording, `variants.gemini`,
+  eval version `gd4`); THRESHOLDS typesafe 0.175/0.75, gemini 0.25/0.125. Plan: `.ai/plans/apply-decision-cutoffs.md`.
+- Hypothesis: the newer models decide better once each gets cutoffs on its own scale; v2 needs wording that stops it
+  reading code outside the excerpt as an owner fact.
+- Data: 191 dev + 282 holdout fixes in production scope (security, spec, boy-scout excluded), 32 negatives. Requests:
+  2 × 514 Jev baseline, 2 × 209 Jev retest, 3 × 209 dev prompt arms, 305 gd4 holdout, 209 gd4 retest; 0 failed.
+  Cost not recorded (responses carry no usage in run.mjs).
+- Delta (LORO, ≤1 wrong out of sample): v1 23.0%, v2 17.1%, v2+gd4 28.8%, jev-1.14 18.0%, jev-1.16 36.4%. Holdout at
+  dev-frozen cutoffs: v2+gd4 18.1% vs v1 12.8%, Δ +5.3 pp (CI 0.4–9.3), 0 wrong each. Jev rewordings jv1/jv2 within
+  retest noise (AUC ±0.02).
+- Caveats: the Gemini holdout was used twice (current wording, then gd4); two holdout negatives were read during error
+  analysis (excluding them leaves Δ +5.4). Shipped cutoffs were picked on the pooled cases, so their 0 wrong of 32 is
+  in-sample (up to 8.9% of declined fixes applied, one-sided 95%); out of sample Jev 1.16 at dev-frozen 0.25/0.65 applied
+  1 declined fix on the holdout. The 18 holdout runs with a live model are censored (44 unlabelled auto-applies); without
+  them: Gemini 26.1%, Jev 36.8%, 0 wrong of 28. Not yet checked on walk runs after 2026-12-18.
+- Decision (owner, 2026-12-18): budget is ≤1 realized wrong per ~500; v2 replaces v1 for apply_decision only. After
+  review: Gemini 0.25/0.125 (26.2%, margin 0.023 to the nearest declined fix, against 0.065/0.5 at 22.0% and 0.013);
+  the margin stays under v1's median replay shift of 0.04, accepted until step 10 measures v2's. apply_decision always
+  asks the measured models; typesafe_model sets only change_types.
+
+## 2026-12-25 — change-types on jev-1.16.0 and gemini-decision-2
+
+- Change: `change_types` pins jev-1.16.0 (wording jv1) and gemini-decision-2 (wording gd5) through
+  `CHANGE_MODELS` and `CHANGE_VARIANTS`; `CONFIDENT` 0.6 for both (was 0.8); `typesafe_model` removed.
+  Plan: `.ai/plans/change-types-models.md`.
+- Hypothesis: the new models type files as well once each gets its own wording of `tooling` and
+  `presentation_only` and a threshold from a pre-registered rule (lowest on 0.60–0.95 with no wrong exclusion and a
+  0.05 margin to every negative).
+- Data: 30 synthetic cases; dev replay of 24 past reviews (790 source files, 35 findings on answered files); holdout
+  replay of 36 reviews (96 uncensored findings). Blind Fable + Opus labels on every removed pair (54 + 50 + 2
+  file-types). Jev ×3 runs, Gemini once (deterministic). Cost not recorded.
+- Delta (dev, weighted pairs right/wrong): Gemini v1 @0.60 71/107 → v2+gd5 @0.60 72/62; Jev 1.14 @0.60 65.33/39 →
+  1.16+jv1 @0.60 68/12.67. 0 wrong exclusions everywhere. With the Gemini writer's 18 read files dropped: 68/40 vs 67/64.
+- Holdout (scored once after both freezes): 0 wrong exclusions for all arms, margins v2 0.59, Jev 0.58; removed pairs
+  v1 2823 → v2 456, Jev 1.14 1318.7 → 1.16 325.7 (no precision labels on the holdout). Upper bound at 0 wrong ≈ 3.1%, optimistic: the 96 findings are 79 distinct lens–file pairs. The old models also had 0 there.
+- Caveats: the Gemini pass is by one pair on a file described to its writer; dev precision is in-sample to the rounds.
+  Production hashes match the eval (dev 601/601, holdout 2807/2807).
+- Decision (owner, 2026-12-24): precision bar instead of the raw pair count; wired both models.

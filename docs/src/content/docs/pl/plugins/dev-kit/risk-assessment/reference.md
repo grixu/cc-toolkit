@@ -15,17 +15,18 @@ Otwórz opcje przez `/plugin configure dev-kit@cc-toolkit`. Zmiana zaczyna dzia�
 
 | Opcja | Domyślnie | Co robi |
 |---|---|---|
-| `typesafe_api_key` | puste, czyta `TYPESAFE_API_KEY` | Klucz API TypeSafe. Bez niego i bez klucza Gemini narzędzie nie istnieje i nic nie jest wysyłane. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Bazowy URL API. Dopisywane jest do niego `/v1/systemone`. |
-| `typesafe_model` | `jev-1.14.0` | Nazwa albo alias modelu. Przypnij wersję, żeby poziomy nie zmieniały się między wydaniami Jev. |
-| `gemini_api_key` | puste, czyta `GEMINI_DECISIONS_API_KEY`, potem `GEMINI_API_KEY` | Klucz Gemini Developer API z dostępem do `gemini-decision-1`. Klucz Vertex AI nie działa: Decisions API istnieje tylko w Gemini Developer API. |
-| `decision_backend` | `auto` | `auto` używa backendu, którego klucz jest ustawiony; przy obu kluczach `pr-open` pyta, którego użyć. `typesafe` albo `gemini` używa tego jednego. `both` uruchamia oba obok siebie. |
+| `decision_backend` | `auto` | `auto` używa TypeSafe, gdy jest jego klucz, a w przeciwnym razie Gemini. `typesafe` albo `gemini` używa tego jednego. `both` uruchamia oba obok siebie. Tę opcję czyta też bramka historii: tam `auto` i `both` pytają najpierw Gemini, a gdy Gemini zawiedzie, TypeSafe. |
 | `primary_backend` | `typesafe` | Przy obu backendach ten, którego poziom, flagi i etykieta się liczą. Poziom drugiego pojawia się obok. |
 | `risk_label` | `true` | Czy `pr-open` dodaje etykietę do pull requesta. |
 | `risk_label_name` | `risk: {level}` | Nazwa etykiety. `{level}` zamienia się w poziom. |
 | `risk_levels` | `low`, `medium`, `high`, `critical` | Nazwy czterech poziomów, od najniższego do najwyższego. Każda liczba nazw inna niż cztery wraca do wartości domyślnej. |
 
 Tabela 1. Opcje pluginu
+
+Klucze API pochodzą tylko ze zmiennych środowiskowych: `TYPESAFE_API_KEY` oraz `GEMINI_DECISIONS_API_KEY` albo `GEMINI_API_KEY`. Wyeksportuj je przed uruchomieniem `claude`, na przykład w profilu powłoki.
+Klucz Gemini musi mieć dostęp do `gemini-decision-2`. Klucz Vertex AI nie działa: Decisions API istnieje tylko w Gemini Developer API.
+Bez żadnego klucza narzędzie nie istnieje i nic nie jest wysyłane.
 
 `decision_backend` i `primary_backend` to opcje z listą stałych wartości, które wymagają Claude Code w wersji 2.1.271 lub nowszej. Mod pluginu i tak wymaga wersji 2.1.287, więc wersja, w której działa narzędzie, je pokazuje.
 
@@ -43,7 +44,7 @@ Claude woła narzędzie jako `mcp__dev-kit__pr_risk`. `pr-open` woła je za cieb
 | `execution_context` | nie | Do 8 wpisów z krótkimi, dokładnymi fragmentami kodu dla zmienionych plików, każdy sprawdzany względem pełnego ID commita bazy albo HEAD. Cała tablica mieści się w 8000 znaków. Dostaje je tylko zapytanie o diff pasującego slice’a. |
 | `risk_policy` | nie | `calibrated-v1` (domyślnie) albo surowsze, niezwalidowane `evidence-v1`. Wpływa tylko na [fallback dwuosiowy](/pl/plugins/dev-kit/risk-assessment/reliability/#fallback-dwuosiowy). |
 | `risk_experiment` | nie | `atomic-v1` dodaje pytania eksperymentalne, których odpowiedzi pojawiają się w `experimental`. Nie zmieniają poziomu. |
-| `backend` | nie | `typesafe`, `gemini` albo `both`: odpowiedź użytkownika po wyniku `Backend choice needed:`. Nadpisuje `decision_backend`. |
+| `backend` | nie | `typesafe`, `gemini` albo `both`. Nadpisuje `decision_backend` dla tego wywołania. |
 
 Tabela 2. Wejścia narzędzia pr_risk
 
@@ -51,8 +52,7 @@ Wszystko w `context`, `testing_policy` i `execution_context` trafia do wybranego
 
 ## Wynik
 
-Narzędzie zwraca JSON. Wynik zaczynający się od `Risk assessment unavailable:` znaczy, że oceny nie wykonano, a reszta tekstu podaje powód. Wynik zaczynający się od `Backend choice needed:` znaczy, że oba klucze są ustawione, a `decision_backend` ma wartość `auto`: nic nie wysłano, a wywołanie potrzebuje `backend`.
-
+Narzędzie zwraca JSON. Wynik zaczynający się od `Risk assessment unavailable:` znaczy, że oceny nie wykonano, a reszta tekstu podaje powód.
 ### Cała zmiana
 
 | Pole | Co zawiera |

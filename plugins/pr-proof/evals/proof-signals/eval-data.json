@@ -1,0 +1,16 @@
+{
+  "prefix": "pr-proof/proof-signals",
+  "root": "local",
+  "paths": [
+    "cases.dev.jsonl",
+    "cases.jsonl",
+    "extract",
+    "blind",
+    "fresh1",
+    "models",
+    "owner",
+    "panel",
+    "review"
+  ],
+  "sha256": "e20404bb56ccc7264e303b125235eb89c36429c5a40901bb9519fa088f0291f0"
+}

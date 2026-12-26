@@ -60,6 +60,9 @@ export function isPinned(
  * Pairs every tool_use with its tool_result by `tool_use_id`. Calls without a
  * result are not candidates (there is nothing to drop yet).
  */
+// The most of an output a wording may quote to the model; production keeps the same head when it cuts an output.
+export const RESULT_HEAD_CHARS = 300;
+
 export function collectToolCalls(
   messages: readonly Message[],
   preserveRecentMessages: number,
@@ -83,6 +86,7 @@ export function collectToolCalls(
         callIndex,
         resultIndex: found.index,
         resultChars: found.result.text.length,
+        resultHead: found.result.text.slice(0, RESULT_HEAD_CHARS),
         isError: found.result.isError ?? false,
         pinned:
           isPinned(callIndex, messages.length, preserveRecentMessages) ||

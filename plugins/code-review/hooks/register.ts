@@ -1,7 +1,7 @@
 import { ask, limiter } from './decision.ts'
-import { CHOICE_NEEDED, chooseBackends, createProvider, hasAnyKey, providerKeys } from './providers/index.ts'
-import { INERT_CONVENTIONS, THRESHOLDS, applyDecisionRequest, excerptAround, hunksAround, linesOf, walkDecision, type Finding } from './apply-decision.ts'
-import { CHANGE_TYPES, CONFIDENT, changeTypesRequest, headOf, typesOf } from './change-types.ts'
+import { chooseBackends, createProvider, hasAnyKey, providerKeys } from './providers/index.ts'
+import { APPLY_AUTO_ORDER, APPLY_MODELS, INERT_CONVENTIONS, THRESHOLDS, alwaysWalked, applyDecisionRequest, excerptAround, hunksAround, linesOf, walkDecision, type Finding } from './apply-decision.ts'
+import { CHANGE_AUTO_ORDER, CHANGE_MODELS, CHANGE_TYPES, CONFIDENT, changeTypesRequest, headOf, typesOf } from './change-types.ts'
 
 const TOOL = 'apply_decision'
 export const TOOL_ID = 'mcp__code-review__apply_decision'
@@ -9,9 +9,6 @@ const TYPES_TOOL = 'change_types'
 export const TYPES_TOOL_ID = 'mcp__code-review__change_types'
 const CONCURRENCY = 4
 const BACKENDS = ['typesafe', 'gemini'] as const
-// The recorded walks held too few of these to measure: security and spec fixes, and boy-scout fixes, which the owner
-// declined 5 times in 13.
-const ALWAYS_ASK_FAMILIES = new Set(['security', 'spec'])
 
 const DESCRIPTION =
   "Decide, for each fix in a code review's structural walk, whether it can be applied without asking its owner. A decision model (TypeSafe Jev or Gemini Decision, as the user configured) judges whether the fix needs a fact the review cannot know and whether another remedy would behave differently; the tool reads each finding's code and diff hunk from the review's checkout itself. Returns JSON with `apply` or `ask` per finding id and the reasons. Security, spec and boy-scout findings always return `ask`. Call it once, before the first walk question."
@@ -29,7 +26,7 @@ export function enabled(options): boolean {
 
 export function register(on, options) {
   on('session.start', async ($, e, next) => {
-    if (enabled(options) && hasAnyKey(await providerKeys($, options))) {
+    if (enabled(options) && hasAnyKey(await providerKeys($))) {
       try {
         await $.tool.register({
           name: TOOL,
@@ -63,7 +60,7 @@ export function register(on, options) {
               backend: {
                 type: 'string',
                 enum: [...BACKENDS],
-                description: 'Optional. The backend the user chose. Pass it only with the user\'s answer after a "Backend choice needed" result.',
+                description: 'Optional. Overrides the configured decision backend for this call. Pass it only when the user names one.',
               },
             },
             required: ['context', 'findings'],
@@ -90,7 +87,7 @@ export function register(on, options) {
               backend: {
                 type: 'string',
                 enum: [...BACKENDS],
-                description: 'Optional. The backend the user chose. Pass it only with the user\'s answer after a "Backend choice needed" result.',
+                description: 'Optional. Overrides the configured decision backend for this call. Pass it only when the user names one.',
               },
             },
             required: ['checkout', 'files'],
@@ -137,12 +134,9 @@ export async function decideWalk($, input, options) {
   if (input.backend !== undefined && !(BACKENDS as readonly unknown[]).includes(input.backend))
     throw new Error('`backend` must be typesafe or gemini')
 
-  const keys = await providerKeys($, options)
-  const chosen = chooseBackends(options, input.backend, keys, 'code-review')
-  if (chosen === 'choose')
-    return `${CHOICE_NEEDED} both a TypeSafe and a Gemini key are set and decision_backend is auto. Ask the user whether to use typesafe (Jev) or gemini, then call ${TOOL_ID} again with \`backend\` set to the answer.`
-  const name = chosen[0]
-  const provider = createProvider(name, keys, options)
+  const keys = await providerKeys($)
+  const [name] = chooseBackends(options, input.backend, keys, APPLY_AUTO_ORDER)
+  const provider = createProvider(name, keys, measuredModels(options))
   const thresholds = THRESHOLDS[name]
   const limit = limiter(CONCURRENCY)
   const scope = await readScope($, context)
@@ -159,8 +153,8 @@ export async function decideWalk($, input, options) {
       // Fails closed: the agent may pass the family as the report prints it (`security`), capitalised, or not at all.
       const family = text(f?.family).replace(/`/g, '').toLowerCase()
       if (!family) return { id, decision: 'ask', reasons: ['no family given'] }
-      if (ALWAYS_ASK_FAMILIES.has(family)) return { id, decision: 'ask', reasons: [`${family} fixes are always walked`] }
-      if (f?.boy_scout !== false) return { id, decision: 'ask', reasons: ['boy-scout fixes are always walked, and boy_scout was not false'] }
+      const walked = alwaysWalked(family, f?.boy_scout !== false)
+      if (walked) return { id, decision: 'ask', reasons: [walked] }
       try {
         const code = await codeFor($, scope, f)
         const finding: Finding = {
@@ -184,6 +178,11 @@ export async function decideWalk($, input, options) {
     }),
   )
   return { backend: name, model: provider.model, thresholds, decisions }
+}
+
+// THRESHOLDS hold only for the models they were measured on.
+function measuredModels(options) {
+  return { ...options, typesafe_model: APPLY_MODELS.typesafe, gemini_model: APPLY_MODELS.gemini }
 }
 
 async function readScope($, context: string): Promise<Scope> {
@@ -232,12 +231,9 @@ export async function classifyChange($, input, options) {
   const diffArgs: string[] | null = Array.isArray(input?.diff_args) ? input.diff_args.map(String) : null
   const changedFiles: string[] = Array.isArray(input?.changed_files) ? input.changed_files.map(text).filter(Boolean) : files
 
-  const keys = await providerKeys($, options)
-  const chosen = chooseBackends(options, input.backend, keys, 'code-review')
-  if (chosen === 'choose')
-    return `${CHOICE_NEEDED} both a TypeSafe and a Gemini key are set and decision_backend is auto. Ask the user whether to use typesafe (Jev) or gemini, then call ${TYPES_TOOL_ID} again with \`backend\` set to the answer.`
-  const name = chosen[0]
-  const provider = createProvider(name, keys, options)
+  const keys = await providerKeys($)
+  const [name] = chooseBackends(options, input.backend, keys, CHANGE_AUTO_ORDER)
+  const provider = createProvider(name, keys, { ...options, typesafe_model: CHANGE_MODELS.typesafe, gemini_model: CHANGE_MODELS.gemini })
   const confident = CONFIDENT[name]
   const limit = limiter(CONCURRENCY)
 

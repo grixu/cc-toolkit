@@ -1,7 +1,7 @@
 import { readWireAnswers, RETRYABLE_STATUSES, type Answers, type DecisionProvider, type DecisionRequest, type Failure, type Question } from '../decision.ts'
 
 export const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/decisions'
-export const GEMINI_MODEL = 'gemini-decision-2'
+export const GEMINI_MODEL = 'gemini-decision-1'
 
 // Gemini takes text input, so the input travels as JSON text whose keys the questions already name in backticks.
 export function geminiBody(model: string, request: DecisionRequest): string {
@@ -32,7 +32,7 @@ export function geminiFailure(res: { status: number; text: string }): Failure {
   const { status } = res
   const body = String(res.text ?? '')
   if (status === 401 || status === 403)
-    return { kind: 'auth', message: `Gemini rejected the API key (HTTP ${status}). The Decisions API needs a Gemini Developer API key with access to ${GEMINI_MODEL}.` }
+    return { kind: 'auth', message: `Gemini rejected the API key (HTTP ${status}). The Decisions API needs a Gemini Developer API key with access to Gemini Decision.` }
   if (status === 400 && SAFETY_CODE.test(body))
     return { kind: 'blocked', message: `Gemini blocked the request with its safety filters (HTTP 400): ${body.slice(0, 300)}` }
   if (status === 400 && body.includes('exceeds the maximum number of tokens'))

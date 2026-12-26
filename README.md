@@ -90,7 +90,7 @@ for example when you paste a failed CI link. Each plugin's README covers usage a
 
 | Plugin | What it does | Start with |
 |---|---|---|
-| [code-review](plugins/code-review/README.md) | Reviews your branch's changes from several angles at once (comments, readability and tests, naming, structure, simplicity, correctness, security, agreement between code and its docs, contracts and config, assumptions about dependencies and the platform, performance, and conformance to a spec) and merges the results into one report per file. Changes nothing until you pick which fixes to apply. | `/code-review:start-cr` |
+| [code-review](plugins/code-review/README.md) | Reviews your branch's changes from several angles at once (comments, readability and tests, naming, structure, simplicity, correctness, security, agreement between code and its docs, contracts and config, assumptions about dependencies and the platform, performance, and conformance to a spec) and merges the results into one report per file. Asks which fixes to apply, or applies them without asking when you pass `--auto`. | `/code-review:start-cr` |
 | [tester](plugins/tester/README.md) | Checks that a running app behaves as intended. It finds the local stack, derives checks from a spec or from your git diff, and runs them against the API, the UI in a browser, and failure cases such as a stopped dependency. Returns a pass/fail table with evidence for each check. | `/tester:run [spec or scope]` |
 | [pr-proof](plugins/pr-proof/README.md) | Shows that a pull request's change works. It decides which proof the branch needs, then produces it: a narrated video against your running app, screenshots at the project's breakpoints, or a terminal or API transcript with secrets masked. `/dev-kit:pr-open` puts the proof in the pull request. | `/pr-proof:prepare-proof` |
 | [code-story](plugins/code-story/README.md) | Explains a branch, a pull request or a stack of them as a chaptered page for a reader who has never seen the code: one question per chapter, notes pinned to the lines they explain, diagrams, and an optional second language. Publishes it as a private claude.ai page and updates it under the same link. | `/code-story:code-story` |
@@ -136,7 +136,7 @@ Most plugins need only Claude Code. These need more:
 | code-story | Node.js 22 or later, git, `gh`; installs anti-slop with it |
 | anti-slop | Node.js 22 or later for its scan script |
 | pr-proof | A web app that runs locally; Node.js 22.18 or later, `pnpm`, `ffmpeg` with libass, `timeout` (coreutils on macOS), `gh` 2.103 or later |
-| jev-skill-suggestion | Claude Code 2.1.278 or later; optional `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY` (without one, Claude Code's small model picks the skill) |
+| jev-skill-suggestion | Claude Code 2.1.278 or later; optional `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY`, `GEMINI_API_KEY` or `AI_GATEWAY_API_KEY` (without one, Claude Code's small model picks the skill) |
 | fast-jev-compaction | `TYPESAFE_API_KEY`, or `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY` (without one, Claude Code's own summary runs) |
 | code-index | [zvec-grep](https://github.com/zvec-ai/zvec-grep) 0.3 or later; for a GPU build, Metal on Apple Silicon or CUDA or Vulkan on Linux; Perl 5 (ships with macOS and most Linux distributions) |
 

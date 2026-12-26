@@ -15,15 +15,17 @@ for d in plugins/*/; do claude plugin validate "$d"; done
 for d in plugins/*/; do
   [ -d "$d/tests" ] && [ -f "$d/hooks/hooks.json" ] || continue
   t="${TMPDIR:-/tmp}/verify-plugins/$(basename "$d")"; mkdir -p "$t"
-  rsync -a --delete --exclude evals/local --exclude evals/cases "$d" "$t/" && claude plugin test "$t"
+  rsync -a --delete --delete-excluded --exclude /evals/ "$d" "$t/" && claude plugin test "$t"
 done
 ```
 
 `claude plugin test` runs every `*.test.ts` under the folder it gets and has no exclude option,
-so the mod tests run on a copy of each plugin without its git-ignored `evals/local/` and
-`evals/cases/`: eval fixtures there are other repositories' tests, and past 1000 files the
-command refuses to run. Each plugin's copy sits in one fixed folder that `rsync --delete` refreshes,
-so runs do not pile up temporary copies. CI never has those folders, so it tests the plugin folder directly.
+so the mod tests run on a copy of each plugin without its `evals/` folder, where no mod test lives.
+Suites keep git-ignored data there at any depth (`evals/<suite>/local/`, `evals/.results/`,
+`evals/cases/`): eval fixtures are other repositories' tests, past 1000 files the command refuses
+to run, and one plugin's data has grown past 20 GB. Each plugin's copy sits in one fixed folder that
+`rsync --delete --delete-excluded` refreshes, so runs do not pile up temporary copies and an old copy
+of `evals/` is cleared. CI has only the committed files, so it tests the plugin folder directly.
 
 Plugins are validated without `--strict`: it fails on the mods' TypeScript warnings, many of
 them TS5097 on the `.ts` import paths the mod loader requires. Read the warnings only when

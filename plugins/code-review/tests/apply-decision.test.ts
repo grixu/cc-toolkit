@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import type { Answers } from '../hooks/decision.ts'
+import { forProvider, type Answers } from '../hooks/decision.ts'
 import {
   APPLY_QUESTIONS,
   THRESHOLDS,
@@ -81,4 +81,16 @@ test('a missing answer asks', () => {
   const answers = ANSWERS()
   delete answers.remedy_choice
   expect(walkDecision(answers, THRESHOLDS.typesafe)).toEqual({ decision: 'ask', reasons: ['an answer is missing'] })
+})
+
+test('Gemini is asked its own wording of the questions and Jev the shared one', () => {
+  const request = applyDecisionRequest(FINDING)
+
+  const jev = forProvider(request, 'typesafe').questions
+  const gemini = forProvider(request, 'gemini').questions
+
+  expect(jev).toEqual(APPLY_QUESTIONS)
+  expect(Object.keys(gemini)).toEqual(Object.keys(APPLY_QUESTIONS))
+  expect(gemini.needs_owner_facts).not.toEqual(APPLY_QUESTIONS.needs_owner_facts)
+  expect(gemini.remedy_choice).not.toEqual(APPLY_QUESTIONS.remedy_choice)
 })

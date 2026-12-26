@@ -1,20 +1,20 @@
 import { DecisionError, ask, limiter, type DecisionProvider, type DecisionRequest, type Limit, type Questions } from './decision.ts'
-import { MODES, appendLine, chooseBackends, choiceNeeded, createProvider, hasAnyKey, label, providerKeys, type ProviderName } from './providers/index.ts'
+import { MODES, appendLine, chooseBackends, createProvider, hasAnyKey, label, providerKeys, type ProviderName } from './providers/index.ts'
 import { EVIDENCE_BUDGET, atomicQuestions, evidenceForFiles, experimentalAnswers, stripTrailingRisk, validateEvidence, type ExecutionEvidence } from './evidence.ts'
-import { FACTOR_REPEATS, averageAnswers, factorGroup, factorReport, factorRequests, scoreFactors, testsInChange, type FactorGroup } from './factors.ts'
+import { FACTOR_REPEATS, GEMINI_RISK_MODEL, JEV_RISK_MODEL, RISK_AUTO_ORDER, averageAnswers, factorGroup, factorReport, factorRequests, scoreFactors, testsInChange, type FactorGroup } from './factors.ts'
 import {
   MAX_STORY_PARTS,
+  STORY_MODELS,
   THRESHOLDS,
   aggregateFacts,
-  averageFacts,
   chooseGateBackends,
   decide,
-  gateKey,
   missingFact,
   planStory,
+  repositoryContext,
   storyDiffBudget,
   storyIntent,
-  storyQuestions,
+  storyRequest,
 } from './story.ts'
 
 import {
@@ -69,7 +69,7 @@ const COMPARE_LOG = '.cache/dev-kit/compare.jsonl'
 const STORY_TOOL = 'story_signals'
 const STORY_LOG = '.cache/dev-kit/story-gate.jsonl'
 const STORY_DESCRIPTION =
-  'Decide whether a branch is worth a code story, with a decision model: TypeSafe Jev, Gemini Decision, or both. Sends the diff of <base>...HEAD with its diffstat, the commits, and the pull request title and description you pass, asks fact questions about how large the change is and what it touches, and returns JSON: `story` (true or false), `reason` (the fact that decided, `too large`, or `no skip fact held`), `backend` and `models` (who answered), `failed` (a backend that did not), and each fact\'s probability. Call it once the pull request description is drafted.'
+  'Decide whether a branch is worth a code story, with one decision model: Gemini Decision or TypeSafe Jev, asking the other when the first has no key or fails. Sends the diff of <base>...HEAD with its diffstat, the commits, and the pull request title and description you pass, asks fact questions about how large the change is and what it touches, and returns JSON: `story` (true or false), `reason` (the fact that decided, `too large`, or `no skip fact held`), `backend` and `model` (who answered; absent for `too large`, when no model is asked), `failed` (a backend that did not), and each fact\'s probability. Call it once the pull request description is drafted.'
 const DESCRIPTION =
   'Assess the risk a branch introduces, with a decision model: TypeSafe Jev, Gemini Decision, or both side by side. Groups the changed files of <base>...HEAD into vertical slices, sends each slice\'s diff to the model and, separately, the change\'s purpose with each slice\'s file statistics, and returns JSON: for the change and for each slice, the risk level with the impact of a mistake, its complexity and likelihood, the manual evidence it needs and whether the description carries it, any rule that adjusted them, what the change does (adds, changes, fixes, restructures), the types of change, and risk flags; plus confidence, the GitHub label to apply, how much of the diff was assessed, and the backend and model that answered. With both backends, `comparison` holds each backend\'s levels. Call it when preparing or reviewing a pull request.'
 
@@ -78,7 +78,7 @@ export function register(on, options) {
 
   on('session.start', async ($, e, next) => {
     // Without a key nothing may leave the machine, so the tool does not exist at all.
-    if (hasAnyKey(await providerKeys($, options))) {
+    if (hasAnyKey(await providerKeys($))) {
       try {
         await $.tool.register({
           name: TOOL,
@@ -134,7 +134,7 @@ export function register(on, options) {
               backend: {
                 type: 'string',
                 enum: [...MODES],
-                description: 'Optional. The decision backend the user chose: typesafe, gemini or both. Pass it only with the user\'s answer after a "Backend choice needed" result.',
+                description: 'Optional. Overrides the configured decision backend for this call: typesafe, gemini or both. Pass it only when the user names one.',
               },
               risk_policy: { type: 'string', enum: ['calibrated-v1', 'evidence-v1'], description: 'Optional risk policy; evidence-v1 is stricter and unvalidated.' },
               risk_experiment: { type: 'string', enum: ['atomic-v1'], description: 'Optional experimental signals; does not change risk policy.' },
@@ -207,9 +207,8 @@ function unavailable(reason: string) {
 
 export async function assess($, base: unknown, options, config, proposed?: unknown, context?: unknown, testingPolicy?: unknown, executionContext?: unknown, riskExperiment?: unknown, riskPolicy?: unknown, requestedBackend?: unknown, repo?: unknown) {
   if (!isSafeRef(base)) throw new Error('`base` must be a branch name, such as main')
-  const keys = await providerKeys($, options)
-  const chosen = chooseBackends(options, requestedBackend, keys, 'dev-kit')
-  if (chosen === 'choose') return choiceNeeded('mcp__dev-kit__pr_risk')
+  const keys = await providerKeys($)
+  const chosen = chooseBackends(options, requestedBackend, keys, RISK_AUTO_ORDER)
 
   const cwd = await repoRoot($, repo)
   const ref = await resolveBase($, cwd, base)
@@ -265,7 +264,7 @@ export async function assess($, base: unknown, options, config, proposed?: unkno
 
   const run = async (name: ProviderName) => {
     // Each provider gets its own cap: their rate limits are separate.
-    const request: Asking = { provider: createProvider(name, keys, options), questions: questions(), limit: limiter(CONCURRENCY) }
+    const request: Asking = { provider: createProvider(name, keys, measuredModels(options)), questions: questions(), limit: limiter(CONCURRENCY) }
     const [{ results, truncatedHunks, truncatedCodeHunks }, intents] = await Promise.all([
       requestParts($, request, parts, slices, evidence, experiment === 'atomic-v1', tests),
       requestIntents($, request, groupsOf(slices, reviewable), statuses, purpose),
@@ -320,17 +319,23 @@ export async function assess($, base: unknown, options, config, proposed?: unkno
   return { ...answered.value, comparison }
 }
 
+// Each backend's wording of the factor questions was measured on this model alone.
+function measuredModels(options) {
+  return { ...options, gemini_model: GEMINI_RISK_MODEL, typesafe_model: JEV_RISK_MODEL }
+}
+
 export async function storySignals($, base: unknown, options, title?: unknown, description?: unknown, repo?: unknown) {
   if (!isSafeRef(base)) throw new Error('`base` must be a branch name, such as main')
-  const keys = await providerKeys($, options)
+  const keys = await providerKeys($)
   const chosen = chooseGateBackends(options, keys)
   const cwd = await repoRoot($, repo)
   const ref = await resolveBase($, cwd, base)
   const range = `${ref}...HEAD`
-  const [log, numstat, diffstat] = await Promise.all([
+  const [log, numstat, diffstat, repository] = await Promise.all([
     git($, cwd, ['log', '--reverse', '--no-color', '--format=%s%n%n%b%x00', `${ref}..HEAD`]),
     git($, cwd, ['diff', '--no-relative', '--numstat', '-z', '--no-renames', range]),
     git($, cwd, ['diff', '--no-relative', '--stat=200', '--no-color', range]),
+    storyRepository($, cwd),
   ])
   const entries = numstat.split('\0').filter(Boolean).map((line) => {
     const [added, , ...path] = line.split('\t')
@@ -341,42 +346,48 @@ export async function storySignals($, base: unknown, options, title?: unknown, d
   const commits = log.split('\0').map((c) => c.trim()).filter(Boolean).join('\n\n---\n\n')
   const intent = storyIntent(typeof title === 'string' ? title.trim() : '', typeof description === 'string' ? description : '', commits)
   const reviewable = entries.filter((f) => !f.binary && !isExcluded(f.path)).map((f) => f.path)
-  const { files, unread } = await readDiffs($, cwd, range, reviewable, storyDiffBudget(intent), MAX_STORY_PARTS)
-  const plan = unread.length ? { tooLarge: true as const } : planStory(files, diffstat, intent)
+  const { files, unread } = await readDiffs($, cwd, range, reviewable, storyDiffBudget(intent, repository), MAX_STORY_PARTS)
+  const plan = unread.length ? { tooLarge: true as const } : planStory(files, diffstat, intent, repository)
 
   let result
   if (plan.tooLarge) {
-    result = { story: true, reason: 'too large', backend: chosen.length > 1 ? 'both' : chosen[0] }
+    result = { story: true, reason: 'too large', backend: chosen[0] }
   } else {
-    const questions = storyQuestions()
-    const settled = await Promise.allSettled(
-      chosen.map(async (name) => {
-        const provider = createProvider(name, keys, options)
-        const limit = limiter(CONCURRENCY)
-        const parts = await Promise.all(plan.states.map((input) => ask($, provider, { input, questions }, limit)))
-        for (const p of parts) {
-          const missing = missingFact(p.answers)
-          if (missing) throw new Error(`${provider.label} returned no answer for "${missing}"`)
-        }
-        return { backend: name, model: parts[0].model, facts: aggregateFacts(parts.map((p) => p.answers)) }
-      }),
-    )
-    const answered = settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []))
-    const failed = settled.flatMap((s, i) => (s.status === 'rejected' ? [{ backend: chosen[i], error: s.reason instanceof Error ? s.reason.message : String(s.reason) }] : []))
-    if (!answered.length) throw new Error(failed.map((f) => `${label(f.backend)}: ${f.error}`).join('; '))
-    // With one of two backends down, the other decides alone, against the thresholds fitted for it alone.
-    const backend = gateKey(answered.map((a) => a.backend))
-    const facts = averageFacts(answered.map((a) => a.facts))
+    const { answered, failed } = await firstGateAnswer($, chosen, keys, options, plan.states)
     result = {
-      ...decide(facts, THRESHOLDS[backend]),
-      backend,
-      models: Object.fromEntries(answered.map((a) => [a.backend, a.model])),
+      ...decide(answered.facts, THRESHOLDS[answered.backend]),
+      backend: answered.backend,
+      model: answered.model,
       ...(failed.length ? { failed } : {}),
-      facts: Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, Math.round(v * 100) / 100])),
+      facts: Object.fromEntries(Object.entries(answered.facts).map(([k, v]) => [k, Math.round(v * 100) / 100])),
     }
   }
   await logStory($, cwd, ref, result)
   return result
+}
+
+// One backend decides: the next is asked only when the one before it fails, and is judged by its own thresholds.
+async function firstGateAnswer($, chosen: ProviderName[], keys, options, states: Record<string, unknown>[]) {
+  const failed: { backend: ProviderName; error: string }[] = []
+  for (const name of chosen) {
+    try {
+      return { answered: await gateFacts($, name, keys, options, states), failed }
+    } catch (e) {
+      failed.push({ backend: name, error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+  throw new Error(failed.map((f) => `${label(f.backend)}: ${f.error}`).join('; '))
+}
+
+async function gateFacts($, name: ProviderName, keys, options, states: Record<string, unknown>[]) {
+  const provider = createProvider(name, keys, { ...options, typesafe_model: STORY_MODELS.typesafe, gemini_model: STORY_MODELS.gemini })
+  const limit = limiter(CONCURRENCY)
+  const parts = await Promise.all(states.map((input) => ask($, provider, storyRequest(input), limit)))
+  for (const p of parts) {
+    const missing = missingFact(p.answers)
+    if (missing) throw new Error(`${provider.label} returned no answer for "${missing}"`)
+  }
+  return { backend: name, model: parts[0].model, facts: aggregateFacts(parts.map((p) => p.answers)) }
 }
 
 // Every decision is kept, with no diff text, so the thresholds can be re-measured against stories the owner kept.
@@ -422,6 +433,33 @@ async function logComparison($, cwd: string, ref: string, comparison: Record<str
     // A log that cannot be written never costs the user their assessment.
   }
 }
+
+// GitHub knows what the repository is for; without gh or a network the README at HEAD and the remote's name stand in.
+async function storyRepository($, cwd: string): Promise<string> {
+  const quiet = { cwd, timeoutMs: 30_000 }
+  const [meta, readme, remote] = await Promise.all([
+    $.process.run(['gh', 'repo', 'view', '--json', 'nameWithOwner,description,repositoryTopics'], quiet).catch(() => undefined),
+    $.process.run(['git', 'show', 'HEAD:README.md'], quiet).catch(() => undefined),
+    $.process.run(['git', 'remote', 'get-url', 'origin'], quiet).catch(() => undefined),
+  ])
+  const github = meta?.exitCode === 0 ? parseRepoMeta(meta.stdout) : undefined
+  return repositoryContext({
+    name: github?.nameWithOwner || remoteName(remote?.exitCode === 0 ? remote.stdout : '') || (cwd.split('/').pop() ?? ''),
+    description: github?.description,
+    topics: github?.repositoryTopics?.map((t) => t.name),
+    readme: readme?.exitCode === 0 ? readme.stdout : '',
+  })
+}
+
+function parseRepoMeta(text: string): { nameWithOwner?: string; description?: string; repositoryTopics?: { name: string }[] } | undefined {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+const remoteName = (url: string) => url.trim().replace(/\.git$/, '').match(/[:/]([^/:]+\/[^/]+)$/)?.[1] ?? ''
 
 // The proof manifest's `<repo>`, `basename -s .git "$(git remote get-url origin)"`: worktrees share the remote, while
 // the toplevel's name differs per worktree.

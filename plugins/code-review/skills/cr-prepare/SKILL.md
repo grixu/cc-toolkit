@@ -59,9 +59,8 @@ Then type the `source` files when the session has `mcp__code-review__change_type
 `ToolSearch`; it exists only when the user configured a decision backend): one call with `checkout`,
 `diff_args` from the script, `files` the `source` paths minus deleted ones (status `D` has no head
 file to type) and `changed_files` every path in the
-change. Its types narrow the lens lists in §2. You ask nothing, so a `Backend choice needed:` result
-is not answered: like a `Change types unavailable:` result or a missing tool, it narrows nothing, and
-`change_types` in `scope.json` records why.
+change. Its types narrow the lens lists in §2. A `Change types unavailable:` result or a missing tool
+narrows nothing, and `change_types` in `scope.json` records why.
 
 An active lens never carries an empty `files` list — a lens with nothing of its kind to read is
 inactive, with that reason — and a change that leaves every lens inactive has nothing to judge
@@ -118,8 +117,8 @@ Write each file with the `Write` tool:
 
 `types` is the list the `change_types` tool returned for that file, left out for a file it did
 not type. `change_types` holds the tool's `backend` and `model`, `typed` the files that got at
-least one type and `of` the files sent; it is `{ "unavailable": "<reason>" }` when the tool failed
-or asked for a backend choice, and `null` when the session has no such tool or the change has no
+least one type and `of` the files sent; it is `{ "unavailable": "<reason>" }` when the tool failed,
+and `null` when the session has no such tool or the change has no
 `source` file left once deleted ones are removed. `spec_focus` is `null` when no focus was given or `spec` is `null`. `hookify` is the gate's file
 list when the `hookify` lens is active, and `null` when it is inactive. `files` holds the judged files only. Every lens appears once, active or inactive; an active lens's
 `files` is its own list — the `source` subset for `performance`, the `test` and `source` files

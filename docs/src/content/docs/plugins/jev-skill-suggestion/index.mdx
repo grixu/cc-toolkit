@@ -26,7 +26,7 @@ A subagent keeps its own skill listing.
 
 The plugin needs Claude Code 2.1.278 or later.
 
-1. **Set a key.** Export `TYPESAFE_API_KEY` or `GEMINI_DECISIONS_API_KEY` before you start `claude`, or set the key in `/plugin` → jev-skill-suggestion → configure. Without a key, the plugin still works with Claude Code's own small model (see [Backends and keys](#backends-and-keys)). If you installed the upstream mod with `claude-code-templates --mod`, delete its `.claude/skills/jev-skill-suggestion/` copy, or both copies run on every prompt.
+1. **Set a key.** Export `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY` or `AI_GATEWAY_API_KEY` before you start `claude`. Without a key, the plugin still works with Claude Code's own small model (see [Backends and keys](#backends-and-keys)). If you installed the upstream mod with `claude-code-templates --mod`, delete its `.claude/skills/jev-skill-suggestion/` copy, or both copies run on every prompt.
 2. **Hide the skills from the model.** Run `/jev-skill-suggestion:setup`. It shows three lists before it changes anything: the skills it will set to `user-invocable-only` in `~/.claude/settings.json`, Claude Code's bundled skills (turned off with `disableBundledSkills: true`), and the skills that plugins ship, which it can't hide. After you say yes, Claude saves the old values to `~/.claude/jev-skill-suggestion.skill-overrides.backup.json` and then edits `settings.json`. Running the command again proposes only what is still left to change.
 3. **Restart Claude Code.** `/skills` and `/context` read the settings at start-up.
 4. **Check.** `/skills` lists each hidden skill as `user-only`. Ask for something one of your skills does: the status row reads `jev · skill: <name>`, and Claude follows that skill's steps.
@@ -39,17 +39,19 @@ The plugin withholds the listing from the first prompt on, even before `setup`.
 
 | Backend | Model | Key |
 |---|---|---|
-| `typesafe` | `jev-latest` | `typesafeApiKey`, else `TYPESAFE_API_KEY` |
-| `gemini` | `gemini-decision-1` | `geminiApiKey`, else `GEMINI_DECISIONS_API_KEY`, else `GEMINI_API_KEY` |
-| `gateway` | `typesafe-ai/jev` on the Vercel AI Gateway | `gatewayApiKey` |
+| `typesafe` | `jev-1.16.0` | `TYPESAFE_API_KEY` |
+| `gemini` | `gemini-decision-2` | `GEMINI_DECISIONS_API_KEY`, else `GEMINI_API_KEY` |
+| `gateway` | `typesafe-ai/jev` on the Vercel AI Gateway | `AI_GATEWAY_API_KEY` |
 | `builtin` | Claude Code's small model | none |
 
 Table 1. jev-skill-suggestion backends.
 
-With `provider` set to `auto`, the default, the first backend with a key answers, in the table's order.
-The thresholds were tuned on Jev, which is why TypeSafe comes first.
+Keys come only from these environment variables. The plugin has no option for keys.
+
+With `decision_backend` set to `auto`, the default, the first backend with a key answers, in the table's order.
+TypeSafe comes first because on the [skill-choice eval](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/evals/skill-choice/README.md) Jev 1.16 suggested the right skill more often than Gemini Decision 2 (35.6% of units against 28.4%) and suggested a wrong one less often (2 of 222 units against 4 of 74).
 Gemini takes 2 to 255 options in one question, so with a single skill or more than 255 the built-in model picks instead.
-A `provider` forced onto a backend with no key falls back to the built-in model and says so once in the transcript.
+A `decision_backend` forced onto a backend with no key falls back to the built-in model and says so once in the transcript.
 
 The built-in model gives one answer, with no gate and no second request.
 
@@ -57,8 +59,19 @@ The built-in model gives one answer, with no gate and no second request.
 
 Each prompt gets two requests, following TypeSafe's [skill-suggestion cookbook](https://docs.typesafe.ai/cookbooks/skill_suggestion).
 
-1. **Rank every skill.** The model ranks all candidate skills by their one-line descriptions. Alongside, it answers three questions about the prompt itself: does it ask Claude to act on your files or services, would an expert follow a documented procedure, could a generalist answer in prose alone. When their mean is under `gateThreshold` (0.3), nothing is suggested.
-2. **Re-read the top three.** The model reads the first 700 characters of each shortlisted skill's `SKILL.md` and answers, for each one separately, whether it does what the prompt asks. When the best answer is under `fitsThreshold` (0.3), nothing is suggested. Otherwise the winner goes in with the prompt.
+1. **Rank every skill.** The model ranks all candidate skills by their one-line descriptions. Alongside, it answers three yes/no questions about the prompt itself, and their mean is the gate. Under the backend's gate cutoff, nothing is suggested.
+2. **Re-read the top three.** The model reads the first 700 characters of each shortlisted skill's `SKILL.md` and scores each one separately on whether it fits the prompt. When the best score is under the backend's fits cutoff, nothing is suggested. Otherwise the winner goes in with the prompt.
+
+Each backend has its own wording and cutoffs, measured on its model, so no option changes them.
+Gemini is asked whether the prompt asks Claude to act on your files or services, whether an expert would follow a documented procedure, and whether a generalist could answer in prose alone, then whether each skill does the specific thing you ask for.
+Jev is asked whether the prompt wants something created, changed or run, whether it wants a document written, edited or checked as a file, and whether it names a skill, command, template or method, then whether each skill's job is one you ask to have done.
+
+| Backend | Gate | Fits |
+|---|---|---|
+| Jev 1.16 (`typesafe`, `gateway`) | 0.08 | 0.91 |
+| Gemini Decision 2 | 0.63 | 0.76 |
+
+Table 2. Cutoffs per backend.
 
 The second request separates skills that look alike on one line, such as one that edits `.pptx` files and one that authors them.
 
@@ -72,7 +85,7 @@ With `logDecisions` on, the default, the transcript shows each step:
 
 ```
 [jev-skill-suggestion] ready on typesafe (https://api.typesafe.ai/v1/systemone); withholding the skill listing
-[jev-skill-suggestion] suggesting /pptx-author: rerank of 3, fits 0.38
+[jev-skill-suggestion] suggesting /pptx-author: rerank of 3, fits 0.94
 [jev-skill-suggestion] injected /pptx-author from /home/me/.claude/skills/pptx-author/SKILL.md (4210 characters)
 [jev-skill-suggestion] withheld the skill listing (58 skills, 9127 characters); kept listed: none
 ```
@@ -83,7 +96,7 @@ The status row under the prompt reads `jev · skill: <name>` or `jev · no skill
 The first request's `input_tokens` in the session's `.jsonl` under `~/.claude/projects/` show the real drop.
 
 When no lines appear, check in this order: a `claude -p` run writes them only to `~/.claude/debug/<session-id>.txt`; `/plugin` shows whether the plugin is enabled; Claude Code before 2.1.287 may have mods turned off.
-A `ready on the built-in classifier, no key set` line when you did set a key means the key reached neither the environment nor the `jev-skill-suggestion@cc-toolkit` entry in `pluginConfigs`.
+A `ready on the built-in classifier, no key set` line when you did set a key means the key did not reach Claude Code's environment.
 
 ## Privacy
 
@@ -94,24 +107,22 @@ With no key, the prompt and the skills' names and descriptions go only to Claude
 ## Options
 
 Set them in `/plugin` → jev-skill-suggestion → configure, or under `pluginConfigs` → `jev-skill-suggestion@cc-toolkit` → `options` in `~/.claude/settings.json`.
-Keys set in `/plugin` are stored as secrets.
+API keys are not options; see [Backends and keys](#backends-and-keys).
 
 | Option | Default | What it does |
 |---|---|---|
-| `provider` | `auto` | `auto`, `typesafe`, `gemini`, `gateway` or `builtin` |
+| `decision_backend` | `auto` | `auto`, `typesafe`, `gemini`, `gateway` or `builtin` |
 | `inject` | `content` | `content` attaches the chosen skill's `SKILL.md`; `suggest` only names it for the Skill tool |
 | `hideListing` | `true` | Withhold Claude Code's skill listing |
 | `rerank` | `true` | Send the second request over the shortlist |
-| `gateThreshold` | `0.3` | Mean of the three prompt questions under which nothing is suggested |
-| `fitsThreshold` | `0.3` | Best fit under which the shortlist is dropped |
 | `alwaysListed` | none | Comma-separated skills that stay in the listing |
 | `neverSuggested` | none | Comma-separated skills never offered to the model |
 | `timeoutMs` | `800` | Time limit per request |
 | `logDecisions` | `true` | Write each decision to the transcript |
 
-Table 2. Main jev-skill-suggestion options.
+Table 3. Main jev-skill-suggestion options.
 
-The [plugin README](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/README.md#options) lists the rest: keys, base URLs, models, `shortlist` and `excerptChars`.
+The [plugin README](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/README.md#options) lists the rest: base URLs, the Gateway model, `shortlist` and `excerptChars`.
 `inject: "suggest"` with `hideListing: false` runs the cookbook as published: the listing stays and the suggestion is added on top.
 
 ## Next steps

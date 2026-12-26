@@ -1,7 +1,7 @@
 {
   "name": "code-review",
-  "version": "0.18.0",
-  "description": "Reviews a branch or pull request for correctness, security, naming, docs and more in parallel, and merges the findings into one report per file. Changes nothing until you pick the fixes to apply.",
+  "version": "0.20.0",
+  "description": "Reviews a branch or pull request for correctness, security, naming, docs and more in parallel, and merges the findings into one report grouped by file. Asks which fixes to apply, or applies them without asking when you pass --auto.",
   "author": {
     "name": "Mateusz Gostański",
     "email": "mg@grixu.dev"
@@ -19,10 +19,34 @@
     "coding-standards"
   ],
   "userConfig": {
+    "auto_apply": {
+      "type": "string",
+      "title": "Apply fixes without asking",
+      "description": "Which fixes /start-cr applies without its menu. off asks every time; standard applies the safe fixes and lists the rest; full also applies the structural and security fixes it would otherwise ask about one at a time. --auto and --fullAuto override it for one run.",
+      "options": [
+        "off",
+        "standard",
+        "full"
+      ],
+      "default": "off"
+    },
+    "commit_mode": {
+      "type": "string",
+      "title": "Default commit mode",
+      "description": "How /start-cr commits the fixes it applies, with or without auto. ask asks in the menu, and means family in an auto run; family makes one commit per finding family; fixup targets the branch commits that introduced the lines; one makes a single commit; none leaves the edits uncommitted.",
+      "options": [
+        "ask",
+        "family",
+        "fixup",
+        "one",
+        "none"
+      ],
+      "default": "ask"
+    },
     "decision_backend": {
       "type": "string",
       "title": "Decision backend",
-      "description": "The model that types each changed source file, so lenses skip files their rules cannot fire on, and decides which structural fixes /start-cr may apply without asking. It receives each source file's diff and first lines. off runs every lens on every file, asks about every fix and sends nothing anywhere; auto uses the one key that is set and asks when both are.",
+      "description": "The model that types each changed source file, so lenses skip files their rules cannot fire on, and decides which structural fixes /start-cr may apply without asking. It receives each source file's diff and first lines. off runs every lens on every file, asks about every fix and sends nothing anywhere; auto uses, for each decision, the backend that scored best in its eval among those whose key is set. Keys come only from the environment: TYPESAFE_API_KEY and GEMINI_DECISIONS_API_KEY (or GEMINI_API_KEY).",
       "options": [
         "off",
         "auto",
@@ -31,29 +55,11 @@
       ],
       "default": "off"
     },
-    "typesafe_api_key": {
-      "type": "string",
-      "title": "TypeSafe API key",
-      "description": "Key for Jev. Leave empty to read TYPESAFE_API_KEY.",
-      "sensitive": true
-    },
     "typesafe_endpoint": {
       "type": "string",
       "title": "TypeSafe endpoint",
       "description": "Base URL of the TypeSafe API",
       "default": "https://api.typesafe.ai"
-    },
-    "typesafe_model": {
-      "type": "string",
-      "title": "Jev model",
-      "description": "Model name or alias, such as jev-latest or jev-1.14.0",
-      "default": "jev-1.14.0"
-    },
-    "gemini_api_key": {
-      "type": "string",
-      "title": "Gemini API key",
-      "description": "Gemini Developer API key for Gemini Decision. Leave empty to read GEMINI_DECISIONS_API_KEY, then GEMINI_API_KEY.",
-      "sensitive": true
     },
     "collegium_run": {
       "type": "string",

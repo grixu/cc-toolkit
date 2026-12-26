@@ -1,5 +1,5 @@
 // Pure helpers for the code story gate: no mods API calls, so the eval and the tool share them.
-import type { Answers, ProviderName, Question, Questions } from './decision.ts'
+import type { Answers, DecisionRequest, ProviderName, Question, Questions } from './decision.ts'
 import { AGENT_FILE, PROSE_FILE } from './paths.ts'
 import { PROVIDER_NAMES, missingKey, type Keys } from './providers/index.ts'
 import { COMMITS_CHAR_BUDGET, STATE_CHAR_BUDGET, clip, clipCommits, diffPath, split, type FileDiff } from './risk.ts'
@@ -72,6 +72,16 @@ export const STORY_FACTS: Questions = {
     'A working mechanism goes, for a stated reason.',
     'Nothing in use is removed, or only dead code is.',
   ),
+  public_text: binary(
+    'The change alters text whose readers are the public or customers: legal terms, a privacy policy, or content a site, course or marketing repository publishes. Judge by the changed files and by `repository`, which is often only a name; a site, course or marketing repository publishes its content.',
+    'Legal, privacy or published text for the public or customers changes.',
+    'Only internal notes, developer documentation, agent instructions, code or tests change.',
+  ),
+  delivery_or_operations: binary(
+    'The change alters what gets released or published, who may publish it, the policy for automatic dependency updates (such as Renovate or Dependabot configuration), or deployed infrastructure: its resources, provider or version constraints, monitors and alert rules, or the credentials and identities services use.',
+    'A release or publishing step or permission, a dependency update policy, or deployed infrastructure, monitors, alerts or service credentials change.',
+    'Only application code, tests or docs change, or the tool versions and steps CI uses to build and test, or a dependency is bumped without changing the update policy.',
+  ),
   cause_outside_change: binary(
     'The change fixes a defect whose cause lies in code it does not modify, visible only in the unchanged lines around it or explained in the `intent`, so a reader must look past the changed lines to see why the fix works.',
     'The defect sits in code the change leaves as it is.',
@@ -83,7 +93,86 @@ export function storyQuestions(): Questions {
   return { ...SKIP_FACTS, ...STORY_FACTS }
 }
 
+// The models the questions and THRESHOLDS were measured on. A user-picked model would get cutoffs fitted to another.
+export const STORY_MODELS: Record<ProviderName, string> = { typesafe: 'jev-1.16.0', gemini: 'gemini-decision-2' }
+
+// Jev 1.16 reads the shared wording literally: a changeset beside test-only edits made `tests_only` a no, and new test
+// cases counted as a new flow. Measured on Jev 1.16 alone.
+const JEV_STORY_WORDING: Questions = {
+  tests_only: binary(
+    'Every change in `diff` and `prose` is to test code: test files, end-to-end page objects, fixtures, mocks, test helpers or test configuration, with production code unchanged.',
+    'Only tests and their support files change.',
+    'Production code, configuration or documentation changes too, or a new test harness or mechanism appears. A changelog or changeset entry that only describes these tests counts as part of them.',
+  ),
+  new_or_restructured_flow: binary(
+    'The change in `diff` adds a module, feature or flow, or changes the order in which several components call each other, so a reader needs the steps across files to understand it. Changing only existing tests (new cases, updated assertions), deleting code, editing reference text or documentation, and fixing one subsystem in place are not a new flow.',
+    'It adds a flow or reorders how components work together across files.',
+    'No flow is added or reordered: it changes only existing tests, removes code, edits text, or changes things in place.',
+  ),
+}
+
+// Gemini 2 answers the shared wording decisively and literally: a removal or an edit at several call sites read as a
+// skip even when something used what changed. Measured on Gemini 2 alone.
+const GEMINI_STORY_WORDING: Questions = {
+  behaviour_preserving: binary(
+    'Does everything that runs act the same after this change as before, judging by `diff` and `intent`?',
+    'Products, tools, checks and AI agents do what they did, for example a restructure, rename, move or removal of what nothing uses.',
+    'Something now acts differently: what a user, caller or operator observes, what a hook, lint rule or CI step catches, or what an AI agent is told to do.',
+  ),
+  mostly_removal: binary(
+    'Judging by `diff` and `intent`, is the change mostly a removal of things that had no consumer?',
+    'Most of it deletes code, configuration or a feature that nothing consumed, and what it adds is only what the removal needs.',
+    'Whatever consumed the removed part now does without it, or the change mostly adds or changes logic.',
+  ),
+  cause_outside_change: binary(
+    'Does the change fix a defect whose cause lies in code it leaves as it is?',
+    'The cause shows only in the unchanged lines around the fix or in `intent`, so a reader must look past the changed lines to see why the fix works.',
+    'The cause is in the changed lines, or the change fixes no defect.',
+  ),
+  localized_fix: binary(
+    'Is the change in `diff` one small fix or adjustment in one place?',
+    'One function, one condition or a few lines change, and a reader understands it from the diff alone.',
+    'There are several changes, or one that spans functions or files a reader has to connect.',
+  ),
+  tests_only: binary(
+    'Is every change in `diff` and `prose` to tests or their support files?',
+    'Only test files, fixtures, mocks, test configuration, eval cases or graders change.',
+    'Production code, configuration or documentation for people changes too.',
+  ),
+  follows_existing_pattern: binary(
+    'Does the change in `diff` repeat a pattern the code already uses, without new mechanisms?',
+    'More of an existing pattern, for example one more page, template, endpoint, option or config entry shaped like its neighbours. The same edit repeated at several call sites counts when each site gets the same existing call and what callers observe stays the same.',
+    'A new mechanism, or a change to how an existing one works.',
+  ),
+}
+
+export function storyRequest(input: Record<string, unknown>): DecisionRequest {
+  const variants = { typesafe: { questions: JEV_STORY_WORDING }, gemini: { questions: GEMINI_STORY_WORDING } }
+  return { input, questions: storyQuestions(), variants }
+}
+
 export const DIFFSTAT_CHAR_BUDGET = 4_000
+export const REPOSITORY_CHAR_BUDGET = 1_000
+
+export type RepositoryFacts = { name: string; description?: string; topics?: string[]; readme?: string }
+
+// What the repository is for decides whether a small change reaches people outside it (legal text, publishing,
+// dependency policy). GitHub's description is short and deliberate; the README opening stands in when it is missing.
+export function repositoryContext(repo: RepositoryFacts): string {
+  const about = repo.description?.trim() || readmeOpening(repo.readme ?? '')
+  const topics = repo.topics?.length ? `Topics: ${repo.topics.join(', ')}` : ''
+  return clip([repo.name, about, topics].filter(Boolean).join('\n'), REPOSITORY_CHAR_BUDGET)
+}
+
+function readmeOpening(readme: string): string {
+  const prose = readme
+    .split('\n')
+    .filter((line) => !/^\s*(<|!\[|\[!\[|```)/.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return prose.slice(0, REPOSITORY_CHAR_BUDGET)
+}
 // A diff past this many requests is far too large to skip a story for, so it is never sent at all.
 export const MAX_STORY_PARTS = 4
 
@@ -95,31 +184,50 @@ export const INTENT_CHAR_BUDGET = DESCRIPTION_CHAR_BUDGET + COMMITS_CHAR_BUDGET 
 
 export type Intent = { title: string; description: string; commits: string }
 
-// Sections pr-open generates from its own results would hand the gate its answer, so they never reach it.
-const GENERATED_SECTION = /^## (Code story|Proof|Risk)\b[\s\S]*?(?=^## |^\[[^\]]+\]: |(?![\s\S]))/gm
+// Sections pr-open generates from its own results would hand the gate its answer, so they never reach it, at whatever
+// heading level an author has moved them to.
+const GENERATED_HEADING = /^(#{1,6}) (Code story|Proof|Risk)\b/
+const HEADING = /^(#{1,6}) /
+const LINK_DEFINITION = /^\[[^\]]+\]: /
 
 export function storyIntent(title: string, body: string, commits: string): Intent {
   return {
     title,
-    description: clip(body.replace(GENERATED_SECTION, '').trim(), DESCRIPTION_CHAR_BUDGET),
+    description: clip(withoutGeneratedSections(body).trim(), DESCRIPTION_CHAR_BUDGET),
     commits: clipCommits(commits.trim()),
   }
 }
 
-export function storyDiffBudget(intent?: Intent): number {
-  return STORY_DIFF_BUDGET - (intent ? INTENT_CHAR_BUDGET : 0)
+// A generated section runs to the next heading at its level or above, or to the link definitions that close the body.
+function withoutGeneratedSections(body: string): string {
+  const kept: string[] = []
+  let skippedLevel = 0
+  for (const line of body.split('\n')) {
+    const level = line.match(HEADING)?.[1].length ?? 0
+    const sectionEnds = (level > 0 && level <= skippedLevel) || LINK_DEFINITION.test(line)
+    if (skippedLevel && sectionEnds) skippedLevel = 0
+
+    const generated = line.match(GENERATED_HEADING)
+    if (generated) skippedLevel = generated[1].length
+    else if (!skippedLevel) kept.push(line)
+  }
+  return kept.join('\n')
 }
 
-export function planStory(files: FileDiff[], diffstat: string, intent?: Intent): StoryPlan {
+export function storyDiffBudget(intent?: Intent, repository?: string): number {
+  return STORY_DIFF_BUDGET - (intent ? INTENT_CHAR_BUDGET : 0) - (repository ? REPOSITORY_CHAR_BUDGET : 0)
+}
+
+export function planStory(files: FileDiff[], diffstat: string, intent?: Intent, repository?: string): StoryPlan {
   const stat = clip(diffstat.trimEnd(), DIFFSTAT_CHAR_BUDGET)
-  const plan = split(files, storyDiffBudget(intent), MAX_STORY_PARTS)
+  const plan = split(files, storyDiffBudget(intent, repository), MAX_STORY_PARTS)
   if (plan.skippedFiles.length) return { tooLarge: true }
   const parts = plan.parts.length ? plan.parts : [{ files: [], diff: '(no reviewable text diff: only lockfiles, binary or generated files changed)' }]
-  return { tooLarge: false, states: parts.map((p) => storyState(p, stat, intent)) }
+  return { tooLarge: false, states: parts.map((p) => storyState(p, stat, intent, repository)) }
 }
 
 // The diffstat and intent travel in every part so a model judging one part still sees the whole change.
-export function storyState(part: { files: string[]; diff: string }, diffstat: string, intent?: Intent) {
+export function storyState(part: { files: string[]; diff: string }, diffstat: string, intent?: Intent, repository?: string) {
   const code: string[] = []
   const prose: string[] = []
   for (const text of part.diff.split(/\n(?=diff --git a\/)/)) {
@@ -127,6 +235,7 @@ export function storyState(part: { files: string[]; diff: string }, diffstat: st
     ;(PROSE_FILE.test(path) && !AGENT_FILE.test(path) ? prose : code).push(text)
   }
   return {
+    ...(repository ? { repository } : {}),
     ...(intent ? { intent } : {}),
     diffstat,
     files: part.files,
@@ -156,10 +265,6 @@ export function aggregateFacts(parts: Answers[]): Facts {
   }
 }
 
-export function averageFacts(list: Facts[]): Facts {
-  return Object.fromEntries(Object.keys(storyQuestions()).map((key) => [key, list.reduce((sum, f) => sum + (f[key] ?? 0), 0) / list.length]))
-}
-
 export function decide(facts: Facts, t: Thresholds): { story: boolean; reason: string } {
   const flow = Object.keys(STORY_FACTS).find((key) => (facts[key] ?? 0) >= t.storyAt)
   if (flow) return { story: true, reason: flow }
@@ -167,30 +272,27 @@ export function decide(facts: Facts, t: Thresholds): { story: boolean; reason: s
   return skip ? { story: false, reason: skip } : { story: true, reason: 'no skip fact held' }
 }
 
-export type GateBackend = ProviderName | 'both'
-
-// Fitted on 37 owner-labelled PRs so that none labelled `story` is skipped, then scored on 24 others: 0 of 11 story
-// PRs skipped by any of the three, and 8 (both), 7 (Jev) and 10 (Gemini) of 13 skip PRs skipped. Only `both` was
-// frozen before the holdout ran; the single-backend pairs were fitted on the dev set alone, after it.
-export const THRESHOLDS: Record<GateBackend, Thresholds> = {
-  both: { skipAt: 0.8, storyAt: 0.9 },
-  typesafe: { skipAt: 0.725, storyAt: 0.9 },
-  gemini: { skipAt: 0.775, storyAt: 0.9 },
+// Fitted on 158 owner-labelled PRs so that none labelled `story` is skipped, each on its model in STORY_MODELS. Gemini's
+// skipAt was raised until it sits at least 0.05 above the strongest skip fact of any story PR no story fact holds; Jev's pair takes the
+// strictest values of its three runs' fits. On 62 PRs kept out of the fit Gemini
+// skipped 16 of 32 labelled `skip` and 2 of 30 labelled `story`; Jev 11 or 12 and 2.
+export const THRESHOLDS: Record<ProviderName, Thresholds> = {
+  typesafe: { skipAt: 0.7, storyAt: 0.9 },
+  gemini: { skipAt: 0.875, storyAt: 0.85 },
 }
 
-export const GATE_MODES = ['auto', ...PROVIDER_NAMES, 'both'] as const
+// Gemini first: on 62 later PRs it skipped 16 labelled `skip` and Jev 11 or 12, each skipping the same 2 story PRs.
+const AUTO_ORDER: ProviderName[] = ['gemini', 'typesafe']
 
-// Unlike pr_risk, auto never asks which backend: pr-open calls the gate mid-run, so with both keys it runs both.
+// One backend decides. Under auto, the other one with a key is asked only when the first fails. The gate shares
+// decision_backend with pr_risk, and `both` means auto here: a gate with a fallback needs no second opinion.
 export function chooseGateBackends(options, keys: Keys): ProviderName[] {
-  const configured = typeof options?.story_gate_backend === 'string' ? options.story_gate_backend.trim() : ''
-  const mode = (GATE_MODES as readonly string[]).includes(configured) ? configured : 'auto'
-  const names = mode === 'auto' ? PROVIDER_NAMES.filter((name) => keys[name]) : mode === 'both' ? [...PROVIDER_NAMES] : [mode as ProviderName]
-  if (!names.length) throw new Error(PROVIDER_NAMES.map((name) => missingKey(name, 'dev-kit')).join('; or '))
-  const missing = names.find((name) => !keys[name])
-  if (missing) throw new Error(missingKey(missing, 'dev-kit'))
+  const configured = typeof options?.decision_backend === 'string' ? options.decision_backend.trim() : ''
+  if ((PROVIDER_NAMES as string[]).includes(configured)) {
+    if (!keys[configured]) throw new Error(missingKey(configured as ProviderName))
+    return [configured as ProviderName]
+  }
+  const names = AUTO_ORDER.filter((name) => keys[name])
+  if (!names.length) throw new Error(AUTO_ORDER.map(missingKey).join('; or '))
   return names
-}
-
-export function gateKey(answered: ProviderName[]): GateBackend {
-  return answered.length > 1 ? 'both' : answered[0]
 }

@@ -192,35 +192,34 @@ Przy `auto`, gdy opis jest już napisany, `pr-open` wywołuje narzędzie `story_
 Istniejący pull request zachowuje opis, chyba że poprosisz o jego przepisanie.
 Gdy go zachowuje, nie ma czego pisać, więc `pr-open` wywołuje narzędzie zaraz po kroku Sprawdzenie, z obecnym tytułem i opisem.
 
-Narzędzie wysyła diff, jego diffstat, opisy commitów oraz tytuł i opis do TypeSafe albo Gemini, czyli do tych samych usług, z których korzysta etykieta ryzyka.
+Narzędzie wysyła diff, jego diffstat, opisy commitów oraz tytuł i opis do Gemini albo TypeSafe, czyli do tych samych usług, z których korzysta etykieta ryzyka.
 Najpierw usuwa sekcje **Code story**, **Proof** i **Risk**.
-Zadaje trzynaście pytań tak/nie o zmianę, a każdy backend odpowiada na każde pytanie prawdopodobieństwem odpowiedzi „tak”:
+Wysyła też informację, czemu służy repozytorium: jego nazwę, opis z GitHuba (a gdy go brak, początek README) i tematy.
+Zadaje piętnaście pytań tak/nie o zmianę, a backend odpowiada na każde prawdopodobieństwem odpowiedzi „tak”:
 
 - Dziewięć mówi, że zmiana jest zbyt prosta na historię: tylko kosmetyka, tylko dokumentacja, tylko testy, jedna lokalna poprawka, kolejny przypadek istniejącego wzorca, głównie usunięcie kodu, zachowanie bez zmian, niezwiązane drobne edycje albo tylko wartości konfiguracji.
-- Cztery mówią, że czytelnik jej potrzebuje: nowy przepływ przez kilka plików, zmiana tego, co agent robi w trakcie uruchomienia, usunięcie mechanizmu, który wykonywał pracę, albo błąd, którego przyczyna leży poza zmienionymi liniami.
+- Sześć mówi, że czytelnik jej potrzebuje: nowy przepływ przez kilka plików, zmiana tego, co agent robi w trakcie uruchomienia, usunięcie mechanizmu, który wykonywał pracę, tekst czytany przez publiczność lub klientów, zmiana w wydaniach, polityce aktualizacji zależności lub wdrożonej infrastrukturze albo błąd, którego przyczyna leży poza zmienionymi liniami.
 
-Historia jest pomijana, gdy prawdopodobieństwo dla jednego z dziewięciu pytań o pominięcie przekroczy swój próg, a żadne z czterech pytań przemawiających za historią nie przekroczy swojego.
+Historia jest pomijana, gdy prawdopodobieństwo dla jednego z dziewięciu pytań o pominięcie przekroczy swój próg, a żadne z sześciu pytań przemawiających za historią nie przekroczy swojego.
 Raport podaje wtedy `Code story: skipped (<reason>, decided by <backend>)`.
-Progi są zapisane w pluginie, osobno dla każdego backendu i dla pary, i żadna opcja ich nie zmienia.
+Progi są zapisane w pluginie, osobno dla każdego backendu, i żadna opcja ich nie zmienia.
 
 Diff jest wysyłany w zapytaniach po około 50 000 znaków.
 Gdy wymagałby więcej niż czterech, czyli około 200 000 znaków, nic nie jest wysyłane, a historia powstaje.
 
-Opcja **Code story gate backend** (`story_gate_backend`) wybiera model:
+Bramka czyta opcję **Decision backend** (`decision_backend`), tę samą co [etykieta ryzyka](#etykieta-ryzyka):
 
-- Domyślne `auto` używa każdego backendu, który ma klucz. Gdy ustawione są oba klucze, uśrednia prawdopodobieństwa z obu i działa tak samo jak `both`.
-- `both` używa obu backendów i wymaga obu kluczy. Gdy jednego klucza brakuje, bramka zgłasza błąd, a historia powstaje.
-- `typesafe` (model Jev od TypeSafe) albo `gemini` używa tylko tego backendu.
+- Domyślne `auto` oraz `both` pytają Gemini Decision 2, gdy jest jego klucz, a Jev 1.16, gdy go nie ma albo Gemini zawiedzie.
+- `typesafe` (model Jev od TypeSafe) albo `gemini` pyta tylko ten backend.
 
-W przeciwieństwie do [etykiety ryzyka](#etykieta-ryzyka) opisanej niżej, `pr-open` nigdy nie pyta, którego backendu ma użyć bramka.
-Gdy w trakcie uruchomienia jeden z dwóch backendów zawiedzie, drugi decyduje sam, a raport podaje błąd.
+Decyduje jeden backend, według własnych progów. Gdy przy `auto` Gemini zawiedzie i zamiast niego odpowie Jev, raport podaje błąd.
 Każda decyzja, bez diffu, jest dopisywana do `~/.cache/dev-kit/story-gate.jsonl`.
 
 :::note[Na ile ufać bramce]
-Pytania i progi skalibrowano na 37 pull requestach autora pluginu, a potem sprawdzono raz na 24 kolejnych, które nie posłużyły do kalibracji.
-Na tych 24 ani żaden backend osobno, ani para nie pominęły żadnego z 11 pull requestów, które powinny mieć historię.
-Z 13, które autor by pominął, oba backendy razem pominęły 8, sam Jev od TypeSafe 7, a sam Gemini 10.
-Przed tym sprawdzeniem ustalono tylko progi dla pary. Progi każdego backendu osobno dobrano później, wyłącznie na 37 pull requestach, więc ich wyniki są słabszym dowodem.
+Pytania i progi skalibrowano na 158 pull requestach oznaczonych przez autora pluginu, a potem sprawdzono raz na 62 kolejnych, które nie posłużyły do kalibracji.
+Z tych 62 Gemini Decision 2 pominął 16 z 32, które autor by pominął, i 2 z 30, które powinny mieć historię.
+Jev 1.16 w trzech przebiegach pominął 11 albo 12 oraz 2.
+Każdy model dostaje część pytań we własnym brzmieniu.
 To ocena jednej osoby na małej próbie.
 Gdy każdy pull request w twoim repozytorium ma mieć historię, ustaw `code_story` na `always`.
 :::
@@ -239,7 +238,7 @@ Wynik trafia w dwa miejsca:
 ```markdown
 ## Risk
 
-**high** · impact core · complexity interacting logic · confidence 0.61 · assessed by jev-1.14.0
+**high** · impact core · complexity interacting logic · confidence 0.61 · assessed by jev-1.16.0
 
 - Changes a public contract
 
@@ -252,13 +251,13 @@ Wynik trafia w dwa miejsca:
 `pr-open` cytuje poziom tak, jak zwraca go narzędzie, i nigdy go nie koryguje.
 Bez żadnego z kluczy nic nie jest wysyłane, pull request otwiera się bez sekcji **Risk** i bez etykiety, a raport podaje `Risk: not assessed`.
 
-Gdy ustawione są oba klucze, a backend nie jest wybrany, `pr-open` pyta raz: TypeSafe, Gemini czy oba.
-Potem proponuje zapisanie odpowiedzi w opcji **Decision backend** (`decision_backend`) przez `/plugin configure dev-kit@cc-toolkit`, żeby więcej nie pytać.
+Przy `decision_backend` ustawionym na `auto`, czyli domyślnie, ryzyko ocenia jeden backend: Jev, gdy jest jego klucz, a w przeciwnym razie Gemini Decision.
+Ustaw opcję na `both` przez `/plugin configure dev-kit@cc-toolkit`, żeby uruchamiać oba obok siebie.
 Przy obu backendach główny ustala poziom i etykietę, chyba że zawiedzie, a drugi odpowie.
 Sekcja **Risk** dostaje linię dla drugiego backendu:
 
 ```markdown
-Also assessed by gemini-decision-1: **medium** · impact feature · complexity interacting logic · confidence 0.58 · levels differ
+Also assessed by gemini-decision-2: **medium** · impact feature · complexity interacting logic · confidence 0.58 · levels differ
 ```
 
 `levels differ` pojawia się tylko wtedy, gdy poziomy się różnią.

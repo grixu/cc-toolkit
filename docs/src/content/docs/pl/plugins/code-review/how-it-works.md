@@ -165,6 +165,8 @@ Menu pokazuje te klasy jako opcje, najwyżej cztery i tylko te, w których są u
 - **Niepotwierdzona uwaga jest tylko do raportu** i nigdy nie trafia do nagłówka.
 - **Część poprawek coherence i assumptions jest tylko do raportu**: tam, gdzie racja może leżeć po stronie, którą poprawka by przepisała, albo gdy poprawka leży poza repozytorium, np. podbicie zależności.
 
+Przy `--auto` i `--fullAuto` te same klasy decydują, [co wchodzi bez menu](/pl/plugins/code-review/start-cr/#poprawki-bez-menu).
+
 Przed pierwszą edycją raport i twój wybór trafiają do pliku w katalogu roboczym sesji, więc długie przechodzenie poprawek przetrwa kompakcję kontekstu.
 
 ## Co zostaje na dysku
@@ -178,7 +180,7 @@ Przed pierwszą edycją raport i twój wybór trafiają do pliku w katalogu robo
 
 Tabela 3. Co zostawia po sobie review
 
-Nic więcej nie jest zapisywane i nic nie jest commitowane, jeśli nie wybierzesz trybu commitów.
+Nic więcej nie jest zapisywane i nic nie jest commitowane, jeśli nie wybierzesz trybu commitów ani nie włączysz trybu auto.
 
 ## Następne kroki
 

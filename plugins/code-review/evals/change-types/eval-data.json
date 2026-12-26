@@ -3,7 +3,9 @@
   "root": "local",
   "paths": [
     "replay",
-    "full"
+    "full",
+    "models",
+    "gd3"
   ],
-  "sha256": "9abc04365ba6618875ff3b87901e5f8be55022415e89237193ecf4eb84342b9a"
+  "sha256": "d0346c405b584289aceb73054c6a9122977582e015ba35a8b17ef023a65a0092"
 }

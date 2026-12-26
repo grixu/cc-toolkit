@@ -209,7 +209,8 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
 ## Fix risk
 
 Every finding the merge keeps carries one risk class for its fix, and whoever applies fixes cuts by
-it — `/start-cr`'s apply menu offers the classes as its buckets, and a headless caller reads the
+it — `/start-cr`'s apply menu offers the classes as its buckets, its auto mode applies by them without
+asking, and a headless caller reads the
 class from the `cr-merge` return. The buckets below map to the classes: **Safe fixes** → `safe`,
 **Walk the structural ones** → `structural`, **Report only** and every `spec` finding →
 `report-only`; a boy-scout finding takes the class its fix would have inside the diff, raised to
@@ -250,7 +251,8 @@ the fix* is `report-only` too, with its one-line reason.
 - **Boy-scout extras** — apply the untouched-code findings, or skip them. **Risk sorts this
   bucket too.** Only the mechanical ones — the same edits Safe fixes accepts — travel as a batch;
   a boy-scout finding whose fix moves, removes or restructures code, or touches `security`, joins
-  the structural walk and is applied one at a time with its own yes. Untouched code is where the
+  the structural walk and is applied one at a time with its own yes, which `/start-cr --fullAuto` gives
+  up front. Untouched code is where the
   review understands the least, so a structural edit there is riskier than the same edit inside
   the diff, not safer: one run bundled a client split into this bucket, silently broke a
   double-submit guard, dragged an unrelated page into the pull request, and the user discarded

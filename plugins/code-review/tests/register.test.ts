@@ -108,10 +108,17 @@ test('a failed request or an unreadable file asks for that finding only', async 
   expect(result.decisions.map((d) => d.decision)).toEqual(['apply', 'ask', 'ask', 'ask'])
 })
 
-test('auto with both keys asks the user to choose Jev or Gemini', async () => {
+test('auto with both keys decides with Jev, the better backend in the eval', async () => {
   const { $ } = fake({ TYPESAFE_API_KEY: 'k', GEMINI_DECISIONS_API_KEY: 'g' }, () => LOW)
+
   const result = await decideWalk($, { context: '/ctx', findings: [FINDING] }, { decision_backend: 'auto' })
-  expect(result).toMatch(/^Backend choice needed:.*typesafe \(Jev\) or gemini/)
+
+  expect(result.backend).toBe('typesafe')
+})
+
+test('a backend named in the call must be typesafe or gemini', async () => {
+  const { $ } = fake({ TYPESAFE_API_KEY: 'k', GEMINI_DECISIONS_API_KEY: 'g' }, () => LOW)
+
   const error = await decideWalk($, { context: '/ctx', findings: [FINDING], backend: 'both' }, { decision_backend: 'auto' }).then(
     () => '',
     (e: Error) => e.message,
@@ -119,9 +126,28 @@ test('auto with both keys asks the user to choose Jev or Gemini', async () => {
   expect(error).toMatch(/typesafe or gemini/)
 })
 
-test('the user\'s backend answer picks the thresholds', async () => {
+test('a backend named in the call picks its thresholds', async () => {
   const { $ } = fake({ TYPESAFE_API_KEY: 'k', GEMINI_DECISIONS_API_KEY: 'g' }, () => LOW)
   const result = await decideWalk($, { context: '/ctx', findings: [FINDING], backend: 'typesafe' }, { decision_backend: 'auto' })
   expect(result.backend).toBe('typesafe')
-  expect(result.thresholds).toEqual({ facts: 0.35, remedy: 0.7 })
+  expect(result.thresholds).toEqual({ facts: 0.175, remedy: 0.75 })
+})
+
+test('fixes are judged by the models the thresholds were measured on', async () => {
+  const jev = fake({ TYPESAFE_API_KEY: 'k' }, () => LOW)
+  const gemini = fake({ GEMINI_DECISIONS_API_KEY: 'g' }, () => LOW)
+
+  await decideWalk(jev.$, { context: '/ctx', findings: [FINDING] }, { decision_backend: 'typesafe', typesafe_model: 'jev-1.14.0' })
+  await decideWalk(gemini.$, { context: '/ctx', findings: [FINDING] }, { decision_backend: 'gemini' })
+
+  expect(jev.sent[0].model).toBe('jev-1.16.0')
+  expect(gemini.sent[0].model).toBe('gemini-decision-2')
+})
+
+test('apply_decision asks jev-1.16.0 whatever Jev model the user picked', async () => {
+  const { $, sent } = fake({ TYPESAFE_API_KEY: 'k' }, () => LOW)
+
+  await decideWalk($, { context: '/ctx', findings: [FINDING] }, { decision_backend: 'typesafe', typesafe_model: 'jev-latest' })
+
+  expect(sent[0].model).toBe('jev-1.16.0')
 })

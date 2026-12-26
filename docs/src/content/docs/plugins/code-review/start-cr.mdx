@@ -10,7 +10,7 @@ sidebar:
 import SkillFlow from '~/components/SkillFlow.astro'
 import Strip from '~/components/Strip.astro'
 
-`/code-review:start-cr` reviews a change through every lens that applies to it, merges the findings into one report grouped by file, and offers one menu of fixes.
+`/code-review:start-cr` reviews a change through every lens that applies to it, merges the findings into one report grouped by file, and offers one menu of fixes, or applies them without the menu in [auto mode](#apply-fixes-without-the-menu).
 It never edits code during the review, and it only starts when you call it.
 
 ## When to run it
@@ -31,7 +31,7 @@ It never edits code during the review, and it only starts when you call it.
     { name: 'Pick the lenses', does: 'Decides which lenses run from the files and the spec, never from a preference.', leaves: 'scope.json' },
     { name: 'Scan', does: 'Runs one scanner agent per active lens, all in parallel.', leaves: '<lens>.md' },
     { name: 'Merge', does: 'Dedups, re-grades every finding against one table and renders one report.' },
-    { name: 'Apply', does: 'One menu asks which fixes to apply and how to commit them.', optional: true },
+    { name: 'Apply', does: 'One menu asks which fixes to apply and how to commit them, or auto mode applies them.', optional: true },
   ]}
   next={['tester']}
 />
@@ -172,12 +172,49 @@ The same menu asks how to commit what lands:
 - one commit for everything;
 - no commit.
 
-Commits stage only the files the review edited, so your own uncommitted work stays out of them.
+To stop it asking, set the **Default commit mode** [option](/plugins/code-review/reference/#plugin-options).
+
+Commits take only the files the review edited, each one whole.
+If such a file already had your uncommitted changes, a commit mode you pick in the menu commits them too.
+A saved mode or an auto run leaves that file uncommitted, and the wrap-up names it.
 After the edits, your build and tests run once.
 The wrap-up lists the commits made and every approved fix that was skipped or could not be applied as approved.
 
 :::caution
 When a fix removes a secret from the source, the secret itself stays valid. Rotating it is your step; the review can't do it.
+:::
+
+## Apply fixes without the menu
+
+Auto mode is this plugin's own setting; Claude Code's auto permission mode does not turn it on.
+Pass `--auto` to apply the safe fixes without being asked:
+
+<Strip cmd="/code-review:start-cr --auto" />
+
+Pass `--fullAuto` to also apply the fixes the walk would ask about:
+
+<Strip cmd="/code-review:start-cr --fullAuto" />
+
+| Fix | `--auto` | `--fullAuto` |
+|---|---|---|
+| Safe fixes, and boy-scout extras of the same mechanical kind | Applied | Applied |
+| Structural fixes, every security and correctness fix included, and structural boy-scout extras | Listed | Applied one at a time |
+| A verified problem that would get its own menu option | Listed | Applied |
+| Report-only findings | Listed | Listed |
+
+Table 2. What each auto level applies
+
+The wrap-up lists the fixes applied without a question and the fixes left for you.
+To turn a level on for every run, set the **Apply fixes without asking** [option](/plugins/code-review/reference/#plugin-options); a flag overrides it for one run.
+Unless you set a default commit mode, an auto run makes one commit per finding family.
+
+Auto mode decides only which fixes to apply.
+The review still asks about the scope, a spec it found, external reviews, a lens that failed and pushing to a pull request.
+As the reviewer of someone else's pull request it still edits nothing, and if you choose to review that branch's local changes instead, the menu comes back.
+The review learns whose branch it is from `gh`; when that check fails, it says so and applies fixes as on your own branch.
+
+:::caution
+`--fullAuto` applies security and behavior changes nobody looked at first. Your build and tests run once, after the edits; when they fail, the review reports it and reverts nothing.
 :::
 
 ## What can go wrong
