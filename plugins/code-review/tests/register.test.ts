@@ -108,10 +108,17 @@ test('a failed request or an unreadable file asks for that finding only', async 
   expect(result.decisions.map((d) => d.decision)).toEqual(['apply', 'ask', 'ask', 'ask'])
 })
 
-test('auto with both keys asks the user to choose Jev or Gemini', async () => {
+test('auto with both keys decides with Jev, the better backend in the eval', async () => {
   const { $ } = fake({ TYPESAFE_API_KEY: 'k', GEMINI_DECISIONS_API_KEY: 'g' }, () => LOW)
+
   const result = await decideWalk($, { context: '/ctx', findings: [FINDING] }, { decision_backend: 'auto' })
-  expect(result).toMatch(/^Backend choice needed:.*typesafe \(Jev\) or gemini/)
+
+  expect(result.backend).toBe('typesafe')
+})
+
+test('a backend named in the call must be typesafe or gemini', async () => {
+  const { $ } = fake({ TYPESAFE_API_KEY: 'k', GEMINI_DECISIONS_API_KEY: 'g' }, () => LOW)
+
   const error = await decideWalk($, { context: '/ctx', findings: [FINDING], backend: 'both' }, { decision_backend: 'auto' }).then(
     () => '',
     (e: Error) => e.message,
@@ -119,7 +126,7 @@ test('auto with both keys asks the user to choose Jev or Gemini', async () => {
   expect(error).toMatch(/typesafe or gemini/)
 })
 
-test('the user\'s backend answer picks the thresholds', async () => {
+test('a backend named in the call picks its thresholds', async () => {
   const { $ } = fake({ TYPESAFE_API_KEY: 'k', GEMINI_DECISIONS_API_KEY: 'g' }, () => LOW)
   const result = await decideWalk($, { context: '/ctx', findings: [FINDING], backend: 'typesafe' }, { decision_backend: 'auto' })
   expect(result.backend).toBe('typesafe')

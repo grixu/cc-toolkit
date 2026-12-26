@@ -46,7 +46,7 @@
     "decision_backend": {
       "type": "string",
       "title": "Decision backend",
-      "description": "The model that types each changed source file, so lenses skip files their rules cannot fire on, and decides which structural fixes /start-cr may apply without asking. It receives each source file's diff and first lines. off runs every lens on every file, asks about every fix and sends nothing anywhere; auto uses the one key that is set and asks when both are.",
+      "description": "The model that types each changed source file, so lenses skip files their rules cannot fire on, and decides which structural fixes /start-cr may apply without asking. It receives each source file's diff and first lines. off runs every lens on every file, asks about every fix and sends nothing anywhere; auto uses, for each decision, the backend that scored best in its eval among those whose key is set. Keys come only from the environment: TYPESAFE_API_KEY and GEMINI_DECISIONS_API_KEY (or GEMINI_API_KEY).",
       "options": [
         "off",
         "auto",
@@ -55,23 +55,11 @@
       ],
       "default": "off"
     },
-    "typesafe_api_key": {
-      "type": "string",
-      "title": "TypeSafe API key",
-      "description": "Key for Jev. Leave empty to read TYPESAFE_API_KEY.",
-      "sensitive": true
-    },
     "typesafe_endpoint": {
       "type": "string",
       "title": "TypeSafe endpoint",
       "description": "Base URL of the TypeSafe API",
       "default": "https://api.typesafe.ai"
-    },
-    "gemini_api_key": {
-      "type": "string",
-      "title": "Gemini API key",
-      "description": "Gemini Developer API key for Gemini Decision. Leave empty to read GEMINI_DECISIONS_API_KEY, then GEMINI_API_KEY.",
-      "sensitive": true
     },
     "collegium_run": {
       "type": "string",

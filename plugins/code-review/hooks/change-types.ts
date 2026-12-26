@@ -103,6 +103,9 @@ export const CHANGE_MODELS: Record<'typesafe' | 'gemini', string> = {
   gemini: 'gemini-decision-2',
 }
 
+// Under `auto`, best first: on dev Jev removed 68 lens-file pairs rightly and 12.67 wrongly, Gemini 72 and 62.
+export const CHANGE_AUTO_ORDER: readonly ProviderName[] = ['typesafe', 'gemini']
+
 export type FileInput = { path: string; diff?: string | null; head?: string | null; changedFiles?: string[] | null }
 
 export function changeTypesInput(file: FileInput): Record<string, unknown> {

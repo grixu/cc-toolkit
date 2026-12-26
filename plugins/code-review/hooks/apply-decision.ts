@@ -1,7 +1,7 @@
 // Whether a review fix can be applied without asking its owner. A decision model (Jev, Gemini Decision) answers the
 // questions below for one finding; walkDecision turns the answers into `apply` or `ask`. There is no automatic skip:
 // in the recorded walks the owner declined or reshaped a fix about one time in nine, too few to set a skip threshold.
-import type { Answers, DecisionRequest, Questions } from './decision.ts'
+import type { Answers, DecisionRequest, ProviderName, Questions } from './decision.ts'
 
 export type FixRisk = 'safe' | 'structural' | 'report-only'
 
@@ -185,6 +185,9 @@ export type Thresholds = {
 
 // The models THRESHOLDS were measured on; another model needs its own cutoffs, since each sits on its own scale.
 export const APPLY_MODELS = { typesafe: 'jev-1.16.0', gemini: 'gemini-decision-2' } as const
+
+// Under `auto`, best first: Jev automated 36.4% of walk fixes against Gemini's 28.8% at one wrong, leave one run out.
+export const APPLY_AUTO_ORDER: readonly ProviderName[] = ['typesafe', 'gemini']
 
 // Picked on all 473 recorded walk fixes the tool would send (security, spec and boy-scout ones left out), so their
 // 0 wrong of 32 declined fixes is in-sample. Each keeps a margin to the nearest declined fix (Jev 0.055, Gemini 0.023),

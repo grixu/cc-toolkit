@@ -268,7 +268,7 @@ The **Code story** option sets the behaviour:
 | `always` | Every pull request gets a story. |
 | `never` | No story. |
 
-An existing pull request whose description already links a story always gets it updated. The **Code story gate backend** option picks the model: `auto` (default) asks Gemini Decision 2 when its key is set, and Jev 1.16 when it is not or when Gemini fails; `typesafe` or `gemini` asks only that one. Each decision, without the diff, is appended to `~/.cache/dev-kit/story-gate.jsonl`.
+An existing pull request whose description already links a story always gets it updated. The gate reads the **Decision backend** option (`decision_backend`), the same one `pr_risk` reads. `auto` (default) and `both` ask Gemini Decision 2 when its key is set, and Jev 1.16 when it is not or when Gemini fails; `typesafe` or `gemini` asks only that one. Each decision, without the diff, is appended to `~/.cache/dev-kit/story-gate.jsonl`.
 
 The questions and thresholds were calibrated on 158 pull requests the plugin author labelled and checked once on 62 more that played no part in the fit. On those 62, Gemini Decision 2 skipped 16 of the 32 the author would skip and 2 of the 30 that should have a story; Jev 1.16 skipped 11 or 12 and 2 over three runs; Gemini Decision 1 on the earlier questions skipped 21 and 4. Each model asks some questions in its own wording. That is one person's judgement on a small sample; see the [evaluation guide](evals/story-gate/README.md).
 
@@ -301,12 +301,11 @@ dev-kit includes a mod that gives Claude the `pr_risk` tool (`mcp__dev-kit__pr_r
 
 **The diff, the commit messages and the pull request and ticket descriptions passed as `context` leave your machine.** The tool exists only when a key is configured, so without one nothing is sent.
 
-Set a key in one of two ways:
+Set a key as an environment variable. The plugin has no option for keys.
 
-- Export `TYPESAFE_API_KEY`, or `GEMINI_DECISIONS_API_KEY` (falling back to `GEMINI_API_KEY`), in the shell you start Claude Code from (the default).
-- Or enter it as the plugin's **TypeSafe API key** or **Gemini API key** option (`/plugin configure dev-kit@cc-toolkit`), which Claude Code keeps in your system's credential store. It takes precedence over the variable.
+Export `TYPESAFE_API_KEY`, or `GEMINI_DECISIONS_API_KEY` (falling back to `GEMINI_API_KEY`) before you start `claude`, for example in your shell profile.
 
-With both keys set, `pr-open` asks which backend to use, TypeSafe, Gemini or both, until you save the answer as the **Decision backend** option. With both, the **Primary backend** option (TypeSafe by default) sets the level and label, the other backend's level appears beside it in the **Risk** section, and each pair is logged to `~/.cache/dev-kit/compare.jsonl` for later comparison. The levels were calibrated on Jev. `pr_risk` asks Gemini Decision 2, with the impact and complexity questions worded for it, and Jev 1.16, with the impact question worded for it. On 630 fresh pull requests rated by two LLM judges, Gemini Decision 2 matched their level in 67.0% of cases against 60.8% for Gemini Decision 1. Jev 1.16 matched it in 69.4% and 68.9% on two runs against 65.2% and 65.6% for Jev 1.14, on pull requests already used once, so that figure is not a confirmation. The two backends were not compared with each other; keep TypeSafe as the primary backend, since the levels were calibrated on Jev. See the [evaluation guide](evals/pr-risk/README.md#gemini-decision-2-on-v9-2026-12-22).
+With both keys set, `auto` rates the risk with Jev. Set the **Decision backend** option to `both` to run the two side by side. Then the **Primary backend** option (TypeSafe by default) sets the level and label, the other backend's level appears beside it in the **Risk** section, and each pair is logged to `~/.cache/dev-kit/compare.jsonl` for later comparison. The levels were calibrated on Jev. `pr_risk` asks Gemini Decision 2, with the impact and complexity questions worded for it, and Jev 1.16, with the impact question worded for it. On 630 fresh pull requests rated by two LLM judges, Gemini Decision 2 matched their level in 67.0% of cases against 60.8% for Gemini Decision 1. Jev 1.16 matched it in 69.4% and 68.9% on two runs against 65.2% and 65.6% for Jev 1.14, on pull requests already used once, so that figure is not a confirmation. Weighted dangerous misses were 58 and 60 for Jev and 79 for Gemini Decision 2, so `auto` uses Jev first. With `both`, keep TypeSafe as the primary backend, since the levels were calibrated on Jev. See the [evaluation guide](evals/pr-risk/README.md#gemini-decision-2-on-v9-2026-12-22).
 
 A key set or changed during a session takes effect after `/reload-plugins`.
 

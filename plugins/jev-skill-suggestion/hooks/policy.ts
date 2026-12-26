@@ -88,9 +88,10 @@ export const DEFAULT_MODEL: Record<Provider, string> = {
 
 /**
  * Which backend a configuration asks for, or null for the built-in
- * classifier. `auto` prefers TypeSafe, the model the thresholds were set on,
- * then Gemini, which also reports a confidence, then the Gateway, which does
- * not; a forced backend whose key is missing resolves to null rather than
+ * classifier. `auto` prefers TypeSafe, which picked more right skills than
+ * Gemini in the skill-choice eval (35.6% against 28.4% of units, leave one
+ * out), then Gemini, which also reports a confidence, then the Gateway, which
+ * does not; a forced backend whose key is missing resolves to null rather than
  * falling through to another one's key.
  */
 export function selectProvider(

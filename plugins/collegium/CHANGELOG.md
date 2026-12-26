@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   approved plan, bounded research and reviewing a whole change against a rule table are now described as medium-tier
   work. Gemini mostly follows that; Jev, which used to send almost every task to the high tier, still picks high for
   many of them.
+- `decision.backend` `auto` asks Gemini first instead of TypeSafe when both keys are set: on a 26-task check Gemini
+  picked the labelled tier 17 times, Jev 12 to 15. The set is small, so the margin is thin.
 
 ## [0.2.0] - 2026-11-29
 

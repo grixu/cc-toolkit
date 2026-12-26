@@ -281,21 +281,18 @@ export const THRESHOLDS: Record<ProviderName, Thresholds> = {
   gemini: { skipAt: 0.875, storyAt: 0.85 },
 }
 
-export const GATE_MODES = ['auto', ...PROVIDER_NAMES] as const
-
 // Gemini first: on 62 later PRs it skipped 16 labelled `skip` and Jev 11 or 12, each skipping the same 2 story PRs.
 const AUTO_ORDER: ProviderName[] = ['gemini', 'typesafe']
 
-// One backend decides. Under auto, the other one with a key is asked only when the first fails; pr-open calls the gate
-// mid-run, so it never asks which backend to use.
+// One backend decides. Under auto, the other one with a key is asked only when the first fails. The gate shares
+// decision_backend with pr_risk, and `both` means auto here: a gate with a fallback needs no second opinion.
 export function chooseGateBackends(options, keys: Keys): ProviderName[] {
-  const configured = typeof options?.story_gate_backend === 'string' ? options.story_gate_backend.trim() : ''
-  const mode = (GATE_MODES as readonly string[]).includes(configured) ? configured : 'auto'
-  if (mode !== 'auto') {
-    if (!keys[mode]) throw new Error(missingKey(mode as ProviderName, 'dev-kit'))
-    return [mode as ProviderName]
+  const configured = typeof options?.decision_backend === 'string' ? options.decision_backend.trim() : ''
+  if ((PROVIDER_NAMES as string[]).includes(configured)) {
+    if (!keys[configured]) throw new Error(missingKey(configured as ProviderName))
+    return [configured as ProviderName]
   }
   const names = AUTO_ORDER.filter((name) => keys[name])
-  if (!names.length) throw new Error(PROVIDER_NAMES.map((name) => missingKey(name, 'dev-kit')).join('; or '))
+  if (!names.length) throw new Error(AUTO_ORDER.map(missingKey).join('; or '))
   return names
 }

@@ -28,7 +28,7 @@ const DESCRIPTION =
 export function register(on, options) {
   on('session.start', async ($, e, next) => {
     // Without a key nothing may leave the machine, so the tool does not exist at all.
-    if (hasAnyKey(await providerKeys($, options))) {
+    if (hasAnyKey(await providerKeys($))) {
       try {
         await $.tool.register({
           name: TOOL,
@@ -68,7 +68,7 @@ function unavailable(reason: string) {
 
 async function proofSignals($, base: unknown, options, repo?: unknown) {
   if (!isSafeRef(base)) throw new Error('`base` must be a branch name, such as main')
-  const keys = await providerKeys($, options)
+  const keys = await providerKeys($)
   const chosen = chooseProofBackends(options, keys)
 
   const cwd = await repoRoot($, repo)
@@ -122,11 +122,11 @@ export function chooseProofBackends(options, keys: Keys): ProviderName[] {
   const configured = typeof options?.decision_backend === 'string' ? options.decision_backend.trim() : ''
   const mode = (PROOF_MODES as readonly string[]).includes(configured) ? configured : 'auto'
   if (mode !== 'auto') {
-    if (!keys[mode]) throw new Error(missingKey(mode as ProviderName, 'pr-proof'))
+    if (!keys[mode]) throw new Error(missingKey(mode as ProviderName))
     return [mode as ProviderName]
   }
   const names = AUTO_ORDER.filter((name) => keys[name])
-  if (!names.length) throw new Error(AUTO_ORDER.map((name) => missingKey(name, 'pr-proof')).join('; or '))
+  if (!names.length) throw new Error(AUTO_ORDER.map(missingKey).join('; or '))
   return names
 }
 

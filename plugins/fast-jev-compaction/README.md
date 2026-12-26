@@ -2,7 +2,7 @@
 
 fast-jev-compaction replaces Claude Code's compaction summary with the original conversation, minus the tool calls and tool outputs a decision model judges Claude no longer needs. Everything it keeps stays word for word; user and assistant text is never rewritten. When it cannot remove enough, Claude Code's own summary runs as usual.
 
-Ported from [tamaratran/fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction) 0.3.0 (MIT, see `LICENSE`). This copy adds Gemini Decision as a backend and reads every key from the environment as well as from the plugin options.
+Ported from [tamaratran/fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction) 0.3.0 (MIT, see `LICENSE`). This copy adds Gemini Decision as a backend and reads the keys from the environment.
 
 ## Install
 
@@ -17,26 +17,26 @@ If you installed the upstream plugin (`fast-jev-compaction@fast-jev-compaction`)
 
 A key for one of the two backends:
 
-- TypeSafe's Jev (`jev-1.16.0`): `TYPESAFE_API_KEY` in the environment, or the `apiKey` option.
-- Google's Gemini Decision (`gemini-decision-2`): a Gemini Developer API key with access to the Decisions API, in `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY`, or the `geminiApiKey` option.
+- TypeSafe's Jev (`jev-1.16.0`): `TYPESAFE_API_KEY` in the environment, or under `env` in Claude Code's `settings.json`.
+- Google's Gemini Decision (`gemini-decision-2`): a Gemini Developer API key with access to the Decisions API, in `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY`.
 
-With neither, every compaction falls back to Claude Code's summary.
+Keys are not plugin options. Export them before you start `claude`, for example in your shell profile. With neither, every compaction falls back to Claude Code's summary.
 
 ## Options
 
-Every option may stay empty or at its default. Keys set as options are stored as secrets.
+Every option may stay empty or at its default.
 
 | Option | Default | What it does |
 |---|---|---|
-| `backend` | `auto` | `auto` uses TypeSafe when its key is set, otherwise Gemini; `typesafe` or `gemini` uses that one only. |
-| `apiKey` | none | TypeSafe API key. Empty reads `TYPESAFE_API_KEY`, then `env.TYPESAFE_API_KEY` in Claude Code's settings. |
-| `geminiApiKey` | none | Gemini API key. Empty reads `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`. |
+| `decision_backend` | `auto` | `auto` uses TypeSafe when its key is set, otherwise Gemini; `typesafe` or `gemini` uses that one only. |
 | `preserveRecentMessages` | `6` | Newest messages never touched. The first message is always kept too. |
 | `compactAtPercent` | `60` | Context usage at which the end of a turn requests a compaction. |
 | `minReductionRatio` | `0.25` | Minimum share of characters a compaction must remove; below it Claude Code's summary runs instead. |
 | `maxStateTokens` | `25000` | Estimated token budget for the conversation sent with every request. |
 | `maxRequestTokens` | `30000` | Estimated token budget for the conversation plus one batch of questions. |
 | `truncateHeadChars` | `300` | Characters kept from a tool output that is dropped; `0` keeps only the note. |
+
+`auto` asks Jev first: in the eval it dropped more outputs than Gemini and kept less unused, though it sends two requests where Gemini sends one.
 
 ## How it works
 

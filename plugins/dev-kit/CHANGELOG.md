@@ -12,7 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pr_risk` asks Gemini Decision 2 instead of Gemini Decision 1, with the impact and complexity questions worded for it. On 630 fresh pull requests rated by two LLM judges, its level matched theirs in 67.0% of cases against 60.8% for Gemini Decision 1, and it rated fewer high-risk changes too low.
 - `pr_risk` asks Jev 1.16 instead of Jev 1.14, which TypeSafe has said it will deprecate, with the impact question worded for it. On the same 630 pull requests its level matched the judges' in 69.4% and 68.9% of cases on two runs, against 65.2% and 65.6% for Jev 1.14, and it rated about as many high-risk changes too low (a weighted 58 and 60 against 59). Those pull requests had already been used once, so this is not a confirmation.
 - `story_signals` asks Gemini Decision 2 instead of Gemini Decision 1 and Jev 1.16 instead of Jev 1.14, each with some questions worded for it and its own thresholds. It also asks whether the change alters text the public or customers read, and whether it changes releases, the dependency update policy or deployed infrastructure, and it tells the model what the repository is for, from its GitHub description or README. On 62 pull requests the author labelled and kept out of the fit, Gemini Decision 2 skipped the story for 16 of the 32 that needed none and for 2 of the 30 that needed one; Gemini Decision 1 on the old questions skipped 21 and 4, and Jev 1.16 11 or 12 and 2.
-- `story_signals` asks one backend. With both keys, `auto` asks Gemini, which skipped more of those 32 than Jev 1.16, and asks TypeSafe only when Gemini fails. The `both` option of **Code story gate backend**, which averaged the two, is gone; a saved `both` now works as `auto`.
+- `story_signals` asks one backend. With both keys, `auto` asks Gemini, which skipped more of those 32 than Jev 1.16, and asks TypeSafe only when Gemini fails. It no longer averages two backends.
+- **Breaking:** API keys come only from environment variables: `TYPESAFE_API_KEY`, and `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY`. A key stored in a plugin option stops working; set the variable instead.
+- **Breaking:** The code story gate reads `decision_backend` instead of `story_gate_backend`, so a saved `story_gate_backend` value is lost. `typesafe` or `gemini` asks only that backend. `auto` and `both` ask Gemini first and Jev when Gemini fails.
+- `pr_risk` under `auto` no longer asks which backend to use when both keys are set, and the `Backend choice needed:` result is gone. It uses Jev first: on the 630-PR check Jev matched the judges' level in 69.4% and 68.9% of cases with 58 and 60 weighted dangerous misses, against 67.0% and 79 for Gemini. `both` still runs the two side by side, and the tool's `backend` input still picks for a single call.
 
 ### Fixed
 
@@ -21,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - The **Jev model** option (`typesafe_model`). `pr_risk` and `story_signals` each ask the model their questions and thresholds were measured on.
+- **Breaking:** The `typesafe_api_key`, `gemini_api_key` and `story_gate_backend` options.
 
 ## [0.15.0] - 2026-12-17
 

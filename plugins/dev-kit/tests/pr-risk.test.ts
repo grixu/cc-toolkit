@@ -1201,22 +1201,21 @@ test('asks each backend the factor impact question in its own wording', async ($
   expect(factorImpact((u) => u !== GEMINI)).toContain('Follow the change to where it runs')
 })
 
-test('with both keys and no choice, asks for one before running git or sending anything', async ($, on) => {
+test('with both keys under auto, Jev, the better backend in the eval, assesses alone', async ($, on) => {
   mock.env(on, { TYPESAFE_API_KEY: 't', GEMINI_API_KEY: 'g' })
-  let calls = 0
-  on('process.run', () => {
-    calls += 1
-    return ok('')
-  })
-  on('http.fetch', () => {
-    calls += 1
-    return { value: jevAnswer(2, 1) }
+  on('process.run', fakeGit(AUTH_CHANGE))
+  const urls: string[] = []
+  on('http.fetch', ($, e) => {
+    urls.push(e.url)
+    return { value: jevAnswer(4.2, 0.8, ['authentication']) }
   })
 
-  const out = await $.tool.call({ tool: TOOL, base: 'main' })
+  const report = JSON.parse((await $.tool.call({ tool: TOOL, base: 'main' })).result)
 
-  expect(out.result).toMatch(/^Backend choice needed: .*backend/)
-  expect(calls).toBe(0)
+  expect(report.backend).toBe('typesafe')
+  expect(report.comparison).toBeUndefined()
+  expect(urls.length).toBeGreaterThan(0)
+  expect(urls.includes(GEMINI)).toBe(false)
 })
 
 const NO_ORIGIN = { value: { exitCode: 2, stdout: '', stderr: "error: No such remote 'origin'" } }

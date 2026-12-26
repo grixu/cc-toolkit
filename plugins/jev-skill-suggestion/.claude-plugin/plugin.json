@@ -17,31 +17,10 @@
     "gemini-decision"
   ],
   "userConfig": {
-    "typesafeApiKey": {
+    "decision_backend": {
       "type": "string",
-      "title": "TypeSafe API key",
-      "description": "Key for TypeSafe's own API; preferred over Gemini and the Gateway. Leave empty to read TYPESAFE_API_KEY",
-      "default": "",
-      "sensitive": true
-    },
-    "geminiApiKey": {
-      "type": "string",
-      "title": "Gemini API key",
-      "description": "Gemini Developer API key for the Decisions API (gemini-decision-2). Leave empty to read GEMINI_DECISIONS_API_KEY, then GEMINI_API_KEY",
-      "default": "",
-      "sensitive": true
-    },
-    "gatewayApiKey": {
-      "type": "string",
-      "title": "Vercel AI Gateway API key",
-      "description": "Key for the AI Gateway; with none set the engine's built-in classifier is used instead",
-      "default": "",
-      "sensitive": true
-    },
-    "provider": {
-      "type": "string",
-      "title": "Backend",
-      "description": "Which backend to use; \"auto\" picks TypeSafe when its key is set, then Gemini, then the Gateway, then the built-in classifier",
+      "title": "Decision backend",
+      "description": "Which backend to use; \"auto\" picks the one that scored best in the eval among those whose key is set: TypeSafe (TYPESAFE_API_KEY), then Gemini (GEMINI_DECISIONS_API_KEY or GEMINI_API_KEY), then the Gateway (AI_GATEWAY_API_KEY), then the built-in classifier. Keys come only from the environment",
       "default": "auto",
       "options": [
         "auto",
@@ -51,10 +30,10 @@
         "builtin"
       ]
     },
-    "typesafeBaseUrl": {
+    "typesafe_endpoint": {
       "type": "string",
-      "title": "TypeSafe base URL",
-      "description": "Base URL of TypeSafe's own API; empty uses https://api.typesafe.ai",
+      "title": "TypeSafe endpoint",
+      "description": "Base URL of the TypeSafe API; empty uses https://api.typesafe.ai",
       "default": ""
     },
     "gatewayBaseUrl": {

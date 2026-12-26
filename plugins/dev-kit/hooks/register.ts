@@ -1,7 +1,7 @@
 import { DecisionError, ask, limiter, type DecisionProvider, type DecisionRequest, type Limit, type Questions } from './decision.ts'
-import { MODES, appendLine, chooseBackends, choiceNeeded, createProvider, hasAnyKey, label, providerKeys, type ProviderName } from './providers/index.ts'
+import { MODES, appendLine, chooseBackends, createProvider, hasAnyKey, label, providerKeys, type ProviderName } from './providers/index.ts'
 import { EVIDENCE_BUDGET, atomicQuestions, evidenceForFiles, experimentalAnswers, stripTrailingRisk, validateEvidence, type ExecutionEvidence } from './evidence.ts'
-import { FACTOR_REPEATS, GEMINI_RISK_MODEL, JEV_RISK_MODEL, averageAnswers, factorGroup, factorReport, factorRequests, scoreFactors, testsInChange, type FactorGroup } from './factors.ts'
+import { FACTOR_REPEATS, GEMINI_RISK_MODEL, JEV_RISK_MODEL, RISK_AUTO_ORDER, averageAnswers, factorGroup, factorReport, factorRequests, scoreFactors, testsInChange, type FactorGroup } from './factors.ts'
 import {
   MAX_STORY_PARTS,
   STORY_MODELS,
@@ -78,7 +78,7 @@ export function register(on, options) {
 
   on('session.start', async ($, e, next) => {
     // Without a key nothing may leave the machine, so the tool does not exist at all.
-    if (hasAnyKey(await providerKeys($, options))) {
+    if (hasAnyKey(await providerKeys($))) {
       try {
         await $.tool.register({
           name: TOOL,
@@ -134,7 +134,7 @@ export function register(on, options) {
               backend: {
                 type: 'string',
                 enum: [...MODES],
-                description: 'Optional. The decision backend the user chose: typesafe, gemini or both. Pass it only with the user\'s answer after a "Backend choice needed" result.',
+                description: 'Optional. Overrides the configured decision backend for this call: typesafe, gemini or both. Pass it only when the user names one.',
               },
               risk_policy: { type: 'string', enum: ['calibrated-v1', 'evidence-v1'], description: 'Optional risk policy; evidence-v1 is stricter and unvalidated.' },
               risk_experiment: { type: 'string', enum: ['atomic-v1'], description: 'Optional experimental signals; does not change risk policy.' },
@@ -207,9 +207,8 @@ function unavailable(reason: string) {
 
 export async function assess($, base: unknown, options, config, proposed?: unknown, context?: unknown, testingPolicy?: unknown, executionContext?: unknown, riskExperiment?: unknown, riskPolicy?: unknown, requestedBackend?: unknown, repo?: unknown) {
   if (!isSafeRef(base)) throw new Error('`base` must be a branch name, such as main')
-  const keys = await providerKeys($, options)
-  const chosen = chooseBackends(options, requestedBackend, keys, 'dev-kit')
-  if (chosen === 'choose') return choiceNeeded('mcp__dev-kit__pr_risk')
+  const keys = await providerKeys($)
+  const chosen = chooseBackends(options, requestedBackend, keys, RISK_AUTO_ORDER)
 
   const cwd = await repoRoot($, repo)
   const ref = await resolveBase($, cwd, base)
@@ -327,7 +326,7 @@ function measuredModels(options) {
 
 export async function storySignals($, base: unknown, options, title?: unknown, description?: unknown, repo?: unknown) {
   if (!isSafeRef(base)) throw new Error('`base` must be a branch name, such as main')
-  const keys = await providerKeys($, options)
+  const keys = await providerKeys($)
   const chosen = chooseGateBackends(options, keys)
   const cwd = await repoRoot($, repo)
   const ref = await resolveBase($, cwd, base)

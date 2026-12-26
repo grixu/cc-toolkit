@@ -95,10 +95,9 @@ Etykieta ryzyka wymaga Claude Code w wersji 2.1.287 lub nowszej, który ładuje 
 - **TypeSafe:** klucz API [TypeSafe](https://docs.typesafe.ai/introduction).
 - **Gemini Decision:** klucz Gemini Developer API z dostępem do `gemini-decision-2`. Klucz Vertex AI nie zadziała.
 
-Klucz ustawisz na jeden z dwóch sposobów:
+Klucz ustaw jako zmienną środowiskową. Plugin nie ma opcji na klucze.
 
-- Wyeksportuj `TYPESAFE_API_KEY` albo `GEMINI_DECISIONS_API_KEY` (a gdy go brak, `GEMINI_API_KEY`) w powłoce, z której uruchamiasz Claude Code.
-- Albo uruchom `/plugin configure dev-kit@cc-toolkit` i wpisz go jako opcję **TypeSafe API key** albo **Gemini API key**. Claude Code przechowuje go w systemowym magazynie poświadczeń, a klucz z opcji ma pierwszeństwo przed zmienną.
+Wyeksportuj `TYPESAFE_API_KEY` albo `GEMINI_DECISIONS_API_KEY` (a gdy go brak, `GEMINI_API_KEY`) przed uruchomieniem `claude`, na przykład w profilu powłoki.
 
 Klucz ustawiony albo zmieniony w trakcie sesji zaczyna działać po `/reload-plugins`.
 [Etykieta ryzyka: referencja](/pl/plugins/dev-kit/risk-assessment/reference/) wymienia pozostałe opcje, na przykład nazwę etykiety i wersję modelu.
@@ -112,13 +111,17 @@ Backend wybiera opcja **Decision backend** (`decision_backend`):
 
 | Wartość | Co się dzieje |
 |---|---|
-| `auto` (domyślna) | Narzędzie używa backendu, którego klucz jest ustawiony. Przy obu kluczach `pr-open` pyta, czy użyć TypeSafe, Gemini czy obu. Proponuje zapisanie odpowiedzi w tej opcji przez `/plugin configure dev-kit@cc-toolkit`. |
+| `auto` (domyślna) | Zmianę ocenia Jev, gdy ustawiony jest `TYPESAFE_API_KEY`, a w przeciwnym razie Gemini Decision. |
 | `typesafe` albo `gemini` | Zmianę ocenia tylko ten backend. Bez jego klucza ocena jest niedostępna. |
 | `both` | Potrzebne są oba klucze, a oba backendy działają równolegle. Opcja **Primary backend** (`primary_backend`, domyślnie TypeSafe) ustala poziom, flagi i etykietę. Sekcja **Risk** pokazuje obok poziom drugiego backendu i mówi, czy się różnią. |
 
 Tabela 2. Wartości opcji Decision backend
 
-Gdy jeden z dwóch backendów zawiedzie, zostaje wynik drugiego.
+[Bramka historii zmiany](/pl/plugins/dev-kit/pr-open/#czy-zmiana-dostaje-historię) też czyta tę opcję. Tam `auto` i `both` pytają najpierw Gemini, a gdy Gemini zawiedzie, Jev.
+
+Przy `both`, gdy jeden z dwóch backendów zawiedzie, zostaje wynik drugiego.
+
+`auto` używa najpierw Jev. W sprawdzeniu na 630 pull requestach Jev trafił w poziom sędziów w 69,4% i 68,9% przypadków w dwóch przebiegach, z 58 i 60 ważonymi groźnymi pomyłkami. Gemini Decision 2 trafił w 67,0%, z 79.
 
 Na razie zostaw TypeSafe jako główny backend.
 Progi oceny skalibrowano na odpowiedziach Jev.

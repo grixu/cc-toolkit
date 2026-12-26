@@ -207,12 +207,11 @@ Progi są zapisane w pluginie, osobno dla każdego backendu, i żadna opcja ich 
 Diff jest wysyłany w zapytaniach po około 50 000 znaków.
 Gdy wymagałby więcej niż czterech, czyli około 200 000 znaków, nic nie jest wysyłane, a historia powstaje.
 
-Opcja **Code story gate backend** (`story_gate_backend`) wybiera model:
+Bramka czyta opcję **Decision backend** (`decision_backend`), tę samą co [etykieta ryzyka](#etykieta-ryzyka):
 
-- Domyślne `auto` pyta Gemini Decision 2, gdy jest jego klucz, a Jev 1.16, gdy go nie ma albo Gemini zawiedzie.
+- Domyślne `auto` oraz `both` pytają Gemini Decision 2, gdy jest jego klucz, a Jev 1.16, gdy go nie ma albo Gemini zawiedzie.
 - `typesafe` (model Jev od TypeSafe) albo `gemini` pyta tylko ten backend.
 
-W przeciwieństwie do [etykiety ryzyka](#etykieta-ryzyka) opisanej niżej, `pr-open` nigdy nie pyta, którego backendu ma użyć bramka.
 Decyduje jeden backend, według własnych progów. Gdy przy `auto` Gemini zawiedzie i zamiast niego odpowie Jev, raport podaje błąd.
 Każda decyzja, bez diffu, jest dopisywana do `~/.cache/dev-kit/story-gate.jsonl`.
 
@@ -252,8 +251,8 @@ Wynik trafia w dwa miejsca:
 `pr-open` cytuje poziom tak, jak zwraca go narzędzie, i nigdy go nie koryguje.
 Bez żadnego z kluczy nic nie jest wysyłane, pull request otwiera się bez sekcji **Risk** i bez etykiety, a raport podaje `Risk: not assessed`.
 
-Gdy ustawione są oba klucze, a backend nie jest wybrany, `pr-open` pyta raz: TypeSafe, Gemini czy oba.
-Potem proponuje zapisanie odpowiedzi w opcji **Decision backend** (`decision_backend`) przez `/plugin configure dev-kit@cc-toolkit`, żeby więcej nie pytać.
+Przy `decision_backend` ustawionym na `auto`, czyli domyślnie, ryzyko ocenia jeden backend: Jev, gdy jest jego klucz, a w przeciwnym razie Gemini Decision.
+Ustaw opcję na `both` przez `/plugin configure dev-kit@cc-toolkit`, żeby uruchamiać oba obok siebie.
 Przy obu backendach główny ustala poziom i etykietę, chyba że zawiedzie, a drugi odpowie.
 Sekcja **Risk** dostaje linię dla drugiego backendu:
 

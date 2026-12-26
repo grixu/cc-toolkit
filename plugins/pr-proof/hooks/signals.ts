@@ -19,7 +19,8 @@ export const CUTOFFS: Record<ProviderName, Cutoffs> = {
 
 export const PROOF_MODES = ['auto', 'typesafe', 'gemini'] as const
 
-// Gemini first under auto; Jev answers only when Gemini has no key or fails.
+// Best first under auto: on the fresh set Gemini missed 0 needed kinds with 20 unneeded suggested, Jev 2 and 22-23.
+// Jev answers only when Gemini has no key or fails.
 export const AUTO_ORDER: ProviderName[] = ['gemini', 'typesafe']
 
 export const FACTS = {

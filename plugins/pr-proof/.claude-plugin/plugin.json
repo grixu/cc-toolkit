@@ -19,28 +19,16 @@
     "api"
   ],
   "userConfig": {
-    "typesafe_api_key": {
-      "type": "string",
-      "title": "TypeSafe API key",
-      "description": "Key for the TypeSafe API. Leave empty to read TYPESAFE_API_KEY.",
-      "sensitive": true
-    },
     "typesafe_endpoint": {
       "type": "string",
       "title": "TypeSafe endpoint",
       "description": "Base URL of the TypeSafe API",
       "default": "https://api.typesafe.ai"
     },
-    "gemini_api_key": {
-      "type": "string",
-      "title": "Gemini API key",
-      "description": "Gemini Developer API key for Gemini Decision. Leave empty to read GEMINI_DECISIONS_API_KEY, then GEMINI_API_KEY.",
-      "sensitive": true
-    },
     "decision_backend": {
       "type": "string",
       "title": "Decision backend",
-      "description": "Which model answers the proof signals: auto asks Gemini when its key is set and TypeSafe otherwise or when Gemini fails; typesafe or gemini asks only that one.",
+      "description": "Which model answers the proof signals: auto asks Gemini, which scored best in the eval, when its key is set and TypeSafe otherwise or when Gemini fails; typesafe or gemini asks only that one. Keys come only from the environment: TYPESAFE_API_KEY and GEMINI_DECISIONS_API_KEY (or GEMINI_API_KEY).",
       "options": [
         "auto",
         "typesafe",

@@ -95,10 +95,9 @@ The risk label needs Claude Code v2.1.287 or later, which loads the plugin's mod
 - **TypeSafe:** a [TypeSafe](https://docs.typesafe.ai/introduction) API key.
 - **Gemini Decision:** a Gemini Developer API key with access to `gemini-decision-2`. A Vertex AI key doesn't work.
 
-Set a key in one of two ways:
+Set a key as an environment variable. The plugin has no option for keys.
 
-- Export `TYPESAFE_API_KEY`, or `GEMINI_DECISIONS_API_KEY` (falling back to `GEMINI_API_KEY`), in the shell you start Claude Code from.
-- Or run `/plugin configure dev-kit@cc-toolkit` and enter it as the **TypeSafe API key** or **Gemini API key** option. Claude Code keeps it in your system's credential store, and it takes precedence over the variable.
+Export `TYPESAFE_API_KEY`, or `GEMINI_DECISIONS_API_KEY` (falling back to `GEMINI_API_KEY`) before you start `claude`, for example in your shell profile.
 
 A key set or changed during a session takes effect after `/reload-plugins`.
 [Risk label reference](/plugins/dev-kit/risk-assessment/reference/) lists the other options, such as the label name and the model version.
@@ -112,13 +111,17 @@ The **Decision backend** option (`decision_backend`) picks the backend:
 
 | Value | What happens |
 |---|---|
-| `auto` (default) | The tool uses the backend whose key is set. With both keys, `pr-open` asks you whether to use TypeSafe, Gemini or both. It suggests saving the answer in this option with `/plugin configure dev-kit@cc-toolkit`. |
+| `auto` (default) | Jev assesses the change when `TYPESAFE_API_KEY` is set, otherwise Gemini Decision. |
 | `typesafe` or `gemini` | Only that backend assesses the change. Without its key, the assessment is unavailable. |
 | `both` | Both keys are needed, and the two backends run side by side. The **Primary backend** option (`primary_backend`, TypeSafe by default) sets the level, the flags and the label. The **Risk** section shows the other backend's level beside it and says whether the two differ. |
 
 Table 2. Values of the Decision backend option
 
-When one of two backends fails, the other one's result stands.
+The [code story gate](/plugins/dev-kit/pr-open/#whether-a-change-gets-a-story) reads this option too. There `auto` and `both` ask Gemini first, then Jev if Gemini fails.
+
+With `both`, when one of the two backends fails, the other one's result stands.
+
+`auto` uses Jev first. On a check of 630 pull requests, Jev matched the judges' level in 69.4% and 68.9% of cases on two runs, with 58 and 60 weighted dangerous misses. Gemini Decision 2 matched it in 67.0%, with 79.
 
 Keep TypeSafe as the primary backend for now.
 The scoring thresholds were calibrated on Jev's answers.

@@ -1,7 +1,7 @@
 import { ask, limiter } from './decision.ts'
-import { CHOICE_NEEDED, chooseBackends, createProvider, hasAnyKey, providerKeys } from './providers/index.ts'
-import { APPLY_MODELS, INERT_CONVENTIONS, THRESHOLDS, alwaysWalked, applyDecisionRequest, excerptAround, hunksAround, linesOf, walkDecision, type Finding } from './apply-decision.ts'
-import { CHANGE_MODELS, CHANGE_TYPES, CONFIDENT, changeTypesRequest, headOf, typesOf } from './change-types.ts'
+import { chooseBackends, createProvider, hasAnyKey, providerKeys } from './providers/index.ts'
+import { APPLY_AUTO_ORDER, APPLY_MODELS, INERT_CONVENTIONS, THRESHOLDS, alwaysWalked, applyDecisionRequest, excerptAround, hunksAround, linesOf, walkDecision, type Finding } from './apply-decision.ts'
+import { CHANGE_AUTO_ORDER, CHANGE_MODELS, CHANGE_TYPES, CONFIDENT, changeTypesRequest, headOf, typesOf } from './change-types.ts'
 
 const TOOL = 'apply_decision'
 export const TOOL_ID = 'mcp__code-review__apply_decision'
@@ -26,7 +26,7 @@ export function enabled(options): boolean {
 
 export function register(on, options) {
   on('session.start', async ($, e, next) => {
-    if (enabled(options) && hasAnyKey(await providerKeys($, options))) {
+    if (enabled(options) && hasAnyKey(await providerKeys($))) {
       try {
         await $.tool.register({
           name: TOOL,
@@ -60,7 +60,7 @@ export function register(on, options) {
               backend: {
                 type: 'string',
                 enum: [...BACKENDS],
-                description: 'Optional. The backend the user chose. Pass it only with the user\'s answer after a "Backend choice needed" result.',
+                description: 'Optional. Overrides the configured decision backend for this call. Pass it only when the user names one.',
               },
             },
             required: ['context', 'findings'],
@@ -87,7 +87,7 @@ export function register(on, options) {
               backend: {
                 type: 'string',
                 enum: [...BACKENDS],
-                description: 'Optional. The backend the user chose. Pass it only with the user\'s answer after a "Backend choice needed" result.',
+                description: 'Optional. Overrides the configured decision backend for this call. Pass it only when the user names one.',
               },
             },
             required: ['checkout', 'files'],
@@ -134,11 +134,8 @@ export async function decideWalk($, input, options) {
   if (input.backend !== undefined && !(BACKENDS as readonly unknown[]).includes(input.backend))
     throw new Error('`backend` must be typesafe or gemini')
 
-  const keys = await providerKeys($, options)
-  const chosen = chooseBackends(options, input.backend, keys, 'code-review')
-  if (chosen === 'choose')
-    return `${CHOICE_NEEDED} both a TypeSafe and a Gemini key are set and decision_backend is auto. Ask the user whether to use typesafe (Jev) or gemini, then call ${TOOL_ID} again with \`backend\` set to the answer.`
-  const name = chosen[0]
+  const keys = await providerKeys($)
+  const [name] = chooseBackends(options, input.backend, keys, APPLY_AUTO_ORDER)
   const provider = createProvider(name, keys, measuredModels(options))
   const thresholds = THRESHOLDS[name]
   const limit = limiter(CONCURRENCY)
@@ -234,11 +231,8 @@ export async function classifyChange($, input, options) {
   const diffArgs: string[] | null = Array.isArray(input?.diff_args) ? input.diff_args.map(String) : null
   const changedFiles: string[] = Array.isArray(input?.changed_files) ? input.changed_files.map(text).filter(Boolean) : files
 
-  const keys = await providerKeys($, options)
-  const chosen = chooseBackends(options, input.backend, keys, 'code-review')
-  if (chosen === 'choose')
-    return `${CHOICE_NEEDED} both a TypeSafe and a Gemini key are set and decision_backend is auto. Ask the user whether to use typesafe (Jev) or gemini, then call ${TYPES_TOOL_ID} again with \`backend\` set to the answer.`
-  const name = chosen[0]
+  const keys = await providerKeys($)
+  const [name] = chooseBackends(options, input.backend, keys, CHANGE_AUTO_ORDER)
   const provider = createProvider(name, keys, { ...options, typesafe_model: CHANGE_MODELS.typesafe, gemini_model: CHANGE_MODELS.gemini })
   const confident = CONFIDENT[name]
   const limit = limiter(CONCURRENCY)

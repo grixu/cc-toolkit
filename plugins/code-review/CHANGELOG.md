@@ -20,10 +20,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rightly takes as many or more (Gemini 71 → 72, Jev 65 → 68), as judged by two LLM labellers. These figures are
   in-sample: the wordings and threshold were picked on the same reviews, and Gemini's gain is one pair. On reviews held
   out until both were frozen, no file was taken from a lens that found something in it, for old and new models alike.
+- **Breaking:** API keys come only from environment variables: `TYPESAFE_API_KEY`, and `GEMINI_DECISIONS_API_KEY` or
+  `GEMINI_API_KEY`. A key stored in a plugin option stops working; set the variable instead.
+- `decision_backend` `auto` no longer asks which backend to use when both keys are set, and the `Backend choice
+  needed:` result is gone. `apply_decision` and `change_types` use Jev first: on walk fixes it answered 36.4%
+  without a question against Gemini's 28.8% at one wrong, leaving one run out, and on change types on the dev set it
+  removed 68 lens-file pairs rightly and 12.67 wrongly, Gemini 72 and 62. The tools' `backend` input still picks one
+  for a single call.
 
 ### Removed
 
 - The `typesafe_model` option: both decision tools pin the models their thresholds were measured on.
+- **Breaking:** The `typesafe_api_key` and `gemini_api_key` options.
 
 ## [0.19.0] - 2026-12-25
 

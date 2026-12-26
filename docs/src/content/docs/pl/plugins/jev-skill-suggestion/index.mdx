@@ -26,7 +26,7 @@ Subagent zachowuje własną listę skilli.
 
 Plugin wymaga Claude Code 2.1.278 lub nowszego.
 
-1. **Ustaw klucz.** Wyeksportuj `TYPESAFE_API_KEY` albo `GEMINI_DECISIONS_API_KEY` przed uruchomieniem `claude` albo ustaw klucz w `/plugin` → jev-skill-suggestion → configure. Bez klucza plugin też działa, z małym modelem samego Claude Code (zobacz [Backendy i klucze](#backendy-i-klucze)). Jeśli masz moda z `claude-code-templates --mod`, usuń jego kopię `.claude/skills/jev-skill-suggestion/`, bo inaczej przy każdym prompcie działają obie.
+1. **Ustaw klucz.** Wyeksportuj `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY` albo `AI_GATEWAY_API_KEY` przed uruchomieniem `claude`. Bez klucza plugin też działa, z małym modelem samego Claude Code (zobacz [Backendy i klucze](#backendy-i-klucze)). Jeśli masz moda z `claude-code-templates --mod`, usuń jego kopię `.claude/skills/jev-skill-suggestion/`, bo inaczej przy każdym prompcie działają obie.
 2. **Ukryj skille przed modelem.** Uruchom `/jev-skill-suggestion:setup`. Zanim cokolwiek zmieni, pokazuje trzy listy: skille, które ustawi na `user-invocable-only` w `~/.claude/settings.json`, wbudowane skille Claude Code (wyłączane przez `disableBundledSkills: true`) i skille z pluginów, których nie da się ukryć. Gdy się zgodzisz, Claude zapisuje stare wartości w `~/.claude/jev-skill-suggestion.skill-overrides.backup.json`, a potem edytuje `settings.json`. Ponowne uruchomienie proponuje tylko to, co jeszcze zostało do zmiany.
 3. **Uruchom Claude Code ponownie.** `/skills` i `/context` czytają ustawienia przy starcie.
 4. **Sprawdź.** `/skills` pokazuje każdy ukryty skill jako `user-only`. Poproś o coś, co robi jeden z twoich skilli: wiersz statusu pokaże `jev · skill: <nazwa>`, a Claude wykona kroki tego skilla.
@@ -39,17 +39,19 @@ Dopiero `setup` sprawia, że `/skills` i `/context` pokazują oszczędność.
 
 | Backend | Model | Klucz |
 |---|---|---|
-| `typesafe` | `jev-1.16.0` | `typesafeApiKey`, potem `TYPESAFE_API_KEY` |
-| `gemini` | `gemini-decision-2` | `geminiApiKey`, potem `GEMINI_DECISIONS_API_KEY`, potem `GEMINI_API_KEY` |
-| `gateway` | `typesafe-ai/jev` w Vercel AI Gateway | `gatewayApiKey` |
+| `typesafe` | `jev-1.16.0` | `TYPESAFE_API_KEY` |
+| `gemini` | `gemini-decision-2` | `GEMINI_DECISIONS_API_KEY`, potem `GEMINI_API_KEY` |
+| `gateway` | `typesafe-ai/jev` w Vercel AI Gateway | `AI_GATEWAY_API_KEY` |
 | `builtin` | mały model Claude Code | brak |
 
 Tabela 1. Backendy jev-skill-suggestion.
 
-Przy `provider` ustawionym na `auto`, czyli domyślnie, odpowiada pierwszy backend z kluczem, w kolejności z tabeli.
-TypeSafe jest pierwszy, bo w [ewaluacji skill-choice](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/evals/skill-choice/README.md) Jev 1.16 częściej proponował właściwy skill niż Gemini Decision 2, przy podobnym odsetku błędów.
+Klucze pochodzą tylko z tych zmiennych środowiskowych. Plugin nie ma opcji na klucze.
+
+Przy `decision_backend` ustawionym na `auto`, czyli domyślnie, odpowiada pierwszy backend z kluczem, w kolejności z tabeli.
+TypeSafe jest pierwszy, bo w [ewaluacji skill-choice](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/evals/skill-choice/README.md) Jev 1.16 częściej proponował właściwy skill niż Gemini Decision 2 (35,6% jednostek wobec 28,4%) i rzadziej niewłaściwy (2 z 222 jednostek wobec 4 z 74).
 Gemini przyjmuje od 2 do 255 opcji w jednym pytaniu, więc przy jednym skillu albo ponad 255 wybiera model wbudowany.
-`provider` wymuszony na backend bez klucza przechodzi na model wbudowany i raz pisze o tym w transkrypcie.
+`decision_backend` wymuszony na backend bez klucza przechodzi na model wbudowany i raz pisze o tym w transkrypcie.
 
 Model wbudowany daje jedną odpowiedź, bez bramki i bez drugiego zapytania.
 
@@ -94,7 +96,7 @@ Wiersz statusu pod promptem pokazuje `jev · skill: <nazwa>` albo `jev · no ski
 Faktyczny spadek widać w `input_tokens` pierwszego zapytania w pliku `.jsonl` sesji w `~/.claude/projects/`.
 
 Gdy nie widać żadnych linii, sprawdź po kolei: uruchomienie `claude -p` zapisuje je tylko w `~/.claude/debug/<session-id>.txt`; `/plugin` pokazuje, czy plugin jest włączony; Claude Code starszy niż 2.1.287 może mieć wyłączone mody.
-Linia `ready on the built-in classifier, no key set`, choć klucz ustawiłeś, znaczy, że klucz nie dotarł ani do środowiska, ani do wpisu `jev-skill-suggestion@cc-toolkit` w `pluginConfigs`.
+Linia `ready on the built-in classifier, no key set`, choć klucz ustawiłeś, znaczy, że klucz nie dotarł do środowiska Claude Code.
 
 ## Prywatność
 
@@ -105,11 +107,11 @@ Bez klucza prompt oraz nazwy i opisy skilli trafiają tylko do małego modelu sa
 ## Opcje
 
 Ustawisz je w `/plugin` → jev-skill-suggestion → configure albo w `pluginConfigs` → `jev-skill-suggestion@cc-toolkit` → `options` w `~/.claude/settings.json`.
-Klucze ustawione w `/plugin` są przechowywane jako sekrety.
+Klucze API nie są opcjami; zobacz [Backendy i klucze](#backendy-i-klucze).
 
 | Opcja | Domyślnie | Co robi |
 |---|---|---|
-| `provider` | `auto` | `auto`, `typesafe`, `gemini`, `gateway` albo `builtin` |
+| `decision_backend` | `auto` | `auto`, `typesafe`, `gemini`, `gateway` albo `builtin` |
 | `inject` | `content` | `content` dołącza `SKILL.md` wybranego skilla; `suggest` tylko podaje jego nazwę dla narzędzia Skill |
 | `hideListing` | `true` | Wstrzymuje listę skilli Claude Code |
 | `rerank` | `true` | Wysyła drugie zapytanie dla krótkiej listy |
@@ -120,7 +122,7 @@ Klucze ustawione w `/plugin` są przechowywane jako sekrety.
 
 Tabela 3. Główne opcje jev-skill-suggestion.
 
-Pozostałe, czyli klucze, adresy bazowe, model Gateway, `shortlist` i `excerptChars`, opisuje [README pluginu](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/README.md#options).
+Pozostałe, czyli adresy bazowe, model Gateway, `shortlist` i `excerptChars`, opisuje [README pluginu](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/README.md#options).
 `inject: "suggest"` z `hideListing: false` uruchamia cookbook w opublikowanej postaci: lista zostaje, a propozycja dochodzi na wierzchu.
 
 ## Następne kroki

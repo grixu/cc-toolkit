@@ -115,10 +115,10 @@ test('a caller giving only the effort gets a model that supports it', async () =
   expect(Object.keys(asked[0].options)).toEqual(['openai/sol', 'openai/luna'])
 })
 
-test('auto with both keys takes TypeSafe instead of asking anyone', async () => {
+test('auto with both keys asks Gemini, the better backend in the eval, instead of asking anyone', async () => {
   const { $, asked } = backendHost({ TYPESAFE_API_KEY: 'k', GEMINI_API_KEY: 'g' }, ['openai/luna', 'low'])
-  expect(await choose($, request())).toMatchObject({ chosenBy: 'typesafe' })
-  expect(asked.every((a) => a.url.includes('api.typesafe.ai'))).toBe(true)
+  expect(await choose($, request())).toMatchObject({ chosenBy: 'gemini' })
+  expect(asked.every((a) => a.url.includes('generativelanguage.googleapis.com'))).toBe(true)
 })
 
 test('a configured gemini backend is the one asked', async () => {

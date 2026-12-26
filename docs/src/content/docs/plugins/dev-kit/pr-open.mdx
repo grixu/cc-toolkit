@@ -207,12 +207,11 @@ The thresholds are fixed in the plugin, one set for each backend, and no option 
 The diff goes out in requests of about 50,000 characters each.
 When it would need more than four, about 200,000 characters, nothing is sent and the story is written.
 
-The **Code story gate backend** option (`story_gate_backend`) picks the model:
+The gate reads the **Decision backend** option (`decision_backend`), the same one the [risk label](#the-risk-label) reads:
 
-- `auto`, the default, asks Gemini Decision 2 when its key is set, and Jev 1.16 when it is not or when Gemini fails.
+- `auto`, the default, and `both` ask Gemini Decision 2 when its key is set, and Jev 1.16 when it is not or when Gemini fails.
 - `typesafe` (TypeSafe's Jev model) or `gemini` asks only that backend.
 
-Unlike the [risk label](#the-risk-label) below, `pr-open` never asks which backend the gate should use.
 One backend decides, judged by its own thresholds. When Gemini fails under `auto` and Jev answers instead, the report names the failure.
 Each decision, without the diff, is appended to `~/.cache/dev-kit/story-gate.jsonl`.
 
@@ -252,8 +251,8 @@ The result goes in two places:
 `pr-open` quotes the level as the tool returns it and never adjusts it.
 Without either key, nothing is sent, the pull request opens without a **Risk** section or label, and the report says `Risk: not assessed`.
 
-When both keys are set and you haven't chosen a backend, `pr-open` asks you once: TypeSafe, Gemini or both.
-It then suggests that you save the answer as the **Decision backend** option (`decision_backend`) with `/plugin configure dev-kit@cc-toolkit`, so it doesn't ask again.
+Under `decision_backend` `auto`, the default, one backend rates the risk: Jev when its key is set, otherwise Gemini Decision.
+Set the option to `both` with `/plugin configure dev-kit@cc-toolkit` to run them side by side.
 With both backends, the primary one sets the level and the label, unless it fails and the other one answers.
 The **Risk** section adds a line for the other backend:
 

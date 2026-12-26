@@ -63,7 +63,7 @@ describe('hook config', () => {
       resolveHookConfig({
         apiKey: 'k',
         geminiApiKey: 'g-k',
-        backend: 'gemini',
+        decision_backend: 'gemini',
         keepThreshold: 0.3,
         maxStateTokens: 1000,
         model: 'jev-x',
@@ -71,20 +71,18 @@ describe('hook config', () => {
         compactAtPercent: 'no',
       }),
     ).toEqual({
-      apiKey: 'k',
-      geminiApiKey: 'g-k',
       backend: 'gemini',
       maxStateTokens: 1000,
       goal: 'g',
       compactAtPercent: 60,
       minReductionRatio: 0.25,
     });
-    expect(resolveHookConfig({ backend: 'openai' }).backend).toBe('auto');
+    expect(resolveHookConfig({ decision_backend: 'openai' }).backend).toBe('auto');
   });
 });
 
 describe('backend choice', () => {
-  it('prefers TypeSafe under auto and honours a forced backend only when its key is set', () => {
+  it('prefers TypeSafe, the better backend in the eval, under auto and honours a forced backend only when its key is set', () => {
     expect(compactionBackend({ backend: 'auto', apiKey: 't', geminiApiKey: 'g' })).toBe('typesafe');
     expect(compactionBackend({ backend: 'auto', geminiApiKey: 'g' })).toBe('gemini');
     expect(compactionBackend({ backend: 'gemini', apiKey: 't', geminiApiKey: 'g' })).toBe('gemini');
@@ -99,20 +97,14 @@ describe('key lookup', () => {
     env: { get: async (name: string) => env[name] },
     settings: { read: async () => ({ env: settingsEnv }) },
   });
-  const config = resolveHookConfig({});
-
-  it('reads the plugin options first, then the environment, then settings.json for TypeSafe', async () => {
+  it('reads the environment, then settings.json for TypeSafe', async () => {
     const env = { TYPESAFE_API_KEY: 'env-t', GEMINI_DECISIONS_API_KEY: 'env-gd', GEMINI_API_KEY: 'env-g' };
-    expect(await resolveKeys(host(env), { ...config, apiKey: 'opt-t', geminiApiKey: 'opt-g' })).toEqual({
-      apiKey: 'opt-t',
-      geminiApiKey: 'opt-g',
-    });
-    expect(await resolveKeys(host(env), config)).toEqual({ apiKey: 'env-t', geminiApiKey: 'env-gd' });
-    expect(await resolveKeys(host({ GEMINI_API_KEY: 'env-g' }, { TYPESAFE_API_KEY: 'set-t' }), config)).toEqual({
+    expect(await resolveKeys(host(env))).toEqual({ apiKey: 'env-t', geminiApiKey: 'env-gd' });
+    expect(await resolveKeys(host({ GEMINI_API_KEY: 'env-g' }, { TYPESAFE_API_KEY: 'set-t' }))).toEqual({
       apiKey: 'set-t',
       geminiApiKey: 'env-g',
     });
-    expect(await resolveKeys(host({}), config)).toEqual({ apiKey: undefined, geminiApiKey: undefined });
+    expect(await resolveKeys(host({}))).toEqual({ apiKey: undefined, geminiApiKey: undefined });
   });
 });
 
@@ -197,7 +189,7 @@ describe('compactSession', () => {
 
   it('asks Gemini Decision the same questions when it is the backend', async () => {
     const requests: { url: string; headers?: Record<string, string>; body: string }[] = [];
-    const config = { ...resolveHookConfig({ preserveRecentMessages: 1, backend: 'gemini' }), apiKey: 't', geminiApiKey: 'g' };
+    const config = { ...resolveHookConfig({ preserveRecentMessages: 1, decision_backend: 'gemini' }), apiKey: 't', geminiApiKey: 'g' };
     const { result: output } = await compactSession(transcript(), config, async (url, init) => {
       requests.push({ url, headers: init?.headers, body: init?.body ?? '' });
       const { questions } = JSON.parse(init?.body ?? '{}') as { questions: Record<string, unknown> };

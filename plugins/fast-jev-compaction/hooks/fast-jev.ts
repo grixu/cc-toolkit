@@ -90,12 +90,8 @@ export function resolveHookConfig(options: PluginOptions): HookConfig {
       'minReductionRatio',
       HOOK_DEFAULTS.minReductionRatio,
     ),
-    backend: COMPACTION_BACKENDS.find((name) => name === options['backend']) ?? 'auto',
+    backend: COMPACTION_BACKENDS.find((name) => name === options['decision_backend']) ?? 'auto',
   };
-  const apiKey = optionString(options, 'apiKey');
-  if (apiKey) config.apiKey = apiKey;
-  const geminiApiKey = optionString(options, 'geminiApiKey');
-  if (geminiApiKey) config.geminiApiKey = geminiApiKey;
   const goal = optionString(options, 'goal');
   if (goal) config.goal = goal;
   return config;
@@ -148,7 +144,11 @@ export function geminiAsker(fetchFn: HookFetch, apiKey: string, model: string = 
   };
 }
 
-/** The backend to ask: the configured one, or under `auto` TypeSafe and then Gemini, whichever has a key. */
+/**
+ * The backend to ask: the configured one, or under `auto` TypeSafe and then Gemini, whichever has a key. Jev goes first:
+ * on the untouched check it dropped 75.9% of outputs against Gemini's 70.2% and kept less unused (6.6% against 7.0%),
+ * and its matched pass holds where Gemini's needs cutoffs at or below 0.21. It costs two requests where Gemini needs one.
+ */
 export function compactionBackend(config: Pick<HookConfig, 'backend' | 'apiKey' | 'geminiApiKey'>): Backend {
   if (config.backend === 'typesafe' && !config.apiKey) throw new Error('TYPESAFE_API_KEY is not configured');
   if (config.backend === 'gemini' && !config.geminiApiKey) throw new Error('GEMINI_DECISIONS_API_KEY is not configured');
@@ -291,9 +291,8 @@ export async function resolveKeys(
     env: { get: (name: string) => Promise<string | undefined> };
     settings: { read: () => Promise<Readonly<Record<string, unknown>>> };
   },
-  config: HookConfig,
 ): Promise<Pick<HookConfig, 'apiKey' | 'geminiApiKey'>> {
-  const keys = await providerKeys($, { typesafe_api_key: config.apiKey, gemini_api_key: config.geminiApiKey });
+  const keys = await providerKeys($);
   return { apiKey: keys.typesafe || (await settingsTypesafeKey($)), geminiApiKey: keys.gemini || undefined };
 }
 
@@ -328,7 +327,7 @@ export const register: Register = (on: On, options: PluginOptions) => {
 
   on('session.compact', async ($, event, next) => {
     try {
-      const config = { ...configured, ...(await resolveKeys($, configured)) };
+      const config = { ...configured, ...(await resolveKeys($)) };
       const { result, messages } = await compactSession(event.messages, config, async (url, init) => {
         const response = await $.http.fetch(url, init);
         return { status: response.status, ok: response.ok, text: response.text };

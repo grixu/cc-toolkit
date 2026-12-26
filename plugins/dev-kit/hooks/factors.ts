@@ -2,7 +2,7 @@
 // get, the impact of a mistake, which manual evidence would show it works, whether a test could check it), and the
 // level comes from the impact and the complexity of the riskiest parts. A PR description that carries the evidence a
 // low-stakes part needs lowers that part's likelihood one step.
-import type { Answer, Answers, BinaryAnswer, DecisionRequest, Questions, ScaleAnswer } from './decision.ts'
+import type { Answer, Answers, BinaryAnswer, DecisionRequest, ProviderName, Questions, ScaleAnswer } from './decision.ts'
 import { AGENT_FILE, PROSE_FILE, TEST_FILE } from './paths.ts'
 import { IMPACT_LEVELS, LIKELIHOOD_LEVELS, RISK_MATRIX, pYes, questions, type FileStatus, type Slice } from './risk.ts'
 
@@ -238,6 +238,10 @@ const GEMINI_SCORE_WORDING: Questions = {
 // lost alerts and look-only changes at feature or core. This impact wording, written for it alone, was kept after the
 // development rounds; complexity stays shared.
 export const JEV_RISK_MODEL = 'jev-1.16.0'
+
+// Under `auto`, best first: on V9's 630-PR check Jev matched the panel's level on 69.4% and 68.9% (weighted dangerous
+// misses 58 and 60), Gemini on 67.0% (79).
+export const RISK_AUTO_ORDER: readonly ProviderName[] = ['typesafe', 'gemini']
 const JEV_IMPACT_WORDING: Questions = {
   defect_impact: {
     type: 'scale',

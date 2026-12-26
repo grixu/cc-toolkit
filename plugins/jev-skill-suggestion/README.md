@@ -2,7 +2,7 @@
 
 Takes the skill listing out of the context window and lets [Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev), TypeSafe's System One decision model, pick at most one skill per prompt from the skills' descriptions — and then loads that one skill itself, by attaching its `SKILL.md` to the prompt. The skills stay installed and you can still type `/name`; what goes away is the listing Claude Code sends the model every session — one line per skill, sixty-odd lines on a well-equipped machine — whether or not the prompt has anything to do with any of them. Because the mod does the loading, the skills can be hidden from the model altogether (`/jev-skill-suggestion:setup` sets them `user-invocable-only`), and `/skills` and `/context` then show the saving.
 
-Ported from [davila7/claude-code-templates](https://github.com/davila7/claude-code-templates/tree/main/cli-tool/components/mods/productivity/jev-skill-suggestion) 0.1.0 (MIT, see `LICENSE`). This copy adds Gemini Decision as a backend and reads the keys from the environment as well as from the plugin options, so no key has to be passed on the command line.
+Ported from [davila7/claude-code-templates](https://github.com/davila7/claude-code-templates/tree/main/cli-tool/components/mods/productivity/jev-skill-suggestion) 0.1.0 (MIT, see `LICENSE`). This copy adds Gemini Decision as a backend and reads the keys from the environment, so no key has to be passed on the command line.
 
 The decision is TypeSafe's own [skill-suggestion cookbook](https://docs.typesafe.ai/cookbooks/skill_suggestion), which on a 182-skill roster cut wrong skill loads from 16.8% to 7.3% and needless ones from 9.8% to 4.0%: two requests per prompt, one that ranks every skill and asks whether the prompt needs a skill at all, one that re-reads the top three properly and can reject all of them.
 
@@ -14,7 +14,9 @@ Three backends, chosen by whichever key is set:
 | `gemini` | `POST generativelanguage.googleapis.com/v1beta/decisions` | `gemini-decision-2` | reported per answer |
 | `gateway` | `POST ai-gateway.vercel.sh/v4/ai/evaluation-model` | `typesafe-ai/jev` | derived from an optional distribution |
 
-Under `auto`, TypeSafe's own API wins, then Gemini, then the Gateway: on the skill-choice eval Jev 1.16 suggested the right skill more often than Gemini Decision 2 at a similar error rate. Each backend has its own wording and thresholds, measured on its model (see *How it decides*); the models are pinned, since the thresholds hold only for the model they were measured on. The Gateway's model is not known, so it gets Jev's wording and thresholds. Gemini takes 2 to 255 options in one choice, so with a single skill or more than 255 the ranking falls back to the built-in classifier. Set `provider` to force one, or to `builtin` to use none. Each backend keeps its own URL and model option, so an override written for one is never sent to the other. A `provider` forced onto a backend whose key is missing degrades to the built-in classifier and says so once in the log.
+Under `auto`, TypeSafe's own API wins, then Gemini, then the Gateway: on the skill-choice eval Jev 1.16 suggested the right skill more often than Gemini Decision 2 at a similar error rate. Each backend has its own wording and thresholds, measured on its model (see *How it decides*); the models are pinned, since the thresholds hold only for the model they were measured on. The Gateway's model is not known, so it gets Jev's wording and thresholds. Gemini takes 2 to 255 options in one choice, so with a single skill or more than 255 the ranking falls back to the built-in classifier. Set `decision_backend` to force one, or to `builtin` to use none. Each backend keeps its own URL and model option, so an override written for one is never sent to the other. A `decision_backend` forced onto a backend whose key is missing degrades to the built-in classifier and says so once in the log.
+
+Keys come only from environment variables: `TYPESAFE_API_KEY` for `typesafe`; `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`, for `gemini`; `AI_GATEWAY_API_KEY` for `gateway`. Export them before you start `claude`, for example in your shell profile.
 
 **With no key configured the mod still works**: it falls back to the engine's own `$.model.classify`, which answers the ranking question with the small fast model, the descriptions folded into the text it reads. That path has no gate and no second request: its single answer is taken as is.
 
@@ -29,7 +31,7 @@ Five steps, in this order. Each one is checkable before the next.
 /plugin install jev-skill-suggestion@cc-toolkit
 ```
 
-Export `TYPESAFE_API_KEY` (or `GEMINI_DECISIONS_API_KEY`) before starting `claude`, or set the key in `/config`; with none, the built-in classifier picks. If you installed the upstream mod with `claude-code-templates --mod`, delete its `.claude/skills/jev-skill-suggestion/` copy (in the project or `~/.claude/skills/`), or both copies run on every prompt.
+Export `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY` or `AI_GATEWAY_API_KEY` before starting `claude`; with none, the built-in classifier picks. If you installed the upstream mod with `claude-code-templates --mod`, delete its `.claude/skills/jev-skill-suggestion/` copy (in the project or `~/.claude/skills/`), or both copies run on every prompt.
 
 The first prompt of the session prints `[jev-skill-suggestion] ready on …; withholding the skill listing` in the transcript. From here on the listing is already kept from the model on every prompt — but `/skills` and `/context` do not know that yet (see [Checking that it works](#checking-that-it-works)), which is what the next step is for.
 
@@ -176,7 +178,7 @@ jev · no skill
 2. **The plugin was never loaded.** Check `/plugin` that it is installed and enabled. `claude --debug` settles it: a loaded module prints `hooks module jev-skill-suggestion@cc-toolkit loaded (worker, …); events: prompt.attachment,prompt.submit,skill.prompt,session.end,session.compact`; `Found N plugins` without it means the plugin is not in the session.
 3. **Claude Code is too old.** Mods are on by default from 2.1.287; on an older build the debug log says `installed plugins' hooks modules not loaded: rollout flag (tengu_plugin_hooks_modules) is off`. Update Claude Code (this mod needs 2.1.278+, see below).
 
-A `ready on the built-in classifier, no key set` line when you did set a key means the key reached neither the environment Claude Code started in nor the right `pluginConfigs` entry (see Options).
+A `ready on the built-in classifier, no key set` line when you did set a key means the key did not reach Claude Code's environment.
 
 ## Checking that it works
 
@@ -201,11 +203,8 @@ With a key set, the prompt text and every candidate skill's name and one-line de
 ## Options
 
 ```
-  typesafeApiKey:   string  TypeSafe API key; empty reads TYPESAFE_API_KEY
-  geminiApiKey:     string  Gemini Developer API key; empty reads GEMINI_DECISIONS_API_KEY, then GEMINI_API_KEY
-  gatewayApiKey:    string  Vercel AI Gateway key
-  provider:         string  "auto" | "typesafe" | "gemini" | "gateway" | "builtin"
-  typesafeBaseUrl:  string  empty uses https://api.typesafe.ai
+  decision_backend: string  "auto" | "typesafe" | "gemini" | "gateway" | "builtin"
+  typesafe_endpoint: string  empty uses https://api.typesafe.ai
   gatewayBaseUrl:   string  empty uses https://ai-gateway.vercel.sh/v4/ai
   gatewayModel:     string  empty uses typesafe-ai/jev
   inject:           string  "content" attaches the chosen skill's SKILL.md (default); "suggest" names it for the Skill tool
@@ -224,10 +223,10 @@ With a key set, the prompt text and every candidate skill's name and one-line de
 Declared in `.claude-plugin/plugin.json` (`userConfig`). Set them in `/config`, in user settings (`~/.claude/settings.json`, not project settings), with `--settings <file>` or in managed settings:
 
 ```json
-{ "pluginConfigs": { "jev-skill-suggestion@cc-toolkit": { "options": { "provider": "auto", "inject": "content" } } } }
+{ "pluginConfigs": { "jev-skill-suggestion@cc-toolkit": { "options": { "decision_backend": "auto", "inject": "content" } } } }
 ```
 
-Keys set in `/config` are stored as secrets (the macOS Keychain on a Mac). Keep them out of `--settings` on the command line, where any process listing shows them; the environment variables are the simpler route. Under the wrong `pluginConfigs` key every option stays at its default.
+API keys are not options: they come only from the environment. Keep them out of `--settings` on the command line, where any process listing shows them. Under the wrong `pluginConfigs` key every option stays at its default.
 
 ## Install
 

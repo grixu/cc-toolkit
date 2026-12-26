@@ -15,16 +15,18 @@ Open the options with `/plugin configure dev-kit@cc-toolkit`. A change takes eff
 
 | Option | Default | What it does |
 |---|---|---|
-| `typesafe_api_key` | empty, reads `TYPESAFE_API_KEY` | The TypeSafe API key. Without it and without a Gemini key, the tool doesn't exist and nothing is sent. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Base URL of the API. `/v1/systemone` is appended. |
-| `gemini_api_key` | empty, reads `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY` | A Gemini Developer API key with access to `gemini-decision-2`. A Vertex AI key doesn't work: the Decisions API exists only on the Gemini Developer API. |
-| `decision_backend` | `auto` | `auto` uses the backend whose key is set; with both keys, `pr-open` asks which to use. `typesafe` or `gemini` uses that one. `both` runs them side by side. |
+| `decision_backend` | `auto` | `auto` uses TypeSafe when its key is set, otherwise Gemini. `typesafe` or `gemini` uses that one. `both` runs them side by side. The code story gate reads this option too: there `auto` and `both` ask Gemini first, then TypeSafe if Gemini fails. |
 | `primary_backend` | `typesafe` | With both backends, the one whose level, flags and label count. The other's level appears beside it. |
 | `risk_label` | `true` | Whether `pr-open` labels the pull request. |
 | `risk_label_name` | `risk: {level}` | The label name. `{level}` becomes the level. |
 | `risk_levels` | `low`, `medium`, `high`, `critical` | Names of the four levels, from lowest to highest. Any count other than four falls back to the default. |
 
 Table 1. Plugin options
+
+API keys come only from environment variables: `TYPESAFE_API_KEY`, and `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY`. Export them before you start `claude`, for example in your shell profile.
+A Gemini key needs access to `gemini-decision-2`. A Vertex AI key doesn't work: the Decisions API exists only on the Gemini Developer API.
+Without any key, the tool doesn't exist and nothing is sent.
 
 `decision_backend` and `primary_backend` are fixed-choice options, which need Claude Code v2.1.271 or later. The plugin's mod already needs v2.1.287, so a version that runs the tool shows them.
 
@@ -42,7 +44,7 @@ Claude calls the tool as `mcp__dev-kit__pr_risk`. `pr-open` calls it for you, an
 | `execution_context` | no | Up to 8 entries of short, exact source excerpts for changed files, each checked against a full base or HEAD commit ID. The whole array fits in 8,000 characters. Only the matching slice's diff request receives them. |
 | `risk_policy` | no | `calibrated-v1` (default) or the stricter, unvalidated `evidence-v1`. It affects only the [two-axis fallback](/plugins/dev-kit/risk-assessment/reliability/#the-two-axis-fallback). |
 | `risk_experiment` | no | `atomic-v1` adds experimental questions whose answers appear under `experimental`. They don't change the level. |
-| `backend` | no | `typesafe`, `gemini` or `both`: the user's answer after a `Backend choice needed:` result. It overrides `decision_backend`. |
+| `backend` | no | `typesafe`, `gemini` or `both`. It overrides `decision_backend` for this call. |
 
 Table 2. Inputs of the pr_risk tool
 
@@ -50,8 +52,7 @@ Everything in `context`, `testing_policy` and `execution_context` is sent to the
 
 ## Result
 
-The tool returns JSON. A result that starts with `Risk assessment unavailable:` means no assessment was made, and the rest of the text gives the reason. A result that starts with `Backend choice needed:` means both keys are set and `decision_backend` is `auto`: nothing was sent, and the call needs `backend`.
-
+The tool returns JSON. A result that starts with `Risk assessment unavailable:` means no assessment was made, and the rest of the text gives the reason.
 ### The whole change
 
 | Field | What it holds |

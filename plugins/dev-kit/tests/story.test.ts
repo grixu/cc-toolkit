@@ -108,17 +108,17 @@ test('a story fact over its threshold wins over any skip fact', () => {
 test('auto asks Gemini first and Jev only after it, while a named backend is the only one asked', () => {
   const both = { typesafe: 't', gemini: 'g' }
   expect(chooseGateBackends({}, both)).toEqual(['gemini', 'typesafe'])
-  expect(chooseGateBackends({ story_gate_backend: 'auto' }, { typesafe: 't', gemini: '' })).toEqual(['typesafe'])
-  expect(chooseGateBackends({ story_gate_backend: 'typesafe' }, both)).toEqual(['typesafe'])
+  expect(chooseGateBackends({ decision_backend: 'auto' }, { typesafe: 't', gemini: '' })).toEqual(['typesafe'])
+  expect(chooseGateBackends({ decision_backend: 'typesafe' }, both)).toEqual(['typesafe'])
 })
 
-test('a saved both from an earlier version is read as auto', () => {
-  expect(chooseGateBackends({ story_gate_backend: 'both' }, { typesafe: 't', gemini: 'g' })).toEqual(['gemini', 'typesafe'])
+test('both, which pr_risk uses for a side-by-side run, is read as auto by the gate', () => {
+  expect(chooseGateBackends({ decision_backend: 'both' }, { typesafe: 't', gemini: 'g' })).toEqual(['gemini', 'typesafe'])
 })
 
 test('a named backend without its key, or no key at all, stops the gate', () => {
-  expect(() => chooseGateBackends({ story_gate_backend: 'gemini' }, { typesafe: 't', gemini: '' })).toThrow(/no Gemini API key/)
-  expect(() => chooseGateBackends({}, { typesafe: '', gemini: '' })).toThrow(/no TypeSafe API key.*; or no Gemini API key/)
+  expect(() => chooseGateBackends({ decision_backend: 'gemini' }, { typesafe: 't', gemini: '' })).toThrow(/no Gemini API key/)
+  expect(() => chooseGateBackends({}, { typesafe: '', gemini: '' })).toThrow(/no Gemini API key.*; or no TypeSafe API key/)
 })
 
 test('skips the story for a typo, sending the intent without generated sections, and logs no diff text', async ($, on) => {

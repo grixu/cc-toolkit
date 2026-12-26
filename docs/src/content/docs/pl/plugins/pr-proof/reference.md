@@ -37,15 +37,16 @@ Każda może zostać pusta.
 
 | Opcja | Domyślnie | Co robi |
 |---|---|---|
-| `typesafe_api_key` | brak | Klucz API TypeSafe dla `proof_signals`, przechowywany jako sekret. Gdy opcja jest pusta, narzędzie czyta zmienną środowiskową `TYPESAFE_API_KEY`. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Bazowy URL API TypeSafe. |
-| `gemini_api_key` | brak | Klucz Gemini Developer API z dostępem do `gemini-decision-2`, przechowywany jako sekret. Gdy opcja jest pusta, narzędzie czyta `GEMINI_DECISIONS_API_KEY`, a potem `GEMINI_API_KEY`. |
 | `decision_backend` | `auto` | `auto` pyta Gemini, gdy jego klucz jest ustawiony, a TypeSafe, gdy go nie ma albo gdy Gemini zawiedzie. `typesafe` albo `gemini` pyta tylko wskazany. |
 | `screenshot_widths` | brak | Szerokości viewportu w pikselach, oddzielone przecinkami, na przykład `375,768,1440`. Gdy opcja jest pusta, skill używa breakpointów projektu albo 375, 768 i 1440, gdy projekt ich nie ma. |
 | `video_speed` | `1x` | Jak szybko `walkthrough-video` odtwarza wideo: `0.5x` (spokojne tempo nagrania), `1x` (dwa razy szybciej), `2x`, `3x` albo `5x` (dziesięć razy szybciej). Nagranie zawsze powstaje w spokojnym tempie, więc nowa prędkość wymaga tylko ponownego renderu. |
 | `caption_density` | `normal` | Ile tekstu mieści jeden napis: `normal` do 60 znaków, `2x` do 120, a `4x` do 240, mniejszą czcionką (40, 28 i 20 px przy 1080p) na tej samej powierzchni. |
 
 Tabela 2. Opcje pluginu.
+
+Klucze API pochodzą tylko ze zmiennych środowiskowych: `TYPESAFE_API_KEY` oraz `GEMINI_DECISIONS_API_KEY` albo `GEMINI_API_KEY`. Wyeksportuj je przed uruchomieniem `claude`, na przykład w profilu powłoki.
+Klucz Gemini musi mieć dostęp do `gemini-decision-2`.
 
 Bez klucza TypeSafe ani Gemini narzędzie `proof_signals` nie jest rejestrowane i nic nie opuszcza komputera.
 Gdy `decision_backend` wskazuje backend bez klucza, narzędzie zwraca `Proof signals unavailable:` z nazwą brakującego klucza.

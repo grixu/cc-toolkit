@@ -33,13 +33,13 @@ pr-proof asks for these when you enable it. Every one may stay empty.
 
 | Option | Default | What it does |
 |---|---|---|
-| `typesafe_api_key` | none | TypeSafe API key for `proof_signals`, stored as a secret. Empty falls back to the `TYPESAFE_API_KEY` environment variable; with neither, the tool is not registered. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Base URL of the TypeSafe API. |
-| `gemini_api_key` | none | Gemini Developer API key for Gemini Decision, stored as a secret. Empty falls back to `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`. |
 | `decision_backend` | `auto` | `auto` asks Gemini when its key is set, and TypeSafe when it is not or when Gemini fails; `typesafe` or `gemini` asks only that one. |
 | `screenshot_widths` | none | Comma-separated viewport widths in pixels, such as `375,768,1440`. Empty uses the project's breakpoints from its styling configuration, or 375, 768 and 1440 when it has none. |
 | `video_speed` | `1x` | How fast `walkthrough-video` plays its video: `0.5x` (the slow, calm pace), `1x` (twice as fast), `2x`, `3x` or `5x` (ten times as fast). The take is always recorded calmly, so any frame can be paused on, and a new speed only needs a re-render. |
 | `caption_density` | `normal` | How much text one caption holds: `normal` up to 60 characters, `2x` up to 120 and `4x` up to 240, in smaller type (40, 28 and 20 px at 1080p) covering the same area. |
+
+API keys come only from environment variables: `TYPESAFE_API_KEY`, and `GEMINI_DECISIONS_API_KEY` or `GEMINI_API_KEY`. Export them before you start `claude`, for example in your shell profile. A Gemini key needs access to `gemini-decision-2`.
 
 ## The proof manifest
 

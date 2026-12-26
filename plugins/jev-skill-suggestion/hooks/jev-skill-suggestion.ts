@@ -35,9 +35,8 @@
  *                        own tools, so it shows and asks like any other.
  *
  * The decision comes from whichever backend has a key: TypeSafe's Jev on its
- * own API (`typesafeApiKey`), Gemini Decision (`geminiApiKey`, model
- * gemini-decision-2), both of which report a confidence, or Jev on the Vercel
- * AI Gateway (`gatewayApiKey`), which does not. With none, the engine's own
+ * own API, Gemini Decision (model gemini-decision-2), both of which report a
+ * confidence, or Jev on the Vercel AI Gateway, which does not. With none, the engine's own
  * `$.model.classify` stands in with a single request and no gate, so the mod
  * is useful without any account.
  *
@@ -61,10 +60,9 @@
  * latency budget lets the prompt through with no suggestion, and the listing
  * hook always answers the same way, so the model's prompt cache holds.
  *
- * The API keys come from the plugin's options (userConfig "typesafeApiKey",
- * "geminiApiKey" or "gatewayApiKey"), else from TYPESAFE_API_KEY and
- * GEMINI_DECISIONS_API_KEY or GEMINI_API_KEY in the environment, so no key
- * has to travel on the command line. Never hardcode one in this file.
+ * The API keys come from the environment only: TYPESAFE_API_KEY,
+ * GEMINI_DECISIONS_API_KEY or GEMINI_API_KEY, and AI_GATEWAY_API_KEY. Never
+ * hardcode one in this file.
  *
  * Needs Claude Code >= 2.1.278: the
  * `prompt.attachment` event is that release's.
@@ -161,6 +159,14 @@ type SkillFile = { path: string; markdown: string }
 
 type Backend = { provider: Provider; url: string; apiKey: string; modelId: string; timeoutMs: number }
 
+type SkillKeys = { typesafe: string; gemini: string; gateway: string }
+
+// $.env.get takes only a literal name, so the Gateway key is read here beside the shared ones.
+export async function skillKeys($: { env: { get: (name: string) => Promise<string | undefined> } }): Promise<SkillKeys> {
+  const gateway = (await $.env.get('AI_GATEWAY_API_KEY')) ?? ''
+  return { ...(await providerKeys($)), gateway: gateway.trim() }
+}
+
 /** One request to the backend, or null on timeout, error or a non-2xx. */
 async function postDecision(
   $: {
@@ -246,35 +252,33 @@ export const register: Register = (on, options) => {
   const flag = (key: string, fallback: boolean) =>
     typeof options[key] === 'boolean' ? (options[key] as boolean) : fallback
 
-  // `provider` forces one backend, including "builtin" to use none; `auto`
-  // takes TypeSafe, then Gemini, then the Gateway, whichever has a key.
-  const forced = text('provider', 'auto')
+  // `decision_backend` forces one backend, including "builtin" to use none;
+  // `auto` takes TypeSafe, then Gemini, then the Gateway, whichever has a key.
+  const forced = text('decision_backend', 'auto')
   let active: Provider | null = null
   let apiKey = ''
   let modelId = ''
   let url = ''
   let unusableReported = true
   let resolved = false
-  const keyOptions = { typesafe_api_key: text('typesafeApiKey', ''), gemini_api_key: text('geminiApiKey', '') }
 
   // The environment is only readable through `$`, so the backend is settled
   // when the first hook runs rather than at registration.
-  const settleBackend = (keys: { typesafe: string; gemini: string }) => {
+  const settleBackend = (keys: SkillKeys) => {
     resolved = true
-    const gatewayKey = text('gatewayApiKey', '')
-    active = selectProvider(forced, keys.typesafe, gatewayKey, keys.gemini)
+    active = selectProvider(forced, keys.typesafe, keys.gateway, keys.gemini)
     // Each backend keeps its own URL and model, so an override written for one
     // can never be sent to another when `auto` picks differently than expected.
     if (active === 'typesafe') {
       apiKey = keys.typesafe
       modelId = DEFAULT_MODEL.typesafe
-      url = endpoint('typesafe', text('typesafeBaseUrl', DEFAULT_BASE_URL.typesafe))
+      url = endpoint('typesafe', text('typesafe_endpoint', DEFAULT_BASE_URL.typesafe))
     } else if (active === 'gemini') {
       apiKey = keys.gemini
       modelId = DEFAULT_MODEL.gemini
       url = endpoint('gemini', '')
     } else if (active === 'gateway') {
-      apiKey = gatewayKey
+      apiKey = keys.gateway
       modelId = text('gatewayModel', DEFAULT_MODEL.gateway)
       url = endpoint('gateway', text('gatewayBaseUrl', DEFAULT_BASE_URL.gateway))
     }
@@ -335,7 +339,7 @@ export const register: Register = (on, options) => {
   // Takes a loader and a logger rather than `$`, which the runtime will not
   // let through a call it cannot resolve statically.
   const ensureStarted = async (
-    loadKeys: () => Promise<{ typesafe: string; gemini: string }>,
+    loadKeys: () => Promise<SkillKeys>,
     log: (line: string) => void,
   ): Promise<void> => {
     if (!resolved) settleBackend(await loadKeys())
@@ -345,7 +349,7 @@ export const register: Register = (on, options) => {
   }
 
   on('prompt.attachment', { type: 'skill_listing' }, async ($, e, next) => {
-    await ensureStarted(() => providerKeys($, keyOptions), (line) => $.ui.log(line))
+    await ensureStarted(() => skillKeys($), (line) => $.ui.log(line))
 
     const skills = parseListing(e.text)
     for (const skill of skills) listed.add(skill.name)
@@ -492,7 +496,7 @@ export const register: Register = (on, options) => {
   }
 
   on('prompt.submit', async ($, e, next) => {
-    await ensureStarted(() => providerKeys($, keyOptions), (line) => $.ui.log(line))
+    await ensureStarted(() => skillKeys($), (line) => $.ui.log(line))
     suggested = null
 
     // Notifications and peer messages are not tasks; a typed `/name` already

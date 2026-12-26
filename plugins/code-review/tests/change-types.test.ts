@@ -150,12 +150,20 @@ test('each backend is asked its own wording of tooling and presentation-only, an
   expect(jev.tooling).not.toEqual(gemini.tooling)
 })
 
-test('auto with both keys asks the user to choose', async () => {
+test('auto with both keys classifies with Jev, the better backend in the eval', async () => {
   const { $ } = fake({ TYPESAFE_API_KEY: 'k', GEMINI_DECISIONS_API_KEY: 'g' }, () => ALL_NO)
+
   const result = await classifyChange($, { checkout: '/work', files: ['src/a.ts'] }, { decision_backend: 'auto' })
-  expect(result).toMatch(/^Backend choice needed:.*mcp__code-review__change_types/)
-  const chosen = await classifyChange($, { checkout: '/work', files: ['src/a.ts'], backend: 'gemini' }, { decision_backend: 'auto' })
-  expect(chosen.backend).toBe('gemini')
+
+  expect(result.backend).toBe('typesafe')
+})
+
+test('a backend named in the call overrides auto', async () => {
+  const { $ } = fake({ TYPESAFE_API_KEY: 'k', GEMINI_DECISIONS_API_KEY: 'g' }, () => ALL_NO)
+
+  const result = await classifyChange($, { checkout: '/work', files: ['src/a.ts'], backend: 'gemini' }, { decision_backend: 'auto' })
+
+  expect(result.backend).toBe('gemini')
 })
 
 test('a relative checkout or an empty list is refused', async () => {

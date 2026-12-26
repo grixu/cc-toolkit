@@ -12,7 +12,7 @@ To, co zostaje, zostaje słowo w słowo: twoje wiadomości i odpowiedzi Claude�
 Gdy nie da się usunąć wystarczająco dużo, działa zwykłe podsumowanie Claude Code.
 
 Plugin jest portem [fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction) 0.3.0.
-Ta kopia dodaje Gemini Decision jako backend i czyta każdy klucz ze zmiennych środowiskowych, a nie tylko z opcji pluginu.
+Ta kopia dodaje Gemini Decision jako backend i czyta klucze ze zmiennych środowiskowych.
 
 ## Gdzie działa
 
@@ -28,10 +28,13 @@ Jeśli masz plugin z oryginalnego repozytorium (`fast-jev-compaction@fast-jev-co
 
 Plugin potrzebuje klucza do jednego z dwóch backendów:
 
-- **Jev od TypeSafe** (`jev-1.16.0`): `TYPESAFE_API_KEY` w środowisku albo opcja `apiKey`.
-- **Gemini Decision od Google** (`gemini-decision-2`): klucz Gemini Developer API z dostępem do Decisions API, w `GEMINI_DECISIONS_API_KEY` albo `GEMINI_API_KEY`, albo opcja `geminiApiKey`.
+- **Jev od TypeSafe** (`jev-1.16.0`): `TYPESAFE_API_KEY` w środowisku albo w `env` w `settings.json` Claude Code.
+- **Gemini Decision od Google** (`gemini-decision-2`): klucz Gemini Developer API z dostępem do Decisions API, w `GEMINI_DECISIONS_API_KEY` albo `GEMINI_API_KEY`.
 
+Klucze nie są opcjami pluginu. Wyeksportuj je przed uruchomieniem `claude`, na przykład w profilu powłoki.
 Bez żadnego z nich każde kompaktowanie przechodzi na podsumowanie Claude Code.
+
+`auto` pyta najpierw Jev: w ewaluacji usunął więcej wyników niż Gemini i zostawił mniej nieużytych, choć wysyła dwa zapytania, a Gemini jedno.
 
 ## Jak działa
 
@@ -57,13 +60,10 @@ Zamiast niego działa podsumowanie Claude Code, gdy:
 ## Opcje
 
 Ustawisz je w `/plugin` → fast-jev-compaction → configure albo w `pluginConfigs` w `settings.json`.
-Klucze ustawione jako opcje są przechowywane jako sekrety.
 
 | Opcja | Domyślnie | Co robi |
 |---|---|---|
-| `backend` | `auto` | `auto` używa TypeSafe, gdy jest jego klucz, a w przeciwnym razie Gemini; `typesafe` albo `gemini` używa tylko tego jednego |
-| `apiKey` | brak | Klucz API TypeSafe. Pusty czyta `TYPESAFE_API_KEY`, potem `env.TYPESAFE_API_KEY` w ustawieniach Claude Code |
-| `geminiApiKey` | brak | Klucz API Gemini. Pusty czyta `GEMINI_DECISIONS_API_KEY`, potem `GEMINI_API_KEY` |
+| `decision_backend` | `auto` | `auto` używa TypeSafe, gdy jest jego klucz, a w przeciwnym razie Gemini; `typesafe` albo `gemini` używa tylko tego jednego |
 | `preserveRecentMessages` | `6` | Najnowsze wiadomości, których plugin nie rusza. Pierwsza wiadomość też zawsze zostaje |
 | `compactAtPercent` | `60` | Zużycie kontekstu, przy którym koniec tury prosi o kompaktowanie |
 | `minReductionRatio` | `0.25` | Minimalna część znaków, którą kompaktowanie musi usunąć |

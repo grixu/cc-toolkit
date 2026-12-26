@@ -1,6 +1,6 @@
 import { effectivePalette, TIERS, type Backend, type PaletteConfig } from './config.ts'
 import { effortVariants, modelVariants } from './choice-wording.ts'
-import { ask, limiter, type DecisionProvider, type DecisionRequest, type Question } from './decision.ts'
+import { ask, limiter, type DecisionProvider, type DecisionRequest, type ProviderName, type Question } from './decision.ts'
 import type { Model, Palette } from './harness.ts'
 import { chooseBackends, createProvider, hasAnyKey, providerKeys } from './providers/index.ts'
 
@@ -89,12 +89,15 @@ function modelCandidates(req: ChoiceRequest): Candidate[] {
 // The models the wordings in choice-wording.ts were measured on.
 const CHOICE_MODELS = { typesafe_model: 'jev-1.16.0', gemini_model: 'gemini-decision-2' }
 
-// Keys come from the environment only, and two keys under `auto` take TypeSafe rather than asking anyone.
+// Under `auto`, best first: on the 26-task check Gemini picked the labelled tier 17 times, Jev 12 to 15 over three runs.
+// The check is small, so the margin is thin.
+const CHOICE_AUTO_ORDER: readonly ProviderName[] = ['gemini', 'typesafe']
+
 async function decisionProvider($, backend: Backend): Promise<DecisionProvider | undefined> {
-  const keys = await providerKeys($, undefined)
+  const keys = await providerKeys($)
   if (!hasAnyKey(keys)) return undefined
-  const chosen = chooseBackends({ decision_backend: backend }, undefined, keys, 'collegium')
-  return createProvider(chosen === 'choose' ? 'typesafe' : chosen[0], keys, CHOICE_MODELS)
+  const [name] = chooseBackends({ decision_backend: backend }, undefined, keys, CHOICE_AUTO_ORDER)
+  return createProvider(name, keys, CHOICE_MODELS)
 }
 
 function describe(model: Model): string {

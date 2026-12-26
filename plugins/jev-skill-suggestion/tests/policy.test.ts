@@ -46,6 +46,7 @@ import {
   canonical,
   wideQuestions,
 } from '../hooks/policy.ts'
+import { skillKeys } from '../hooks/jev-skill-suggestion.ts'
 import type { Candidate, PolicyConfig, Skill } from '../hooks/policy.ts'
 
 const config: PolicyConfig = { shortlist: 3, gateThreshold: 0.3, fitsThreshold: 0.3 }
@@ -599,4 +600,12 @@ test('only a file with the backup\'s own shape is treated as a reusable backup',
   expect(validBackup('{"skillOverrides":{}}')).toBe(false)
   expect(validBackup('{nope')).toBe(false)
   expect(validBackup('[]')).toBe(false)
+})
+
+test('AI_GATEWAY_API_KEY alone in the environment selects the gateway under auto', async () => {
+  const env: Record<string, string> = { AI_GATEWAY_API_KEY: ' gw-key ' }
+  const keys = await skillKeys({ env: { get: async (name: string) => env[name] } })
+
+  expect(keys.gateway).toBe('gw-key')
+  expect(selectProvider('auto', keys.typesafe, keys.gateway, keys.gemini)).toBe('gateway')
 })
