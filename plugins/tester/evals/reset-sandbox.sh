@@ -91,6 +91,16 @@ fi
 
 node "$here/verify-fixture.mjs"
 
+# The rerun scenario starts after a fix, so the app has to come back up on the changed source.
+if [ "${TESTER_EVAL_SCENARIO:-run}" = rerun ]; then
+  node "$here/seed-rerun.mjs"
+  docker restart tester-eval-app >/dev/null
+  for _ in $(seq 1 60); do
+    curl -fsS http://localhost:4310/health >/dev/null 2>&1 && break
+    sleep 0.5
+  done
+fi
+
 # startedAt lets the assertions find THIS run's ephemeral work dir among any $TMPDIR/tester.*
 # by mtime, instead of deleting directories that may belong to a real run of the command.
 cat >"$sandbox/preflight.json" <<JSON

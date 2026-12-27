@@ -42,6 +42,14 @@ node plugins/tester/evals/replay.js --update-baseline   # bless the current repl
 node --test plugins/tester/evals/tests/*.test.mjs       # synthetic matcher regression tests
 ```
 
+`scripts/run-evals.sh tester rerun` runs the second scenario: `--rerun` after a fix.
+`seed-rerun.mjs` puts an earlier run in the store with one open row (the listing fails open), then
+commits a fix that closes it and also hides other organisations' projects from an admin, a row that
+had passed (`S1-1`). The run passes only when its `RESULTS.md` holds a `FAIL` row for that listing,
+under the recorded ref or one of its own; a rerun that repeats only the open rows reports a clean
+fix and fails the eval. The case does not separate 0.2.0 from its successor: in one run each, both
+reported the regression. The fixture's other planted defects are outside that run's scope.
+
 Requirements: **Docker** is mandatory — the whole target stack is containerised, so
 `reset-sandbox.sh` exits with a clear message if the daemon is down rather than letting a full
 run burn tokens against nothing. **agent-browser** is optional: without it the UI surface is out
