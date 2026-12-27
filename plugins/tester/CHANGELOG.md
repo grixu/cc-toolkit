@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Runs no longer stop for approval in bypass mode. Every such prompt found in past runs came from a command line with zsh-only syntax, usually a hand-written logging function, which Claude Code cannot check. Executors now keep Bash calls to a few plain commands and put longer sequences in script files.
+- An exploratory finding the spec is silent on no longer appears under an acceptance criterion. Its row keeps a bare `EXP-<n>` ref; a criterion is named only when the spec decides the case.
 - Run files no longer land in an `undefined/` directory in the user's checkout: the command says that the `runs` tool answers with JSON text and stops on a path that is not absolute.
 - A subagent that starts the stack ends once it is up, so it cannot mistake the run's own shutdown for a crash.
 - Dropped two false statements: that a batch of subagents stays in the foreground, and that executors have the main thread's MCP tools.

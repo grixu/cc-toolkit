@@ -164,7 +164,8 @@ by the main thread: name the rows it runs here, and their suite's executor runs 
 ## Return format
 Return only a compact markdown table — one row per check —
 `| AC/ref | check | expected | actual | PASS/FAIL |` — then `NOTES:` up to 5 bullets.
-The first cell names the criterion and the check id together, e.g. `AC-4 S4-2`.
+The first cell names the criterion and the check id together, e.g. `AC-4 S4-2`; a ref the suite
+writes as a bare `EXP-<n>` stays bare.
 No curl bodies, no logs. Use BLOCKED/ERROR (not FAIL) when a check could not run.
 Helper scripts go to `$WORK/scripts/`. The commands and deciding output go to `$WORK/evidence/<suite id>.md` instead, secret files
 named by path, never quoted.

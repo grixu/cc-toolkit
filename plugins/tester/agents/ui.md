@@ -93,7 +93,9 @@ decides pass/fail.
 
 Your final message is only a compact markdown table — one row per check — plus up to 5
 notes. The first cell names the criterion and the check id together, as in the brief's suite; a
-row without its criterion cannot be traced back to the spec.
+row without its criterion cannot be traced back to the spec. The exception is a ref the suite writes as a bare
+`EXP-<n>`: the spec does not decide that check, so return the ref as written and add no criterion,
+not even one the check mentions.
 
 ```
 SUITE <id> — <one-line what it covers>

@@ -119,5 +119,8 @@ NOTES:
 ```
 
 The first cell names the criterion and the check id together, as in the brief's suite; a row
-without its criterion cannot be traced back to the spec. Use `PASS` / `FAIL` for executed checks; `BLOCKED` or `ERROR` (not FAIL) in the verdict cell
+without its criterion cannot be traced back to the spec. The exception is a ref the suite writes as a bare
+`EXP-<n>`: the spec does not decide that check, so return the ref as written and add no criterion,
+not even one the check mentions.
+Use `PASS` / `FAIL` for executed checks; `BLOCKED` or `ERROR` (not FAIL) in the verdict cell
 when a check could not run. Keep it to the table + notes.

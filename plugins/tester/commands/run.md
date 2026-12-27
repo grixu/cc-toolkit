@@ -394,8 +394,10 @@ the report as a finding until a deterministic check reproduces it:
 
 1. Turn each lead into a check with ref `EXP-<n>`: the exact request or browser steps the lead
    describes, and the outcome the lead says is wrong stated as the expected behaviour's
-   opposite. Where the scope pins the right behaviour, cite it; where it is silent, write the
-   expectation as a reasonable one and mark it `(spec silent)`.
+   opposite. Where the scope decides the right behaviour, cite it and name the criterion in the
+   ref (`AC-4 EXP-2`). Where it is silent, write the expectation as a reasonable one, mark it
+   `(spec silent)` and leave the ref bare: a criterion there would report as broken something the
+   spec never promised.
 2. Dispatch those checks as one more suite (`R`, appended to `SUITES.md`) to `tester:api` or
    `tester:ui` by surface — the same executors, the same contract.
 3. A `FAIL` row there is a reproduced finding and is triaged at step 7 like any other. A lead
