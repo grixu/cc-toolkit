@@ -75,7 +75,7 @@ Wybierz dowolne, a ten sam raport urośnie: numery przypisów zostają ważne, a
 - Dynamic workflows muszą być włączone. Bez narzędzia `Workflow` skill zatrzyma się i poprosi o włączenie ich w `/config`.
 - Potrzebne jest narzędzie do wyszukiwania i pobierania stron: serwer MCP firecrawl albo `WebSearch` i `WebFetch`.
 - Zezwól w `permissions.allow` na `mcp__deep-research__research_judge`, swoje narzędzia wyszukiwania, `Bash(node:*)` i zapisy w `research/`. Agenci workflow stosują twoje reguły, a pytanie o zgodę zatrzymuje cały przebieg. Dokładne reguły podaje [README](https://github.com/grixu/cc-toolkit/blob/main/plugins/deep-research/README.md).
-- Dodaj klucz TypeSafe, klucz Gemini albo oba w ustawieniach pluginu, żeby włączyć panel. Z jednym kluczem panel ma jeden głos i nikogo, kto mógłby mu się sprzeciwić. Bez kluczy całą kontrolę robią refuterzy, a raport pisze „bez panelu”.
+- Ustaw `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY` (albo `GEMINI_API_KEY`) lub oba w środowisku, w którym startuje Claude Code, żeby włączyć panel. Z jednym kluczem panel ma jeden głos i nikogo, kto mógłby mu się sprzeciwić. Bez kluczy całą kontrolę robią refuterzy, a raport pisze „bez panelu”.
 
 :::caution
 Twoje pytanie trafia do wyszukiwarek, które stoją za twoimi narzędziami, a gdy ustawisz klucze, także do API modeli decyzyjnych.

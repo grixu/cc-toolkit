@@ -75,7 +75,7 @@ Pick any and the same report grows: citation numbers stay valid and verified fin
 - Dynamic workflows must be on. Without the `Workflow` tool, the skill stops and tells you to enable it in `/config`.
 - You need a web search and fetch tool: the firecrawl MCP server, or `WebSearch` and `WebFetch`.
 - Allow `mcp__deep-research__research_judge`, your search tools, `Bash(node:*)` and writes under `research/` in `permissions.allow`. The workflow's agents follow your rules, and a permission prompt pauses the whole run. The [README](https://github.com/grixu/cc-toolkit/blob/main/plugins/deep-research/README.md) has the exact rules.
-- Add a TypeSafe key, a Gemini key or both in the plugin's settings to turn the panel on. With one key the panel has one voice and nobody to disagree with it. With none, refuters do all the checking and the report says "no panel".
+- Set `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY` (or `GEMINI_API_KEY`) or both in the environment Claude Code starts in to turn the panel on. With one key the panel has one voice and nobody to disagree with it. With none, refuters do all the checking and the report says "no panel".
 
 :::caution
 Your question goes to the search engines behind your search tools and, when keys are set, to the decision-model APIs.
