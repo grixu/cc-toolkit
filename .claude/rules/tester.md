@@ -25,6 +25,11 @@ The prompt surface is three directories with different rules:
   that never sees the command or its references**, so a rule an executor must follow belongs in
   the agent definition even when `run.md` states it too. That duplication is correct and must
   survive any cleanup pass.
+- `scripts/browser.sh` — copied into each run's `scripts/`, so a rerun still finds it. It wraps
+  `agent-browser` only: an authenticated `curl` stays a plain command, because hooks that guard
+  secrets judge it by its own text. Keep executors' command lines free of zsh-only syntax
+  (`${(q)@}`, `${(f)x}`): Claude Code prompts for those even in bypass mode, and did in 22 of 22 such
+  calls, against 0 of 7 where the same syntax sat in a script file.
 - `references/` — blocks loaded by name at their point of use. Both exceed 100 lines and
   therefore carry a Contents block at the top.
 

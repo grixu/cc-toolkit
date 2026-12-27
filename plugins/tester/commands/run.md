@@ -107,10 +107,16 @@ user's checkout.
 | `BRIEF.md` | the environment brief (step 2) | yes |
 | `SUITES.md` | every suite's checks as derived (step 3) — what a rerun repeats | yes |
 | `evidence/<suite>.md` | the command and deciding output per row, written by each executor | yes |
+| `evidence/<suite>.log` | every browser command with its output, written by `browser.sh` | yes |
 | `scripts/` | helper scripts, stubs and generated input a check needs | yes |
 | `RESULTS.md` | every suite's rows, verdicts and triage (step 7) | yes |
 | `TEARDOWN.md` | the teardown ledger | yes |
 | `secrets/` | cookie headers, generated passwords, browser session state | **removed at step 7** |
+
+Put the browser script in place before anything drives the browser, your own discovery included:
+`mkdir -p "$WORK/scripts" && cp "${CLAUDE_PLUGIN_ROOT}/scripts/browser.sh" "$WORK/scripts/"`. Every
+`agent-browser` command of the run then goes through `bash "$WORK/scripts/browser.sh" <suite id> …`
+(your own under the id `main`), which isolates the session and records the command.
 
 Every script a check runs is written to `$WORK/scripts/`, never to a scratchpad or `/tmp`, which are
 gone by the time a rerun needs them. Nothing in `$WORK` goes into the repo or a commit.
@@ -138,6 +144,12 @@ scope would produce materially different suites.
 call of a stage. While a stage runs, speak up when a gate goes red, when what you find changes
 the plan, or when you need an answer — otherwise let the work run and skip the progress
 narration. Step 7's report is the deliverable: lead with the outcome, then the detail.
+
+**Bash calls stay short and plain**, yours and in every brief: one to three simple commands. A
+function, a loop or a longer sequence is written with `Write` to `$WORK/scripts/` and runs as
+`bash "$WORK/scripts/<name>.sh"`. Claude Code cannot check a command line its parser misreads, such
+as one with zsh's `${(q)@}`, so it stops for the user's approval in every permission mode, and an
+unattended run waits there. A command a hook refused is not moved into a script to get it through.
 
 **Length of what you write to disk.** The brief carries what a subagent needs to run its suite
 without re-deriving anything, and stops there; delete the template sections that do not apply.

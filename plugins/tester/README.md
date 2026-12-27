@@ -102,7 +102,7 @@ purpose, and the ledger lists either.
 Each run gets a directory in `~/.cache/tester/<repository>/` (under `$XDG_CACHE_HOME` when that
 is set), outside your repository. Every worktree of one repository shares that store. The
 directory holds the brief, the checks as derived (`SUITES.md`), the command and output behind
-every row (`evidence/`), the helper scripts they use (`scripts/`), the results and the teardown ledger. Session cookies and generated
+every row (`evidence/`, with a log of every browser command), the helper scripts they use (`scripts/`), the results and the teardown ledger. Session cookies and generated
 passwords sit in its `secrets/` folder, which is deleted when the run ends; the next run also
 deletes any left by a run that crashed.
 

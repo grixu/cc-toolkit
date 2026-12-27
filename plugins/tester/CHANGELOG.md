@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Doctor sends one request of each shape the suites use, a read and a write that must be denied, so a local hook or a missing header shows up before dispatch.
 - The production gate also reads the names of databases, buckets, queues and key prefixes in the app's configuration, before a backend is started.
 - The report opens with what to fix now, and every `FAIL` says whether it is new, already on the base branch or unknown.
+- `scripts/browser.sh` runs every browser command: it isolates each suite's session and logs the command with its output, leaving out session secrets. Executors no longer write that wrapper themselves.
 - `scripts/` in the run directory keeps the helper scripts that recorded commands use.
 
 ### Changed
@@ -25,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Runs no longer stop for approval in bypass mode. Every such prompt found in past runs came from a command line with zsh-only syntax, usually a hand-written logging function, which Claude Code cannot check. Executors now keep Bash calls to a few plain commands and put longer sequences in script files.
 - Run files no longer land in an `undefined/` directory in the user's checkout: the command says that the `runs` tool answers with JSON text and stops on a path that is not absolute.
 - A subagent that starts the stack ends once it is up, so it cannot mistake the run's own shutdown for a crash.
 - Dropped two false statements: that a batch of subagents stays in the foreground, and that executors have the main thread's MCP tools.

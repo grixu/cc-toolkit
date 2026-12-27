@@ -86,14 +86,15 @@ Cookies may expire mid-run (JWT ~1h). A 401 where 200/403 is expected → report
 comes from an assertion command with `--json` (`is visible`, `get text`, `get url`, `get count`,
 `eval`), never from eyeballing a snapshot. Screenshot failing checks into `$WORK/`.
 
-⚠️ **Session isolation is mandatory** — UI suites run in parallel. Each suite exports
-`AGENT_BROWSER_SESSION=<suite id>-<HHMMSS of this run>` (e.g. `s3-204512`) as its first command and closes only its own
-session at the end — never `agent-browser close --all`.
+⚠️ **Session isolation is mandatory** — UI suites run in parallel. Every browser command goes through
+`$WORK/scripts/browser.sh <suite id> …`, which gives the suite its own session and records the
+command in `$WORK/evidence/<suite id>.log`. Each suite closes only its own session at the end —
+never `close --all`.
 ```bash
 PW="$(cat "$WORK/secrets/<persona>.pass")"  # read into a var; never echo it
-agent-browser open <ui-base>/login
-agent-browser fill '[type=email]' '<email>'
-agent-browser fill '[type=password]' "$PW"
+bash "$WORK/scripts/browser.sh" <suite id> open <ui-base>/login
+bash "$WORK/scripts/browser.sh" <suite id> fill '[type=email]' '<email>'
+bash "$WORK/scripts/browser.sh" <suite id> fill '[type=password]' "$PW"  # logged as [secret]
 # submit, then assert you land on an authenticated route
 ```
 Stable UI hooks on the surface under test (prefer them over raw CSS):

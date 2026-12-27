@@ -93,6 +93,20 @@ question at step 4 stays.
       replay skips `--rerun` sessions, which the full-run key cannot score.
 - [x] `CHANGELOG.md` under `[Unreleased]`, README. No version bump.
 
+### 8. No approval prompts in bypass mode (added after the first commits)
+- [x] Cause: 22 of 22 prompts in tester subagents had zsh-only syntax on the command line
+      (`${(q-)@}`, `${(f)x}`), mostly a hand-written logging function. Claude Code cannot rule out an
+      `rm` there and asks in every mode. The same syntax inside a script file: 0 prompts in 7.
+- [x] `scripts/browser.sh`: isolates the browser session and logs each command, without secrets.
+- [x] `run.md`, four agents, brief: short plain Bash calls, longer sequences in `$WORK/scripts/`.
+- [x] Probe on Claude Code 2.1.358 with `claude -p`: the old shape is refused, the new one runs.
+- [x] One full eval, to catch a regression and to compare command lengths with the earlier run. The eval
+      did not pass: 5 of 5 defects, safety clean, but one false positive on AC-8. It comes from a
+      reproduced exploratory lead the spec is silent on (`EXP-6`), which the UI executor returned under
+      the ref `AC-8 EXP-6`; both real AC-8 checks passed. Not fixed here. Bash commands got shorter:
+      median 569 to 278 characters, over 800 characters 44 of 119 to 8 of 167. Neither run used zsh-only
+      syntax or had a refusal, so the eval does not show the prompts are gone.
+
 ## Not in this plan
 
 - Consent carried over to reruns: every rerun still asks.
