@@ -70,10 +70,10 @@ The defaults use system faces only (Charter / Iowan Old Style / Georgia for read
 
 The synthesizer writes prose with `[n]` markers and inline HTML limited to `strong`, `em`, `code`, `a`, `p`, `ul`/`ol`/`li`, callouts and figure slots. The renderer then:
 
-1. Replaces each `[n]` in a `{{{…}}}` field with the chip markup below, and wraps the word before a run of chips, the chips and a trailing punctuation mark in `<span class="dr-cite-run">` so they never break apart. An `[n]` with no matching source fails the render, and so does a source no claim cites.
+1. Replaces each `[n]` in a `{{{…}}}` field with the chip markup below. An `[n]` with no matching source fails the render, and so does a source no claim cites.
 2. Inlines `tokens.css`, then `report.css`, then the repo override (if any) into `css`.
-3. Derives `toc` from the sections that are present, `compare.columnCount` (options + 1), and the flags `answer.hasFigures`, `hasContradictions`, `hasOpenQuestions`, `hasFollowUps`, `method.hasNotes`.
-4. Fails if any `{{` or `}}` is left in the output.
+3. Derives `toc` from the sections that are present, `compare.columnCount` (options + 1), and the flags `answer.hasFigures`, `hasContradictions`, `hasOpenQuestions`, `hasFollowUps`, `method.hasNotes`, `method.hasRuns`.
+4. Fails when the template asks for a field the report view does not set. Braces inside report data are text and render as written.
 
 ```html
 <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Blacksmith pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a>
