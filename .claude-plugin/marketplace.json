@@ -6,24 +6,8 @@
     "name": "Mateusz Gostański",
     "email": "mg@grixu.dev"
   },
-  "description": "Claude Code plugins for spec-driven delivery, code review, manual app testing, rules for writing automated tests, CI and pull-request chores, walkthrough videos as pull-request proof, plan review with OpenAI Codex, research reports, code stories, skill suggestion and verbatim context compaction, AI-slop cleanup for prose, hook rules, and a sound when Claude waits for you",
+  "description": "Claude Code plugins for spec-driven delivery, code review, manual app testing, rules for writing automated tests, CI and pull-request chores, walkthrough videos as pull-request proof, research reports, code stories, skill suggestion and verbatim context compaction, AI-slop cleanup for prose, hook rules, and a sound when Claude waits for you",
   "plugins": [
-    {
-      "name": "codex-plan-improver",
-      "source": "./plugins/codex-plan-improver",
-      "description": "When you leave plan mode, sends Claude's plan to OpenAI Codex and revises it until Codex approves, for up to 5 rounds.",
-      "version": "1.1.2",
-      "author": {
-        "name": "Mateusz Gostański",
-        "email": "mg@grixu.dev"
-      },
-      "category": "productivity",
-      "tags": [
-        "planning",
-        "review",
-        "codex"
-      ]
-    },
     {
       "name": "hookify",
       "source": "./plugins/hookify",
@@ -61,24 +45,6 @@
         "performance",
         "spec",
         "coding-standards"
-      ]
-    },
-    {
-      "name": "researcher",
-      "source": "./plugins/researcher",
-      "description": "Answers a research question with an HTML report in which every claim links to a numbered source. Follow-up questions extend the same report.",
-      "version": "0.1.2",
-      "author": {
-        "name": "Mateusz Gostański",
-        "email": "mg@grixu.dev"
-      },
-      "category": "productivity",
-      "tags": [
-        "research",
-        "web",
-        "firecrawl",
-        "citations",
-        "workflow"
       ]
     },
     {
@@ -326,5 +292,9 @@
         "mods"
       ]
     }
-  ]
+  ],
+  "renames": {
+    "codex-plan-improver": null,
+    "researcher": null
+  }
 }
