@@ -22,6 +22,7 @@ import { findingHash, fnv1a, isSafeId } from './lib/text.mjs'
 export const SCHEMA_VERSION = 1
 const VERIFIED = 'verified'
 const CONFLICT_GAP_PREFIX = 'Sources contradict each other on: '
+const SIZE_ORDER = ['small', 'medium', 'large']
 const FINGERPRINT_RE = /^[0-9a-f]{8}$/
 const MAX_CLOSER_SLIPS = 3
 const CLOSERS_RE = /^[\]}\s]+$/
@@ -141,7 +142,7 @@ export function readHead(statePath) {
     ok: true,
     question: state.question,
     lang: state.lang,
-    size: state.size,
+    size: reportSize(state),
     runs: state.runs,
     rounds: state.rounds,
     next_source: maxOf(state.sources.map((source) => source.n)) + 1,
@@ -152,6 +153,12 @@ export function readHead(statePath) {
     pages: state.sources.map(({ n, page_id }) => ({ n, page_id })),
   }
   return { ...head, fingerprint: headFingerprint(head) }
+}
+
+// state.size is the last run's size; a narrow follow-up must not shrink the cap every later one gets.
+function reportSize(state) {
+  const sizes = [state.size, ...(state.history ?? []).map((run) => run.size)]
+  return SIZE_ORDER.findLast((size) => sizes.includes(size)) ?? state.size
 }
 
 // Every field the extending run acts on, so a relay that drops or rewrites one is caught.

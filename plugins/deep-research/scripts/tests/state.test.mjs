@@ -334,6 +334,17 @@ test('the head gives an extending run its next ids, the page-to-source table and
   assert.equal(head.fingerprint, fnv1a('What do runners cost?\nsmall\n1\n1\n3\n4\n3\n1|pa\n2|pb\nq1|Price?|true\nq2|Changes?|false\nChanges? \u2014 nothing verified'))
 })
 
+test('the head keeps the report at its largest size after a smaller follow-up, so later follow-ups keep that cap', () => {
+  const outDir = tempDir()
+  buildState(outDir, { ...firstRun(outDir), size: 'large', method: { size: 'large', rounds: 1 } })
+  secondRound(outDir)
+  buildState(outDir, extension({ size: 'small', method: { size: 'small', rounds: 1 } }))
+
+  const head = readHead(join(outDir, 'state.json'))
+
+  assert.equal(head.size, 'large')
+})
+
 test('the head command with --to prints only the fingerprint and leaves the earlier text in the run folder', () => {
   const outDir = tempDir()
   buildState(outDir, firstRun(outDir))
