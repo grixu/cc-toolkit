@@ -180,6 +180,18 @@
         <tfoot role="rowgroup"><tr role="row"><td role="cell">{{labels.total}}</td><td role="cell"></td><td role="cell" class="dr-num-col">{{method.totalTokens}}</td><td role="cell" class="dr-num-col">{{method.totalCost}}</td></tr></tfoot>
       </table>
     </div>
+    {{#method.hasRuns}}
+    <div class="dr-models-wrap" role="region" aria-labelledby="runs-cap" tabindex="0">
+      <table class="dr-models dr-runs" role="table">
+        <caption id="runs-cap" class="dr-label">{{labels.runsCaption}}</caption>
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col" class="dr-num-col">{{labels.run}}</th><th role="columnheader" scope="col">{{labels.question}}</th><th role="columnheader" scope="col">{{labels.size}}</th><th role="columnheader" scope="col" class="dr-num-col">{{labels.rounds}}</th><th role="columnheader" scope="col" class="dr-num-col">{{labels.verified}}</th><th role="columnheader" scope="col" class="dr-num-col">{{labels.tokens}}</th></tr></thead>
+        <tbody role="rowgroup">
+          {{#method.runs}}<tr role="row"><td role="cell" class="dr-num-col">{{run}}</td><td role="cell">{{question}}</td><td role="cell">{{size}}</td><td role="cell" class="dr-num-col">{{rounds}}</td><td role="cell" class="dr-num-col">{{verified}}</td><td role="cell" class="dr-num-col">{{tokens}}</td></tr>
+          {{/method.runs}}
+        </tbody>
+      </table>
+    </div>
+    {{/method.hasRuns}}
     {{#method.hasNotes}}
     <ul class="dr-method__notes">
       {{#method.notes}}<li>{{{.}}}</li>

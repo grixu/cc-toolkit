@@ -206,7 +206,8 @@ test('an extended report lists the method of every run, the newest last', () => 
 
   const html = render(report(), state({ methods }))
 
-  assert.match(html, /<li>Run 1 \(What do runners cost\?\): Size small · Rounds 2 · Claims verified 5 \/ 7 · Tokens 30000<\/li>\s*<li>Run 2 \(And on ARM\?\): Size small · Rounds 1 · Claims verified 3 \/ 3 · Tokens not recorded<\/li>/)
+  assert.match(html, /<caption id="runs-cap" class="dr-label">Runs of this report<\/caption>/)
+  assert.match(html, /<td role="cell" class="dr-num-col">1<\/td><td role="cell">What do runners cost\?<\/td><td role="cell">small<\/td><td role="cell" class="dr-num-col">2<\/td><td role="cell" class="dr-num-col">5 \/ 7<\/td><td role="cell" class="dr-num-col">30000<\/td><\/tr>\s*<tr role="row"><td role="cell" class="dr-num-col">2<\/td><td role="cell">And on ARM\?<\/td><td role="cell">small<\/td><td role="cell" class="dr-num-col">1<\/td><td role="cell" class="dr-num-col">3 \/ 3<\/td><td role="cell" class="dr-num-col">not recorded<\/td>/)
 })
 
 test('text from the run is escaped, and CSS with braces renders as written', () => {
