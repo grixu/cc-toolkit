@@ -1,7 +1,6 @@
 ---
-description: On-demand manual verification of a running app against a spec or a changed scope. Discovers the live stack, builds an environment brief, derives test suites from ACs (or the git diff), and fans out one subagent per suite across three surfaces — curl for API, agent-browser for UI, fault-injection (dependency pause/stop or a WireMock proxy) for error handling — plus an exploratory suite whose findings count only once a deterministic check reproduces them. Each returns an evidence-backed PASS/FAIL table. Runs are kept outside the repo, so `--rerun` repeats the failed checks exactly. User-run only.
+description: Tests the running app against a spec, a described area or the git diff, through its API, UI and failure handling, and returns a PASS/FAIL table with evidence per check. Use when the user or a project rule asks to test a change on the live app; `--rerun` re-tests after a fix. Asks for consent before changing anything.
 argument-hint: "[<spec-path-or-url> | free-text scope]  (empty → scope from git diff) | --rerun [last|<run-id>]"
-disable-model-invocation: true
 ---
 
 `/tester:run` verifies a running application against what it is supposed to do. It is
@@ -16,22 +15,29 @@ command proof does not exist.
 - **a spec path or URL** (e.g. `architecture/fd/<slug>/spec.md`) → derive checks from its ACs;
 - **free-text** ("the org-role assignment endpoints") → derive checks from that area;
 - **empty** → derive scope from `git diff` (see step 1);
-- **`--rerun [last|<run-id>]`** → repeat the `FAIL`, `BLOCKED` and `ERROR` rows of an earlier
-  run of this worktree (`last` when no id is given) with the checks it recorded; see *Rerun*.
+- **`--rerun [last|<run-id>]`** → test a fix: repeat the open rows of an earlier run of this
+  worktree (`last` when no id is given) and the passed ones the fix touches; see *Rerun*.
   A rerun takes its scope from that run, so scope text beside `--rerun` is a **block**: run
   fresh or drop the text.
 
 Three verbs, used the same way throughout. **block** — a gate refuses; report why and where to
 go next, and change nothing. **halt** — the run cannot proceed at all; say so and end the
 command. **HIL** — a question to the human via `AskUserQuestion`, asked only in this main
-thread. A check's own outcome is never one of these: it is `PASS`, `FAIL`, `BLOCKED`, `ERROR`
-or `SKIP`, written in backticks wherever prose could confuse the two.
+thread. A subagent has no `AskUserQuestion`, and consent relayed by another agent is not the
+user's: **halt** before discovery and answer with the exact `/tester:run …` line to start in the
+main thread. A headless main thread without the tool goes on only with what the user's own message
+already cleared.
+
+A check's own outcome is never one of these: it is `PASS`, `FAIL`, `BLOCKED`, `ERROR` or `SKIP`, written in backticks wherever prose could confuse the two.
 
 ## Hard rules (non-negotiable)
 
 - **Non-production only.** If any discovered base-URL looks like production (public host,
   prod-shaped domain, non-local + non-staging), **halt**. Verification mutates
-  and injects faults; it never touches prod.
+  and injects faults; it never touches prod. A local app can still write to production through its
+  config: before starting a backend, and before driving one that already runs, read the names of the
+  database hosts, buckets, queues and key prefixes (`sk_live_…`) it is configured with, never the
+  secret values. A production-looking one is a **halt** too.
 - **Never perform an ALLOW mutation over HTTP/UI without explicit consent.** Default is a
   *read-only + expected-denial* matrix: safe `GET`s (expect 200/403) and mutation attempts
   you expect to be denied (the 403 fires before anything changes). Use a non-mutating
@@ -90,6 +96,10 @@ directory to use as `$WORK`; `previous`, the run being repeated; `explore`, whet
 exploratory suite is on; and any `warnings` to pass on. The tool keeps the newest runs of the
 repository, all its worktrees together, and deletes older ones itself.
 
+The answer is JSON text: parse it before using a field, and write `work` out as the literal path.
+A `work` that does not start with `/` is a **halt**; files written under it would land in the
+user's checkout.
+
 `$WORK` holds:
 
 | path | what | kept after the run |
@@ -97,12 +107,15 @@ repository, all its worktrees together, and deletes older ones itself.
 | `BRIEF.md` | the environment brief (step 2) | yes |
 | `SUITES.md` | every suite's checks as derived (step 3) — what a rerun repeats | yes |
 | `evidence/<suite>.md` | the command and deciding output per row, written by each executor | yes |
+| `scripts/` | helper scripts, stubs and generated input a check needs | yes |
 | `RESULTS.md` | every suite's rows, verdicts and triage (step 7) | yes |
 | `TEARDOWN.md` | the teardown ledger | yes |
 | `secrets/` | cookie headers, generated passwords, browser session state | **removed at step 7** |
 
-Nothing in `$WORK` goes into the repo or a commit. When the tool is missing or answers with an
-error, fall back to `WORK="$(mktemp -d "${TMPDIR:-/tmp}/tester.XXXXXX")"`, create `secrets/`
+Every script a check runs is written to `$WORK/scripts/`, never to a scratchpad or `/tmp`, which are
+gone by the time a rerun needs them. Nothing in `$WORK` goes into the repo or a commit.
+
+When the tool is missing or answers with an error, fall back to `WORK="$(mktemp -d "${TMPDIR:-/tmp}/tester.XXXXXX")"`, create `secrets/`
 in it, tell the user this run cannot be repeated with `--rerun`, and carry on; on a rerun the
 fallback is a **halt**, since there is nothing to repeat.
 
@@ -184,8 +197,10 @@ bringing it up is a first-class path, not an automatic block. Starting the serve
 test persona (generate its password into `$WORK/secrets/`, never print it, never a real user), and seeding
 any DB fixture a state needs (e.g. a `COMPLETED` row so the 409/duplicate path is drivable) are
 **environment mutations**: clear them through step 4 (or ask the moment one becomes necessary),
-ledger each as you make it, and start only what discovery proved absent. Consent declined → the
-affected suites are `blocked` with the concrete lack, never a false FAIL.
+ledger each as you make it, and start only what discovery proved absent. A subagent asked to start
+the stack returns as soon as it is up and has no watching or restarting in its brief: one left
+watching reads the run's own restarts and teardown as crashes and brings the stack back. Consent
+declined → the affected suites are `blocked` with the concrete lack, never a false FAIL.
 
 Write it all into a single `$WORK/BRIEF.md` using
 `${CLAUDE_PLUGIN_ROOT}/references/BRIEF_TEMPLATE.md` as the skeleton. The brief is the
@@ -210,6 +225,12 @@ Doctor is read-only and runs in the main thread, a handful of commands:
   and asserts one landmark with `--json`. This also warms the routes: a dev server that compiles
   a route on its first visit answers slowly once, and a suite meeting that first visit reads it
   as a broken page.
+- **Request shapes** — one request of each shape the suites will send, copied from the brief's
+  patterns character for character: an authenticated `GET`, and a write that must be denied before
+  it changes anything, with the headers the app demands of its own client (`Origin`, CSRF). This
+  catches what a plain `GET` cannot: a local hook that refuses the command, a missing header, a
+  host the app does not serve. A refused command is a red probe about this machine; report the
+  refusal and ask at step 4, and never reword the command to get past the hook.
 - **Fault dependencies** — when a fault suite is planned, each dependency it will perturb is
   running and reachable through the app, so a later "dependency down" observation has a known-up
   baseline.
@@ -234,6 +255,11 @@ flow, an error class), each a small list of checks. A check is
 `| AC/ref | check | expected | actual | PASS/FAIL |`, whose first cell names the criterion and
 the check id together (`AC-4 S4-2`). Positive per observable behavior;
 negatives only for error paths the scope actually enumerates.
+
+An expected status, limit, count or threshold comes from a source you can name: the spec's line, or
+the code that sets it (this app's validation errors may answer 422, not 400). With neither, mark the
+check `(spec silent)` and expect only what is plainly reasonable, such as "a 4xx"; a guessed number
+turns into a false `FAIL`.
 
 #### 3a. Widen from the spec — scan the code's behavior, not just its routes
 
@@ -302,7 +328,8 @@ at the app at large. With `explore: false`, write none and say so in one line.
 #### 3d. Freeze the suites
 
 Write every suite to `$WORK/SUITES.md`: per suite its id, surface, executor and a check table
-`| ref | check | steps | expected |`, then the charters. It is what a later rerun repeats, so a
+`| ref | check | steps | expected | source |`, then the charters. `source` is the spec line, the
+`file:line`, the user's words, or `spec silent`. It is what a later rerun repeats, so a
 check reads on its own: the route or page, the persona, the input and the expected outcome, with
 no "as above".
 
@@ -311,6 +338,10 @@ no "as above".
 Ask once with `AskUserQuestion` (group choices into at most 4 options per question — the
 tool rejects more):
 - **which suites** to run (or all), the exploratory suite listed among them;
+- **unsourced expectations** — state in the question every expectation whose source is neither the
+  spec nor the user's own words, code-derived ones summed up in one line. When you started this run
+  yourself, or wrote its scope, name your own reading of the request as such: a run that checks the
+  implementer's misreading passes it;
 - **mutation consent** — `all` / `selected` / `none` (default `none`): whether real ALLOW
   mutations may be performed, and for which endpoints. Under `none`, the matrix runs
   read-only + expected-denial as above. Cover both classes: alongside the feature mutations,
@@ -363,7 +394,7 @@ Mutation consent covers exploration like any suite: under `none` it explores rea
 with expected-denial attempts, and an environment mutation it would need is asked for, not
 taken.
 
-Dispatch the batch in one message, pass `run_in_background: false`, and give no subagent a
+Dispatch the batch in one message and give no subagent a
 `name`: an unnamed subagent hands you its final message, while a named one answers only a
 `SendMessage` pull and can leave you holding no deliverable at all.
 
@@ -371,8 +402,9 @@ Dispatch the batch in one message, pass `run_in_background: false`, and give no 
 every executor states, "your final message is only the table". It reaches you one of two ways,
 and both are complete:
 
-- as the tool result, when the call ran in the foreground;
-- inside the `<result>` block of its completion notification, when it ran in the background.
+- inside the `<result>` block of its completion notification, the usual case in an interactive
+  session, whatever `run_in_background` says;
+- as the tool result, when the call ran in the foreground.
 
 A completion notification carrying a `<result>` block *is* that suite's table: read it and
 aggregate. Do not wait for a second delivery, do not schedule a wakeup or poll a suite that has
@@ -381,13 +413,13 @@ the last completion arrives. A suite whose table you already hold is done; conti
 for it is how a run ends with every check executed and nothing reported.
 
 Fan out by default; running a suite yourself is the exception, and needs one of exactly
-three reasons: it is the only suite; it is a stateful chain that must be owned end-to-end (the
-pipeline and fault cases below); or it needs a capability a subagent provably lacks. "The DB
-is behind an MCP tool rather than `psql`" is *not* such a case — subagents reach the same MCP
-tools, and the brief carries the ids. Quietly absorbing every suite into the main thread is how
-an hour of evidence ends up in one context, which is the failure the fan-out exists to prevent.
+three reasons: the whole run is a handful of commands, as a small rerun often is; it is a stateful
+chain that must be owned end-to-end (the pipeline and fault cases below); or it needs a capability
+the executors lack. They have `Bash`, `Read` and `Write` and no MCP tools, so a query that only an
+MCP tool can run is yours: run those rows here and leave the rest of the suite to its executor.
+Quietly absorbing every suite into the main thread is how an hour of evidence ends up in one context, which is the failure the fan-out exists to prevent.
 Delegation has a ceiling too: one subagent per suite and no more, never a subagent to re-check
-another subagent's table, and never one for work you would finish in a handful of tool calls.
+another subagent's table.
 
 The brief is the contract the subagents read. If the criteria above genuinely put everything in
 the main thread, keep it short — a discovery record you cite in the report, not a full contract
@@ -466,6 +498,16 @@ should happen, so it defaults to **spec-defect** — a question for whoever owns
 it breaks a rule the scope states elsewhere (its error-envelope or status table, a security
 property), which makes it an impl-defect.
 
+Say for every `FAIL` whether the change under test caused it: `new`, `on base` or `unknown`. The
+first two need evidence — the same check on the base build when one is at hand, or the diff showing
+that the deciding code did or did not change. `on base` rows stay findings; they are only not
+regressions.
+
+A `test-defect` is corrected and run once more in this run, by the same executor type, so the report
+ends on the behaviour and not on the bad check. Keep both rows: the corrected check gets the suffix
+`b` and `corrected: <old> → <new>` in its check cell, and the original keeps `FAIL` with triage
+`test-defect`.
+
 Before triaging a subagent's finding, cross-check its cited evidence against the suite's
 own stimulus window and its environment generation: a trace/row id or timestamp that
 predates the suite's trigger (an earlier probe, a previous run), or a baseline taken before a
@@ -485,12 +527,17 @@ explains what it was tested against, not everything sitting next to it; folding 
 into the neighbouring defect's narrative is how a second defect leaves the run undiscovered.
 
 Write `$WORK/RESULTS.md` — every executed row as `| suite | AC/ref | check | expected | actual |
-verdict | triage |`, then the observations, gaps and ledger — and then remove `$WORK/secrets/`
+verdict | triage | since |`, one row per check with the values written out, never "see SUITES.md" or
+"as expected"; `since` is `new`, `on base`, `unknown` or empty — then the observations, gaps
+and ledger — and then remove `$WORK/secrets/`
 with `rm -rf --` and its absolute path typed out literally; a variable in an `rm` path stops for
 a permission prompt. A run without `RESULTS.md` is one a rerun cannot pick, and the next run's
 tool call removes any `secrets/` a crashed run left behind.
 
-Report: a consolidated table per suite (pass/fail/blocked/skipped counts), every FAIL bound
+Report: open with **Fix now** — the defects worth fixing before this change ships, worst first, one
+line each with its criterion, its effect on a user and its `since`; or one line saying there are
+none. Lost or corrupted data, money, access and security go there whatever their triage. Then a
+consolidated table per suite (pass/fail/blocked/skipped counts), every FAIL bound
 to its AC/ref with the verdict and actual-vs-expected (a defect grouping rows names each
 criterion it breaks, not only the check ids, because the spec's owner reads by criterion), the
 reproduced exploratory findings, the
@@ -503,46 +550,72 @@ commit nothing.
 
 ## Rerun
 
-`--rerun` repeats an earlier run's `FAIL`, `BLOCKED` and `ERROR` rows with the checks that run
-recorded, so the before and after compare the same checks instead of two derivations. Rows that
-passed are not run again.
+`--rerun` tests a fix. It repeats the earlier run's open rows with the checks that run recorded, so
+the before and after compare the same checks instead of two derivations, and then looks at what the
+fix itself may have broken.
 
-- **Read** the previous run's `BRIEF.md`, `SUITES.md`, `RESULTS.md` and `evidence/` from the
-  `previous.path` the tool returned. Skip steps 1 and 3: the scope and the checks are those.
-  Copy the `SUITES.md` entries of the rows to repeat into this run's `$WORK/SUITES.md`, so this
-  run can itself be repeated after the next fix.
+- **Read** the previous run's `run.json`, `BRIEF.md`, `SUITES.md`, `RESULTS.md` and `evidence/` from
+  the `previous.path` the tool returned. Skip steps 1 and 3 apart from what this section adds.
+- **Pick the rows**, and copy their `SUITES.md` entries into this run's `$WORK/SUITES.md`, so this
+  run can itself be repeated after the next fix:
+  1. **open** — every `FAIL`, `BLOCKED` and `ERROR` row, except a `test-defect` row whose corrected
+     `b` row passed;
+  2. **touched** — every `PASS` row whose route, page, component or shared code the fix changed. The
+     fix is `git diff <previous.head>` in the worktree plus its untracked files; it can hold more
+     than the fix (work uncommitted at that run, a merged main), and rows are picked from all of it.
+     Read the diff for shared code: a changed helper touches every row that goes through it.
+
+  When the previous run was itself a rerun, its `RESULTS.md` holds only the rows it executed. Follow
+  `rerunOf` in each `run.json` back to the first run, take every row's latest verdict, and compare a
+  row against the `head` of the run that gave it. A run missing from that chain was pruned: say
+  which rows could not be considered.
+
+  With `previous.head` null or unknown to git, there is no diff: repeat the open rows only and say
+  in the report that the fix was not checked for regressions.
+- **Correct a check that is known to be wrong** instead of repeating it. A `test-defect` row without
+  a passing `b` row gets its check corrected, marked `corrected: <old> → <new>`, with the source of
+  the new expectation. Never correct a check because the fix behaves differently: that is the
+  `FAIL` this run exists to show. A spec that changed since the previous run makes this a **block**:
+  run fresh.
+- **Explore the fix.** When the run directory answered `explore: true` and the diff is not empty,
+  write one or two charters around the changed behaviour: the neighbouring input, state and screen
+  size its new condition turns on. They run and reproduce as in step 5.
 - **Step 2 runs in full.** Sessions, the pre-state snapshot and the stack itself belong to now,
   not to the previous run, and its `secrets/` is gone. Write a new brief: the previous one's
   oracle and topology, with every discovered fact re-confirmed. Doctor runs as usual.
-- **Step 4 asks again.** Consent never carries over between runs; list the rows to repeat,
-  grouped by their suite.
+- **Step 4 asks again.** Consent never carries over between runs; list the rows to repeat, grouped
+  as open, touched and corrected, and the charters.
 - **Step 5 repeats rows, not suites.** Each executor gets its suite's rows to repeat with the
   recorded command from the previous `evidence/<suite>.md`, and runs that command with only
-  `$WORK` and session paths changed. A row with no recorded command, such as one `BLOCKED`
-  before its suite was dispatched, runs from its `SUITES.md` steps. A check whose route, page or
-  selector no longer exists is `ERROR "check stale — run fresh"`, never a `FAIL`. The
-  exploratory suite is not repeated; its
-  reproduced findings are rows of suite `R` and repeat like any other. Fault rows still run solo
-  and last.
+  `$WORK` and session paths changed; copy the scripts those commands use from the previous
+  `scripts/` first. A row with no recorded command, such as one `BLOCKED` before its suite was
+  dispatched, runs from its `SUITES.md` steps. A check whose route, page or selector no longer
+  exists is `ERROR "check stale — run fresh"`, never a `FAIL`. Reproduced findings of the previous
+  exploration are rows of suite `R` and repeat like any other; new ones continue the `EXP-<n>`
+  numbering. Fault rows still run solo and last.
 - **Step 7 reports the change.** The report's table is `| suite | AC/ref | check | before | now |`,
-  grouped as fixed (now `PASS`), still failing, and changed (any other move). Say plainly that
-  rows which passed before were not run, so a regression among them would not show.
-  `RESULTS.md` keeps the step-7 row format with the current verdict, for the repeated rows only,
-  plus the run id it repeated, so a later `--rerun` reads it like a fresh run's.
+  grouped as fixed (now `PASS`), still failing, **broken by the fix** (was `PASS`, now `FAIL`),
+  new from exploration, and changed (any other move). Say how many passed rows were not repeated
+  because the diff does not touch them. `RESULTS.md` keeps the step-7 row format with the current
+  verdict, for the rows this run executed only, plus the run id it repeated, so a later `--rerun`
+  reads it like a fresh run's.
 
 ## Gate table
 
 | Gate | Where | Type |
 |---|---|---|
-| Production-looking base-URL | step 2 | halt |
+| Production-looking base-URL, or a production-looking database, bucket, queue or key prefix in the app's config | step 2, before starting or driving a backend | halt |
+| No `AskUserQuestion` (subagent) | start | halt — hand back the `/tester:run …` line; a headless main thread uses only consent in the user's own message |
+| `work` from the `runs` tool is not an absolute path | start | halt — parse the JSON text |
 | `mcp__tester__runs` missing or erroring | start | fresh run: temporary work dir, say `--rerun` is unavailable; rerun: halt |
-| `--rerun` with scope text beside it, or no finished run to repeat | start | block — run fresh, or name a run id |
+| `--rerun` with scope text beside it, no finished run to repeat, or a spec changed since that run | start | block — run fresh, or name a run id |
 | Exploratory lead | step 5 | never a finding by itself — reproduced by an `EXP-<n>` check (`FAIL`) or reported as an `observation`, "not reproduced" |
+| Recorded check known to be wrong (`test-defect`) (rerun) | *Rerun* | corrected and marked `corrected: <old> → <new>`, never repeated as recorded, never corrected to match the fix |
 | Recorded check whose route, page or selector is gone (rerun) | step 5 | `ERROR "check stale — run fresh"`, never `FAIL` |
 | Scope unresolvable (no spec, empty diff, no code) | step 1 | block — ask the user to name a scope |
 | No live stack reachable | step 2 | bring it up under consent (env mutation: start servers, provision persona, seed fixtures → ledger); block only what consent declines |
-| Doctor probe red (API, session, UI landmark, fault dependency) | step 2a, again before dispatch and after every restart | HIL — the unlock that turns it green; declined → `BLOCKED "doctor: <probe>"` on the suites resting on it, never a dispatch into a known-down stack |
-| Suite dispatch | step 5 | one message, `run_in_background: false`, no `name` on any subagent |
+| Doctor probe red (API, session, UI landmark, request shape, fault dependency) | step 2a, again before dispatch and after every restart | HIL — the unlock that turns it green; declined → `BLOCKED "doctor: <probe>"` on the suites resting on it, never a dispatch into a known-down stack |
+| Suite dispatch | step 5 | one message, no `name` on any subagent |
 | A suite's table has arrived | step 5 | a completion notification's `<result>` block is the table — aggregate it; never wait, poll, or schedule a wakeup for a suite that already reported |
 | Persona login fails | step 2 | that persona's checks `blocked` (no cascade) |
 | Mutation consent | step 4 | HIL (all / selected / none) |

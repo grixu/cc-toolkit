@@ -38,8 +38,9 @@ exactly it says what to send and what came back.
 
 ## Procedure
 
-1. **Sessions.** As in the brief: `curl -H "Cookie: $(cat <file>)"` for the API; for the UI,
-   export `AGENT_BROWSER_SESSION=explore` before any `agent-browser` command, and close only that
+1. **Sessions.** As in the brief: `curl -H "@<file>"` for the API, never reading the file into the
+   command line; for the UI, export `AGENT_BROWSER_SESSION=x-<HHMMSS of the run directory's name>`,
+   which no other live run shares, before any `agent-browser` command, and close only that
    session at the end, never `agent-browser close --all`.
 2. **Each charter, at most 25 commands.** Try, observe, vary. Record for every behaviour worth a
    lead the exact command (with `$WORK` and secret files left as references, never their values),
@@ -60,6 +61,14 @@ lead, however odd it looks — read the brief's oracle before you write one up.
 - **Consent bounds you like any suite.** Mutations only on the surfaces the brief clears; under
   `none`, read-only requests and attempts you expect to be denied. No environment mutation: no
   restarts, no seeding, no `docker` commands.
+- **Commands survive the shell.** It may be zsh with the user's aliases: quote every URL and every
+  argument holding `?`, `*`, `[` or `&`, because an unmatched glob aborts the whole command line;
+  write the command out instead of keeping it in a variable, which runs as one word; give a helper
+  function a descriptive name, since one-letter names clash with aliases. After "no matches found"
+  or "command not found", nothing on that line ran: repeat all of it.
+- **Helper files live in the run directory.** A script or generated input goes to `$WORK/scripts/`
+  and the evidence names it there, never under `/tmp` or a scratchpad. Paths in `rm` are written
+  out literally, with no variable or glob.
 - **Leave state as you found it.** A record you created under consent is deleted by its recorded
   id before you finish, and listed in the notes.
 - **No verdicts.** No `PASS` or `FAIL` anywhere in your output.

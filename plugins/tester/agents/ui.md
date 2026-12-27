@@ -35,7 +35,8 @@ decides pass/fail.
 
 ## Procedure
 
-1. **Session — isolate it first.** Export `AGENT_BROWSER_SESSION=<your suite id>` (e.g. `s3s4`)
+1. **Session — isolate it first.** Export `AGENT_BROWSER_SESSION=<suite id>-<HHMMSS of the run
+   directory's name>` (e.g. `s3-204512`; another run on this machine may have a suite `s3` too)
    as the very first thing you do, before any other `agent-browser` command: UI suites run in
    parallel and a shared browser state collides. Close only your own session at the end
    (`agent-browser close`) — never `agent-browser close --all`, which kills a sibling suite's
@@ -63,6 +64,14 @@ decides pass/fail.
 
 ## Hard rules
 
+- **Commands survive the shell.** It may be zsh with the user's aliases: quote every URL and every
+  argument holding `?`, `*`, `[` or `&`, because an unmatched glob aborts the whole command line;
+  write the command out instead of keeping it in a variable, which runs as one word; give a helper
+  function a descriptive name, since one-letter names clash with aliases. After "no matches found"
+  or "command not found", nothing on that line ran: repeat all of it.
+- **Helper files live in the run directory.** A script or generated input goes to `$WORK/scripts/`
+  and the evidence names it there, never under `/tmp` or a scratchpad. Paths in `rm` are written
+  out literally, with no variable or glob.
 - **agent-browser only.** No other browser tooling, no raw DevTools, no HTTP call standing
   in for UI behavior.
 - **No pass without command proof.** Seeing it on a snapshot is not an assertion; only an

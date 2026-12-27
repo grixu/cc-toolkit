@@ -87,6 +87,14 @@ See `${CLAUDE_PLUGIN_ROOT}/references/FAULT_INJECTION.md` for the full guide.
   which opens a new environment generation: the pre-fault sanity call, the proxy's hit count and
   any log offset you took before it are void. Re-establish them after the restart — an
   under-fault reading compared against a baseline from the previous generation proves nothing.
+- **Commands survive the shell.** It may be zsh with the user's aliases: quote every URL and every
+  argument holding `?`, `*`, `[` or `&`, because an unmatched glob aborts the whole command line;
+  write the command out instead of keeping it in a variable, which runs as one word; give a helper
+  function a descriptive name, since one-letter names clash with aliases. After "no matches found"
+  or "command not found", nothing on that line ran: repeat all of it.
+- **Helper files live in the run directory.** A script or generated input goes to `$WORK/scripts/`
+  and the evidence names it there, never under `/tmp` or a scratchpad. Paths in `rm` are written
+  out literally, with no variable or glob.
 - **Teardown always runs.** Never leave the dependency paused/stopped or a proxy container
   behind. If recovery cannot be confirmed, say so loudly in the notes.
 - **`blocked`/`error`/`skip` ≠ FAIL.** Mechanism unavailable (not pausable, base-URL not

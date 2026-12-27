@@ -18,8 +18,9 @@ unsaved `${user_config.X}` as literal text. A new setting goes into `plugin.json
 
 The prompt surface is three directories with different rules:
 
-- `commands/run.md` — the one executable prompt, `disable-model-invocation: true`. It runs in
-  the user's main thread and owns every HIL, every consent gate, and the triage.
+- `commands/run.md` — the one executable prompt. The user or the model may start it (owner
+  decision, 2026-12-27: project rules ask for it), so its description is loaded in every session
+  and the step 4 consent question is the safeguard. It runs in the user's main thread and owns every HIL, every consent gate, and the triage.
 - `agents/` — the four suite executors (`api`, `ui`, `fault`, `explore`). Each runs in a **fresh context
   that never sees the command or its references**, so a rule an executor must follow belongs in
   the agent definition even when `run.md` states it too. That duplication is correct and must
@@ -134,6 +135,7 @@ dev tooling, not shipped runtime.
 ```bash
 pnpm eval:tester            # full run (needs Docker; agent-browser optional)
 pnpm eval:tester:fixture    # reset + verify the fixture only, no tokens
+scripts/run-evals.sh tester rerun   # --rerun after a fix that breaks a passed row
 ```
 
 The answer key lives outside `evals/fixtures/target-app/` so the agent under test never reads it

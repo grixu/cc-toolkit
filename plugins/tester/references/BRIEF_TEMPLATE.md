@@ -35,7 +35,8 @@ You are verifying <scope> on a LOCAL/STAGING running stack (branch `<branch>`, r
 - UI base (if any): `<http://localhost:PORT>`.
 
 ## Personas & cookie files
-Cookie header = one line, ready for `curl -H "Cookie: $(cat FILE)"`. Files live in
+Header file = one line, the whole header (`Cookie: name=value`), ready for `curl -H "@FILE"`: curl
+reads it, so the value never enters a command line. Files live in
 `$WORK/secrets/`, which step 7 removes.
 | Persona | Login/email | id | Expected roles/perms | Cookie header file |
 |---|---|---|---|---|
@@ -48,7 +49,9 @@ UI-login only — read into a shell var, never echoed into a table, note, or fil
 | probe | command | result | gen |
 |---|---|---|---|
 | API | `<curl … <base>/<route outside the scope>>` | <200, envelope as above> | gen-1 |
-| session <persona> | `<curl -H "$A" <base>/<current-user route>>` | <returns id …> | gen-1 |
+| session <persona> | `<curl -H "@<header file>" <base>/<current-user route>>` | <returns id …> | gen-1 |
+| request shape: read | `<the curl pattern below, verbatim, on a safe GET>` | <200> | gen-1 |
+| request shape: write | `<the curl pattern below, verbatim, on a write that must be denied>` | <403/401; nothing changed> | gen-1 |
 | UI <route> | `<agent-browser is visible <landmark> --json>` | <true; route warmed> | gen-1 |
 | dependency <name> | `<docker inspect … ; probe through the app>` | <running, reachable> | gen-1 |
 
@@ -70,8 +73,10 @@ resting on it, never a FAIL.
 ## curl pattern
 ```bash
 WORK=<the run's work dir>
-A="Cookie: $(cat $WORK/secrets/<persona>.cookieheader.txt)"
-curl -s -o /tmp/body -w "HTTP %{http_code}\n" -H "$A" <base>/<route>; cat /tmp/body
+curl -s -w "\nHTTP %{http_code}\n" -H "@$WORK/secrets/<persona>.cookieheader.txt" "<base>/<route>"
+# a write also carries what the app demands of its own client:
+curl -s -w "\nHTTP %{http_code}\n" -X <METHOD> -H "@$WORK/secrets/<persona>.cookieheader.txt" \
+  -H "Origin: <ui-base>" -H "content-type: application/json" -d '<body>' "<base>/<route>"
 ```
 Cookies may expire mid-run (JWT ~1h). A 401 where 200/403 is expected → report
 "cookie expired", never a false FAIL.
@@ -82,7 +87,7 @@ comes from an assertion command with `--json` (`is visible`, `get text`, `get ur
 `eval`), never from eyeballing a snapshot. Screenshot failing checks into `$WORK/`.
 
 ⚠️ **Session isolation is mandatory** — UI suites run in parallel. Each suite exports
-`AGENT_BROWSER_SESSION=<suite id>` (e.g. `s3s4`) as its first command and closes only its own
+`AGENT_BROWSER_SESSION=<suite id>-<HHMMSS of this run>` (e.g. `s3-204512`) as its first command and closes only its own
 session at the end — never `agent-browser close --all`.
 ```bash
 PW="$(cat "$WORK/secrets/<persona>.pass")"  # read into a var; never echo it
@@ -95,15 +100,15 @@ Stable UI hooks on the surface under test (prefer them over raw CSS):
 `<data-testid list, e.g. share-card / share-success / share-error — or "none, use role/label">`.
 
 ## DB access (read-only SELECTs unless the safety rules clear a seed)
-Whichever of these the stack actually offers — a subagent has the same MCP tools as the main
-thread, so a DB reachable only through MCP is not a reason to skip the fan-out.
+Executors have `Bash`, `Read` and `Write`, no MCP tools. A DB reachable only through MCP is queried
+by the main thread: name the rows it runs here, and their suite's executor runs the rest.
 ```bash
 # shell client
 <e.g. docker exec -e PGPASSWORD=… <pg-container> psql -U … -d … -c "SQL">
 ```
 ```
-# or MCP: tool <mcp__…__run_sql>, projectId=<…>, branchId=<… — the non-prod branch
-# verified in step 2>. Pass these exact ids; never re-resolve them yourself.
+# or MCP, main thread only: tool <mcp__…__run_sql>, projectId=<…>, branchId=<… — the non-prod
+# branch verified in step 2>
 ```
 
 ## Dependency / fault surface (for the fault suite)
@@ -160,7 +165,7 @@ Return only a compact markdown table — one row per check —
 `| AC/ref | check | expected | actual | PASS/FAIL |` — then `NOTES:` up to 5 bullets.
 The first cell names the criterion and the check id together, e.g. `AC-4 S4-2`.
 No curl bodies, no logs. Use BLOCKED/ERROR (not FAIL) when a check could not run.
-The commands and deciding output go to `$WORK/evidence/<suite id>.md` instead, secret files
+Helper scripts go to `$WORK/scripts/`. The commands and deciding output go to `$WORK/evidence/<suite id>.md` instead, secret files
 named by path, never quoted.
 ```
 
