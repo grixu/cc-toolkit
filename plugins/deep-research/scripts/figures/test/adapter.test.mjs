@@ -124,6 +124,15 @@ test('a skill figure and a generator figure inlined together share no id', async
   for (const reference of referencesIn(skill.html + own.html)) assert.ok(ids.includes(reference), reference)
 })
 
+test('a flow whose word is too wide for the generator is still drawn by the skill', async () => {
+  const runner = spyRunner(SKILL_SVG)
+  const spec = flowSpec({ nodes: flowSpec().nodes.map((node, index) => index === 0 ? { ...node, label: 'Supercalifragilisticexpialidociousness' } : node) })
+
+  const result = await renderWithSkill(spec, { skill: 'archify', runner })
+
+  assert.equal(result.via, 'skill')
+})
+
 test('an invalid spec is refused before the skill is called', async () => {
   const runner = spyRunner(SKILL_SVG)
 

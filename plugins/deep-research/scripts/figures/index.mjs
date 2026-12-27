@@ -29,22 +29,25 @@ export function validate(spec) {
 
 export function render(spec, { idPrefix } = {}) {
   const prefix = idPrefix ?? 'fig-' + (spec && spec.id)
-  const { ok, errors } = validate(spec)
-  if (!ok) {
-    const [first] = errors
-    throw Object.assign(new FigureError('spec/invalid', 'invalid figure spec: ' + first.path + ' ' + first.message, { path: first.path, hint: first.hint }), { errors })
-  }
+  refuseInvalid(validate(spec).errors)
   return draw(spec, prefix)
 }
 
+// Only the spec's shape is checked before the skill: the generator's own text-fit limits must not cost the skill's drawing.
 export async function renderWithSkill(spec, { skill, runner, idPrefix, timeoutMs } = {}) {
   const prefix = idPrefix ?? 'fig-' + (spec && spec.id)
-  const ootb = render(spec, { idPrefix: prefix })
-  if (spec.kind !== 'flow' || !skill || typeof runner !== 'function') return { html: ootb, via: 'ootb', fallback: null }
+  if (spec.kind !== 'flow' || !skill || typeof runner !== 'function') return { html: render(spec, { idPrefix: prefix }), via: 'ootb', fallback: null }
+  refuseInvalid(validateSpec(spec))
 
   const outcome = await runSkill({ spec, skill, runner, prefix, timeoutMs, describe: describeFlow })
   if (outcome.svg) return { html: outcome.svg, via: 'skill', fallback: null }
-  return { html: ootb, via: 'ootb', fallback: { skill, code: outcome.failure.code, message: outcome.failure.message } }
+  return { html: render(spec, { idPrefix: prefix }), via: 'ootb', fallback: { skill, code: outcome.failure.code, message: outcome.failure.message } }
+}
+
+function refuseInvalid(errors) {
+  if (!errors.length) return
+  const [first] = errors
+  throw Object.assign(new FigureError('spec/invalid', 'invalid figure spec: ' + first.path + ' ' + first.message, { path: first.path, hint: first.hint }), { errors })
 }
 
 function draw(spec, prefix) {
