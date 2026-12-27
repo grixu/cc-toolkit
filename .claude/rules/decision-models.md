@@ -213,6 +213,22 @@ Numbers in `plugins/collegium/evals/model-choice/README.md`; run logs in its git
 - **Check that every option still gets picked.** Both new arms gained hits overall while never choosing low, which the old
   Gemini did; the total hid it until a verifier counted picks per option.
 
+## What size added (2026-12-27)
+
+Numbers and arms in the git-ignored `plugins/deep-research/evals/local/panel-prompts/RUNS.md` (in R2).
+
+- **A count in an option's text decides for both models.** deep-research's size options said "a comparison of 4 or more
+  options → large"; Jev 1.16 and Gemini 2 both followed it literally and sent four medium questions to large in agreement,
+  so agreement was no safeguard. Defining the unit to count ("a sub-question is one point to investigate; the same point
+  checked for several items counts once") took the panel from 16/24 to 19/24 (holdout 9/12 against 7/12, at the bar).
+- **Decide whether the label or the option text is right before a round.** The over-sized questions matched the option
+  text and contradicted the dataset's labels; the owner's call on one example (medium) set what the round had to change.
+- **A tie rule is a decision too; score it.** "Take the larger size on a split" over-sized every split it settled
+  (3 of 3, then 4 of 4), while one backend alone was right on most of them. The owner moved splits to an LLM (the
+  planner picks one of the two sizes); a split exists only when both keys are set.
+- **Check that production ever exercised the decision.** Every milestone run passed `--size`, so the size question had
+  never run live; replaying production's request on the labelled questions was the first measurement.
+
 ## How to run the move
 
 1. Ask the owner up front for the error budget (as realized wrong in leave-one-run-out), the dev progress metric,
