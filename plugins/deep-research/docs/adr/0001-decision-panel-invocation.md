@@ -108,22 +108,18 @@ Repo examples (read in this worktree):
 - `plugins/fd3/workflows/implement-run.js` — `agent()` calls use `agentType`, `label`, `phase`, `schema`,
   `model`, `effort`; no tool list.
 
-Transcripts under `/Users/mateusz/.ccs/instances/personal/projects/` (workflow agents are stored in
+Local Claude Code session transcripts (workflow agents are stored in
 `<session>/subagents/workflows/wf_*/agent-*.jsonl`; 5,341 such files were scanned for `mcp__` tool calls):
 
-- Clean spike, default `agent()` calling a mod tool: session
-  `-private-tmp-claude-501--Users-mateusz-grixu-cc-toolkit-collegium-f3b056c1-0ca5-4c1a-a288-37fb757fd610-scratchpad-spike-subagent/30efba59-0430-4d43-a448-0a029f5863f1`,
-  workflow `wf_87d8b5dc-5e0`, `agent-a0db897d699a26e46.jsonl`. The agent ran
+- Clean spike, default `agent()` calling a mod tool, in a scratch session. The agent ran
   `ToolSearch select:mcp__modprobe__echo_probe`, then called the tool; result
-  `ECHO_PROBE_OK marker=7f3a calls=1 agentId=a0db897d699a26e46`. `modprobe` is a plugin whose tools come
+  `ECHO_PROBE_OK marker=7f3a calls=1`. `modprobe` is a plugin whose tools come
   from `$.tool.register` (its MCP instruction line says so). The parent session closed with "the spike
   answer is yes". The script passed no tool option.
 - Custom agent type with the MCP tool in its frontmatter: 25 workflow agents of type
   `code-review:scanner` called `mcp__collegium__collegium_run` and `_result`, 24 of them with no ToolSearch
-  call, e.g. `-Users-mateusz-vsf-console-monorepo-machine-users/6e75e9de-b914-43f0-872e-d55bd7f77bf8/subagents/workflows/wf_a701781d-13a/agent-a352dc940045eaf7f.jsonl`
-  (the call returned `is_error: false`; its result body is empty in the transcript, so only that the
+  call (a sampled call returned `is_error: false`; its result body is empty in the transcript, so only that the
   call ran without error is evidenced).
-- Another mod tool from default workflow subagents: 72 agents called `mcp__code-review__change_types`, e.g.
-  `-Users-mateusz-bizwave-calendar-api-feat-slot-host/d4832d15-3aba-4003-bbec-012f9835b75e/subagents/workflows/wf_e9842785-e37/agent-af9b8787a7af44d92.jsonl`.
+- Another mod tool from default workflow subagents: 72 agents called `mcp__code-review__change_types`.
   Caveat: those agents ran the `cr-prepare` skill, whose `allowedTools` lists the tool, so this shows
   the tool is callable from a workflow agent, not that no grant is needed.
