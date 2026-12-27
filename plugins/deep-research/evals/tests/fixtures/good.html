@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><title>Which managed queue fits 5 million events a month?</title><style>body { color: #111; }</style></head>
+<body>
+<h1>Which managed queue fits 5 million events a month?</h1>
+<section id="answer">
+<h2>Answer</h2>
+<p>Queue A costs $25 a month, Queue B $40 <a href="#src-1">[1]</a> <a href="#src-2">[2]</a>. Queue A is the cheaper default.</p>
+</section>
+<h2>Comparison table</h2>
+<table>
+<tr><th>Option</th><th>Monthly cost</th></tr>
+<tr><td>Queue A</td><td>$25</td></tr>
+<tr><td>Queue B</td><td>$40</td></tr>
+</table>
+<h2>Findings</h2>
+<p>Queue A bills $0.50 per million messages <a href="#src-1">[1]</a>. Queue B adds a $30 base fee <a href="#src-2">[2]</a>.</p>
+<h2>Contradictions</h2>
+<p>None found between the sources.</p>
+<h2>Open questions</h2>
+<ul><li>Whether Queue B charges its base fee per region.</li></ul>
+<h2>Follow-ups</h2>
+<ul><li>What does cross-region replication cost on Queue A?</li></ul>
+<h2>Sources</h2>
+<ol>
+<li id="src-1"><a href="https://queue-a.example/pricing">Queue A pricing</a> (accessed 2026-12-01)</li>
+<li id="src-2"><a href="https://queue-b.example/pricing?plan=pro&amp;region=eu">Queue B pricing</a> (accessed 2026-12-01)</li>
+</ol>
+<h2>Confidence &amp; method</h2>
+<p>High confidence. Two sources, one research round.</p>
+</body>
+</html>

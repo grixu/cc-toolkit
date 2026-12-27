@@ -1,0 +1,59 @@
+/* deep-research figures: colours for the dr-chart classes the generator emits.
+   Every colour is a report token, so light/dark, print and a repo design apply without edits.
+   Font sizes are set on the elements (font-size attributes) so the generator's text measuring
+   and the drawn text come from one place. */
+
+.dr-chart {
+  /* Muted text over the surface clears 3:1 against the figure background in both themes;
+     the border tokens give under 2:1 there. */
+  --dr-chart-bar: color-mix(in oklab, var(--dr-text-muted) 70%, var(--dr-surface));
+  --dr-chart-bar-strong: var(--dr-text-body);
+  --dr-chart-grid: var(--dr-border);
+
+  display: block;
+  font-family: var(--dr-font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.dr-chart__grid { stroke: var(--dr-chart-grid); stroke-width: 1; }
+.dr-chart__axis { stroke: var(--dr-border-strong); stroke-width: 1.5; }
+
+.dr-chart__label { fill: var(--dr-text-body); }
+.dr-chart__label--accent { fill: var(--dr-accent-strong); font-weight: var(--dr-weight-bold); }
+.dr-chart__value { fill: var(--dr-text-heading); font-weight: var(--dr-weight-medium); }
+.dr-chart__tick, .dr-chart__axis-title, .dr-chart__edge-label, .dr-chart__node-detail { fill: var(--dr-text-muted); }
+
+/* Bars and legend swatches. Series differ by tone and by fill, never by hue alone. */
+.dr-chart__bar { fill: var(--dr-chart-bar); }
+.dr-chart__bar--s0 { fill: var(--dr-chart-bar-strong); }
+.dr-chart__bar--s1 { fill: var(--dr-chart-bar); }
+.dr-chart__bar--s2 { fill: var(--dr-surface); stroke: var(--dr-chart-bar); stroke-width: 2; }
+.dr-chart__bar--accent { fill: var(--dr-accent-strong); stroke: none; }
+
+/* Lines. Dash patterns separate the series when colour cannot (print, colour blindness). */
+.dr-chart__line { fill: none; stroke: var(--dr-chart-bar); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dr-chart__line--s0 { stroke: var(--dr-chart-bar-strong); }
+.dr-chart__line--s1 { stroke-dasharray: 7 4; }
+.dr-chart__line--s2 { stroke-dasharray: 2 4; }
+.dr-chart__line--accent { stroke: var(--dr-accent-strong); stroke-dasharray: none; stroke-width: 2.5; }
+
+.dr-chart__point { stroke: var(--dr-surface); stroke-width: 1.5; fill: var(--dr-chart-bar); }
+.dr-chart__point.dr-chart__line--s0 { fill: var(--dr-chart-bar-strong); }
+.dr-chart__point.dr-chart__line--accent { fill: var(--dr-accent-strong); }
+
+/* Flow. */
+.dr-chart__node { fill: var(--dr-surface-sunken); stroke: var(--dr-border-strong); stroke-width: 1; }
+.dr-chart__node--accent { fill: var(--dr-accent-tint); stroke: var(--dr-accent); stroke-width: 1.5; }
+.dr-chart__node-label { fill: var(--dr-text-heading); font-weight: var(--dr-weight-medium); }
+.dr-chart__edge { stroke: var(--dr-text-muted); stroke-width: 1.5; }
+.dr-chart__arrowhead { fill: var(--dr-text-muted); }
+
+/* compare-table: the report's own table styles do the work; this only adds the highlighted row. */
+.dr-compare tr[data-recommended-row] > * { background: var(--dr-accent-tint); }
+.dr-compare tr[data-recommended-row] > [data-recommended] {
+  box-shadow: inset 0 var(--dr-rule-strong) 0 var(--dr-accent), inset 0 calc(-1 * var(--dr-rule-strong)) 0 var(--dr-accent);
+}
+
+@media print {
+  .dr-chart { print-color-adjust: exact; }
+}

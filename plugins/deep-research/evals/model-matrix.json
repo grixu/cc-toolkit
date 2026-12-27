@@ -1,0 +1,207 @@
+{
+  "description": "Per-step model sweep for the deep-research workflow. Each arm changes one step of the baseline; effort is stepped down before the model, so an arm with \"after\" runs only when that arm was accepted. sweep.mjs reads this file.",
+  "baseline": {
+    "id": "baseline",
+    "models": {
+      "plan": {
+        "model": "sonnet",
+        "effort": "medium"
+      },
+      "retriever": {
+        "model": "sonnet",
+        "effort": "medium"
+      },
+      "refuter": {
+        "model": "sonnet",
+        "effort": "medium"
+      },
+      "conflict": {
+        "model": "sonnet",
+        "effort": "medium"
+      },
+      "coverage": {
+        "model": "sonnet",
+        "effort": "medium"
+      },
+      "synth": {
+        "model": "opus",
+        "effort": "high"
+      },
+      "repair": {
+        "model": "haiku",
+        "effort": "medium"
+      },
+      "followups": {
+        "model": "haiku",
+        "effort": "low"
+      },
+      "judge": {
+        "model": "haiku",
+        "effort": "low"
+      },
+      "runner": {
+        "model": "haiku",
+        "effort": "low"
+      },
+      "escalatedRunner": {
+        "model": "sonnet",
+        "effort": "low"
+      },
+      "scribe": {
+        "model": "haiku",
+        "effort": "low"
+      },
+      "reader": {
+        "model": "haiku",
+        "effort": "low"
+      }
+    }
+  },
+  "arms": [
+    {
+      "id": "synth-effort-medium",
+      "step": "synth",
+      "change": {
+        "effort": "medium"
+      }
+    },
+    {
+      "id": "synth-sonnet",
+      "step": "synth",
+      "change": {
+        "model": "sonnet"
+      },
+      "after": "synth-effort-medium"
+    },
+    {
+      "id": "plan-effort-low",
+      "step": "plan",
+      "change": {
+        "effort": "low"
+      }
+    },
+    {
+      "id": "plan-haiku",
+      "step": "plan",
+      "change": {
+        "model": "haiku"
+      },
+      "after": "plan-effort-low"
+    },
+    {
+      "id": "retriever-effort-low",
+      "step": "retriever",
+      "change": {
+        "effort": "low"
+      }
+    },
+    {
+      "id": "retriever-haiku",
+      "step": "retriever",
+      "change": {
+        "model": "haiku"
+      },
+      "after": "retriever-effort-low"
+    },
+    {
+      "id": "refuter-effort-low",
+      "step": "refuter",
+      "change": {
+        "effort": "low"
+      }
+    },
+    {
+      "id": "refuter-haiku",
+      "step": "refuter",
+      "change": {
+        "model": "haiku"
+      },
+      "after": "refuter-effort-low"
+    },
+    {
+      "id": "conflict-effort-low",
+      "step": "conflict",
+      "change": {
+        "effort": "low"
+      }
+    },
+    {
+      "id": "conflict-haiku",
+      "step": "conflict",
+      "change": {
+        "model": "haiku"
+      },
+      "after": "conflict-effort-low"
+    },
+    {
+      "id": "coverage-effort-low",
+      "step": "coverage",
+      "change": {
+        "effort": "low"
+      }
+    },
+    {
+      "id": "coverage-haiku",
+      "step": "coverage",
+      "change": {
+        "model": "haiku"
+      },
+      "after": "coverage-effort-low"
+    },
+    {
+      "id": "repair-effort-low",
+      "step": "repair",
+      "change": {
+        "effort": "low"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "tls-certificate-lifetimes",
+      "size": "small"
+    },
+    {
+      "id": "github-actions-runners",
+      "size": "medium"
+    }
+  ],
+  "trials": 3,
+  "panel": 1,
+  "metrics": {
+    "quality": [
+      "criteria coverage (criteria passed / total)",
+      "claim accuracy on checkable claims (supported / (supported + contradicted))",
+      "code-metric problems (grade.mjs problems; the HTML citation artifact is replaced by htmlCitations.unresolved)"
+    ],
+    "efficiency": [
+      "cost_usd of the research run (total_cost_usd, subagents included)",
+      "wall time of the run",
+      "tokens and cost per model family from modelUsage (the harness exposes no per-step split)"
+    ]
+  },
+  "decision": {
+    "ciLevel": 0.95,
+    "bootstrapResamples": 10000,
+    "seed": 20261221,
+    "qualityMargin": -0.05,
+    "maxProblemsIncrease": 1,
+    "rule": "Per arm, pair every trial with the baseline trial of the same case and take the delta. Bootstrap the mean delta, resampling trials within each case; the point estimate is the mean of the per-case means. Accept the cheaper setting when the lower CI bound of both the coverage delta and the accuracy delta is above qualityMargin, the mean cost delta is below zero and the mean problems delta is at most maxProblemsIncrease. A missing or invalid run (no report, resolved models differ from the arm, no checkable claim) makes the arm incomplete, never accepted."
+  },
+  "estimates": {
+    "usdPerRun": {
+      "small": 4.7,
+      "medium": 9.4
+    },
+    "minutesPerRun": {
+      "small": 10,
+      "medium": 19
+    },
+    "basis": "medium: run r01 of the milestone harness; small assumed half of medium, to be replaced by the first sweep runs"
+  },
+  "tokens": {
+    "work": "6k6apgtvljw2ukn452bumpelma",
+    "work2": "u2l6lij3xkgnaxq7hcnfg77wj4",
+    "work3": "ejaqdwgkukgiye6qabwe7qj54i"
+  }
+}

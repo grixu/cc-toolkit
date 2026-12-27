@@ -1,7 +1,7 @@
 import { readWireAnswers, RETRYABLE_STATUSES, type Answers, type DecisionProvider, type DecisionRequest, type Failure, type Question } from '../decision.ts'
 
 export const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/decisions'
-export const GEMINI_MODEL = 'gemini-decision-1'
+export const GEMINI_MODEL = 'gemini-decision-2'
 
 // Gemini takes text input, so the input travels as JSON text whose keys the questions already name in backticks.
 export function geminiBody(model: string, request: DecisionRequest): string {

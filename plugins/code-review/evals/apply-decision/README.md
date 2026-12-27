@@ -25,7 +25,7 @@ to the ignored `evals/.results/apply-decision/<tag>/`. Copy the answers a result
 - `--limit` runs only the first N cases;
 - `--concurrency` sets how many requests are in flight, 4 by default;
 - `--all-types` adds the follow-up and design-choice lines;
-- `--model` picks the model; without it the adapter's default (`jev-1.14.0`, `gemini-decision-1`) is asked, not the
+- `--model` picks the model; without it the adapter's default (`jev-1.14.0`, `gemini-decision-2`) is asked, not the
   one production uses;
 - `--prompts gd<n>` (Gemini) or `jv<n>` (Jev) asks this folder's `prompts-<version>.mjs` instead of production's
   questions. With `current`, Gemini already gets production's own wording (`gd4`), since the request carries it;

@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Actions runners in December 2026: hosted, managed and ephemeral self-hosted</title>
+
+</head>
+<body class="dr">
+<a class="dr-skip" href="#answer">Skip to the answer</a>
+<div class="dr-page">
+
+<header class="dr-masthead">
+  <p class="dr-eyebrow">Research report · <time datetime="2026-12-21">December 21, 2026</time></p>
+  <h1 class="dr-title">GitHub Actions runners in December 2026: hosted, managed and ephemeral self-hosted</h1>
+  <p class="dr-question">Compare where to run GitHub Actions runners in December 2026: GitHub-hosted Linux, managed runners, and ephemeral self-hosted cloud VMs. Compare effective cost at 10,000 Linux x64 build minutes per month, isolation and security for untrusted pull requests, maintenance, and when each option makes sense. Prefer official pricing and security docs and cite sources.</p>
+  <ul class="dr-meta">
+    <li><span class="dr-meta__label">Size</span> <span class="dr-meta__value">medium</span></li>
+    <li><span class="dr-meta__label">Sources</span> <span class="dr-meta__value">12</span></li>
+    <li><span class="dr-meta__label">Claims verified</span> <span class="dr-meta__value">131 / 136</span></li>
+    
+  </ul>
+</header>
+
+<nav class="dr-toc" aria-label="Contents">
+  <p class="dr-toc__title">Contents</p>
+  <ol>
+    <li><a href="#answer">Answer</a></li>
+    <li><a href="#compare">Comparison</a></li>
+    <li><a href="#findings">Findings</a></li>
+    <li><a href="#contradictions">Contradictions</a></li>
+    <li><a href="#open-questions">Open questions</a></li>
+    <li><a href="#follow-ups">Follow-ups</a></li>
+    <li><a href="#sources">Sources</a></li>
+    <li><a href="#method">Confidence and method</a></li>
+    
+  </ol>
+</nav>
+
+<main class="dr-main">
+
+<section id="answer" class="dr-section dr-answer" aria-labelledby="answer-h">
+  <h2 id="answer-h">Answer</h2>
+  <p class="dr-bottomline">For 10,000 Linux x64 minutes a month, GitHub-hosted standard 2-core runners cost $0.006/min, or $60 gross, and Enterprise Cloud's $300 included usage covers 50,000 such minutes <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a><a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>. Blacksmith lists $0.004/min ($40, about $28 after 3,000 free minutes) <a class="dr-cite" href="#src-7" data-tier="primary"><span class="dr-cite__n">7</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Pricing - Blacksmith</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a>, and an ephemeral EC2 c7i.large costs $0.08925/hr on-demand <a class="dr-cite" href="#src-16" data-tier="primary"><span class="dr-cite__n">16</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">AWS EC2 On-Demand price map, US East (N. Virginia), Linux</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>b0.p.awsstatic.com</span></span></a>, with no GitHub fee while the $0.002/min self-hosted charge stays postponed <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a><a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Update to GitHub Actions pricing - GitHub Changelog</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blog.github.com</span></span></a>. For untrusted pull requests, GitHub's docs favor hosted runners, which run in ephemeral clean VMs, and say self-hosted runners should almost never be used for public repositories <a class="dr-cite" href="#src-6" data-tier="primary"><span class="dr-cite__n">6</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Secure use reference - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</p>
+  
+  <dl class="dr-keyfigs">
+    
+    <div class="dr-keyfig">
+      <dt>GitHub-hosted standard Linux 2-core x64</dt>
+      <dd class="dr-keyfig__value"><data value="0.006" data-claim="C1">$0.006/min</data></dd>
+      <dd class="dr-keyfig__note">$60 gross for 10,000 minutes, with each job rounded up to the whole minute <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></dd>
+    </div>
+    
+    <div class="dr-keyfig">
+      <dt>Minutes covered by Enterprise Cloud&#39;s $300 included usage</dt>
+      <dd class="dr-keyfig__value"><data value="50000" data-claim="C3">50,000 min</data></dd>
+      <dd class="dr-keyfig__note">Included usage is a dollar credit: Free $12, Team $18, Enterprise Cloud $300 <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></dd>
+    </div>
+    
+    
+    
+    
+    
+  </dl>
+  
+  <ul class="dr-points">
+    <li><strong>Cost at 10,000 minutes:</strong> hosted standard Linux is $60 gross <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>. On Enterprise Cloud the $300 included usage covers 50,000 minutes, while the Free ($12) and Team ($18) credits offset only part of it <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>. Larger runners cost $120 at 4-core and $220 at 8-core <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</li>
+    <li><strong>Self-hosted is cheapest on paper:</strong> GitHub charges nothing for self-hosted usage today, after postponing a $0.002/min fee <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a><a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Update to GitHub Actions pricing - GitHub Changelog</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blog.github.com</span></span></a>. EC2 compute for 10,000 minutes is roughly $14.2 on-demand or $6.2 spot on a c6i.large <a class="dr-cite" href="#src-9" data-tier="reputable-secondary"><span class="dr-cite__n">9</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">c6i.large pricing and specs - Vantage</span><span class="dr-cite__where"><span class="dr-tier" data-tier="reputable-secondary">Secondary</span>instances.vantage.sh</span></span></a>. But you pay for the machines and their upkeep, including OS and software updates <a class="dr-cite" href="#src-5" data-tier="primary"><span class="dr-cite__n">5</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Self-hosted runners - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</li>
+    
+    
+    
+  </ul>
+</section>
+
+<section id="compare" class="dr-section dr-comparison" aria-labelledby="compare-h">
+  <h2 id="compare-h">Comparison</h2>
+  <p class="dr-section__intro"><p>The four options compared side by side for Linux x64 jobs at 10,000 minutes a month. Dollar amounts at 10,000 minutes come from the listed claims. Self-hosted figures cover raw compute only.</p></p>
+  <div class="dr-table-wrap" role="region" aria-labelledby="compare-cap" tabindex="0">
+    <table class="dr-compare" style="--dr-columns: 5">
+      <caption id="compare-cap" class="dr-visually-hidden">GitHub Actions Linux x64 runner options, December 2026</caption>
+      <colgroup><col><col class="dr-compare__rec"><col><col><col></colgroup>
+      <thead>
+        <tr><th scope="col">Criterion</th><th scope="col" data-recommended><span class="dr-rec-flag">Recommended</span>GitHub-hosted standard Linux</th><th scope="col">GitHub larger runners</th><th scope="col">Third-party managed (Blacksmith)</th><th scope="col">Ephemeral self-hosted cloud VMs</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Linux x64 list price</th><td data-recommended><data value="0.006" data-claim="C1">$0.006</data>/min for 2-core <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></td><td>$0.006/min Advanced 2-core, $0.012/min 4-core, $0.022/min 8-core <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></td><td><data value="0.004" data-claim="C101">$0.004</data>/min Ubuntu x64 <a class="dr-cite" href="#src-7" data-tier="primary"><span class="dr-cite__n">7</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Pricing - Blacksmith</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a></td><td>c7i.large <data value="0.08925" data-claim="C79">$0.08925</data>/hr on-demand <a class="dr-cite" href="#src-16" data-tier="primary"><span class="dr-cite__n">16</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">AWS EC2 On-Demand price map, US East (N. Virginia), Linux</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>b0.p.awsstatic.com</span></span></a>. Spot is up to 90% off <a class="dr-cite" href="#src-17" data-tier="primary"><span class="dr-cite__n">17</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Amazon EC2 Spot Instances Pricing</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>aws.amazon.com</span></span></a>. No GitHub fee today <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></td></tr>
+        <tr><th scope="row">Cost at 10,000 minutes</th><td data-recommended>$60 gross <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>. Enterprise Cloud's $300 covers <data value="50000" data-claim="C3">50,000</data> minutes <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></td><td>$60 / $120 / $220 for 2-, 4- and 8-core <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></td><td>$40, or about $28 after 3,000 free minutes <a class="dr-cite" href="#src-7" data-tier="primary"><span class="dr-cite__n">7</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Pricing - Blacksmith</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blacksmith.sh</span></span></a></td><td>About $14.2 on-demand or $6.2 spot for a c6i.large, before overhead <a class="dr-cite" href="#src-9" data-tier="reputable-secondary"><span class="dr-cite__n">9</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">c6i.large pricing and specs - Vantage</span><span class="dr-cite__where"><span class="dr-tier" data-tier="reputable-secondary">Secondary</span>instances.vantage.sh</span></span></a>. The postponed fee would add $20 <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Update to GitHub Actions pricing - GitHub Changelog</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blog.github.com</span></span></a></td></tr>
+        
+        
+        
+        
+        
+        
+      </tbody>
+    </table>
+  </div>
+  </section>
+
+<section id="findings" class="dr-section dr-findings" aria-labelledby="findings-h">
+  <h2 id="findings-h">Findings</h2>
+  
+  <article class="dr-finding" id="q1" aria-labelledby="q1-h">
+    <h3 id="q1-h">What are GitHub-hosted standard Linux x64 runner prices, included free minutes per plan, and the effective monthly cost of 10,000 minutes (including any 2026 pricing changes, such as per-minute platform charges for self-hosted runners)?</h3>
+    <p class="dr-finding__answer">The standard Linux 2-core x64 runner costs $0.006/min, so 10,000 minutes is $60 gross. Included usage is a dollar credit ($12 Free, $18 Team, $300 Enterprise Cloud), and the 2026 self-hosted platform charge was postponed.</p>
+    <div class="dr-prose">
+      <p>GitHub's pricing reference lists the standard Linux 2-core x64 runner (<code>actions_linux</code>) at $0.006 per minute, so 10,000 minutes is $60 before included usage <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>. GitHub rounds each job's partial minutes up to the nearest whole minute <a class="dr-cite" href="#src-1" data-tier="primary"><span class="dr-cite__n">1</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Actions runner pricing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>. Standard GitHub-hosted runners are free in public repositories <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</p><p>Included compute is a dollar amount, not a fixed number of minutes: $12 on Free, $18 on Team and $300 on Enterprise Cloud <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>. GitHub's own guide is that $300 covers 50,000 standard Linux minutes <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>, so 10,000 minutes fits within Enterprise Cloud's allowance. At the same $0.006 rate, the Free and Team credits offset about 2,000 and 3,000 minutes. That is arithmetic on the listed figures, not a number GitHub states. Without a payment method, usage is blocked once included compute is used up, and larger runners require a valid payment method <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</p><p>On 2026 changes, GitHub said it would continue cutting hosted-runner prices by up to 39% on January 1, 2026 <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Update to GitHub Actions pricing - GitHub Changelog</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blog.github.com</span></span></a>. Its pricing-changes page attributes this to a ~40% cut across all runner sizes, paired with a new $0.002/min cloud platform charge <a class="dr-cite" href="#src-4" data-tier="primary"><span class="dr-cite__n">4</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Pricing changes for GitHub Actions</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>github.com</span></span></a>. GitHub had announced a separate $0.002/min charge on self-hosted usage starting March 1, 2026, then postponed it to re-evaluate <a class="dr-cite" href="#src-3" data-tier="primary"><span class="dr-cite__n">3</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Update to GitHub Actions pricing - GitHub Changelog</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>blog.github.com</span></span></a>. The December 2026 billing docs still list self-hosted usage as free and outside included compute <a class="dr-cite" href="#src-2" data-tier="primary"><span class="dr-cite__n">2</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">GitHub Actions billing - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a>.</p>
+    </div>
+  </article>
+  
+</section>
+
+<section id="contradictions" class="dr-section" aria-labelledby="contradictions-h">
+  <h2 id="contradictions-h">Contradictions</h2>
+  
+  <ol class="dr-conflicts">
+    
+    <li class="dr-conflict">
+      <p class="dr-conflict__topic"><span>Static IP and Azure private networking on larger runners</span> <span class="dr-status" data-status="open">Open</span></p>
+      <div class="dr-conflict__claims">
+        
+        <blockquote class="dr-claim">
+          <p>Larger runners offer static IP addresses for firewall allowlists and can connect to Azure private networks.</p>
+          <footer>GitHub Docs, Larger runners <a class="dr-cite" href="#src-10" data-tier="primary"><span class="dr-cite__n">10</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">Larger runners - GitHub Docs</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></footer>
+        </blockquote>
+        
+        <blockquote class="dr-claim">
+          <p>Private networking for GitHub-hosted runners does not support static IP addresses for larger runners; dynamic IPs are used.</p>
+          <footer>GitHub Docs, About Azure private networking <a class="dr-cite" href="#src-19" data-tier="primary"><span class="dr-cite__n">19</span><span class="dr-cite__preview" role="tooltip"><span class="dr-cite__title">About Azure private networking for GitHub-hosted runners</span><span class="dr-cite__where"><span class="dr-tier" data-tier="primary">Primary</span>docs.github.com</span></span></a></footer>
+        </blockquote>
+        
+      </div>
+      <p class="dr-conflict__resolution"><span class="dr-label">Resolution</span> Static IPs and Azure private networking may be separate options that cannot be combined, but the sources do not say so outright. Treat them as mutually exclusive until GitHub's docs confirm otherwise.</p>
+    </li>
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+  </ol>
+</section>
+
+<section id="open-questions" class="dr-section" aria-labelledby="open-questions-h">
+  <h2 id="open-questions-h">Open questions</h2>
+  
+  <ul class="dr-open">
+    
+    <li><p>What are the billing rounding rules and documented concurrency limits for third-party managed runner vendors, and how do they change the effective cost at 10,000 minutes?</p><p class="dr-item__why">The q2 closing criterion is not fully met. GitHub larger-runner and Blacksmith prices are verified, but no vendor's rounding rule or concurrency limit is confirmed from an official source.</p></li>
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+  </ul>
+</section>
+
+<section id="follow-ups" class="dr-section" aria-labelledby="follow-ups-h">
+  <h2 id="follow-ups-h">Follow-ups</h2>
+  <p class="dr-section__intro">Questions this report leaves for a next run.</p>
+  
+  <ol class="dr-followups">
+    
+    <li><p class="dr-followup__q">What are the current official per-minute prices for GitHub larger Linux x64 runners at 2, 4 and 8 vCPU, and for at least one third-party managed runner vendor (for example Blacksmith or Depot), and what is the computed monthly cost at 10,000 minutes? Include each vendor&#39;s billing rounding rules and documented concurrency limits, and reconcile the conflicting concurrency-limit claims for GitHub-hosted runners versus Blacksmith.</p><p class="dr-item__why">This is the open pricing item that no verified claim closed, and folding in the concurrency-limit contradiction lets one research run resolve both the cost comparison and the conflicting limits.</p></li>
+    
+    
+    
+    
+    
+    
+    
+    
+    
+  </ol>
+</section>
+
+<section id="sources" class="dr-section" aria-labelledby="sources-h">
+  <h2 id="sources-h">Sources</h2>
+  <ol class="dr-sources">
+    
+    <li class="dr-source" id="src-1">
+      <span class="dr-source__n" aria-hidden="true">1</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/en/billing/reference/actions-runner-pricing">Actions runner pricing - GitHub Docs</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-2">
+      <span class="dr-source__n" aria-hidden="true">2</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/en/billing/concepts/product-billing/github-actions">GitHub Actions billing - GitHub Docs</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-3">
+      <span class="dr-source__n" aria-hidden="true">3</span>
+      <div>
+        <a class="dr-source__title" href="https://blog.github.com/changelog/2025-12-16-coming-soon-simpler-pricing-and-a-better-experience-for-github-actions/">Update to GitHub Actions pricing - GitHub Changelog</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">blog.github.com</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-4">
+      <span class="dr-source__n" aria-hidden="true">4</span>
+      <div>
+        <a class="dr-source__title" href="https://github.com/resources/insights/2026-pricing-changes-for-github-actions">Pricing changes for GitHub Actions</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">github.com</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-5">
+      <span class="dr-source__n" aria-hidden="true">5</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/en/actions/concepts/runners/self-hosted-runners">Self-hosted runners - GitHub Docs</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-6">
+      <span class="dr-source__n" aria-hidden="true">6</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/en/actions/reference/security/secure-use">Secure use reference - GitHub Docs</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-7">
+      <span class="dr-source__n" aria-hidden="true">7</span>
+      <div>
+        <a class="dr-source__title" href="https://www.blacksmith.sh/pricing">Pricing - Blacksmith</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">blacksmith.sh</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-9">
+      <span class="dr-source__n" aria-hidden="true">9</span>
+      <div>
+        <a class="dr-source__title" href="https://instances.vantage.sh/aws/ec2/c6i.large">c6i.large pricing and specs - Vantage</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="reputable-secondary">Secondary</span>
+          <span class="dr-source__host">instances.vantage.sh</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-10">
+      <span class="dr-source__n" aria-hidden="true">10</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/en/actions/concepts/runners/larger-runners">Larger runners - GitHub Docs</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-16">
+      <span class="dr-source__n" aria-hidden="true">16</span>
+      <div>
+        <a class="dr-source__title" href="https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/US%20East%20%28N.%20Virginia%29/Linux/index.json">AWS EC2 On-Demand price map, US East (N. Virginia), Linux</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">b0.p.awsstatic.com</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-17">
+      <span class="dr-source__n" aria-hidden="true">17</span>
+      <div>
+        <a class="dr-source__title" href="https://aws.amazon.com/ec2/spot/pricing/">Amazon EC2 Spot Instances Pricing</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">aws.amazon.com</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    <li class="dr-source" id="src-19">
+      <span class="dr-source__n" aria-hidden="true">19</span>
+      <div>
+        <a class="dr-source__title" href="https://docs.github.com/en/organizations/managing-organization-settings/about-azure-private-networking-for-github-hosted-runners-in-your-organization">About Azure private networking for GitHub-hosted runners</a>
+        <p class="dr-source__meta">
+          <span class="dr-tier" data-tier="primary">Primary</span>
+          <span class="dr-source__host">docs.github.com</span>
+          <span>accessed <time datetime="2026-12-21">December 21, 2026</time></span>
+        </p>
+      </div>
+    </li>
+    
+    </ol>
+</section>
+
+<section id="method" class="dr-section dr-method" aria-labelledby="method-h">
+  <h2 id="method-h">Confidence and method</h2>
+  <div class="dr-method__panel">
+    <dl class="dr-stats">
+      
+      <div class="dr-stat">
+        <dt>Size</dt>
+        <dd class="dr-stat__value">medium</dd>
+        
+        
+      </div>
+      
+      <div class="dr-stat">
+        <dt>Rounds</dt>
+        <dd class="dr-stat__value">3</dd>
+        
+        
+      </div>
+      
+      <div class="dr-stat">
+        <dt>Claims verified</dt>
+        <dd class="dr-stat__value">96%</dd>
+        <dd class="dr-meter" role="img" aria-label="Claims verified: 96%"><span style="--dr-fill: 96%"></span></dd>
+        <dd class="dr-stat__detail">131 / 136</dd>
+      </div>
+      
+      <div class="dr-stat">
+        <dt>Panel agreement</dt>
+        <dd class="dr-stat__value">44%</dd>
+        <dd class="dr-meter" role="img" aria-label="Panel agreement: 44%"><span style="--dr-fill: 44%"></span></dd>
+        <dd class="dr-stat__detail">151 × research_judge</dd>
+      </div>
+      
+    </dl>
+    <div class="dr-models-wrap" role="region" aria-labelledby="models-cap" tabindex="0">
+      <table class="dr-models" role="table">
+        <caption id="models-cap" class="dr-label">Models per step</caption>
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Step</th><th role="columnheader" scope="col">Model</th><th role="columnheader" scope="col" class="dr-num-col">Tokens</th><th role="columnheader" scope="col" class="dr-num-col">Cost</th></tr></thead>
+        <tbody role="rowgroup">
+          <tr role="row"><td role="cell">plan</td><td role="cell"><span class="dr-model">sonnet · medium</span></td><td role="cell" class="dr-num-col">—</td><td role="cell" class="dr-num-col">—</td></tr>
+          <tr role="row"><td role="cell">retriever</td><td role="cell"><span class="dr-model">sonnet · medium</span></td><td role="cell" class="dr-num-col">—</td><td role="cell" class="dr-num-col">—</td></tr>
+          
+          
+          
+          
+          
+          
+          
+          
+          
+          
+          
+        </tbody>
+        <tfoot role="rowgroup"><tr role="row"><td role="cell">Total</td><td role="cell"></td><td role="cell" class="dr-num-col">377313</td><td role="cell" class="dr-num-col">—</td></tr></tfoot>
+      </table>
+    </div>
+    
+    <ul class="dr-method__notes">
+      <li>Token total: output tokens of the run up to the writing of the report. Cost is not measured.</li>
+    </ul>
+    
+  </div>
+</section>
+
+</main>
+
+<footer class="dr-footer">
+  <p>Generated by deep-research · December 21, 2026</p>
+</footer>
+
+</div>
+</body>
+</html>
