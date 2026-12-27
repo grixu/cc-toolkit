@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Each compaction shows one short toast instead of a toast and a log line with internal numbers.
+- Failing requests are logged once until a compaction succeeds again.
+
+### Removed
+
+- The `decisions:` log lines.
+
+### Fixed
+
+- Without an API key, the plugin no longer asks for a compaction at `compactAtPercent`, which only made Claude Code's own summary run earlier.
+
 ## [0.2.0] - 2026-12-27
 
 ### Changed

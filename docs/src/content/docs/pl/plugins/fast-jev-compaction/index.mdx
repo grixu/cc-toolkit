@@ -46,7 +46,9 @@ Bez żadnego z nich każde kompaktowanie przechodzi na podsumowanie Claude Code.
 6. Gdy odpowiedź osiąga próg backendu, wynik zostaje. W przeciwnym razie jest przycinany do `truncateHeadChars` znaków z notką. Wynik `Read` ma niższy próg (0,40 zamiast 0,90 u Jev, 0,23 zamiast 0,28 u Gemini), a wywołania zostają zawsze. Modele i progi są stałe, bo progi zmierzono na tych modelach.
 7. Lista wiadomości jest budowana od nowa. Żaden wynik nie zostaje bez swojego wywołania.
 
-Każdy wynik pokazuje się jako toast, a linia logu `decisions:` wymienia każde wywołanie z jego prawdopodobieństwem.
+Krótki toast mówi, o ile skrócono rozmowę albo że działa zwykłe podsumowanie.
+Gdy zapytania się nie udają, w transkrypcie pojawia się jedna linia z przyczyną i nie wraca, dopóki kompaktowanie się nie uda.
+Bez klucza plugin nic nie pokazuje i nie prosi o kompaktowanie przy `compactAtPercent`.
 
 ## Kiedy przechodzi na podsumowanie
 

@@ -46,7 +46,9 @@ With neither, every compaction falls back to Claude Code's summary.
 6. When the answer reaches the backend's cutoff, the output stays. Otherwise it is cut to `truncateHeadChars` characters plus a note. A `Read` output gets a lower cutoff (0.40 instead of 0.90 on Jev, 0.23 instead of 0.28 on Gemini), and calls always stay. Models and cutoffs are fixed, because the cutoffs were measured on these models.
 7. The message list is rebuilt. No output is ever left without its call.
 
-Each outcome shows as a toast, and a `decisions:` log line lists every call with its probability.
+A short toast says how much was cut, or that the usual summary runs instead.
+When the requests fail, the transcript gets one line with the reason, not repeated until a compaction succeeds.
+Without a key the plugin shows nothing and doesn't ask for a compaction at `compactAtPercent`.
 
 ## When it falls back
 

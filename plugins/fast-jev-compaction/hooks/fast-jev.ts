@@ -233,59 +233,6 @@ function percent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;
 }
 
-export function summarize(result: CompactResult): string {
-  const { stats } = result;
-  const parts = [
-    stats.kept > 0 ? `${stats.kept} kept` : '',
-    stats.resultsDropped > 0 ? `${stats.resultsDropped} results truncated` : '',
-    stats.callsDropped > 0 ? `${stats.callsDropped} call_dropped` : '',
-    stats.pinned > 0 ? `${stats.pinned} pinned` : '',
-  ].filter(Boolean);
-  return `${percent(reductionRatio(result))} reduction; ${
-    parts.join(', ') || 'no tool calls'
-  }; state ~${stats.stateTokens} tokens (${stats.stateStage}) in ${stats.requests} request(s)`;
-}
-
-const UI_LOG_MAX_CHARS = 4096;
-// Room for the "decisions (i/n): " prefix each chunk gets.
-const LOG_PREFIX_RESERVE = 24;
-
-function decisionEntries(result: CompactResult): string[] {
-  return result.decisions
-    .filter((d) => d.reason !== 'pinned')
-    .map(
-      (d) =>
-        `${d.id}:${d.tool}:${d.action}/call=${d.keepCall.toFixed(2)}/result=${d.keepResult.toFixed(2)}`,
-    );
-}
-
-export function decisionLog(result: CompactResult): string {
-  return decisionEntries(result).join(' ');
-}
-
-export function decisionLogLines(
-  result: CompactResult,
-  maxChars: number = UI_LOG_MAX_CHARS,
-): string[] {
-  const entries = decisionEntries(result);
-  if (entries.length === 0) return ['decisions: (none)'];
-  const chunks: string[] = [];
-  let current = '';
-  for (const entry of entries) {
-    const next = current ? `${current} ${entry}` : entry;
-    if (current && next.length > maxChars - LOG_PREFIX_RESERVE) {
-      chunks.push(current);
-      current = entry;
-    } else current = next;
-  }
-  chunks.push(current);
-  return chunks.map((chunk, index) =>
-    chunks.length === 1
-      ? `decisions: ${chunk}`
-      : `decisions (${index + 1}/${chunks.length}): ${chunk}`,
-  );
-}
-
 export async function resolveKeys(
   $: {
     env: { get: (name: string) => Promise<string | undefined> };
@@ -308,48 +255,65 @@ async function settingsTypesafeKey($: {
   return undefined;
 }
 
-function notify(
-  $: {
-    ui: {
-      log: (text: string) => void;
-      toast: (text: string, options?: { timeoutMs?: number }) => void;
-    };
-  },
-  text: string,
-): void {
-  $.ui.log(text);
-  $.ui.toast(text, { timeoutMs: 15_000 });
+const KEY_VARIABLES: Record<Backend, string> = {
+  typesafe: 'TYPESAFE_API_KEY',
+  gemini: 'GEMINI_DECISIONS_API_KEY or GEMINI_API_KEY',
+};
+
+function isKeyRejected(backend: Backend, cause: string): boolean {
+  // Gemini answers an invalid key with 400; elsewhere that is a malformed request.
+  return cause === '401' || cause === '403' || (backend === 'gemini' && cause === '400');
+}
+
+/** The transcript line for a backend whose requests started to fail. */
+export function describeOutage(backend: Backend, cause: string): string {
+  const hint = isKeyRejected(backend, cause) ? ` Check ${KEY_VARIABLES[backend]}.` : '';
+  return `${backend} requests fail (${cause}); using the usual summary.${hint}`;
+}
+
+function usableBackend(config: HookConfig): Backend | null {
+  try {
+    return compactionBackend(config);
+  } catch {
+    return null;
+  }
 }
 
 export const register: Register = (on: On, options: PluginOptions) => {
   const configured = resolveHookConfig(options);
   let compacting = false;
+  let isOutageReported = false;
 
   on('session.compact', async ($, event, next) => {
+    const config = { ...configured, ...(await resolveKeys($)) };
+    const backend = usableBackend(config);
+    if (!backend) return next(event);
+
+    let failure: string | null = null;
     try {
-      const config = { ...configured, ...(await resolveKeys($)) };
       const { result, messages } = await compactSession(event.messages, config, async (url, init) => {
-        const response = await $.http.fetch(url, init);
-        return { status: response.status, ok: response.ok, text: response.text };
+        try {
+          const response = await $.http.fetch(url, init);
+          if (!response.ok) failure = String(response.status);
+          return { status: response.status, ok: response.ok, text: response.text };
+        } catch (error) {
+          failure = 'request error';
+          throw error;
+        }
       });
-      for (const line of decisionLogLines(result)) $.ui.log(line);
+      isOutageReported = false;
       if (reductionRatio(result) < config.minReductionRatio) {
-        notify(
-          $,
-          `fallback to built-in summary (below ${percent(config.minReductionRatio)} minimum: ${summarize(result)})`,
-        );
+        $.ui.toast('Little to remove, using the usual summary');
         return next(event);
       }
-      notify(
-        $,
-        `kept ${messages.length}/${event.messages.length} messages, no summary (${summarize(result)})`,
-      );
+      $.ui.toast(`Context cut by ${percent(reductionRatio(result))}, no summary needed`);
       return { messages };
-    } catch (error) {
-      notify(
-        $,
-        `fallback to built-in summary (${error instanceof Error ? error.message : String(error)})`,
-      );
+    } catch {
+      if (!failure) $.ui.toast('Could not trim this conversation, using the usual summary');
+      else if (!isOutageReported) {
+        isOutageReported = true;
+        $.ui.log(describeOutage(backend, failure));
+      }
       return next(event);
     }
   });
@@ -359,12 +323,12 @@ export const register: Register = (on: On, options: PluginOptions) => {
     try {
       const { context } = await $.session.usage();
       if ((context.percent ?? 0) < configured.compactAtPercent) return next(event);
+      // Without a key this would only bring Claude Code's own summary forward.
+      if (!usableBackend({ ...configured, ...(await resolveKeys($)) })) return next(event);
       compacting = true;
       await $.session.compact();
-    } catch (error) {
-      $.ui.log(
-        `auto-compact skipped (${error instanceof Error ? error.message : String(error)})`,
-      );
+    } catch {
+      // Claude Code still compacts on its own when the context fills up.
     } finally {
       compacting = false;
     }

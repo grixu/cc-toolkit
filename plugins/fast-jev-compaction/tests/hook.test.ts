@@ -2,11 +2,8 @@ import { describe, expect, test as it } from 'claude-code/testing';
 import {
   compactionBackend,
   compactSession,
-  decisionLog,
-  decisionLogLines,
   resolveHookConfig,
   resolveKeys,
-  summarize,
   toDecisionRequest,
   toSessionMessages,
 } from '../hooks/fast-jev.ts';
@@ -162,21 +159,6 @@ describe('compactSession', () => {
     expect(JSON.parse(bodies[0]!).model).toBe('jev-1.16.0');
     expect(output.decisions.map((d) => d.action)).toEqual(['drop_result', 'keep']);
     expect(messages.map((m) => m.handle)).toEqual(['h-0', undefined, undefined, 'h-tool-2', 'r-tool-2', 'h-5', 'h-6']);
-    expect(summarize(output)).toMatch(/^\d+% reduction; 1 kept, 1 results truncated; state ~\d+ tokens \(full\) in 2 request\(s\)$/);
-    expect(decisionLog(output)).toBe('t1:Read:drop_result/call=0.10/result=0.10 t2:Bash:keep/call=0.90/result=0.90');
-    expect(decisionLogLines(output)).toEqual([`decisions: ${decisionLog(output)}`]);
-  });
-
-  it('splits a long decision log into ui.log lines under the host limit', async () => {
-    const config = { ...resolveHookConfig({ preserveRecentMessages: 1 }), apiKey: 'k' };
-    const { result: output } = await compactSession(transcript(), config, jevFetch(() => 0.1));
-    const lines = decisionLogLines(output, 60);
-    expect(lines).toEqual([
-      'decisions (1/2): t1:Read:drop_result/call=0.10/result=0.10',
-      'decisions (2/2): t2:Bash:drop_result/call=0.10/result=0.10',
-    ]);
-    expect(lines.every((line) => line.length <= 60)).toBe(true);
-    expect(decisionLogLines({ ...output, decisions: [] })).toEqual(['decisions: (none)']);
   });
 
   it('throws on a missing key and on failed requests', async () => {
@@ -219,5 +201,86 @@ describe('compactSession', () => {
       input: { state: 's' },
       questions: { q: { type: 'binary', instructions: 'x', criteria: { yes: 'y', no: 'n' } } },
     });
+  });
+});
+
+describe('what the user sees', () => {
+  const SUMMARY = { messages: [message('user', 'the usual summary')] };
+
+  function session(on, env: Record<string, string>) {
+    const seen = { logs: [] as string[], toasts: [] as string[], compactions: 0, status: 200, probability: 0.1 };
+    on('env.get', ($, e) => ({ value: env[e.name] }));
+    on('settings.read', () => ({ value: {} }));
+    on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200_000, percent: 80 }, rateLimits: [] } }));
+    on('http.fetch', async ($, e) => {
+      const reply = await jevFetch(() => seen.probability)(e.url, { body: e.init?.body ?? e.body });
+      return { value: { ...reply, status: seen.status, ok: seen.status === 200 } };
+    });
+    on('ui.log', ($, e) => {
+      seen.logs.push(e.text);
+      return { value: undefined };
+    });
+    on('ui.toast', ($, e) => {
+      seen.toasts.push(e.text);
+      return { value: undefined };
+    });
+    on('session.compact', () => {
+      seen.compactions += 1;
+      return SUMMARY;
+    });
+    on('turn.complete', () => ({ text: '' }));
+    return seen;
+  }
+
+  const longTranscript = () => [
+    ...transcript(),
+    ...Array.from({ length: 6 }, (_, i) => message('assistant', `step ${i}`, { handle: `s-${i}` })),
+  ];
+  const compactNow = ($) => $.session.compact({ messages: longTranscript(), trigger: 'manual' });
+  const endTurn = ($) =>
+    $.turn.complete({ turnId: 't', reason: 'answer', answer: 'Done.', durationMs: 0, isAborted: false });
+
+  it('shows one toast and no log when the conversation was trimmed', async ($, on) => {
+    const seen = session(on, { TYPESAFE_API_KEY: 'k' });
+
+    await compactNow($);
+
+    expect(seen.toasts).toEqual([expect.stringMatching(/^Context cut by \d+%, no summary needed$/)]);
+    expect(seen.logs).toEqual([]);
+    expect(seen.compactions).toBe(0);
+  });
+
+  it('says the usual summary runs when there is little to remove', async ($, on) => {
+    const seen = session(on, { TYPESAFE_API_KEY: 'k' });
+    seen.probability = 0.99;
+
+    await compactNow($);
+
+    expect(seen.toasts).toEqual(['Little to remove, using the usual summary']);
+    expect(seen.logs).toEqual([]);
+    expect(seen.compactions).toBe(1);
+  });
+
+  it('logs failing requests once and lets the usual summary run', async ($, on) => {
+    const seen = session(on, { TYPESAFE_API_KEY: 'k' });
+    seen.status = 401;
+
+    await compactNow($);
+    await compactNow($);
+
+    expect(seen.logs).toEqual(['typesafe requests fail (401); using the usual summary. Check TYPESAFE_API_KEY.']);
+    expect(seen.toasts).toEqual([]);
+    expect(seen.compactions).toBe(2);
+  });
+
+  it('stays out of the way without a key: no message and no early compaction', async ($, on) => {
+    const seen = session(on, {});
+
+    await compactNow($);
+    expect(seen.compactions).toBe(1);
+
+    await endTurn($);
+    expect(seen.compactions).toBe(1);
+    expect([...seen.logs, ...seen.toasts]).toEqual([]);
   });
 });
