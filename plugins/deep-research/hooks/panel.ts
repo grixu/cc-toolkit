@@ -10,7 +10,7 @@ export const INPUT_CHAR_LIMIT = 200_000
 export const TRUNCATION_MARKER = '\n[truncated]'
 
 const QUESTION_KEY = 'answer'
-// The support cutoffs were fitted on Jev 1.16; the shared provider still defaults to an older Jev.
+// Pinned whatever the options name: the cutoffs below were fitted on these two models and would not carry over to another.
 export const JEV_MODEL = 'jev-1.16.0'
 export const GEMINI_PANEL_MODEL = 'gemini-decision-2'
 const COMPARE_LOG = '.cache/deep-research/compare.jsonl'
@@ -109,7 +109,7 @@ export async function judge($, call: Call, options, limits: Record<ProviderName,
     names.map(async (name) => {
       const begun = Date.now()
       try {
-        const response = await ask($, createProvider(name, keys, { ...options, typesafe_model: options?.typesafe_model || JEV_MODEL, gemini_model: GEMINI_PANEL_MODEL }), request, limits[name])
+        const response = await ask($, createProvider(name, keys, { ...options, typesafe_model: JEV_MODEL, gemini_model: GEMINI_PANEL_MODEL }), request, limits[name])
         const reading = readAnswer(call.question, response.answers[QUESTION_KEY])
         return { name, reading, result: present(call.question, response.answers[QUESTION_KEY], response.model, Date.now() - begun) }
       } catch (error) {

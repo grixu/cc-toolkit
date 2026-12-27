@@ -187,8 +187,9 @@ test('a key in the plugin options is ignored, so without one in the environment 
 test('the panel asks jev-1.16.0 and gemini-decision-2 whatever model the options name', async () => {
   const { $, sent } = fake(BOTH_KEYS, { typesafe: { noul: 0.9 }, gemini: { noul: 0.9 } })
 
-  await ask($, SUPPORT, {}, PAGE_TEXT, { typesafe_model: 'jev-1.16.0', gemini_model: 'gemini-decision-1' })
+  await ask($, SUPPORT, {}, PAGE_TEXT, { typesafe_model: 'jev-1.14.0', gemini_model: 'gemini-decision-1' })
 
+  expect(sent.find((s) => s.backend === 'typesafe').body.model).toBe('jev-1.16.0')
   expect(sent.find((s) => s.backend === 'gemini').body.model).toBe('gemini-decision-2')
 })
 
