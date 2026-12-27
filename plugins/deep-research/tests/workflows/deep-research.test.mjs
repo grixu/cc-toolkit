@@ -1075,16 +1075,29 @@ test('an earlier state whose relayed questions or gaps were altered is refused',
   assert.equal(done.has(/^plan$/), false)
 })
 
-test('an extension keeps the size of the report it extends and asks the panel nothing about it', async () => {
+test('an extension the panel sizes below its report runs at that smaller size', async () => {
   const scenario = new Scenario()
   scenario.head = headOf({ size: 'medium', rounds: 1, next_source: 2, next_claim: 5, next_sub_question: 3, pages: [{ n: 1, page_id: 'pa' }] })
+  scenario.judge.size = (call) => ({ verdict: 'agree', decision: 'choice', choice: 'small', claim_id: call.claim_id })
   scenario.plan = { sub_questions: [subQuestion(3)] }
 
   const done = await run(scenario, { extend: '/research/runners/state.json', question: 'And on ARM?' })
 
-  assert.equal(done.has(/^judge:size/), false)
+  assert.match(judgeCall(done.call(/^judge:size/).prompt).input, /And on ARM\?/)
+  assert.equal(done.result.size, 'small')
+  assert.equal(scenario.decisions.method.size_source, 'panel')
+})
+
+test('an extension the panel sizes above its report stays at the report size', async () => {
+  const scenario = new Scenario()
+  scenario.head = headOf({ size: 'medium', rounds: 1, next_source: 2, next_claim: 5, next_sub_question: 3, pages: [{ n: 1, page_id: 'pa' }] })
+  scenario.judge.size = (call) => ({ verdict: 'agree', decision: 'choice', choice: 'large', claim_id: call.claim_id })
+  scenario.plan = { sub_questions: [subQuestion(3)] }
+
+  const done = await run(scenario, { extend: '/research/runners/state.json', question: 'And on ARM?' })
+
   assert.equal(done.result.size, 'medium')
-  assert.equal(scenario.decisions.method.size_source, 'kept from the report this run extends')
+  assert.equal(scenario.decisions.method.size_source, 'panel, capped at the size of the report this run extends')
 })
 
 test('a size the caller gives an extension wins over the size of the report it extends', async () => {

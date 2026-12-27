@@ -514,10 +514,11 @@ function headFingerprint(read) {
   return fnv1a([read.question, read.size, read.runs, read.rounds, read.next_source, read.next_claim, read.next_sub_question, ...pages, ...covered, ...read.open_gaps].join('\n'))
 }
 
+// A follow-up is often one narrow question: it gets its own size, never above the report it extends.
 async function chooseSize() {
   if (SIZES[input.size]) return { size: input.size, source: 'set by the caller' }
-  if (head && SIZES[head.size]) return { size: head.size, source: 'kept from the report this run extends' }
-  if (!panel.available) return { size: null, source: 'picked by the planner, no panel' }
+  const ceiling = head && SIZES[head.size] ? head.size : null
+  if (!panel.available) return ceiling ? { size: ceiling, source: 'kept from the report this run extends, no panel' } : { size: null, source: 'picked by the planner, no panel' }
 
   const verdict = await askPanel({
     kind: 'size',
@@ -527,12 +528,23 @@ async function chooseSize() {
     phaseTitle: 'Setup',
   })
 
-  if (SIZES[verdict.choice]) return { size: verdict.choice, source: 'panel' }
+  if (SIZES[verdict.choice]) return cappedChoice(verdict.choice, ceiling, 'panel')
 
   // On the size eval every split the larger-size rule settled over-sized the run, so the planner picks between the two.
-  const candidates = splitChoices(verdict.backends)
+  const candidates = [...new Set(splitChoices(verdict.backends).map((name) => atMost(name, ceiling)))]
+  if (candidates.length === 1) return cappedChoice(candidates[0], ceiling, 'panel split')
   if (candidates.length > 1) return { size: null, candidates, source: 'panel split between ' + candidates.join(' and ') + ', picked by the planner' }
+  if (ceiling) return { size: null, candidates: SIZE_ORDER.slice(0, SIZE_ORDER.indexOf(ceiling) + 1), source: 'picked by the planner up to the size of the report this run extends, the panel gave no size' }
   return { size: null, source: 'picked by the planner, the panel gave no size' }
+}
+
+function atMost(size, ceiling) {
+  return ceiling && SIZE_ORDER.indexOf(size) > SIZE_ORDER.indexOf(ceiling) ? ceiling : size
+}
+
+function cappedChoice(size, ceiling, source) {
+  const capped = atMost(size, ceiling)
+  return { size: capped, source: capped === size ? source : source + ', capped at the size of the report this run extends' }
 }
 
 function splitChoices(backends) {

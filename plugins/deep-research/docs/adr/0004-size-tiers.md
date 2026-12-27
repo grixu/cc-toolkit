@@ -29,7 +29,7 @@ The fetch budget is retrievers × fetches × (rounds + closing rounds). A run al
 
 - `--size` sets the size and skips the panel's choice.
 - With no panel, the planner proposes a size, and the report's method block says who picked it.
-- An extension run keeps the report's own size and language.
+- An extension run keeps the report's language. The panel sizes the follow-up question on its own, capped at the report's size, since a follow-up is often one narrow question; without a panel it keeps the report's size.
 
 **The tier also sets how hard disputed claims are checked.** At every size an agreeing panel verdict is final, critical claim or not; only what the panel could not settle, and a quote code could not check, goes to refuters. A critical claim (digits, prices, dates, security words) that does go to refuters gets three on large, which take a majority. Sending every critical claim to refuters was dropped after the 2026-12-22 milestone: the pattern matches any digit, so 78–86% of claims were critical and the panel spared almost no refuter calls.
 
