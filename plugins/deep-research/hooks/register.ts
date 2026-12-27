@@ -4,7 +4,7 @@ import { PROVIDER_NAMES } from './providers/index.ts'
 
 const TOOL = 'research_judge'
 const DESCRIPTION =
-  "Ask a decision panel, TypeSafe Jev and Gemini Decision side by side, one question about one claim or item. Send one claim per call, never several. `input` is the text to judge, such as a claim with its source span and surroundings; it reaches the models under the key `input`. Returns JSON: each backend's answer (`p`, `expected` with `p` scaled to 0-1, or `choice`) and its time, a `verdict` (agree, disagree, band: an answer too close to the middle, single: one backend answered, none: no backend answered) and a `decision` (accepted, rejected, choice or undecided). On undecided or verdict none, judge the claim some other way. A size choice that splits picks the larger size, so list `options` smallest first."
+  "Ask a decision panel, TypeSafe Jev and Gemini Decision side by side, one question about one claim or item. Send one claim per call, never several. `input` is the text to judge, such as a claim with its source span and surroundings; it reaches the models under the key `input`. Returns JSON: each backend's answer (`p`, `expected` with `p` scaled to 0-1, or `choice`) and its time, a `verdict` (agree, disagree, band: an answer too close to the middle, single: one backend answered, none: no backend answered) and a `decision` (accepted, rejected, choice or undecided). On undecided or verdict none, judge the claim some other way."
 const QUESTION_SCHEMA = {
   type: 'object',
   properties: {

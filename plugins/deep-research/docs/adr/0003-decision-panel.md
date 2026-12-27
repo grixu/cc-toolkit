@@ -17,7 +17,7 @@ ADR 0001 settled how the workflow reaches them: the mod tool `research_judge`, c
 | Verdict | Meaning | Decision |
 |---|---|---|
 | `agree` | Both outside the band, same side | `accepted` or `rejected` (for `support` only `accepted`: see the cutoffs) |
-| `disagree` | Both outside the band, opposite sides | `undecided` (for a size choice: the larger size) |
+| `disagree` | Both outside the band, opposite sides | `undecided` (for a size choice, the planner then picks one of the two sizes) |
 | `band` | At least one score inside the uncertainty band | `undecided` |
 | `single` | One backend answered | `accepted` or `rejected` outside its `singleBand`, else `undecided` |
 | `none` | No backend answered | `undecided` |

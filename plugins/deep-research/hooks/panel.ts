@@ -145,7 +145,7 @@ export async function judge($, call: Call, options, limits: Record<ProviderName,
 export function decide(call: Call, readings: Readings): Panel {
   const names = PROVIDER_NAMES.filter((name) => readings[name])
   if (!names.length) return { verdict: 'none', decision: 'undecided', thresholds: {} }
-  return call.question.type === 'choice' ? decideChoice(call, readings, names) : decideScore(call.kind, readings, names)
+  return call.question.type === 'choice' ? decideChoice(readings, names) : decideScore(call.kind, readings, names)
 }
 
 function decideScore(kind: Kind, readings: Readings, names: ProviderName[]): Panel {
@@ -162,15 +162,11 @@ function decideScore(kind: Kind, readings: Readings, names: ProviderName[]): Pan
   }
 }
 
-function decideChoice(call: Call, readings: Readings, names: ProviderName[]): Panel {
+function decideChoice(readings: Readings, names: ProviderName[]): Panel {
   const choices = names.map((name) => readings[name].choice)
   if (choices.every((choice) => choice === choices[0]))
     return { verdict: names.length === 1 ? 'single' : 'agree', decision: 'choice', choice: choices[0], thresholds: {} }
-  if (call.kind !== 'size') return { verdict: 'disagree', decision: 'undecided', thresholds: {} }
-
-  const order = Object.keys((call.question as { options: Record<string, string> }).options)
-  const larger = choices.reduce((best, choice) => (order.indexOf(choice) > order.indexOf(best) ? choice : best))
-  return { verdict: 'disagree', decision: 'choice', choice: larger, thresholds: {} }
+  return { verdict: 'disagree', decision: 'undecided', thresholds: {} }
 }
 
 function cutoffs(kind: Kind, name: ProviderName, single: boolean) {

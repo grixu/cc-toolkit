@@ -193,23 +193,17 @@ test('the panel asks jev-1.16.0 and gemini-decision-2 whatever model the options
   expect(sent.find((s) => s.backend === 'gemini').body.model).toBe('gemini-decision-2')
 })
 
-test('a size split picks the larger size', async () => {
+test('a size split stays undecided and keeps both picks', async () => {
   const { $ } = fake(BOTH_KEYS, { typesafe: { choice: 'S', probabilities: { S: 0.7, M: 0.2, L: 0.1 } }, gemini: { choice: 'L', probabilities: { S: 0.1, M: 0.2, L: 0.7 } } })
   const out = await ask($, SIZE_QUESTION, { kind: 'size' })
-  expect([out.verdict, out.decision, out.choice]).toEqual(['disagree', 'choice', 'L'])
-  expect(out.backends.typesafe.choice).toBe('S')
+  expect([out.verdict, out.decision, out.choice]).toEqual(['disagree', 'undecided', undefined])
+  expect([out.backends.typesafe.choice, out.backends.gemini.choice]).toEqual(['S', 'L'])
 })
 
 test('a size on which the backends agree is that size', async () => {
   const { $ } = fake(BOTH_KEYS, { typesafe: { choice: 'M', probabilities: {} }, gemini: { choice: 'M', probabilities: {} } })
   const out = await ask($, SIZE_QUESTION, { kind: 'size' })
   expect([out.verdict, out.decision, out.choice]).toEqual(['agree', 'choice', 'M'])
-})
-
-test('a choice split on anything but size stays undecided', async () => {
-  const { $ } = fake(BOTH_KEYS, { typesafe: { choice: 'S', probabilities: {} }, gemini: { choice: 'L', probabilities: {} } })
-  const out = await ask($, SIZE_QUESTION, { kind: 'coverage' })
-  expect([out.verdict, out.decision, out.choice]).toEqual(['disagree', 'undecided', undefined])
 })
 
 test('a choice outside the options counts as a failed backend', async () => {

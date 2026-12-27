@@ -406,7 +406,7 @@ const listedTools = new Set(searchTools.flatMap((tool) => tool.match(NAMED_TOOL_
 const sized = await chooseSize()
 
 phase('Plan')
-const plan = await planCoverage(sized.size)
+const plan = await planCoverage(sized.size, sized.candidates)
 const size = sized.size || plan.size
 const tier = SIZES[size]
 const subQuestions = plan.subQuestions
@@ -523,23 +523,27 @@ async function chooseSize() {
     phaseTitle: 'Setup',
   })
 
-  // The mod already takes the larger size on a split; the backends are read again only when its "choice" got lost.
-  const size = SIZES[verdict.choice] ? verdict.choice : largerChoice(verdict.backends)
-  if (!size) return { size: null, source: 'picked by the planner, the panel gave no size' }
-  return { size, source: verdict.verdict === 'disagree' ? 'panel split, larger size taken' : 'panel' }
+  if (SIZES[verdict.choice]) return { size: verdict.choice, source: 'panel' }
+
+  // On the size eval every split the larger-size rule settled over-sized the run, so the planner picks between the two.
+  const candidates = splitChoices(verdict.backends)
+  if (candidates.length > 1) return { size: null, candidates, source: 'panel split between ' + candidates.join(' and ') + ', picked by the planner' }
+  return { size: null, source: 'picked by the planner, the panel gave no size' }
 }
 
-function largerChoice(backends) {
-  const choices = Object.values(backends || {}).map((backend) => backend && backend.choice).filter((choice) => SIZES[choice])
-  return choices.reduce((larger, choice) => (SIZE_ORDER.indexOf(choice) > SIZE_ORDER.indexOf(larger) ? choice : larger), choices[0]) || null
+function splitChoices(backends) {
+  const choices = new Set(Object.values(backends || {}).map((backend) => backend && backend.choice).filter((choice) => SIZES[choice]))
+  return SIZE_ORDER.filter((name) => choices.has(name))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Plan
 
-async function planCoverage(knownSize) {
-  const planned = await step('plan', planPrompt(knownSize), { schema: PLAN_RESULT, label: 'plan', phase: 'Plan' })
-  const plannedSize = knownSize || (planned && SIZES[planned.size] ? planned.size : 'medium')
+async function planCoverage(knownSize, candidates) {
+  const allowed = candidates || SIZE_ORDER
+  const planned = await step('plan', planPrompt(knownSize, allowed), { schema: PLAN_RESULT, label: 'plan', phase: 'Plan' })
+  const fallbackSize = candidates ? candidates[candidates.length - 1] : 'medium'
+  const plannedSize = knownSize || (planned && allowed.includes(planned.size) ? planned.size : fallbackSize)
   const limit = SIZES[plannedSize].maxSubQuestions
   const listed = planned && Array.isArray(planned.sub_questions) ? planned.sub_questions.filter((item) => item && squash(item.question)) : []
   if (listed.length > limit) log('Plan listed ' + listed.length + ' sub-questions; size ' + plannedSize + ' keeps the first ' + limit)
@@ -571,10 +575,10 @@ function asksOf(planned) {
     .map((item) => ({ ask: squash(item.ask), derived: item.kind === 'derived' }))
 }
 
-function planPrompt(knownSize) {
+function planPrompt(knownSize, allowed) {
   const sizing = knownSize
     ? 'The research size is ' + knownSize + ': list ' + SIZES[knownSize].minSubQuestions + '-' + SIZES[knownSize].maxSubQuestions + ' sub-questions' + (knownSize === 'large' ? ', and give each a "section" so related ones group together.' : '.')
-    : 'First pick the research size and return it as "size", taking the smallest that fits:\n' + SIZE_ORDER.map((name) => '- ' + name + ' (' + SIZES[name].minSubQuestions + '-' + SIZES[name].maxSubQuestions + ' sub-questions): ' + SIZE_OPTIONS[name]).join('\n') + '\nThen list that many sub-questions; for large, give each a "section".'
+    : 'First pick the research size and return it as "size", taking the smallest that fits' + (allowed.length < SIZE_ORDER.length ? ' (two decision models split between these sizes; pick one of them)' : '') + ':\n' + allowed.map((name) => '- ' + name + ' (' + SIZES[name].minSubQuestions + '-' + SIZES[name].maxSubQuestions + ' sub-questions): ' + SIZE_OPTIONS[name]).join('\n') + '\nThen list that many sub-questions; for large, give each a "section".'
   const extending = head
     ? '\n\n' + QUOTED_DATA + '\nThis run EXTENDS an existing report on: ' + head.question + '\nIt already covers these sub-questions; plan only what the new question adds:\n' + head.sub_questions.map((item) => '- ' + item.question + (item.closed ? '' : ' (left open)')).join('\n') + (head.open_gaps.length ? '\nGaps the earlier run left open:\n' + head.open_gaps.map((gap) => '- ' + gap).join('\n') : '')
     : ''

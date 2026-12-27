@@ -12,29 +12,38 @@ const statusOf = (scenario, id) => scenario.decisions.claims.find((claim) => cla
 
 const twoPlainClaims = () => ({ 'r1-01': { sources: [source('pa', [finding('q1', 'Runners are hosted by GitHub'), finding('q2', 'Larger runners exist')])], fetches: 2 } })
 
-test('the panel picks the size, and a split takes the larger one', async () => {
-  const agreed = new Scenario()
-  agreed.judge.size = (call) => ({ verdict: 'agree', decision: 'choice', choice: 'medium', claim_id: call.claim_id })
-  agreed.plan = { sub_questions: [1, 2, 3, 4].map(subQuestion) }
-  const agreedRun = await run(agreed)
+const sizeSplit = (call) => ({ verdict: 'disagree', decision: 'undecided', claim_id: call.claim_id, backends: { typesafe: { choice: 'small' }, gemini: { choice: 'large' } } })
 
-  const split = new Scenario()
-  split.judge.size = (call) => ({ verdict: 'disagree', decision: 'choice', choice: 'large', claim_id: call.claim_id, backends: { typesafe: { choice: 'small' }, gemini: { choice: 'large' } } })
-  const splitRun = await run(split)
+test('the size the panel agrees on sets the tier', async () => {
+  const scenario = new Scenario()
+  scenario.judge.size = (call) => ({ verdict: 'agree', decision: 'choice', choice: 'medium', claim_id: call.claim_id })
+  scenario.plan = { sub_questions: [1, 2, 3, 4].map(subQuestion) }
 
-  assert.equal(agreedRun.result.size, 'medium')
-  assert.equal(agreedRun.callsMatching(/^retrieve:r1-/).length, 5)
-  assert.equal(splitRun.result.size, 'large')
-  assert.match(split.decisions.method.size_source, /split, larger/)
+  const done = await run(scenario)
+
+  assert.equal(done.result.size, 'medium')
+  assert.equal(done.callsMatching(/^retrieve:r1-/).length, 5)
 })
 
-test('a split whose choice got lost on the way is settled from the backends, larger first', async () => {
+test('on a size split the planner picks one of the two sizes', async () => {
   const scenario = new Scenario()
-  scenario.judge.size = (call) => ({ verdict: 'disagree', decision: 'choice', claim_id: call.claim_id, backends: { typesafe: { choice: 'small' }, gemini: { choice: 'medium' } } })
+  scenario.judge.size = sizeSplit
+  scenario.plan = { size: 'small', sub_questions: [1, 2].map(subQuestion) }
+
+  const done = await run(scenario)
+
+  assert.equal(done.result.size, 'small')
+  assert.match(scenario.decisions.method.size_source, /split between small and large, picked by the planner/)
+})
+
+test('a planner pick outside a size split falls back to the larger of the two', async () => {
+  const scenario = new Scenario()
+  scenario.judge.size = sizeSplit
+  scenario.plan = { size: 'medium', sub_questions: [1, 2].map(subQuestion) }
 
   const { result } = await run(scenario)
 
-  assert.equal(result.size, 'medium')
+  assert.equal(result.size, 'large')
 })
 
 test('a size given by the caller skips the size question and caps the sub-questions', async () => {

@@ -1,4 +1,4 @@
-# The panel picks a size tier, and a split vote takes the larger one
+# The panel picks a size tier, and the planner settles a split
 
 Status: accepted
 
@@ -23,7 +23,7 @@ The fetch budget is retrievers × fetches × (rounds + closing rounds). A run al
 
 **The size comes from the panel, not from an LLM and not from the user.** The workflow asks the panel one `choice` question, "How many separate sub-questions does the answer to this research question need?", with each tier given as a sub-question count: small 1–3 on one narrow subject, medium 4–6 (or a few points researched across several products, vendors or organisations), large 7–12 grouped into sections. The criteria define a sub-question as one point to investigate, so the same point checked for several items counts once. The first wording sent any comparison of 4 or more options to large and over-sized 8 of the 24 eval questions; this one over-sizes 5, scored 9 against 7 on a 12-question holdout, and never under-sized.
 
-**A split takes the larger size.** When the backends pick different sizes, the run uses the larger one; the mod returns it, and the workflow reads the backends again only if that field was lost. Under-sizing loses coverage, which the reader cannot see, while over-sizing costs minutes and tokens, which the reader can. When only one backend answers, its pick stands.
+**The planner settles a split.** When the backends pick different sizes, the mod returns `undecided` with both picks, and the planner, which lists the sub-questions anyway, picks one of the two sizes; a pick outside them falls back to the larger one. On the 24 eval questions every split that the earlier larger-size rule settled over-sized the run (3 of 3 on the first wording, 4 of 4 on the current one). This applies only with both keys: with one, its pick stands and there is no split.
 
 **Overrides and fallbacks.**
 
@@ -48,4 +48,5 @@ The fetch budget is retrievers × fetches × (rounds + closing rounds). A run al
 - **Ask the user.** Rejected: one more question on every run, and the user often cannot tell how broad a topic is until the sub-questions exist.
 - **Let the planner LLM choose.** Kept only as the no-panel fallback: it sizes its own plan, and the panel's choice is a second opinion from different models.
 - **A fixed breadth × depth tree.** Rejected: it does not react to gaps. The gate and the gap rounds do.
-- **Take the smaller size on a split.** Rejected for the reason above.
+- **Take the larger size on a split.** Replaced: it over-sized every split on the eval set, and over-sizing costs about $20–50 a run.
+- **Take the smaller size on a split.** Rejected: under-sizing loses coverage the reader cannot see.
