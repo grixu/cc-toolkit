@@ -1307,7 +1307,9 @@ async function agentCoverage(asked, label) {
   // Only a call that lists every sub-question shows the agent all the claims, so only then can it tell an ask no claim covers.
   const seesEveryClaim = asked.length === subQuestions.length
   const askCheck = seesEveryClaim && asks.length ? '\n\n' + asksBlock() + '\n' + UNCOVERED_ASK + ' When a "fact" ask is left with such a gap, the sub-question it belongs to is not closed, whatever its closing criterion says: name the ask and the option in its "missing".' : ''
-  const judged = await step('coverage', COVERAGE_BRIEF + '\n\n' + QUOTED_DATA + '\n\nQUESTION: ' + runQuestion + '\n\n' + listed + '\n\n' + COVERAGE_ASK + askCheck, { schema: COVERAGE_RESULT, label, phase: 'Gate' })
+  // The planner plans only what a follow-up adds, so an answer that builds on earlier facts looks incomplete without them.
+  const earlier = head ? '\n\nThis run extends an earlier report, and its writer also has that report\'s verified claims. Read ' + outDir + '/state.json and take its "claims" with status "verified" as EARLIER CLAIMS: count them when you judge how completely the question is answered, but close a sub-question only on its own verified claims.' : ''
+  const judged = await step('coverage', COVERAGE_BRIEF + '\n\n' + QUOTED_DATA + earlier + '\n\nQUESTION: ' + runQuestion + '\n\n' + listed + '\n\n' + COVERAGE_ASK + askCheck, { schema: COVERAGE_RESULT, label, phase: 'Gate' })
 
   const ran = Boolean(judged) && Array.isArray(judged.sub_questions)
   const level = ran && Number.isInteger(judged.completeness) ? judged.completeness : null
