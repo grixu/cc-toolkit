@@ -1477,23 +1477,48 @@ async function persistState({ followups: asked, openGaps: gaps, method: measured
     method: measured,
   }
   const expected = fnv1a(JSON.stringify(decisions))
-  const parts = partsOf(decisions).map((part) => JSON.stringify(part))
   const partsDir = outDir + '/run/decisions-r' + (firstRound + round - 1)
-  // Two agents: the one that sees the decisions, which carry text from the web, can only write a file; the one with
-  // a shell sees a command and fingerprints.
-  const command = 'node ' + sh(scripts + '/state.mjs') + ' build ' + sh(outDir) + ' ' + sh(partsDir) + ' --parts ' + parts.map(fnv1a).join(',') + ' --expect ' + expected
-
+  let parts = partsOf(decisions).map((part) => JSON.stringify(part))
   let unwritten = parts.map((part, index) => index)
+
   for (let attempt = 1; attempt <= PERSIST_ATTEMPTS; attempt++) {
     await parallel(unwritten.map((index) => () => writePart(partsDir, parts[index], index, attempt)))
-    const built = await step('runner', runCommandPrompt(command), { schema: PERSIST_RESULT, label: attemptLabel('state:build', attempt), phase: 'Synthesize' })
+    const built = await step('runner', runCommandPrompt(buildCommand(partsDir, parts, expected)), { schema: PERSIST_RESULT, label: attemptLabel('state:build', attempt), phase: 'Synthesize' })
     // state.mjs builds only from parts with these fingerprints, and answers a repeat of a build that landed with the
     // first result: a retry cannot commit a mangled copy or the same run twice.
     if (built && built.ok && built.fingerprint === expected) return reportSkipped(built)
     log('state.json attempt ' + attempt + ' did not verify' + (built && built.error ? ': ' + built.error : ''))
-    unwritten = listOf(built && built.missing).filter((index) => Number.isInteger(index) && index >= 0 && index < parts.length)
+    const missing = listOf(built && built.missing).filter((index) => Number.isInteger(index) && index >= 0 && index < parts.length)
+    ;({ parts, unwritten } = splitMissing(parts, missing))
   }
   return null
+}
+
+// Two agents: the one that sees the decisions, which carry text from the web, can only write a file; the one with
+// a shell sees a command and fingerprints.
+function buildCommand(partsDir, parts, expected) {
+  return 'node ' + sh(scripts + '/state.mjs') + ' build ' + sh(outDir) + ' ' + sh(partsDir) + ' --parts ' + parts.map(fnv1a).join(',') + ' --expect ' + expected
+}
+
+// A copier that slips on a part slips the same way on every retry: it completes the pattern of the items above the
+// one it gets wrong (a sub_question of "q4" for "q5" after a run of q4 claims). Each missing part goes back one item
+// a part, so there is no pattern left to complete. Parts merge in order, so the decisions stay the same.
+function splitMissing(parts, missing) {
+  const missed = new Set(missing)
+  const next = []
+  const unwritten = []
+  parts.forEach((part, index) => {
+    const pieces = missed.has(index) ? singleItemParts(JSON.parse(part)) : [part]
+    if (missed.has(index)) pieces.forEach((piece, offset) => unwritten.push(next.length + offset))
+    next.push(...pieces)
+  })
+  return { parts: next, unwritten }
+}
+
+function singleItemParts(part) {
+  return Object.entries(part).flatMap(([field, value]) =>
+    Array.isArray(value) && value.length > 0 ? value.map((item) => JSON.stringify({ [field]: [item] })) : [JSON.stringify({ [field]: value })],
+  )
 }
 
 // A model copies each part to disk, and a long copy slips: every part is a JSON object of its own, small enough to

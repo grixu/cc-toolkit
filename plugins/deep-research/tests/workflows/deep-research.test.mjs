@@ -468,6 +468,19 @@ test('a part of the decisions copied with a slip is written again alone, and the
   assert.equal(done.has(/^synthesize/), true)
 })
 
+test('a part the file-writer keeps copying with the same slip is written again one item a part, and the run goes on to the report', async () => {
+  const scenario = new Scenario()
+  scenario.retrievals = twoPlainClaims()
+  scenario.scribe = (json) => ((json.match(/"status":"verified"/g) || []).length > 1 ? json.replace(/"status":"verified"([^]*)$/, '"status":"rejected"$1') : json)
+
+  const done = await run(scenario, { size: 'small' })
+
+  assert.equal(done.result.error, undefined)
+  assert.equal(done.callsMatching(/^state:build/).length, 2)
+  assert.deepEqual(scenario.decisions.claims.map((claim) => claim.status), ['verified', 'verified'])
+  assert.equal(done.has(/^synthesize/), true)
+})
+
 test('a file-writer that closes every part once too often costs the run no retry and no report', async () => {
   const scenario = new Scenario()
   scenario.retrievals = twoPlainClaims()
