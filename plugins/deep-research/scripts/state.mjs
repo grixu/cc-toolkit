@@ -21,6 +21,7 @@ import { findingHash, fnv1a, isSafeId } from './lib/text.mjs'
 
 export const SCHEMA_VERSION = 1
 const VERIFIED = 'verified'
+const CONFLICT_GAP_PREFIX = 'Sources contradict each other on: '
 const FINGERPRINT_RE = /^[0-9a-f]{8}$/
 const MAX_CLOSER_SLIPS = 3
 const CLOSERS_RE = /^[\]}\s]+$/
@@ -62,7 +63,7 @@ export function buildState(outDir, decisions, { expected = null } = {}) {
     sub_questions: [...closedLater(prior?.sub_questions ?? [], decisions, run), ...newSubQuestions(decisions, prior, run)],
     sources,
     claims,
-    conflicts: [...(prior?.conflicts ?? []), ...(decisions.conflicts ?? [])],
+    conflicts: [...settledLater(prior?.conflicts ?? [], decisions), ...(decisions.conflicts ?? [])],
     open_gaps: openGaps(decisions, prior),
     followups: decisions.followups ?? [],
     method: decisions.method ?? {},
@@ -285,6 +286,12 @@ function priorMethods(prior) {
 }
 
 // An earlier gap stays open until a run says it resolved it: a follow-up on another topic must not erase it.
+// The workflow words an open conflict's gap this way, so answering the gap settles the conflict.
+function settledLater(conflicts, decisions) {
+  const resolved = new Set(decisions.resolved_gaps ?? [])
+  return conflicts.map((conflict) => conflict.status === 'open' && resolved.has(CONFLICT_GAP_PREFIX + conflict.topic) ? { ...conflict, status: 'resolved' } : conflict)
+}
+
 function openGaps(decisions, prior) {
   const resolved = new Set(decisions.resolved_gaps ?? [])
   const carried = (prior?.open_gaps ?? []).filter((gap) => !resolved.has(gap))

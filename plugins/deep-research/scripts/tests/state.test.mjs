@@ -251,6 +251,20 @@ test('an extension that answers an earlier gap takes it off the open gaps and cl
   assert.deepEqual(readJson(join(outDir, 'synthesis-input.json')).open_gaps, [])
 })
 
+test('an extension that answers an earlier contradiction gap marks that conflict resolved', () => {
+  const outDir = tempDir()
+  const first = firstRun(outDir)
+  first.conflicts = [{ topic: 'storage', claim_ids: ['C1', 'C3'], critical: false, status: 'open' }, { topic: 'billing unit', claim_ids: ['C1', 'C2'], critical: true, status: 'open' }]
+  first.open_gaps = ['Sources contradict each other on: storage', 'Sources contradict each other on: billing unit']
+  buildState(outDir, first)
+  secondRound(outDir)
+
+  buildState(outDir, extension({ resolved_gaps: ['Sources contradict each other on: storage'] }))
+  const state = readJson(join(outDir, 'state.json'))
+
+  assert.deepEqual(state.conflicts.map((conflict) => [conflict.topic, conflict.status]), [['storage', 'resolved'], ['billing unit', 'open']])
+})
+
 test('every run\'s method stays in the state, the newest last', () => {
   const outDir = tempDir()
   buildState(outDir, firstRun(outDir))
