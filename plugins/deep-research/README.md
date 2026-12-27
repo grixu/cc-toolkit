@@ -84,7 +84,7 @@ The other agents need more. Retrievers and refuters call your search tools (for 
 
 ## Size tiers
 
-The decision panel reads the question and picks the smallest size that fits. When the two models disagree, the larger size is used. `--size` skips the panel's choice.
+The decision panel counts the sub-questions the answer needs, where the same point checked for several products counts once, and picks the matching size. When the two models disagree, the larger size is used. `--size` skips the panel's choice.
 
 | | small | medium | large |
 |---|---|---|---|

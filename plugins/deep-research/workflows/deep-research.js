@@ -75,9 +75,9 @@ const SIZE_ORDER = ['small', 'medium', 'large']
 const ASK_KINDS = ['fact', 'derived']
 const MAX_ASKS = 12
 const SIZE_OPTIONS = {
-  small: 'A narrow factual question: one subject, at most 3 sub-questions, answerable from a handful of sources.',
-  medium: 'A question with several facets or a comparison of 2-3 options: 4-6 sub-questions.',
-  large: 'A broad survey, a comparison of 4 or more options, or a topic spanning several domains: 7-12 sub-questions.',
+  small: '1 to 3 sub-questions, all about one narrow subject, such as what applies, from when and to whom.',
+  medium: '4 to 6 sub-questions, or a few sub-questions that each need separate research on several products, vendors or organisations.',
+  large: '7 to 12 sub-questions, each on a different point, which a report would group into several sections.',
 }
 
 const JUDGE_TOOL = 'mcp__deep-research__research_judge'
@@ -519,7 +519,7 @@ async function chooseSize() {
     kind: 'size',
     id: 'size',
     text: 'RESEARCH QUESTION: ' + runQuestion,
-    question: { type: 'choice', text: 'How large is the research needed to answer this question well?', criteria: 'Pick the smallest size whose description fits the question.', options: SIZE_OPTIONS },
+    question: { type: 'choice', text: 'How many separate sub-questions does the answer to this research question need?', criteria: 'A sub-question is one point to investigate; the same point checked for several items is one sub-question. Pick the size that matches the count.', options: SIZE_OPTIONS },
     phaseTitle: 'Setup',
   })
 
