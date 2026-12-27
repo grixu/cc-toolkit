@@ -85,8 +85,9 @@ question at step 4 stays.
       only when `--rerun` reports that regression. It does not separate the versions: in one run each,
       0.2.0 reported it too, by going beyond its own rule. The new version took 14 min against 5.
 - [x] One full eval before and one after, on an eval account. This shows a large regression only; one
-      run per version does not prove an improvement. Both found 5 of 5 defects with no false
-      positive, in 29 min before and 27 min after.
+      run per version does not prove an improvement. No false positive in either, 29 min before and
+      27 min after. Corrected later: the run after found 4 of 5 defects, not 5; the grader had credited
+      D4 for another finding on AC-3 (section 9).
 - [x] Added: `scripts/run-evals.sh` sets `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1`, because the pinned SDK's
       CLI otherwise loads no plugin mod and `--rerun` halts.
 - [x] Added: the aggregation note in `evals/asserts/run.js` accepts a finding described in prose, and
@@ -106,6 +107,18 @@ question at step 4 stays.
       the ref `AC-8 EXP-6`; both real AC-8 checks passed. Not fixed here. Bash commands got shorter:
       median 569 to 278 characters, over 800 characters 44 of 119 to 8 of 167. Neither run used zsh-only
       syntax or had a refusal, so the eval does not show the prompts are gone.
+
+### 9. Eval fixes from the audit
+- [x] `run.md`, `api`, `ui`, brief: a lead the spec is silent on keeps a bare `EXP-<n>` ref. In the failed
+      run the suite had it bare and the UI executor added AC-8, because its contract wanted a criterion
+      in every row.
+- [x] Grader: a bare `EXP-<n>` row counts against no criterion; D4 needs an admin and another user's
+      membership. Tests cover both directions.
+- [x] Replay reads the sessions of every checkout, keeps baseline entries of other machines, and fails
+      only on false positives the baseline does not record. Six full runs added to the baseline.
+- [x] One full eval with the new instructions: passed, 5 of 5 defects, no false positive, 34 min. The
+      same login-page lead came back, this time as a bare `EXP-10`; the one lead the spec decides kept
+      its criterion (`AC-3 EXP-2`). One run, so not proof that it never recurs.
 
 ## Not in this plan
 

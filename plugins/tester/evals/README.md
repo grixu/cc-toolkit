@@ -104,8 +104,10 @@ D4 was not planted. A run found it, and the key — which called AC-3 correct �
 finding as a false positive. The spec is unambiguous, so the key was wrong, not the run.
 `asserts/run.js` now derives its recall denominator and its correct-behaviour list from the
 defect and `correct` entries in the key instead of restating them, so the two cannot drift
-apart again. Recall is counted per defect id: naming a failing AC catches its sole defect, and
-when two defects ever share an AC the failing block must also carry one of that defect's
+apart again. Recall is counted per defect id: naming a failing AC catches its sole defect, unless
+the key gives that defect `match` groups, and then the failing block needs a term from each. D4 has
+them because AC-3 also attracts the unscored `rejected` finding below, which once earned a run D4
+it had not found. When two defects ever share an AC the failing block must also carry one of that defect's
 `keywords` from the key — which is why each list is pruned to terms that discriminate the defect
 from its AC-mates rather than merely describing it.
 
@@ -138,6 +140,9 @@ summary line, `explore (unscored)`, and found only by an executor `FAIL` row car
 each of the key's `match` groups, which is what a lead reproduced by a deterministic check looks
 like. Keeping it out of the score leaves runs comparable with those from before the exploratory
 suite, and a run with `explore` off is not a worse run.
+
+A failing row whose ref is a bare `EXP-<n>` counts against no criterion, whatever AC its text
+mentions. A ref such as `AC-8 EXP-6` does count: naming the criterion is the run's own claim.
 
 One known spec/impl ambiguity is deliberately left unscored: `PATCH` accepts
 `{"status": "rejected"}`, which the domain's two-value lifecycle makes unsupported but which no
@@ -219,14 +224,16 @@ These cost real time to rediscover:
 - **Replay before believing a matcher change.** `node plugins/tester/evals/replay.js` (or
   `pnpm eval:tester:replay`) re-scores every recorded transcript against the current matcher for
   free, printing the table and report signals side by side and exiting non-zero on any false
-  positive. Every one of the bugs above was found this way and none by reading the code.
+  positive the baseline does not record. It reads the sessions of every checkout of this repo on
+  the machine, removed worktrees included. Every one of the bugs above was found this way and none by reading the code.
 - **Replay compares against a committed golden baseline.** False positives were the only failure
   replay could see on its own — a matcher change that lost recall on old transcripts passed
   silently. `replay-baseline.json` records per-session `{rows, tables, prose, recall, fp}`;
   a normal replay run fails on any regression against it (recall drop, new false positive, rows
   collapsing to zero) and skips baseline sessions whose transcript is not on this machine. After
   an intentional matcher improvement, re-bless with
-  `node plugins/tester/evals/replay.js --update-baseline` and commit the file.
+  `node plugins/tester/evals/replay.js --update-baseline` and commit the file. Blessing adds or
+  updates the sessions on this machine and keeps the other entries.
   `tests/matcher.test.mjs` (`node --test`) is the synthetic floor under all of this: every past
   bug as a small self-contained payload, matched in both directions.
 - The command's `runs` tool opens the run directory in a store keyed by repository. The eval

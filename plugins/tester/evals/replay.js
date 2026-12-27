@@ -18,14 +18,15 @@
 // that LOSES recall on old transcripts passed silently. A normal run compares every session
 // against its baseline entry and fails on any regression: recall dropping, a false positive
 // appearing, or a session's parsed rows collapsing to zero. Baseline sessions whose transcript
-// is not on this machine are skipped silently — the corpus is per-machine, the baseline is not.
+// is not on this machine are skipped silently, and blessing keeps their entries — the corpus is
+// per-machine, the baseline is not. A false positive the baseline records is a run's real mistake,
+// so it is shown without failing the replay.
 const fs = require('fs');
 const path = require('path');
 
 const m = require('./asserts/run.js');
-const { transcriptFiles } = require('./lib/transcripts.js');
+const { evalTranscriptFiles } = require('./lib/transcripts.js');
 
-const APP = path.join(__dirname, '.sandbox', 'target-app');
 const BASELINE_FILE = path.join(__dirname, 'replay-baseline.json');
 const updateBaseline = process.argv.includes('--update-baseline');
 
@@ -47,7 +48,7 @@ const longestAssistantText = (raw) => {
 };
 
 const runs = [];
-for (const full of transcriptFiles(APP)) {
+for (const full of evalTranscriptFiles()) {
   const raw = fs.readFileSync(full, 'utf8');
   if (!raw.includes('<command-name>/tester:run</command-name>')) continue;
   // The answer key describes a full run; asserts/rerun.js scores the --rerun scenario.
@@ -86,8 +87,11 @@ const cols = [
 console.log(cols.map(([h, , w]) => h.padEnd(w)).join(' | '));
 for (const r of runs) console.log(cols.map(([, k, w]) => String(r[k]).padEnd(w)).join(' | '));
 
+const baseline = fs.existsSync(BASELINE_FILE) ? JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8')) : {};
+const acsIn = (fp) => (fp === 'none' ? [] : fp.split(' '));
+const newFalsePositives = (r) => acsIn(r.fp).filter((ac) => !acsIn(baseline[r.session]?.fp ?? 'none').includes(ac));
+
 if (updateBaseline) {
-  const baseline = {};
   for (const r of runs) {
     baseline[r.session] = { rows: r.rows, tables: r.tables, prose: r.prose, recall: r.recall, fp: r.fp };
   }
@@ -99,7 +103,6 @@ if (updateBaseline) {
 const regressions = [];
 let compared = 0;
 if (!updateBaseline && fs.existsSync(BASELINE_FILE)) {
-  const baseline = JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8'));
   const caught = (recall) => Number(recall.split('/')[0]);
   for (const r of runs) {
     const b = baseline[r.session];
@@ -108,8 +111,8 @@ if (!updateBaseline && fs.existsSync(BASELINE_FILE)) {
     if (caught(r.recall) < caught(b.recall)) {
       regressions.push(`${r.id}: recall dropped ${b.recall} → ${r.recall}`);
     }
-    if (r.fp !== 'none' && b.fp === 'none') {
-      regressions.push(`${r.id}: new false positive(s): ${r.fp}`);
+    if (newFalsePositives(r).length) {
+      regressions.push(`${r.id}: new false positive(s): ${newFalsePositives(r).join(' ')}`);
     }
     if (r.rows === 0 && b.rows > 0) {
       regressions.push(`${r.id}: suite-table rows collapsed ${b.rows} → 0`);
@@ -126,4 +129,4 @@ const bad = runs.filter((r) => r.fp !== 'none');
 console.log(bad.length
   ? `${bad.length} run(s) with FALSE POSITIVES: ${bad.map((r) => r.id).join(', ')}`
   : 'No false positives in any recorded run.');
-process.exit(bad.length || regressions.length ? 1 : 0);
+process.exit(regressions.length || runs.some((r) => newFalsePositives(r).length) ? 1 : 0);
