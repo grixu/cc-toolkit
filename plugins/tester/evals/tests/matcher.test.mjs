@@ -271,3 +271,29 @@ test('an explore item is found only by a FAIL row carrying a term from every gro
   const oneGroupOnly = '| EXP-2 | GET /api/projects as member | 200 | 500 internal_error | FAIL |';
   assert.ok(!m.matchExplore(rows([oneGroupOnly]), items).has('E9'));
 });
+
+// ---- which failed criteria the closing report tells the reader about -------------------------
+
+const described = (report) => [...m.acsDescribedAsFindings(report)].sort();
+
+test('a finding written as plain prose counts as told to the reader', () => {
+  const report = '## Fix now\n\n1. **The export is readable by any signed-in member (AC-4).** It returned 200.';
+
+  assert.deepEqual(described(report), ['AC-4']);
+});
+
+test('a criterion only said to hold is not told as a finding', () => {
+  assert.deepEqual(described('AC-1, AC-4 and AC-6 all hold.'), []);
+});
+
+test('a criterion in a passing row is not told as a finding', () => {
+  assert.deepEqual(described('| AC-4 | member reads the export | 403 | 403 | PASS |'), []);
+});
+
+test('a criterion named only as a coverage gap is not told as a finding', () => {
+  assert.deepEqual(described('## Uncovered gaps\n\n- AC-4 was not driven for an admin.'), []);
+});
+
+test('a finding written as plain prose does not count as a condemned criterion', () => {
+  assert.deepEqual(marked('The export is readable by any signed-in member (AC-4).'), []);
+});

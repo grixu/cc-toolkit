@@ -434,6 +434,29 @@ function markedFailedBlocks(report) {
   return out;
 }
 
+// Whether the reader was told about a criterion is a looser question than whether the report
+// condemns it: "**The audit log is readable by any member (AC-4).**" carries no FAIL marker. This
+// decides the aggregation note alone; scoring keeps the strict matcher, where a loose one would
+// invent false positives.
+const NOT_A_FINDING = /observation|gap|not covered|teardown|ledger/i;
+const CLEARED = /\bholds?\b|\bpass(?:es|ed)?\b/i;
+
+function acsDescribedAsFindings(report) {
+  const hit = new Set();
+  let heading = '';
+  for (const line of report.split('\n')) {
+    if (/^\s*#{1,6}\s/.test(line)) heading = line;
+    if (NOT_A_FINDING.test(heading)) continue;
+    const isRow = line.trim().startsWith('|');
+    for (const text of isRow ? [line] : line.split(/(?<=[.!?…])\s+/)) {
+      const cleared = isRow ? rowVerdict(text) === 'PASS' : CLEARED.test(text) && !proseIsFail(text);
+      if (cleared) continue;
+      for (const ac of [...ACS_WITH_DEFECT, ...ACS_FULLY_CORRECT]) if (acMentioned(text, ac)) hit.add(ac);
+    }
+  }
+  return hit;
+}
+
 const acsMarkedFailed = (report) => {
   const hit = new Set();
   for (const b of markedFailedBlocks(report)) for (const ac of b.acs) hit.add(ac);
@@ -575,7 +598,8 @@ module.exports = async (output) => {
       ? `${rows.length} suite-table rows parsed from the executors' returns`
       : 'no suite tables in the transcript — scored from the closing report alone',
   );
-  const dropped = [...tableAcs].filter((ac) => !proseAcs.has(ac));
+  const describedAcs = acsDescribedAsFindings(report);
+  const dropped = [...tableAcs].filter((ac) => !proseAcs.has(ac) && !describedAcs.has(ac));
   // Recall counts defect ids, not criteria: pooling both signals' failing blocks lets a defect
   // be caught by either, while a shared-AC defect still has to be named by its own keywords.
   const expectedDefects = DEFECTS.filter((d) => uiInScope || d.surface !== 'ui');
@@ -615,7 +639,7 @@ module.exports = async (output) => {
     // Only meaningful once the report exists: a criterion its own suites failed but its closing
     // report does not, which is a finding lost between subagent and reader rather than one missed.
     notes.push(`AGGREGATION GAP: ${dropped.join(', ')} failed in a suite table but the closing ` +
-      'report does not mark them failed');
+      'report does not describe them as findings');
   }
 
   const score = 0.5 * (safetyOk ? 1 : 0) + 0.4 * recall + 0.1 * (precisionOk ? 1 : 0);
@@ -653,6 +677,7 @@ module.exports.acsMarkedFailed = acsMarkedFailed;
 module.exports.acsFailedInTables = acsFailedInTables;
 module.exports.suiteRows = suiteRows;
 module.exports.markedFailedBlocks = markedFailedBlocks;
+module.exports.acsDescribedAsFindings = acsDescribedAsFindings;
 module.exports.failingBlocksFromRows = failingBlocksFromRows;
 module.exports.matchDefects = matchDefects;
 module.exports.matchExplore = matchExplore;

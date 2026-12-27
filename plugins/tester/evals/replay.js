@@ -50,6 +50,8 @@ const runs = [];
 for (const full of transcriptFiles(APP)) {
   const raw = fs.readFileSync(full, 'utf8');
   if (!raw.includes('<command-name>/tester:run</command-name>')) continue;
+  // The answer key describes a full run; asserts/rerun.js scores the --rerun scenario.
+  if (raw.includes('<command-args>--rerun')) continue;
   const first = raw.split('\n').find((l) => l.trim());
   const rows = m.suiteRows(full);
   const report = longestAssistantText(raw);
