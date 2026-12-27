@@ -29,7 +29,7 @@ The plugin needs Claude Code 2.1.278 or later.
 1. **Set a key.** Export `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY` or `AI_GATEWAY_API_KEY` before you start `claude`. Without a key, the plugin still works with Claude Code's own small model (see [Backends and keys](#backends-and-keys)). If you installed the upstream mod with `claude-code-templates --mod`, delete its `.claude/skills/jev-skill-suggestion/` copy, or both copies run on every prompt.
 2. **Hide the skills from the model.** Run `/jev-skill-suggestion:setup`. It shows three lists before it changes anything: the skills it will set to `user-invocable-only` in `~/.claude/settings.json`, Claude Code's bundled skills (turned off with `disableBundledSkills: true`), and the skills that plugins ship, which it can't hide. After you say yes, Claude saves the old values to `~/.claude/jev-skill-suggestion.skill-overrides.backup.json` and then edits `settings.json`. Running the command again proposes only what is still left to change.
 3. **Restart Claude Code.** `/skills` and `/context` read the settings at start-up.
-4. **Check.** `/skills` lists each hidden skill as `user-only`. Ask for something one of your skills does: the status row reads `jev · skill: <name>`, and Claude follows that skill's steps.
+4. **Check.** `/skills` lists each hidden skill as `user-only`. Ask for something one of your skills does: Claude follows that skill's steps, and the status row shows how many skills are hidden.
 5. **Undo.** `/jev-skill-suggestion:setup restore` puts the saved values back. Run it before you uninstall the plugin, or your skills stay hidden with nothing left to load them.
 
 The plugin withholds the listing from the first prompt on, even before `setup`.
@@ -51,7 +51,7 @@ Keys come only from these environment variables. The plugin has no option for ke
 With `decision_backend` set to `auto`, the default, the first backend with a key answers, in the table's order.
 TypeSafe comes first because on the [skill-choice eval](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/evals/skill-choice/README.md) Jev 1.16 suggested the right skill more often than Gemini Decision 2 (35.6% of units against 28.4%) and suggested a wrong one less often (2 of 222 units against 4 of 74).
 Gemini takes 2 to 255 options in one question, so with a single skill or more than 255 the built-in model picks instead.
-A `decision_backend` forced onto a backend with no key falls back to the built-in model and says so once in the transcript.
+A `decision_backend` forced onto a backend with no key falls back to the built-in model, and the status row says which key is missing.
 
 The built-in model gives one answer, with no gate and no second request.
 
@@ -81,22 +81,23 @@ A failed request, a timeout past `timeoutMs` or a malformed answer lets the prom
 
 ## Checking that it works
 
-With `logDecisions` on, the default, the transcript shows each step:
+The status row under the prompt shows whether the plugin works, how many skills it hides and roughly how much context that saves:
 
 ```
-[jev-skill-suggestion] ready on typesafe (https://api.typesafe.ai/v1/systemone); withholding the skill listing
-[jev-skill-suggestion] suggesting /pptx-author: rerank of 3, fits 0.94
-[jev-skill-suggestion] injected /pptx-author from /home/me/.claude/skills/pptx-author/SKILL.md (4210 characters)
-[jev-skill-suggestion] withheld the skill listing (58 skills, 9127 characters); kept listed: none
+on · 58 skills, 57 hidden · ~2.0k tokens saved
 ```
 
-The status row under the prompt reads `jev · skill: <name>` or `jev · no skill`.
+- `on (built-in classifier)` means no key is set. If you did set one, it did not reach Claude Code's environment.
+- `not working: typesafe 401` means the requests fail and no skill is suggested until they work again.
+
+The savings are an estimate from the length of the names and descriptions, capped at 1% of the context window, Claude Code's default limit for the listing.
+
+The transcript gets a line only when a key is set and its requests fail: once per outage, and for slow answers from the third prompt in a row.
 
 `/context` estimates the Skills row from the roster and doesn't ask the plugin, so before `setup` it reads the same with the plugin as without it.
 The first request's `input_tokens` in the session's `.jsonl` under `~/.claude/projects/` show the real drop.
 
-When no lines appear, check in this order: a `claude -p` run writes them only to `~/.claude/debug/<session-id>.txt`; `/plugin` shows whether the plugin is enabled; Claude Code before 2.1.287 may have mods turned off.
-A `ready on the built-in classifier, no key set` line when you did set a key means the key did not reach Claude Code's environment.
+When there is no status row, check in this order: a `claude -p` run has none; `/plugin` shows whether the plugin is enabled; Claude Code before 2.1.287 may have mods turned off.
 
 ## Privacy
 
@@ -118,7 +119,6 @@ API keys are not options; see [Backends and keys](#backends-and-keys).
 | `alwaysListed` | none | Comma-separated skills that stay in the listing |
 | `neverSuggested` | none | Comma-separated skills never offered to the model |
 | `timeoutMs` | `800` | Time limit per request |
-| `logDecisions` | `true` | Write each decision to the transcript |
 
 Table 3. Main jev-skill-suggestion options.
 

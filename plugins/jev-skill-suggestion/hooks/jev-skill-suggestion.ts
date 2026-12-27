@@ -26,9 +26,7 @@
  *                        loads even when `skillOverrides` hides it from the
  *                        model, or with its name for the Skill tool
  *                        (`inject: "suggest"`).
- *   skill.prompt       — observation: whether the model took the suggestion,
- *                        or loaded a skill on its own. Also writes the prompt
- *                        of the plugin's own `/jev-skill-suggestion:setup`,
+ *   skill.prompt       — writes the prompt of the plugin's own `/jev-skill-suggestion:setup`,
  *                        which hides every skill from the engine's listing
  *                        (user-invocable-only) once the person has seen the
  *                        list and said yes; the model makes the edit with its
@@ -82,11 +80,8 @@ import {
   classifyText,
   commandLike,
   decide,
-  describeRerank,
-  describeSetup,
+  describeOutage,
   describeStatus,
-  describeStillListed,
-  describeWide,
   detailOf,
   displayIds,
   canonical,
@@ -95,7 +90,6 @@ import {
   installPathsOf,
   parseListing,
   parseNames,
-  GEMINI_MAX_CHOICE,
   passesGate,
   pluginFileCandidates,
   ranksCatalog,
@@ -116,11 +110,12 @@ import {
   validBackup,
   skillFileCandidates,
   suggestionBlock,
+  trackHealth,
   syncedFileCandidates,
   trimListing,
   wideQuestions,
 } from './policy.ts'
-import type { Candidate, PolicyConfig, Provider, Rerank, Skill, Wide } from './policy.ts'
+import type { Candidate, Failure, PolicyConfig, Provider, Rerank, Skill, Wide } from './policy.ts'
 import { providerKeys } from './providers/index.ts'
 
 /** Prompt origins that are not a task of the person's: nothing to suggest for. */
@@ -167,18 +162,21 @@ export async function skillKeys($: { env: { get: (name: string) => Promise<strin
   return { ...(await providerKeys($)), gateway: gateway.trim() }
 }
 
-/** One request to the backend, or null on timeout, error or a non-2xx. */
+type Reply = { answer: string; failure: null } | { answer: null; failure: Failure }
+
+// Used only when the session cannot tell its own window.
+const DEFAULT_CONTEXT_WINDOW = 200_000
+
+/** One request to the backend: its answer, or why there is none. */
 async function postDecision(
   $: {
     http: { fetch: (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; text: string }> }
     clock: { sleep: (ms: number) => Promise<void> }
-    ui: { log: (text: string) => void }
   },
   backend: Backend,
   prompt: string,
   questions: Record<string, unknown>,
-  what: string,
-): Promise<string | null> {
+): Promise<Reply> {
   const { provider, url, apiKey, modelId, timeoutMs } = backend
   try {
     const response = await Promise.race([
@@ -189,13 +187,16 @@ async function postDecision(
       }),
       $.clock.sleep(timeoutMs),
     ])
-    if (response && response.ok) return restoreIds(provider, response.text, questions)
-    if (response) $.ui.log(`[jev-skill-suggestion] ${provider} responded ${response.status} to the ${what}`)
-    else $.ui.log(`[jev-skill-suggestion] ${what} passed ${timeoutMs}ms; no suggestion`)
-  } catch (error) {
-    $.ui.log(`[jev-skill-suggestion] ${what} failed: ${String(error)}`)
+    if (!response) return failed(provider, `no answer within ${timeoutMs} ms`, true)
+    if (!response.ok) return failed(provider, String(response.status))
+    return { answer: restoreIds(provider, response.text, questions), failure: null }
+  } catch {
+    return failed(provider, 'request error')
   }
-  return null
+}
+
+function failed(source: Failure['source'], cause: string, isTimeout = false): { answer: null; failure: Failure } {
+  return { answer: null, failure: { source, cause, isTimeout } }
 }
 
 /** A skill's file, found on disk by Claude Code's layout, or null. */
@@ -207,7 +208,6 @@ async function findSkillFile(
       read: (path: string) => Promise<string>
       list: (path: string) => Promise<readonly { name: string; kind: string }[]>
     }
-    ui: { log: (text: string) => void }
   },
   name: string,
   plugin: string | undefined,
@@ -238,8 +238,8 @@ async function findSkillFile(
     for (const file of candidates) {
       if (await $.fs.exists(file)) return { path: file, markdown: await $.fs.read(file) }
     }
-  } catch (error) {
-    $.ui.log(`[jev-skill-suggestion] could not read /${name}: ${String(error)}`)
+  } catch {
+    // An unreadable file leaves the skill with its one-line description.
   }
   return null
 }
@@ -259,7 +259,7 @@ export const register: Register = (on, options) => {
   let apiKey = ''
   let modelId = ''
   let url = ''
-  let unusableReported = true
+  let keylessBackend: string | null = null
   let resolved = false
 
   // The environment is only readable through `$`, so the backend is settled
@@ -283,9 +283,7 @@ export const register: Register = (on, options) => {
       url = endpoint('gateway', text('gatewayBaseUrl', DEFAULT_BASE_URL.gateway))
     }
     if (active) Object.assign(policy, THRESHOLDS[active])
-    // A backend named in the options but missing its key degrades to the
-    // built-in classifier, which is silent; say so once.
-    unusableReported = forced === 'auto' || forced === 'builtin' || active !== null
+    keylessBackend = active || forced === 'auto' || forced === 'builtin' ? null : forced
   }
 
   const hideListing = flag('hideListing', true)
@@ -299,7 +297,6 @@ export const register: Register = (on, options) => {
   const rerankEnabled = flag('rerank', true)
   const excerptChars = number('excerptChars', 700)
   const timeoutMs = number('timeoutMs', 800)
-  const logDecisions = flag('logDecisions', true)
   const policy: PolicyConfig = {
     shortlist: Math.max(1, Math.round(number('shortlist', 3))),
     // Set from THRESHOLDS once the backend is settled; the built-in classifier has no gate or fits to compare.
@@ -312,9 +309,6 @@ export const register: Register = (on, options) => {
   // decision model: the listing is the engine's word on which skills the
   // model may invoke, and `$.command.list()` also names commands it may not.
   const listed = new Set<string>()
-  // The skill suggested for the current prompt, so a skill.prompt that loads
-  // it can be told apart from one the model reached for on its own.
-  let suggested: string | null = null
   // Each skill's SKILL.md as first found, with where, or null when nowhere:
   // read once per worker, since the second request wants it on every prompt
   // it is on, and the injection wants it whole.
@@ -322,12 +316,7 @@ export const register: Register = (on, options) => {
   // The skills whose instructions were already attached this session: a
   // second time, the block only names the skill again.
   const injected = new Set<string>()
-  // Said once, the first time a hook runs. A mod that loaded and one that
-  // never loaded are otherwise told apart only by the absence of later lines,
-  // and absence is not evidence: with the listing gone, silence is the norm.
-  let announced = false
-  // The setup hint, once per worker: session.end does not reset it.
-  let hintedSetup = false
+  const health = trackHealth()
 
   // A skill whose frontmatter `name:` has spaces ("PocketBase API Rules") is
   // reported by `$.command.list()` under that name, but the engine lists,
@@ -336,56 +325,21 @@ export const register: Register = (on, options) => {
   // hook first needs it.
   let displayToId: Map<string, string> | null = null
 
-  // Takes a loader and a logger rather than `$`, which the runtime will not
-  // let through a call it cannot resolve statically.
-  const ensureStarted = async (
-    loadKeys: () => Promise<SkillKeys>,
-    log: (line: string) => void,
-  ): Promise<void> => {
-    if (!resolved) settleBackend(await loadKeys())
-    if (announced) return
-    announced = true
-    if (logDecisions) log(`[jev-skill-suggestion] ${describeSetup(active, url, hideListing, forced === 'builtin')}`)
-  }
-
   on('prompt.attachment', { type: 'skill_listing' }, async ($, e, next) => {
-    await ensureStarted(() => skillKeys($), (line) => $.ui.log(line))
-
-    const skills = parseListing(e.text)
-    for (const skill of skills) listed.add(skill.name)
-
-    // With the mod loading skills itself, a listing that still names any is
-    // context the setup command would have saved: say so once.
-    if (injectContent && !hintedSetup && skills.length > 0 && !e.agentId) {
-      hintedSetup = true
-      if (logDecisions) $.ui.log(`[jev-skill-suggestion] ${describeStillListed(skills.length)}`)
-    }
+    for (const skill of parseListing(e.text)) listed.add(skill.name)
 
     // A subagent's listing is not ours: nothing here suggests for a subagent,
     // so hiding its listing would leave it with no skills at all.
     if (!hideListing || e.agentId) return next(e)
 
-    const kept = trimListing(e.text, alwaysListed)
-    if (logDecisions) {
-      const keptNames = kept
-        ? parseListing(kept)
-            .map((skill) => skill.name)
-            .join(', ')
-        : 'none'
-      $.ui.log(
-        `[jev-skill-suggestion] withheld the skill listing (${skills.length} skills, ${e.text.length} characters); kept listed: ${keptNames}`,
-      )
-    }
     // Answered without `next`: the engine's text never reaches the model.
-    return { text: kept }
+    return { text: trimListing(e.text, alwaysListed) }
   })
 
   /** What one prompt's steps reach the engine through, with the prompt and each skill's plugin bound in. */
   type Io = {
-    ask: (questions: Record<string, unknown>, what: string) => Promise<string | null>
+    ask: (questions: Record<string, unknown>) => Promise<string | null>
     fileOf: (skill: Skill) => Promise<SkillFile | null>
-    log: (line: string) => void
-    now: () => Promise<number>
     classify: (text: string, labels: string[]) => Promise<string | undefined>
   }
 
@@ -394,29 +348,15 @@ export const register: Register = (on, options) => {
 
   // Request 1: rank everything, and ask whether the prompt wants a skill at all.
   const rankCatalog = async (prompt: string, skills: Skill[], io: Io): Promise<Wide | null> => {
-    const startedAt = await io.now()
-    let wide: Wide | null = null
-    const ranks = ranksCatalog(active, skills.length)
-    if (active && !ranks && logDecisions) {
-      io.log(`[jev-skill-suggestion] ${skills.length} skill(s) fall outside Gemini's 2-${GEMINI_MAX_CHOICE} options per choice; ranking with the built-in classifier`)
+    if (active && ranksCatalog(active, skills.length)) {
+      const answer = await io.ask(wideQuestions(active, skills))
+      return answer ? readWide(answer, active) : null
     }
-    if (active && ranks) {
-      const answer = await io.ask(wideQuestions(active, skills), 'ranking')
-      if (answer) wide = readWide(answer, active)
-    } else {
-      // No backend: the engine's own small-model classifier answers the same
-      // question, with the descriptions folded into the text it reads. One
-      // label, no gate, no rerank.
-      try {
-        wide = builtinWide(await io.classify(classifyText(prompt, skills), [NONE, ...skills.map((skill) => skill.name)]))
-      } catch (error) {
-        io.log(`[jev-skill-suggestion] built-in classifier failed: ${String(error)}`)
-      }
-    }
-    // What the decision model actually answered, whatever the policy then
-    // does with it. This is the line that proves the ranking ran.
-    if (logDecisions) io.log(`[jev-skill-suggestion] jev: ${describeWide(wide, skills.length, (await io.now()) - startedAt)}`)
-    return wide
+    // No backend, or more skills than it takes: the engine's own small-model
+    // classifier answers the same question, with the descriptions folded into
+    // the text it reads. One label, no gate, no rerank.
+    const label = await io.classify(classifyText(prompt, skills), [NONE, ...skills.map((skill) => skill.name)])
+    return builtinWide(label)
   }
 
   type Shortlist = { rerank: Rerank | null; attempted: boolean; barred: string[]; allBarred: boolean }
@@ -439,15 +379,9 @@ export const register: Register = (on, options) => {
     }
     result.allBarred = candidates.length === 0 && result.barred.length > 0
     if (candidates.length === 0) return result
-    const startedAt = await io.now()
     result.attempted = true
-    const answer = await io.ask(rerankQuestions(active, candidates), 'rerank')
+    const answer = await io.ask(rerankQuestions(active, candidates))
     if (answer) result.rerank = readRerank(answer, candidates.length === 1 ? candidates[0]!.name : undefined)
-    if (logDecisions) {
-      const ms = (await io.now()) - startedAt
-      const read = candidates.filter((candidate) => files.get(candidate.name)).length
-      io.log(`[jev-skill-suggestion] jev: ${describeRerank(result.rerank, ms)} · ${read}/${candidates.length} bodies read`)
-    }
     return result
   }
 
@@ -457,81 +391,57 @@ export const register: Register = (on, options) => {
     skills: Skill[],
     shortlist: Shortlist,
     io: Io,
-  ): Promise<{ pick: Skill | null; reason: string }> => {
-    const barred = [...shortlist.barred]
-    const offered = barred.length > 0 ? skills.filter((skill) => !barred.includes(skill.name)) : skills
+  ): Promise<Skill | null> => {
     // Without this, decide would re-shortlist from the skills below the barred
     // ones and suggest one that never had its false-positive check.
-    let decision = shortlist.allBarred
-      ? { name: null, reason: 'every shortlisted skill has disable-model-invocation' }
-      : decide(wide, shortlist.rerank, offered, policy, shortlist.attempted)
-    let pick = decision.name ? (skills.find((skill) => skill.name === decision.name) ?? null) : null
+    if (shortlist.allBarred) return null
+    const offered = skills.filter((skill) => !shortlist.barred.includes(skill.name))
+    const { name } = decide(wide, shortlist.rerank, offered, policy, shortlist.attempted)
+    const pick = offered.find((skill) => skill.name === name)
     // The winner's own frontmatter has the last word, whichever path picked it.
-    if (pick && !barred.includes(pick.name) && !modelInvocable(await markdownOf(io, pick))) {
-      barred.push(pick.name)
-      decision = { name: null, reason: `/${pick.name} has disable-model-invocation` }
-      pick = null
-    }
-    if (logDecisions && barred.length > 0) {
-      io.log(`[jev-skill-suggestion] not model-invocable, left out: ${barred.map((name) => `/${name}`).join(', ')}`)
-    }
-    return { pick, reason: decision.reason }
+    return pick && modelInvocable(await markdownOf(io, pick)) ? pick : null
   }
 
   const buildBlock = async (pick: Skill | null, projectDir: () => Promise<string>, io: Io): Promise<string | null> => {
     if (!injectContent || !pick) return suggestionBlock(pick, hideListing)
     const file = await io.fileOf(pick)
     const block = injectionBlock(pick, file?.markdown ?? null, file?.path ?? null, await projectDir(), injected.has(pick.name))
-    if (logDecisions) {
-      io.log(
-        file
-          ? injected.has(pick.name)
-            ? `[jev-skill-suggestion] /${pick.name} already injected this session; named again`
-            : `[jev-skill-suggestion] injected /${pick.name} from ${file.path} (${file.markdown.length} characters)`
-          : `[jev-skill-suggestion] no file found for /${pick.name}; suggested by name only`,
-      )
-    }
     if (file) injected.add(pick.name)
     return block
   }
 
   on('prompt.submit', async ($, e, next) => {
-    await ensureStarted(() => skillKeys($), (line) => $.ui.log(line))
-    suggested = null
+    if (!resolved) settleBackend(await skillKeys($))
 
     // Notifications and peer messages are not tasks; a typed `/name` already
     // names its skill. Neither gets a suggestion.
     if (!e.text.trim() || /^\/\S/.test(e.text.trim())) return next(e)
     if (e.origin && NOT_A_TASK.has(e.origin.kind)) return next(e)
 
-    if (!unusableReported) {
-      unusableReported = true
-      $.ui.log(`[jev-skill-suggestion] provider "${forced}" has no key set; using the built-in classifier`)
-    }
-
     let commands: Awaited<ReturnType<typeof $.command.list>>
     try {
       commands = await $.command.list()
       if (!displayToId && commands.some((command) => !commandLike(command.name))) displayToId = await readDisplayIds($)
       commands = canonical(commands, displayToId ?? new Map())
-    } catch (error) {
-      $.ui.log(`[jev-skill-suggestion] could not list the skills: ${String(error)}`)
+    } catch {
+      $.ui.status('not working: could not list the skills')
       return next(e)
     }
     // Loading the skill itself, the mod is not bound to what the engine would
     // list: a skill hidden with skillOverrides is still a candidate.
     const skills = catalog(commands, injectContent ? new Set() : listed, neverSuggested)
-    if (skills.length === 0) {
-      if (logDecisions) $.ui.log('[jev-skill-suggestion] no candidate skills; nothing to suggest')
-      return next(e)
-    }
     const pluginOf = new Map(commands.map((command) => [command.name, command.plugin]))
 
+    let isAsked = false
+    let failure: Failure | null = null
     const io: Io = {
-      ask: (questions, what) =>
-        active
-          ? postDecision($, { provider: active, url, apiKey, modelId, timeoutMs }, e.text, questions, what)
-          : Promise.resolve(null),
+      ask: async (questions) => {
+        if (!active) return null
+        isAsked = true
+        const reply = await postDecision($, { provider: active, url, apiKey, modelId, timeoutMs }, e.text, questions)
+        failure = reply.failure
+        return reply.answer
+      },
       fileOf: async (skill) => {
         const cached = files.get(skill.name)
         if (cached !== undefined) return cached
@@ -539,21 +449,48 @@ export const register: Register = (on, options) => {
         files.set(skill.name, found)
         return found
       },
-      log: (line) => $.ui.log(line),
-      now: () => $.clock.now(),
-      classify: (text, labels) => $.model.classify(text, labels),
+      classify: async (text, labels) => {
+        isAsked = true
+        try {
+          return await $.model.classify(text, labels)
+        } catch {
+          failure = { source: 'built-in classifier', cause: 'request error', isTimeout: false }
+          return undefined
+        }
+      },
     }
 
-    const wide = await rankCatalog(e.text, skills, io)
+    const wide = skills.length > 0 ? await rankCatalog(e.text, skills, io) : null
     const shortlist = await rerankShortlist(wide, skills, io)
-    const { pick, reason } = await vetoUninvocable(wide, skills, shortlist, io)
-    // A row in the transcript scrolls away; this line stays on screen.
-    if (logDecisions) $.ui.status(describeStatus(pick?.name ?? null))
-    if (logDecisions) {
-      $.ui.log(pick ? `[jev-skill-suggestion] suggesting /${pick.name}: ${reason}` : `[jev-skill-suggestion] no suggestion: ${reason}`)
+    const pick = await vetoUninvocable(wide, skills, shortlist, io)
+
+    const hasOutageBegun = isAsked && health.record(failure)
+    const outage = health.outage()
+    // Without a key there is nothing the user could fix, so the status row is enough.
+    if (hasOutageBegun && outage && outage.source !== 'built-in classifier') {
+      $.ui.log(describeOutage(outage.source, outage.cause))
     }
 
-    suggested = pick?.name ?? null
+    let contextWindow = DEFAULT_CONTEXT_WINDOW
+    try {
+      contextWindow = (await $.session.usage()).context.window
+    } catch {
+      // The status line only loses precision.
+    }
+    $.ui.status(
+      describeStatus({
+        provider: active,
+        keylessBackend,
+        outage,
+        skills: catalog(commands.filter((command) => command.source !== 'mcp'), new Set(), new Set([SETUP_COMMAND])),
+        alwaysListed,
+        isListingHidden: hideListing,
+        contextWindow,
+      }),
+    )
+
+    if (skills.length === 0) return next(e)
+
     const block = await buildBlock(pick, () => $.session.cwd(), io)
     if (!block) return next(e)
     // Attached on the way down: one block after the prompt as typed, read by
@@ -566,7 +503,6 @@ export const register: Register = (on, options) => {
   // summarize the block away. Either way the next pick goes in whole again.
   on('session.end', async ($, e, next) => {
     injected.clear()
-    suggested = null
     return next(e)
   })
   on('session.compact', async ($, e, next) => {
@@ -588,7 +524,7 @@ export const register: Register = (on, options) => {
       if (!displayToId && commands.some((command) => !commandLike(command.name))) displayToId = await readDisplayIds($)
       commands = canonical(commands, displayToId ?? new Map())
     } catch (error) {
-      $.ui.log(`[jev-skill-suggestion] setup: could not list the skills: ${String(error)}`)
+      $.ui.log(`setup: could not list the skills: ${String(error)}`)
       return next({ ...e, text: setupAborted(`the skills could not be listed (${String(error)})`) })
     }
     const home = (await $.env.get('HOME')) ?? '~'
@@ -598,7 +534,7 @@ export const register: Register = (on, options) => {
     try {
       if (await $.fs.exists(settingsPath)) json = await $.fs.read(settingsPath)
     } catch (error) {
-      $.ui.log(`[jev-skill-suggestion] setup: could not read ${settingsPath}: ${String(error)}`)
+      $.ui.log(`setup: could not read ${settingsPath}: ${String(error)}`)
       return next({ ...e, text: setupAborted(`${settingsPath} exists but could not be read (${String(error)})`) })
     }
     const settings = readSkillSettings(json)
@@ -610,7 +546,7 @@ export const register: Register = (on, options) => {
     try {
       backupExists = await $.fs.exists(backupPath)
       if (backupExists && !validBackup(await $.fs.read(backupPath))) {
-        $.ui.log(`[jev-skill-suggestion] setup: ${backupPath} is not a valid backup`)
+        $.ui.log(`setup: ${backupPath} is not a valid backup`)
         return next({
           ...e,
           text: setupAborted(
@@ -619,29 +555,9 @@ export const register: Register = (on, options) => {
         })
       }
     } catch (error) {
-      $.ui.log(`[jev-skill-suggestion] setup: could not read ${backupPath}: ${String(error)}`)
+      $.ui.log(`setup: could not read ${backupPath}: ${String(error)}`)
       return next({ ...e, text: setupAborted(`${backupPath} could not be read (${String(error)})`) })
     }
-    if (logDecisions) {
-      $.ui.log(
-        `[jev-skill-suggestion] setup (${mode}): ${plan.hide.length} to hide, ${plan.alreadyHidden.length} already hidden, ${plan.locked.length} locked by a plugin`,
-      )
-    }
     return next({ ...e, text: setupInstructions(mode, plan, settings, settingsPath, backupPath, backupExists) })
-  })
-
-  on('skill.prompt', async ($, e, next) => {
-    // Observation only: whether the model took the suggestion, or reached for
-    // a skill it was never told about, is the one measure of this mod's worth.
-    if (logDecisions && e.skill !== SETUP_COMMAND) {
-      const how =
-        suggested === e.skill
-          ? 'as suggested'
-          : suggested
-            ? `suggested was /${suggested}`
-            : 'nothing was suggested'
-      $.ui.log(`[jev-skill-suggestion] skill /${e.skill} loaded (${how})`)
-    }
-    return next(e)
   })
 }

@@ -760,7 +760,7 @@ export function passesGate(wide: Wide, config: PolicyConfig): boolean {
 export interface Suggestion {
   /** The one skill to suggest, or null for "nothing here applies". */
   name: string | null
-  /** Why, for the log line. */
+  /** Why this skill, or why none. */
   reason: string
 }
 
@@ -854,61 +854,92 @@ function loadBySkillTool(skill: Skill): string {
   return `Load it with the Skill tool (skill: "${skill.name}") before you start`
 }
 
-function tookSuffix(ms: number | null): string {
-  return ms === null ? '' : ` · ${Math.round(ms)}ms`
+/** A decision request that got no usable reply. */
+export interface Failure {
+  source: Provider | 'built-in classifier'
+  cause: string
+  isTimeout: boolean
 }
 
-/** A number for the log, or `n/d` when the backend reported none. */
-function reported(value: number | null): string {
-  return value === null ? 'n/d' : value.toFixed(2)
+// One slow answer under an 800 ms budget says nothing about the key or the model.
+const TIMEOUTS_BEFORE_DOWN = 3
+
+/** Follows the decision model from prompt to prompt, so an outage is reported once and not on every prompt. */
+export function trackHealth() {
+  let current: Failure | null = null
+  let timeouts = 0
+  return {
+    outage: (): Failure | null => current,
+    /** Takes one prompt's outcome and returns whether an outage has just begun. */
+    record(failure: Failure | null): boolean {
+      if (!failure) {
+        current = null
+        timeouts = 0
+        return false
+      }
+      timeouts = failure.isTimeout ? timeouts + 1 : 0
+      if (failure.isTimeout && timeouts < TIMEOUTS_BEFORE_DOWN) return false
+      const hasJustBegun = current === null
+      current = failure
+      return hasJustBegun
+    },
+  }
 }
 
-/**
- * The one-time line that says the mod is alive, which backend answers it,
- * and whether the listing is being withheld.
- */
-export function describeSetup(
-  provider: Provider | null,
-  url: string,
-  hideListing: boolean,
-  builtinByChoice = false,
-): string {
-  const backend = provider
-    ? `${provider} (${url})`
-    : builtinByChoice
-      ? 'the built-in classifier, by choice'
-      : 'the built-in classifier, no key set'
-  const listing = hideListing ? 'withholding the skill listing' : 'leaving the skill listing in place'
-  return `ready on ${backend}; ${listing}`
+const KEY_VARIABLES: Record<Provider, string> = {
+  typesafe: 'TYPESAFE_API_KEY',
+  gemini: 'GEMINI_DECISIONS_API_KEY or GEMINI_API_KEY',
+  gateway: 'AI_GATEWAY_API_KEY',
 }
 
-/** What the first request answered: the gate and the top of the ranking. */
-export function describeWide(wide: Wide | null, candidates: number, ms: number | null): string {
-  const took = tookSuffix(ms)
-  if (!wide) return `no answer from ${candidates} candidates${took}`
-  const top = wide.ranked
-    .slice(0, 3)
-    .map((entry) => `${entry.name} (${reported(entry.probability)})`)
-    .join(', ')
-  return `needs a skill ${reported(wide.gate)} · top of ${candidates}: ${top || 'none'}${took}`
+function isKeyRejected(provider: Provider, cause: string): boolean {
+  // Gemini answers an invalid key with 400; elsewhere that is a malformed request.
+  return cause === '401' || cause === '403' || (provider === 'gemini' && cause === '400')
 }
 
-/** What the second request answered: the winner and every `fits`. */
-export function describeRerank(rerank: Rerank | null, ms: number | null): string {
-  const took = tookSuffix(ms)
-  if (!rerank) return `rerank: no answer${took}`
-  const fits = Object.entries(rerank.fits)
-    .map(([name, value]) => `${name} ${value.toFixed(2)}`)
-    .join(', ')
-  return `rerank → ${rerank.winner} (${reported(rerank.confidence)}) · fits ${fits || 'n/d'}${took}`
+/** The transcript line for a backend whose requests started to fail. */
+export function describeOutage(provider: Provider, cause: string): string {
+  const hint = isKeyRejected(provider, cause) ? ` Check ${KEY_VARIABLES[provider]}.` : ''
+  return `${provider} requests fail (${cause}); no skills are suggested.${hint}`
 }
 
-/**
- * The persistent status line: the last thing the mod did, short enough to
- * sit on screen beside the engine's own notices.
- */
-export function describeStatus(suggested: string | null): string {
-  return suggested ? `jev · skill: ${suggested}` : 'jev · no skill'
+const CHARS_PER_TOKEN = 4
+// Claude Code caps each description and the whole listing, so text past either cap was never sent.
+const MAX_LISTED_DESCRIPTION = 1536
+const LISTING_SHARE_OF_WINDOW = 0.01
+
+/** Estimated tokens the hidden skills would take in the listing. */
+export function savedTokens(hidden: readonly Skill[], contextWindow: number): number {
+  const listed = hidden.map((skill) => line({ ...skill, description: skill.description.slice(0, MAX_LISTED_DESCRIPTION) }))
+  return Math.round(Math.min(listed.join('\n').length / CHARS_PER_TOKEN, contextWindow * LISTING_SHARE_OF_WINDOW))
+}
+
+export interface StatusFacts {
+  provider: Provider | null
+  /** The backend the user forced although it has no key. */
+  keylessBackend: string | null
+  outage: Failure | null
+  skills: readonly Skill[]
+  alwaysListed: ReadonlySet<string>
+  isListingHidden: boolean
+  contextWindow: number
+}
+
+/** The line under the prompt: whether the mod works, how many skills it hides, and what that saves. */
+export function describeStatus(facts: StatusFacts): string {
+  if (facts.outage) return `not working: ${facts.outage.source} ${facts.outage.cause}`
+
+  const missingKey = facts.keylessBackend ? `, no ${facts.keylessBackend} key` : ''
+  const state = facts.provider ? 'on' : `on (built-in classifier${missingKey})`
+  const loaded = `${facts.skills.length} skills`
+  if (!facts.isListingHidden) return `${state} · ${loaded}, none hidden`
+
+  const hidden = facts.skills.filter((skill) => !facts.alwaysListed.has(skill.name))
+  return `${state} · ${loaded}, ${hidden.length} hidden · ~${compactCount(savedTokens(hidden, facts.contextWindow))} tokens saved`
+}
+
+function compactCount(count: number): string {
+  return count < 1000 ? String(count) : `${(count / 1000).toFixed(1)}k`
 }
 
 /** The name of the plugin's own setup command, as the engine runs it. */
@@ -1092,9 +1123,4 @@ export function setupAborted(reason: string): string {
     'Tell the user, and do not edit any settings file. They can fix the cause and run the command again.',
     '</jev_skill_suggestion_setup>',
   ].join('\n')
-}
-
-/** The hint logged while skills are still listed and the mod is meant to be the only source of them. */
-export function describeStillListed(count: number): string {
-  return `${count} skill${count === 1 ? ' is' : 's are'} still listed for the model (withheld here, but /context counts them); run /${SETUP_COMMAND} to hand their selection to the mod for good`
 }

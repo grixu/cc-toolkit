@@ -8,10 +8,7 @@ import {
   catalog,
   classifyText,
   decide,
-  describeRerank,
-  describeSetup,
   describeStatus,
-  describeWide,
   detailOf,
   modelInvocable,
   endpoint,
@@ -36,7 +33,6 @@ import {
   readSkillSettings,
   setupPlan,
   setupInstructions,
-  describeStillListed,
   SETUP_COMMAND,
   setupAborted,
   validBackup,
@@ -435,24 +431,20 @@ test('the suggestion block uses the cookbook\'s words, and says "nothing" only w
   expect(suggestionBlock(null, false)).toContain('No skill in the roster appears relevant')
 })
 
-test('the log lines name the backend, the gate, the ranking, the rerank and the pick', () => {
-  expect(describeSetup(null, '', true)).toBe(
-    'ready on the built-in classifier, no key set; withholding the skill listing',
-  )
-  expect(describeSetup(null, '', false, true)).toBe(
-    'ready on the built-in classifier, by choice; leaving the skill listing in place',
-  )
-  const wide = readWide(wideAnswer('powerpoint', DECK, ACTION), 'gemini')
-  expect(describeWide(wide, 4, 160)).toBe(
-    'needs a skill 0.87 · top of 4: powerpoint (0.70), pptx-author (0.30), commit (0.00) · 160ms',
-  )
-  expect(describeWide(null, 4, null)).toBe('no answer from 4 candidates')
-  const rerank = readRerank(rerankAnswer('pptx-author', { powerpoint: 0.73, 'pptx-author': 0.38 }))
-  expect(describeRerank(rerank, 90)).toBe(
-    'rerank → pptx-author (n/d) · fits powerpoint 0.73, pptx-author 0.38 · 90ms',
-  )
-  expect(describeStatus('pptx-author')).toBe('jev · skill: pptx-author')
-  expect(describeStatus(null)).toBe('jev · no skill')
+test('the status caps the savings at what Claude Code would have listed', () => {
+  const facts = {
+    provider: 'typesafe' as const,
+    keylessBackend: null,
+    outage: null,
+    skills: Array.from({ length: 100 }, (_, i) => ({ name: `skill-${i}`, description: 'x'.repeat(5000) })),
+    alwaysListed: new Set(['skill-0']),
+    isListingHidden: true,
+    contextWindow: 200_000,
+  }
+
+  expect(describeStatus(facts)).toBe('on · 100 skills, 99 hidden · ~2.0k tokens saved')
+  expect(describeStatus({ ...facts, isListingHidden: false })).toBe('on · 100 skills, none hidden')
+  expect(describeStatus({ ...facts, provider: null, keylessBackend: 'gemini' })).toContain('on (built-in classifier, no gemini key) ·')
 })
 
 test("the injection block carries the skill's body with its frontmatter off and its paths filled in", () => {
@@ -544,11 +536,6 @@ test('the restore instructions read the backup, ask first, then remove it', () =
   expect(restore).toContain('Read /b.json')
   expect(restore).toContain('Only after a clear yes')
   expect(restore).toContain('rm /b.json')
-})
-
-test('the still-listed notice counts the skills and points at the setup', () => {
-  expect(describeStillListed(1)).toContain('1 skill is still listed')
-  expect(describeStillListed(13)).toContain(`run /${SETUP_COMMAND}`)
 })
 
 test("a skill named with spaces in its frontmatter is mapped to its directory, which is the engine's id", () => {
