@@ -44,7 +44,7 @@ The skill runs only when you type the command. The report is written in the lang
 
 When the run ends, the skill prints the link or path, the size, the rounds, how many claims were verified, how the panel agreed, and whether the completeness gate passed. It then offers three to five follow-up questions. Pick any of them and the same report is extended: citation numbers stay valid, and nothing already verified is rewritten.
 
-A run aims to finish in about 10 minutes at small, 25 at medium and 60 at large (targets, to be confirmed by the evals), and uses many tokens. The tokens stay inside the workflow, not in your session. The report's "Confidence & method" section lists the tokens per step.
+A run aims to finish in about 10 minutes at small, 25 at medium and 60 at large (targets, to be confirmed by the evals), and uses many tokens. The tokens stay inside the workflow, not in your session. The report's "Confidence & method" section gives the run's total; the workflow runtime counts no tokens per step, so those rows read "not recorded".
 
 ## Configuration
 

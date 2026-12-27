@@ -59,14 +59,15 @@ export function buildState(outDir, decisions, { expected = null } = {}) {
     today: decisions.today ?? '',
     runs: run,
     rounds: (prior?.rounds ?? 0) + (decisions.rounds ?? 0),
-    sub_questions: [...(prior?.sub_questions ?? []), ...newSubQuestions(decisions, prior, run)],
+    sub_questions: [...closedLater(prior?.sub_questions ?? [], decisions, run), ...newSubQuestions(decisions, prior, run)],
     sources,
     claims,
     conflicts: [...(prior?.conflicts ?? []), ...(decisions.conflicts ?? [])],
     open_gaps: openGaps(decisions, prior),
     followups: decisions.followups ?? [],
     method: decisions.method ?? {},
-    history: [...(prior?.history ?? []), { run, question: decisions.run_question ?? decisions.question, size: decisions.size, rounds: decisions.rounds ?? 0, today: decisions.today ?? '' }],
+    methods: [...priorMethods(prior), { run, question: runQuestion(decisions), ...decisions.method }],
+    history: [...(prior?.history ?? []), { run, question: runQuestion(decisions), size: decisions.size, rounds: decisions.rounds ?? 0, today: decisions.today ?? '' }],
     last_build: { fingerprint, result },
   }
 
@@ -156,7 +157,7 @@ export function readHead(statePath) {
 export function headFingerprint(head) {
   const pages = head.pages.map((page) => page.n + '|' + page.page_id)
   const subQuestions = head.sub_questions.map((item) => item.id + '|' + item.question + '|' + Boolean(item.closed))
-  return fnv1a([head.question, head.runs, head.rounds, head.next_source, head.next_claim, head.next_sub_question, ...pages, ...subQuestions, ...head.open_gaps].join('\n'))
+  return fnv1a([head.question, head.size, head.runs, head.rounds, head.next_source, head.next_claim, head.next_sub_question, ...pages, ...subQuestions, ...head.open_gaps].join('\n'))
 }
 
 function priorState(onDisk, statePath, base) {
@@ -257,6 +258,12 @@ function skipReason(decided, finding, source, n) {
   return null
 }
 
+// An earlier sub-question stays as it was asked; a later run that answers it only marks it closed.
+function closedLater(subQuestions, decisions, run) {
+  const answered = new Set(decisions.resolved_sub_questions ?? [])
+  return subQuestions.map((subQuestion) => (answered.has(subQuestion.id) && !subQuestion.closed ? { ...subQuestion, closed: true, closed_in_run: run } : subQuestion))
+}
+
 function newSubQuestions(decisions, prior, run) {
   const taken = new Set((prior?.sub_questions ?? []).map((subQuestion) => subQuestion.id))
   return (decisions.sub_questions ?? []).map((subQuestion) => {
@@ -264,6 +271,17 @@ function newSubQuestions(decisions, prior, run) {
     taken.add(subQuestion.id)
     return { ...subQuestion, run }
   })
+}
+
+function runQuestion(decisions) {
+  return decisions.run_question ?? decisions.question
+}
+
+// A state written before every run's method was kept holds the last run's method only.
+function priorMethods(prior) {
+  if (!prior) return []
+  if (prior.methods) return prior.methods
+  return prior.method ? [{ run: prior.runs, question: prior.history?.at(-1)?.question ?? prior.question, ...prior.method }] : []
 }
 
 // An earlier gap stays open until a run says it resolved it: a follow-up on another topic must not erase it.

@@ -37,7 +37,10 @@ const LABEL_OVERFLOW = 'text/overflow'
 const OMITTED_FIGURE_NOTE = 'Figure omitted'
 const OMITTED_FIGURE_NOTE_RE = /^Figure omitted \(([^)]*)\)/
 const SPEC_PATH_RE = /^figureSpecs\[(\d+)\]$/
-// Wider than FIGURE_MARKER_RE: a marker whose id no spec may carry has to go with the figure, or it stays as stray braces.
+const FINDING_BODY_PATH_RE = /^findings\[\d+\]\.body$/
+// Any other braces are text from the report data, which renders as written.
+const MISWRITTEN_MARKER_RE = /\{\{\s*figure\b/i
+// Wider than FIGURE_MARKER_RE: a marker whose id no spec may carry has to go with the figure, or it stays in the text.
 const PLACED_FIGURE_RE = /(?:<p>\s*)?\{\{figure:([^{}]*)\}\}(?:\s*<\/p>)?/g
 const INVALID_REPORT_COPY = 'report.invalid.json'
 const SYNTAX_FIX = 'Edit report.json at this place only: write a quotation mark inside a string as \\" and a line break as \\n, and leave every other character as it is.'
@@ -112,7 +115,7 @@ export function syncFromState(report, state) {
     date: state.today,
     followUps: state.followups ?? [],
     sources: state.sources.filter((source) => cited.has(source.n)).map(({ n, title, url, tier, accessed }) => ({ n, title, url, tier, accessed })),
-    method: withOmittedFigureNotes(state.method ?? {}, report),
+    method: { ...withOmittedFigureNotes(state.method ?? {}, report), runs: list(state.methods) },
   }
 }
 
@@ -346,8 +349,10 @@ function checkMarkup(report) {
     for (const removed of sanitizeProse(html).removed) {
       problems.push(problem('disallowed-html', path, removed + ' is not allowed in report prose.', 'Use only ' + ALLOWED_TAGS.join(', ') + '; a link is <a href="https://...">, and no tag takes style or event attributes.'))
     }
-    for (const match of html.matchAll(FIGURE_MARKER_RE)) markers.add(match[1])
-    if (/\{\{|\}\}/.test(html.replace(FIGURE_MARKER_RE, ''))) problems.push(problem('stray-braces', path, 'The text holds "{{" or "}}" outside a {{figure:id}} marker.', 'Remove the braces.'))
+    const placed = [...html.matchAll(FIGURE_MARKER_RE)].map((match) => match[1])
+    if (isFindingBody(path)) placed.forEach((id) => markers.add(id))
+    else if (placed.length) problems.push(problem('figure-outside-finding', path, 'Only a finding body draws a figure; this text holds {{figure:' + placed.join('}}, {{figure:') + '}}.', 'Move the marker into a finding body, on its own.'))
+    if (MISWRITTEN_MARKER_RE.test(html.replace(FIGURE_MARKER_RE, ''))) problems.push(problem('miswritten-figure-marker', path, 'The text holds a figure marker not written as {{figure:id}}.', 'Write the marker as {{figure:<id>}} with the id of its spec, or remove it.'))
   }
 
   const specIds = new Set(list(report.figureSpecs).map((spec) => spec?.id))
@@ -614,15 +619,19 @@ function brokenFigures(report, problems) {
     if (index !== undefined) add(specs[index]?.id, message)
   }
   const specIds = new Set(specs.map((spec) => spec?.id))
-  const placed = markedFigures(report, FIGURE_MARKER_RE)
+  const placed = markedFigures(proseFields(report).filter(({ path }) => isFindingBody(path)), FIGURE_MARKER_RE)
   for (const id of specIds) if (!placed.has(id)) add(id, 'It is placed nowhere in the report.')
-  for (const id of markedFigures(report, PLACED_FIGURE_RE)) if (!specIds.has(id)) add(id, 'The report holds no spec for it.')
+  for (const id of markedFigures(proseFields(report), PLACED_FIGURE_RE)) if (!specIds.has(id)) add(id, 'The report holds no spec for it.')
 
   return [...reasons].map(([id, said]) => ({ id, reason: said.join(' ') }))
 }
 
-function markedFigures(report, markerRe) {
-  return new Set(proseFields(report).flatMap(({ html }) => [...html.matchAll(markerRe)].map((match) => match[1])))
+function markedFigures(fields, markerRe) {
+  return new Set(fields.flatMap(({ html }) => [...html.matchAll(markerRe)].map((match) => match[1])))
+}
+
+function isFindingBody(path) {
+  return FINDING_BODY_PATH_RE.test(path)
 }
 
 function withoutFigures(report, omitted) {

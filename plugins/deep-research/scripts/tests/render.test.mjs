@@ -167,7 +167,49 @@ test('rendering fails when a table cell states a key figure\'s claim with anothe
   assert.throws(() => render(report({ compare: compare('0.008') })), /claim C1 is stated with different values: 0\.006, 0\.008/)
 })
 
-test('text from the run is escaped, and CSS with braces does not trip the placeholder check', () => {
+test('braces in any text of the report render as written, and the writer\'s figure marker still becomes its figure', () => {
+  const spec = { id: 'runner-price', kind: 'hbar', title: 'Price per {{unit}}', unit: 'USD/min', accent: 'Linux', source_ids: ['S1'], data: [{ label: 'Linux', value: 0.006, claim_id: 'C1', source_ids: ['S1'] }, { label: 'Windows', value: 0.01, claim_id: 'C2', source_ids: ['S1'] }] }
+  const braced = report({ title: 'Templates {{like this}}', figureSpecs: [spec], findings: [{ ...report().findings[0], body: '<p>The docs write {{runner.price}} and {"a": {"b": 1}} [1].</p><p>{{figure:runner-price}}</p>' }, report().findings[1]] })
+  const bracedState = state({
+    sources: state().sources.map((listed) => (listed.n === 1 ? { ...listed, title: 'Pricing }} v2' } : listed)),
+    followups: [{ question: 'What does {{matrix.os}} cost?', why: 'Left open.' }],
+    method: { ...state().method, notes: ['A note with {{braces}}.'] },
+  })
+
+  const html = render(braced, bracedState)
+
+  assert.match(html, /<h1 class="dr-title">Templates \{\{like this\}\}<\/h1>/)
+  assert.match(html, /The docs write \{\{runner\.price\}\} and \{"a": \{"b": 1\}\}/)
+  assert.match(html, /Pricing \}\} v2/)
+  assert.match(html, /What does \{\{matrix\.os\}\} cost\?/)
+  assert.match(html, /<li>A note with \{\{braces\}\}\.<\/li>/)
+  assert.match(html, /<figure class="dr-figure" id="fig-runner-price" data-kind="chart"><div class="dr-figure__body"><svg/)
+  assert.match(html, /<span class="dr-figure__title">Price per \{\{unit\}\}<\/span>/)
+})
+
+test('a template with braces outside any tag the renderer reads fails instead of shipping them', () => {
+  assert.throws(() => renderTemplate('<h1>{{title}</h1>', { title: 'Runners' }), /braces outside a tag/)
+})
+
+test('the models table says no step has a token count of its own, and shows the run\'s total', () => {
+  const html = render(report())
+
+  assert.match(html, /<td role="cell">synth<\/td><td role="cell"><span class="dr-model">opus · high<\/span><\/td><td role="cell" class="dr-num-col">not recorded<\/td>/)
+  assert.match(html, /<td role="cell">Total<\/td><td role="cell"><\/td><td role="cell" class="dr-num-col">41000<\/td>/)
+})
+
+test('an extended report lists the method of every run, the newest last', () => {
+  const methods = [
+    { run: 1, question: 'What do runners cost?', size: 'small', rounds: 2, claims: { total: 7, verified: 5 }, tokens: { output: 30000 } },
+    { run: 2, question: 'And on ARM?', size: 'small', rounds: 1, claims: { total: 3, verified: 3 }, tokens: { output: null } },
+  ]
+
+  const html = render(report(), state({ methods }))
+
+  assert.match(html, /<li>Run 1 \(What do runners cost\?\): Size small · Rounds 2 · Claims verified 5 \/ 7 · Tokens 30000<\/li>\s*<li>Run 2 \(And on ARM\?\): Size small · Rounds 1 · Claims verified 3 \/ 3 · Tokens not recorded<\/li>/)
+})
+
+test('text from the run is escaped, and CSS with braces renders as written', () => {
   const html = render(report({ title: 'Runners <script>alert(1)</script>' }), state(), { css: '@media print{a{color:red}}' })
 
   assert.match(html, /<h1 class="dr-title">Runners &lt;script&gt;alert\(1\)&lt;\/script&gt;<\/h1>/)

@@ -976,6 +976,27 @@ test('a large run with 300 claims a round stays under the agent-call budget and 
   assert.equal(done.result.gate.openGaps.length, 12)
 })
 
+test('a file-writer that slips only on long parts gets its rewrites in pieces the agent-call budget affords, and the report is written', async () => {
+  const scenario = largeScenario()
+  scenario.scribe = (json) => ((json.match(/"key":/g) || []).length > 8 ? json.replace(/"status":"verified"/, '"status":"rejected"') : json)
+
+  const done = await run(scenario, { size: 'large' })
+
+  assert.equal(done.result.error, undefined)
+  assert.equal(done.has(/^synthesize/), true)
+  assert.equal(done.calls.length <= 950, true, done.calls.length + ' agent calls')
+})
+
+test('a file-writer that slips on every part of more than one item ends the run before its rewrites eat the calls the closing steps need', async () => {
+  const scenario = largeScenario()
+  scenario.scribe = (json) => ((json.match(/"key":/g) || []).length > 1 ? json.replace(/"status":"verified"/, '"status":"rejected"') : json)
+
+  const done = await run(scenario, { size: 'large' })
+
+  assert.equal(done.result.error, 'persist-failed')
+  assert.equal(done.calls.length <= 932, true, done.calls.length + ' agent calls')
+})
+
 test('every step down a run takes for the agent-call budget is recorded in the method, in the order taken', async () => {
   const scenario = largeScenario()
 
@@ -1052,6 +1073,46 @@ test('an earlier state whose relayed questions or gaps were altered is refused',
 
   assert.equal(done.result.error, 'extend-unreadable')
   assert.equal(done.has(/^plan$/), false)
+})
+
+test('an extension keeps the size of the report it extends and asks the panel nothing about it', async () => {
+  const scenario = new Scenario()
+  scenario.head = headOf({ size: 'medium', rounds: 1, next_source: 2, next_claim: 5, next_sub_question: 3, pages: [{ n: 1, page_id: 'pa' }] })
+  scenario.plan = { sub_questions: [subQuestion(3)] }
+
+  const done = await run(scenario, { extend: '/research/runners/state.json', question: 'And on ARM?' })
+
+  assert.equal(done.has(/^judge:size/), false)
+  assert.equal(done.result.size, 'medium')
+  assert.equal(scenario.decisions.method.size_source, 'kept from the report this run extends')
+})
+
+test('a size the caller gives an extension wins over the size of the report it extends', async () => {
+  const scenario = new Scenario()
+  scenario.head = headOf({ size: 'medium', rounds: 1, next_source: 2, next_claim: 5, next_sub_question: 3, pages: [{ n: 1, page_id: 'pa' }] })
+  scenario.plan = { sub_questions: [subQuestion(3)] }
+
+  const done = await run(scenario, { extend: '/research/runners/state.json', question: 'And on ARM?', size: 'small' })
+
+  assert.equal(done.result.size, 'small')
+  assert.equal(scenario.decisions.method.size_source, 'set by the caller')
+})
+
+test('an earlier gap is resolved once the extension sub-question planned for it closes, and so is the sub-question it came from', async () => {
+  const scenario = new Scenario()
+  scenario.head = headOf({
+    rounds: 1, next_source: 2, next_claim: 5, next_sub_question: 3, pages: [{ n: 1, page_id: 'pa' }],
+    sub_questions: [{ id: 'q1', question: 'Price?', closed: true }, { id: 'q2', question: 'Changes?', closed: false }],
+    open_gaps: ['Changes? \u2014 nothing verified', 'Sources contradict each other on: storage'],
+  })
+  scenario.plan = { sub_questions: [{ ...subQuestion(3), closes_gaps: [1] }, { ...subQuestion(4), closes_gaps: [2, 7] }] }
+  scenario.retrievals = { 'r2-01': { sources: [source('pc', [finding('q3', 'Prices dropped in January')])], fetches: 1 } }
+
+  const done = await run(scenario, { extend: '/research/runners/state.json', question: 'What changed?', size: 'small' })
+
+  assert.match(done.call(/^plan$/).prompt, /\n1\. Changes\? \u2014 nothing verified\n2\. Sources contradict each other on: storage\n/)
+  assert.deepEqual(scenario.decisions.resolved_gaps, ['Changes? \u2014 nothing verified'])
+  assert.deepEqual(scenario.decisions.resolved_sub_questions, ['q2'])
 })
 
 test('paths a shell could read as more than a path, and an extend that is another report, are refused before any agent starts', async () => {

@@ -238,6 +238,43 @@ test('a gap an earlier run left open stays open through an extension on another 
   assert.deepEqual(readJson(join(outDir, 'synthesis-input.json')).open_gaps, kept)
 })
 
+test('an extension that answers an earlier gap takes it off the open gaps and closes the sub-question it came from', () => {
+  const outDir = tempDir()
+  buildState(outDir, firstRun(outDir))
+  secondRound(outDir)
+
+  buildState(outDir, extension({ resolved_gaps: ['Changes? \u2014 nothing verified'], resolved_sub_questions: ['q2'] }))
+  const state = readJson(join(outDir, 'state.json'))
+
+  assert.deepEqual(state.open_gaps, [])
+  assert.deepEqual(state.sub_questions.map((item) => [item.id, item.closed]), [['q1', true], ['q2', true], ['q3', true]])
+  assert.deepEqual(readJson(join(outDir, 'synthesis-input.json')).open_gaps, [])
+})
+
+test('every run\'s method stays in the state, the newest last', () => {
+  const outDir = tempDir()
+  buildState(outDir, firstRun(outDir))
+  secondRound(outDir)
+
+  buildState(outDir, extension({ method: { size: 'small', rounds: 2 } }))
+  const state = readJson(join(outDir, 'state.json'))
+
+  assert.deepEqual(state.methods, [{ run: 1, question: 'What do runners cost?', size: 'small', rounds: 1 }, { run: 2, question: 'And on ARM?', size: 'small', rounds: 2 }])
+  assert.deepEqual(state.method, { size: 'small', rounds: 2 })
+})
+
+test('an earlier state that kept only its last method keeps it as that run\'s when extended', () => {
+  const outDir = tempDir()
+  buildState(outDir, firstRun(outDir))
+  const { methods, ...withoutMethods } = readJson(join(outDir, 'state.json'))
+  writeFileSync(join(outDir, 'state.json'), JSON.stringify({ ...withoutMethods, method: { size: 'medium', rounds: 3 } }))
+  secondRound(outDir)
+
+  buildState(outDir, extension())
+
+  assert.deepEqual(readJson(join(outDir, 'state.json')).methods.map((entry) => [entry.run, entry.question, entry.size]), [[1, 'What do runners cost?', 'medium'], [2, 'And on ARM?', 'small']])
+})
+
 test('extending appends: earlier sources and claims keep their ids, and the earlier files are snapshotted', () => {
   const outDir = tempDir()
   buildState(outDir, firstRun(outDir))
@@ -280,7 +317,7 @@ test('the head gives an extending run its next ids, the page-to-source table and
   assert.deepEqual(head.pages, [{ n: 1, page_id: 'pa' }, { n: 2, page_id: 'pb' }])
   assert.deepEqual(head.sub_questions, [{ id: 'q1', question: 'Price?', closed: true }, { id: 'q2', question: 'Changes?', closed: false }])
   assert.deepEqual(head.open_gaps, ['Changes? \u2014 nothing verified'])
-  assert.equal(head.fingerprint, fnv1a('What do runners cost?\n1\n1\n3\n4\n3\n1|pa\n2|pb\nq1|Price?|true\nq2|Changes?|false\nChanges? \u2014 nothing verified'))
+  assert.equal(head.fingerprint, fnv1a('What do runners cost?\nsmall\n1\n1\n3\n4\n3\n1|pa\n2|pb\nq1|Price?|true\nq2|Changes?|false\nChanges? \u2014 nothing verified'))
 })
 
 test('the head command with --to prints only the fingerprint and leaves the earlier text in the run folder', () => {

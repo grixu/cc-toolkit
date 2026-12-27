@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A broken figure no longer holds a report back. A figure spec that fails its check (an accent that matches no series, a value from an unverified claim, a spec placed nowhere, a marker without a spec) still goes to the repair pass first; one that is still wrong afterwards is left out by `check-report --sync --recover`, with its marker, and the report's method notes say "Figure omitted (<id>): <reason>". The check reports it as the warning `figure-omitted`
 - Agent-call budget of 800 per run, under the workflow runtime's limit of 1,000: a round whose claims need more calls keeps fewer claims, then one refuter per critical claim, then skips the closing round, and the report's method section lists each step taken
 - Panel support questions are carried eight to an agent, each still one claim per model query. A call the tool refuses because the courier dropped or reshaped an argument is sent once more alone instead of being lost
+- A follow-up run keeps the size of the report it extends, records the earlier gaps it answers as resolved (closing the sub-questions they came from), and the report lists the method of every run
+- Braces in text taken from the web no longer stop the render; `check-report` flags only a miswritten figure marker (`miswritten-figure-marker`, was `stray-braces`) and a marker outside a finding body (`figure-outside-finding`)
+- Tokens per step read "not recorded" instead of a dash, since the workflow runtime counts tokens only for the whole run
+- Rewriting a state part that the file-writer keeps miscopying is split only as finely as the remaining agent calls allow, so the report still gets written
+- The research skill reads `.claude/deep-research.json` at the repository root, where setup writes it
 - The planner lists what the question explicitly asks for, and the coverage checks and the report writer are held to every ask for every option: open ones are answered with what is known, derived ones (a recommendation, when each option fits) are worked out from cited claims
 - Retrievers extract the reason a source gives for a warning, requirement or restriction, not only the rule
 - Key figures may be dates and versions as well as numbers, checked against the wording of their claim

@@ -319,12 +319,25 @@ test('a comparison row needs one cell per option and at most one recommended opt
   assert.deepEqual(codes(report({ compare })), ['compare-shape', 'compare-shape'])
 })
 
-test('prose may hold only the allowed tags and no braces outside a figure marker', () => {
+test('prose may hold only the allowed tags, and a figure marker only as {{figure:id}}', () => {
   const scripted = report({ findings: [{ ...report().findings[0], body: '<p>Price [1].</p><script>alert(1)</script><table></table>' }, report().findings[1]] })
-  const braces = report({ findings: [{ ...report().findings[0], body: '<p>Price {{price}} [1].</p>' }, report().findings[1]] })
+  const miswritten = report({ findings: [{ ...report().findings[0], body: '<p>Price [1].</p><p>{{ figure: runner-price }}</p>' }, report().findings[1]] })
 
   assert.deepEqual(codes(scripted), ['disallowed-html', 'disallowed-html'])
-  assert.deepEqual(codes(braces), ['stray-braces'])
+  assert.deepEqual(codes(miswritten), ['miswritten-figure-marker'])
+})
+
+test('a figure marker outside a finding body is a problem, since only a finding body draws its figure', () => {
+  const spec = { id: 'runner-price', kind: 'hbar', title: 'Runner price per minute', unit: 'USD/min', accent: 'Linux', source_ids: ['S1'], data: [{ label: 'Linux', value: 0.006, claim_id: 'C1', source_ids: ['S1'] }, { label: 'Windows', value: 0.01, claim_id: 'C2', source_ids: ['S1'] }] }
+  const inPoint = report({ figureSpecs: [spec], answer: { ...report().answer, points: ['Windows costs $0.010 per minute [1]. {{figure:runner-price}}'] } })
+
+  assert.deepEqual(codes(inPoint), ['figure-outside-finding', 'figure-without-marker'])
+})
+
+test('braces a page wrote are text, not a problem of the report', () => {
+  const quoted = report({ findings: [{ ...report().findings[0], body: '<p>The docs write {{runner.price}} and {"a": {"b": 1}} [1].</p>' }, report().findings[1]] })
+
+  assert.deepEqual(codes(quoted), [])
 })
 
 test('a figure draws only verified numbers, from its listed sources, and is placed in a finding', () => {
@@ -428,6 +441,16 @@ test('a marker whose id no spec can carry goes with its figure instead of stayin
 
   assert.deepEqual([printed.ok, printed.problems], [true, []])
   assert.equal(savedReport(outDir).findings[0].body, '<p>Prices [1].</p>')
+})
+
+test('a figure marked only outside a finding body is left out under recovery, with its marker', () => {
+  const outDir = runWithFigure(BAR_CHART, '<p>Prices [1].</p>')
+  writeJson(join(outDir, 'report.json'), { ...savedReport(outDir), answer: { ...report().answer, points: ['Windows costs $0.010 per minute [1]. {{figure:runner-price}}'] } })
+
+  const printed = runCheck(outDir, '--sync', '--codes', '--recover')
+
+  assert.deepEqual(printed, { ok: true, problems: [], warnings: [{ code: 'figure-omitted', path: 'figureSpecs' }] })
+  assert.deepEqual(savedReport(outDir).answer.points, ['Windows costs $0.010 per minute [1]. '])
 })
 
 test('a figure of an earlier run that no longer passes is left out of the extended report without counting as a rewritten finding', () => {

@@ -17,11 +17,11 @@ A research report is read to learn an answer, then checked by the readers who do
 5. Open questions.
 6. Follow-ups.
 7. Sources, with access date and trust tier.
-8. Confidence & method: size, rounds, share of claims verified, panel agreement, the models used per step, tokens.
+8. Confidence & method: size, rounds, share of claims verified, panel agreement, the models used per step, tokens. An extended report lists the method of every run, the newest last.
 
 **The method comes last, after the sources.** The reader's first screen is the answer. Confidence & method is for the reader who wants to audit, and it reads best once they have seen the sources it counts. Placing it after Sources also keeps the section order a reading order: answer, evidence, the evidence's provenance, the process.
 
-**One template, filled from data.** `assets/report/template.html` is a Mustache subset filled by `scripts/render.mjs` from `report.json`. The writer produces prose with `[n]` markers and limited inline HTML; the renderer turns each marker into a citation chip coloured by trust tier, derives the contents, fails on an unresolved `[n]`, a source nothing cites, or a placeholder left in the output, and sanitises every SVG it embeds. Every user-facing word comes from data, so a Polish report uses the same template with Polish labels.
+**One template, filled from data.** `assets/report/template.html` is a Mustache subset filled by `scripts/render.mjs` from `report.json`. The writer produces prose with `[n]` markers and limited inline HTML; the renderer turns each marker into a citation chip coloured by trust tier, derives the contents, fails on an unresolved `[n]`, a source nothing cites, or a placeholder the template itself leaves in the output (braces in report data are text and render as written), and sanitises every SVG it embeds. Every user-facing word comes from data, so a Polish report uses the same template with Polish labels.
 
 **The look comes from tokens.** All colours, type, space, radii and motion are `--dr-*` custom properties in `tokens.css`, with colours as `light-dark()` pairs. `report.css` reads them through `var()` only. The default direction is editorial: a serif reading column capped at about 70 characters, sans for data, a contents rail from 70rem, and one accent colour. The citation layer carries the personality.
 
