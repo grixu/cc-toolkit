@@ -2,8 +2,8 @@
 
 This plan makes `/start-cr` prove what it read, recognise a stack of pull requests, review only what
 is new since the last run, remember findings the team rejected on purpose, and show what the
-project's CI scanners found. Status: **approved 2026-12-27**, units 0 and 1 done. Each unit below lands as its own pull
-request, in the order given. Tick a step in the turn its change lands.
+project's CI scanners found. Status: **approved 2026-12-27**, units 0–8 done, with unit 3
+measured and not adopted. Each unit below lands as its own pull request, in the order given. Tick a step in the turn its change lands.
 
 ## What the evidence says
 

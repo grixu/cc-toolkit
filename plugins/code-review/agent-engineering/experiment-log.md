@@ -825,15 +825,18 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
 | Craft cost, large / medium / small | $12.53 / $8.54 / $2.88 | $6.77 / $3.15 / $1.33 |
 | Valid medium and high issues, large / medium / small | 46 / 20.5 / 1.5 | 42.5 / 18 / 0 |
 | All valid issues, large / medium / small | 100 / 37.5 / 2.5 | 102.5 / 30.5 / 0 |
-| Invalid findings, all reviews together | 1 of 282 | 1 of 275 |
+| Findings judged invalid, all reviews together | 1 of 282 | 1 of 275 |
+| Findings judged debatable, all reviews together | 12 of 282 | 12 of 275 |
 
 - Result: B costs 46–63% less on the craft lenses, about 15% of the whole large review. It read 100% of the lines in every
   lens. It lost 7 of A's 52 stable hits, against a bar of 1, and A lost 4 of B's 42.
-- Latency: the craft lenses finished in 103 s and 85 s in A and 212 s and 215 s in B on the medium change, since B runs them
+- Latency: the craft lenses finished in 103 s and 85 s in A and 212 s and 216 s in B on the medium change, since B runs them
   one after another.
 - Caveats: k=2 and LLM judges only. Two A reviews already miss 21 and 11 of each other's medium and high issues, so a bar of one
   lost hit is stricter than the noise allows, and the drop of 11% in those issues is not proven. The small change has only
   three valid issues. The merge was not run on either arm.
 - Not run: one scanner per directory slice (the plan's third arm), and k=3. Both were cut to keep the spend near $80; it was $57,
   without the reused scans.
-- Decision: keep one scanner per lens.
+- Not answered: unit 2 left open whether full reading finds more. Both arms here read the same parts, so this run does not say.
+- Decision: keep one scanner per lens in `/start-cr`. fd3 still gives a change of at most three judged files and two parts to one scanner
+  for all lenses; that shortcut was not tested and stays.
