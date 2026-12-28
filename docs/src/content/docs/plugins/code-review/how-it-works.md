@@ -65,10 +65,10 @@ Table 1. The fourteen lenses and when each runs
 
 - **tests** runs when the change has a test or source file. It reads both kinds, since a source change can leave an old test pointless or a new guarantee untested.
 - **regressions** runs when the change modifies or deletes a file. It is off when every judged file was added, because a new file has no removed lines and no existing callers.
-- **performance** runs when the change has executable source. Tests, test helpers, infrastructure code, `.sh` files and `*.config.*` modules don't count.
+- **performance** runs when the change has executable source. Tests, test helpers, infrastructure code, style sheets, `.sh` files and `*.config.*` modules don't count.
 - **spec** runs when `--spec` names a readable local file, or when you accept the spec the review found in the change.
 - **hookify** runs when the checkout's `.claude/` folder holds hookify rule files (`hookify.*.rule.md` or `hookify.*.local.md`) with at least one enabled rule for file edits. A `block` rule's finding is `high`; any other rule's is `medium`.
-- **objects & patterns** is off when every file it would read is infrastructure code, because its rules have no counterpart there.
+- **objects & patterns** is off when the change has only infrastructure code or style sheets, because its rules have no counterpart there.
 - **A lens with no files of its own is off.** A change of access policies only runs security, assumptions and coherence. A change of documents, changesets or config data only runs coherence, which reads the code each claim describes from the repository.
 
 Each of these lenses still runs alongside spec when a spec is active.
@@ -97,10 +97,13 @@ The report's tally counts the lenses that ran (`Lenses: L of 14`) and names ever
 
 Every judged file gets a kind: `source`, `test`, `iac` or `policy`.
 Tests get every lens except performance.
+HTML, Svelte and Astro files count as source.
+Style sheets (`.css`, `.scss`, `.sass`, `.less`) do too, but tests, objects & patterns and performance leave them out.
 Access policies (`*.rego`, `*.cedar`, Cerbos and Kubernetes RBAC manifests, IAM policy files), `CODEOWNERS` and CI workflow files go to security, assumptions, coherence and spec only.
 Deleted files go only to regressions, tests, coherence, security and spec, which judge a removal; a lens left with deleted files alone is off.
 
-JSON, lockfiles, generated or minified files, Markdown, `.txt` and static config such as `.yaml`, `.toml`, `.ini` and `.env` are skipped and listed on the report's `Skipped` line.
+JSON, lockfiles, generated or minified files, Markdown, `.txt`, `.sql`, `.prisma` and static config such as `.yaml`, `.toml`, `.ini` and `.env` are skipped and listed on the report's `Skipped` line.
+A file type the review doesn't know is skipped too, with the reason `unlisted type`.
 Two lenses read them anyway:
 
 - **coherence** reads every skipped file except lockfiles, generated output and real `.env` files, because a README, a migration or a compose file is one side of the disagreements it looks for.

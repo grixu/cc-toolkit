@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+  <head><title>Spring sale</title></head>
+  <body>
+    <p id="greeting"></p>
+    <script>
+      const name = new URLSearchParams(location.search).get('name') ?? 'there'
+      document.getElementById('greeting').textContent = `Hello, ${name}`
+    </script>
+  </body>
+</html>

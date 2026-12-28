@@ -63,12 +63,13 @@ never from a preference:
   `<files>` has status `A`, untracked files included: a new file has no removed lines and no
   existing callers;
 - **`tests`** is inactive, with the reason `no test or source files`, when the resolved list has
-  no file of the `test` or `source` kind;
-- **`objects & patterns`** is inactive, with the reason `declarative files only`, when
-  every file in its `<files>` is `iac` — both its families are N/A for infrastructure code,
+  no file of the `test` or `source` kind besides style sheets (`.css .scss .sass .less`);
+- **`objects & patterns`** never receives a style sheet, and is inactive, with the reason
+  `declarative files only`, when every other file is `iac` or none is left — both its families are
+  N/A for infrastructure code and style sheets,
   and a scanner dispatched there only writes why;
 - **`performance`** is active iff the `source`-kind subset of the resolved list,
-  **minus `.sh` files and `*.config.*` modules**, is non-empty — a tests-only, IaC-only, or shell-only change
+  **minus `.sh` files, style sheets and `*.config.*` modules**, is non-empty — a tests-only, IaC-only, style-only or shell-only change
   skips it;
 - **`spec`** is active iff a spec resolved to a readable local file during the scope resolution — from
   `--spec`, or from the offer the user accepted when the change carried its own spec;
@@ -100,7 +101,8 @@ files only`). Without the tool, or when it answered `Change types unavailable:`,
 narrowed and the review runs as above.
 
 Record **N**, the number of active Lenses, and for each one its own `<files>`:
-`performance` gets the source subset it was gated on; `tests` gets the `test` and `source` files;
+`performance` gets the source subset it was gated on; `tests` gets the `test` and `source` files minus style sheets;
+`objects-patterns` gets the resolved list minus its `policy` files and style sheets;
 `security` and `assumptions` get the
 full resolved list; `spec` gets the full resolved list plus every skipped file except real env
 files (every `.env*` but `.env.example`, `.env.sample`, `.env.template` and `.env.dist` — a

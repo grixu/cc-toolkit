@@ -46,7 +46,7 @@ estimate — a count, a latency, a complexity class — not derived from a line 
 diff. The scanner never runs, benchmarks, or profiles code; it reads. A claim that
 needs a measurement to stand is `(verify)`, not a finding.
 
-**Files and languages.** This lens receives only `source`-kind files, `.sh` and
+**Files and languages.** This lens receives only `source`-kind files, `.sh`, style sheets and
 `*.config.*` excluded; tests, test-support helpers and IaC are never in its `<files>`. A
 file in your list that only builds fixtures or configures a tool is still not a serving
 path — clear it in one line rather than grade its loops. Applicability is per rule: `n-plus-one` and

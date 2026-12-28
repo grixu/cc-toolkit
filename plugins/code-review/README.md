@@ -88,7 +88,7 @@ from the repository.
 | security | always | Secrets in source, injection, missing access checks, unvalidated input, insecure settings, exposed infrastructure, widened access, including in access policies, RBAC, `CODEOWNERS` and CI workflows. |
 | coherence | always | Two artifacts that describe the same thing differently: docs or a changeset stating what the code does not do (including docs the change never touched that still name what it removed or renamed), an API contract, a committed generated client or a migration out of step with the code, a behaviour change with no changeset in a repo that uses Changesets, a config key the code reads that compose, Helm or a workflow does not set, one of several parallel paths skipping a shared step, a new enum member a sibling listing misses, code breaking a rule an accepted ADR or `CONTEXT.md` states. |
 | assumptions | always | Code that relies on a library, runtime, CI or platform behaving in a way it does not: an option's real scope or default, an API the locked version lacks, a job reading a secret its environment does not grant, a test double the real dependency would not match. |
-| performance | the change includes executable source (not tests, test helpers, `*.config.*`, infrastructure code or `.sh`) | N+1 calls, parallel calls with no concurrency cap against a rate-limited service, unbounded fetches, blocking calls on async paths, wasted React renders, queries on unindexed columns. |
+| performance | the change includes executable source (not tests, test helpers, `*.config.*`, infrastructure code, style sheets or `.sh`) | N+1 calls, parallel calls with no concurrency cap against a rate-limited service, unbounded fetches, blocking calls on async paths, wasted React renders, queries on unindexed columns. |
 | spec | you name a spec with `--spec`, or accept the one the change carries | Spec lines nothing implements, implemented wrongly or only partly, behaviour the spec never asked for, and spec lines still describing what an approved departure replaced. Each met spec line is listed with the code line that meets it, so you can check the mapping. |
 | hookify | the checkout has hookify rule files (`.claude/hookify.*.local.md` or `.claude/hookify.*.rule.md`) with an enabled `file` or `all` rule | Added lines that the project's hookify rules would have warned about or blocked, had every edit gone through the hooks. |
 
@@ -361,16 +361,19 @@ neither exists and neither is offered.
 ## What it reviews and what it skips
 
 Reviewed: source files with the extensions `.ts .tsx .mts .cts .js .jsx .mjs .cjs .py .go .rs .java
-.kt .swift .c .cpp .h .rb .php .vue .scala .cs .sh`, plus Terraform, Dockerfiles, Helm charts,
+.kt .swift .c .cpp .h .rb .php .vue .svelte .astro .html .scala .cs .sh`, style sheets (`.css .scss
+.sass .less`), plus Terraform, Dockerfiles, Helm charts,
 compose files and other infrastructure-as-code. Tests get every lens except performance;
-infrastructure code also skips objects & patterns. Access policies (`*.rego`,
+infrastructure code also skips objects & patterns, and style sheets skip tests, objects & patterns
+and performance. Access policies (`*.rego`,
 `*.cedar`, Cerbos and Kubernetes RBAC manifests, IAM policy files), `CODEOWNERS` and CI workflow
 files are reviewed by the security, assumptions and coherence lenses only, plus hookify when it
 runs.
 
-Skipped, and listed on the report's `Skipped` line: JSON, lockfiles, generated or minified files,
-Markdown and other docs, `.txt`, other static config (`.yaml`, `.toml`, `.ini`, `.env`), and
-license headers. Two lenses read them anyway, three in a project with hookify rules. Coherence judges every skipped file except
+Skipped, and listed on the report's `Skipped` line: JSON, lockfiles, generated or minified files
+(HTML reports included), Markdown and other docs, `.txt`, `.sql` and `.prisma` files, other static
+config (`.yaml`, `.toml`, `.ini`, `.env`), and license headers. A file type on neither list is
+skipped too, with the reason `unlisted type`. Two lenses read them anyway, three in a project with hookify rules. Coherence judges every skipped file except
 lockfiles, generated output and real `.env` files, because a README, a migration or a compose file
 is one side of the disagreements it looks for; a real `.env` it only Greps for key names, never
 reading a value. The spec lens, with a spec given, maps the spec against every changed

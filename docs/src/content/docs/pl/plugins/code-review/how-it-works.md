@@ -65,10 +65,10 @@ Tabela 1. Czternaście soczewek i kiedy każda rusza
 
 - **tests** rusza, gdy w zmianie jest plik testu albo źródła. Czyta oba rodzaje, bo zmiana źródła może sprawić, że stary test traci sens, a nowa gwarancja zostaje bez testu.
 - **regressions** rusza, gdy zmiana modyfikuje albo usuwa plik. Jest wyłączona, gdy każdy oceniany plik został dodany, bo nowy plik nie ma usuniętych linii ani istniejących wywołujących.
-- **performance** rusza, gdy w zmianie jest kod wykonywalny. Testy, helpery testowe, kod infrastruktury, pliki `.sh` i moduły `*.config.*` się nie liczą.
+- **performance** rusza, gdy w zmianie jest kod wykonywalny. Testy, helpery testowe, kod infrastruktury, arkusze stylów, pliki `.sh` i moduły `*.config.*` się nie liczą.
 - **spec** rusza, gdy `--spec` wskazuje czytelny lokalny plik albo gdy przyjmiesz spec znaleziony przez review w zmianie.
 - **hookify** rusza, gdy folder `.claude/` checkoutu zawiera pliki reguł hookify (`hookify.*.rule.md` albo `hookify.*.local.md`) z co najmniej jedną włączoną regułą dla edycji plików. Uwaga z reguły `block` ma wagę `high`, z każdej innej `medium`.
-- **objects & patterns** jest wyłączona, gdy każdy plik, który by czytała, to kod infrastruktury, bo jej reguły nie mają tam odpowiednika.
+- **objects & patterns** jest wyłączona, gdy w zmianie jest tylko kod infrastruktury albo arkusze stylów, bo jej reguły nie mają tam odpowiednika.
 - **Soczewka bez własnych plików jest wyłączona.** Zmiana samych polityk dostępu uruchamia tylko security, assumptions i coherence. Zmiana samych dokumentów, changesetów albo danych konfiguracyjnych uruchamia tylko coherence, która czyta z repozytorium kod opisywany przez każde twierdzenie.
 
 Gdy spec jest aktywny, każda z tych soczewek rusza razem ze spec.
@@ -97,10 +97,13 @@ Tally w raporcie liczy soczewki, które ruszyły (`Lenses: L of 14`), i wymienia
 
 Każdy oceniany plik dostaje rodzaj: `source`, `test`, `iac` albo `policy`.
 Testy dostają wszystkie soczewki oprócz performance.
+Pliki HTML, Svelte i Astro liczą się jako źródło.
+Arkusze stylów (`.css`, `.scss`, `.sass`, `.less`) też, ale pomijają je tests, objects & patterns i performance.
 Polityki dostępu (`*.rego`, `*.cedar`, manifesty Cerbos i RBAC Kubernetesa, pliki polityk IAM), `CODEOWNERS` i pliki workflowów CI trafiają tylko do security, assumptions, coherence i spec.
 Usunięte pliki trafiają tylko do regressions, tests, coherence, security i spec, które oceniają usunięcie; soczewka, której zostają same usunięte pliki, jest wyłączona.
 
-JSON, lockfile'e, pliki wygenerowane albo zminifikowane, Markdown, `.txt` i statyczna konfiguracja, np. `.yaml`, `.toml`, `.ini` i `.env`, są pomijane i wymienione w linii `Skipped` raportu.
+JSON, lockfile'e, pliki wygenerowane albo zminifikowane, Markdown, `.txt`, `.sql`, `.prisma` i statyczna konfiguracja, np. `.yaml`, `.toml`, `.ini` i `.env`, są pomijane i wymienione w linii `Skipped` raportu.
+Plik typu, którego review nie zna, też jest pomijany, z powodem `unlisted type`.
 Dwie soczewki i tak je czytają:
 
 - **coherence** czyta każdy pominięty plik oprócz lockfile'i, wygenerowanego kodu i prawdziwych plików `.env`, bo README, migracja albo plik compose to jedna ze stron niezgodności, których szuka.

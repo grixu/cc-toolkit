@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `.html`, `.svelte` and `.astro` files are now judged by every lens, and style sheets (`.css`, `.scss`, `.sass`,
+  `.less`) by every lens except tests, objects & patterns and performance. Generated HTML is skipped.
+
+### Changed
+
+- A changed file of a type the plugin does not know is always skipped with the reason `unlisted type` and named in the
+  report. Before, each review decided for itself. `.sql` and `.prisma` files are now on the skip list by name.
+
 ## [0.20.0] - 2026-12-27
 
 ### Changed

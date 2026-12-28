@@ -9,7 +9,8 @@ findings.
 ## In scope
 
 Source files that carry human-authored code and comments: `.ts .tsx .mts .cts .js .jsx
-.mjs .cjs .py .go .rs .java .kt .swift .c .cpp .h .rb .php .vue .scala .cs .sh`, plus
+.mjs .cjs .py .go .rs .java .kt .swift .c .cpp .h .rb .php .vue .svelte .astro .html .scala .cs
+.sh`, the style sheets `.css .scss .sass .less`, plus
 **infrastructure-as-code** — declarative surfaces that still carry comments and structure
 worth reviewing: `.tf`/HCL; Dockerfiles (`Dockerfile`, `*.Dockerfile`, `Containerfile`); Helm
 charts (templates and `values*.yaml` under a directory holding a `Chart.yaml`); compose files
@@ -30,10 +31,17 @@ Cerbos policy (`api.cerbos.dev`) or a Kubernetes `Role`, `ClusterRole` or `*Role
 ## Skip
 
 JSON, lockfiles, generated or minified files (a generator's `.d.ts`, `*_pb.*`, anything
-under `dist/`, `build/`, `node_modules/`), `.md` and docs (in a comment review the prose
+under `dist/`, `build/`, `node_modules/`, and generated HTML: a `<meta name="generator">` tag, or
+a path under a report or coverage directory such as `coverage/`, `htmlcov/`,
+`playwright-report/`, `storybook-static/`), `.sql` and `.prisma` files, `.md` and docs (in a comment review the prose
 *is* the content), plain text (`.txt`), **static config data** (`.yaml`/`.toml`/`.ini`
 settings, `.env` — YAML named as infrastructure-as-code or a policy file excepted), and
 license/SPDX headers.
+
+**A file on neither list** — an extension, or a file name without one, that *In scope* and *Skip* do
+not mention — is skipped with the reason `unlisted type`, and the `Skipped` clause names the
+extension (`src/kernel.zig (unlisted type .zig)`). Never judge it because it looks like code, and
+never leave it out unnamed: the reason tells the reader this file had no review.
 
 Note every skipped file in one line, so coverage stays honest. Skipped is not unread:
 the `coherence` and `spec` lenses read skipped files for what they claim about the code,
@@ -107,20 +115,20 @@ These consumers depend on this list:
 - the **`hookify` lens**, when the checkout carries hookify rule files, receives the same
   list as `coherence` with the active spec kept: a hookify rule matches a file by its path,
   whatever its kind, so a Markdown file or a config file is as much its subject as source;
-- the **`performance` lens** receives only the `source` files, minus `.sh` files and
+- the **`performance` lens** receives only the `source` files, minus `.sh` files, style sheets and
   `*.config.*` modules (build and tool configuration runs once, never per request) — and is not
   dispatched at all when that subset is empty (a tests-only or IaC-only change has no
   performance lens, and the report's Tally names it as skipped);
-- the **`tests` lens** receives the `test` and `source` files — the tests it judges and the code
+- the **`tests` lens** receives the `test` and `source` files, minus style sheets — the tests it judges and the code
   whose guarantees they must reach — and is not dispatched when the change has neither (an
-  IaC-only, policy-only or docs-only change has no tests lens, and the Tally names it as skipped);
+  IaC-only, policy-only, style-only or docs-only change has no tests lens, and the Tally names it as skipped);
   the base's tests, the callers' tests and every test file a deleted identifier still appears in
   are evidence it reads, never files it judges;
 - the **`regressions` lens** receives the judged list minus `policy` files, deleted files
   included, and is not dispatched when every file in it was added (status `A`): it reads what
   the change removed and who calls what it modified, and a new file has neither;
-- the **`objects & patterns` lens** is not dispatched when every file in its list is
-  `iac`: both its families are N/A there (see *Language applicability*), and the Tally
+- the **`objects & patterns` lens** never receives a style sheet, and is not dispatched when every
+  other file in its list is `iac`: both its families are N/A there (see *Language applicability*), and the Tally
   names it as skipped;
 - a **deleted file** (status `D`) keeps the kind its path gives it, but only the lenses that
   judge a removal receive it: `regressions`, `tests`, `coherence`, `security` and `spec`. Every other lens's list leaves
@@ -149,6 +157,10 @@ counterpart, clear it in one line instead of inventing findings to fit it.
   stage chain is shared ancestry, not a class hierarchy), no type casts
   (`needless-cast`), and no tests inside the config itself (`tests`).
 - **SQL, protobuf, plain config-as-code**: similar.
+- **Style sheets** (`.css .scss .sass .less`): no `module`, `objects`, `patterns`, `tests`,
+  `performance` or `needless-cast`. An `@import` or `@use` is not a module dependency to grade.
+- **HTML without a script**: the same, plus no `simplicity` rule about functions. Inline scripts and
+  event handlers are ordinary JavaScript and get every rule.
 - **`performance` · wasted-render** applies only to `.tsx`/`.jsx` files (React's
   memoisation model); it is N/A everywhere else, Vue included.
 - **`performance` · blocking-in-async** applies only to Node and Python asyncio code
