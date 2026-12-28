@@ -61,7 +61,7 @@ The random code on a Change part's last line. A Scanner copies it into the `Rece
 _Avoid_: checksum, token
 
 **Coverage**:
-How many changed lines a Lens received, out of those in its own files, measured from Receipts. The Tally's `Lines:` clause counts the lines read by every Lens that owns them. Without `node` it reads `not measured`, and a Scanner's own `files judged` is a claim, not Coverage.
+How many changed lines a Lens received, out of those in its own files, measured from Receipts. A line too long to show whole counts as received, and its file is listed as `cut`; a file under `outside_parts` is in neither number. The Tally's `Lines:` clause counts the lines read by every Lens that owns them. Without `node` it reads `not measured`, and a Scanner's own `files judged` is a claim, not Coverage.
 _Avoid_: test coverage
 
 **Change type**:

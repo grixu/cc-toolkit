@@ -20,8 +20,8 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   as one that judged them all. When `scope.json` has `parts`, the header is the lens's word and the
   receipts are the measurement: run
   `node ../scripts/check_coverage.mjs --context <dir>` once and take the numbers from it. A lens
-  with `missing_parts` or `cut` files is partial, whatever its header says, and is named with its
-  lines read. When the command fails, or there are no `parts`, use the headers. A header that ends `· search blocked: <what>` delivered too, but
+  with `missing_parts` or `cut` files is partial, whatever its header says: name it with its
+  lines read, and with its `cut` files, whose over-long lines count as read. When the command fails, or there are no `parts`, use the headers. A header that ends `· search blocked: <what>` delivered too, but
   its repo-wide sweep did not run: name the lens and what it could not search in the same
   clause, so a review that never looked beyond the diff does not read as one that found the
   repo clean.

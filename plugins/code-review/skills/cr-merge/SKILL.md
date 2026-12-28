@@ -21,7 +21,8 @@ A missing `--context`, or a directory without `scope.json`, ends the run with `s
 the reason. Those two are the only `error` cases: nothing after them changes `status`.
 
 Read every file this skill names — the contract, `severity.md`, `scope.json`, `conventions.md`,
-each lens file — with the `Read` tool, one call per file. A `cat` chain through `Bash` is no
+each lens file — with the `Read` tool, one call per file, and further calls with `offset` when the
+first stops before the end. A `cat` chain through `Bash` is no
 substitute: under zsh a separator such as `echo =====` aborts the whole chain, and joined output
 past a size is truncated, so a lens file read that way loses its last entries. `Bash` is for `git` and the
 contract's coverage check.

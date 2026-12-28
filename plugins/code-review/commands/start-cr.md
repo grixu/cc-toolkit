@@ -384,7 +384,8 @@ notification carries its `cr-scan` closing block inside `<result>`, and its find
    findings.
 
 While the Scanners run, do work that doesn't depend on them — **pre-read the diff, every file
-under `<context>/parts/` with one `Read` each, and the changed files** so you can re-grade and locate sites the moment findings land. While you
+under `<context>/parts/` with one `Read` each (without parts, `git diff <diff_args> -- <path>` per
+file), and the changed files** so you can re-grade and locate sites the moment findings land. While you
 have them open, run the **file-growth check**, which costs the Scanners nothing: compare
 each changed file's line count before and after the change (`git diff --numstat
 <diff_args> -- <path>` gives the lines added and removed; `wc -l` on the working copy

@@ -19,7 +19,8 @@ lens named by `--lens` — except `codex` and `omp`, which **`--lens codex` and 
 definition of what you judge, how you grade, and the shape you return.
 
 Read every file this skill names — the contract, each rules file, `scope.json`, `conventions.md`,
-`standards.md`, the spec, the hookify rule files — with the `Read` tool, one call per file. A `cat` chain through `Bash`
+`standards.md`, the spec, the hookify rule files — with the `Read` tool, one call per file, and
+further calls with `offset` when the first stops before the end. A `cat` chain through `Bash`
 is no substitute: under zsh a separator such as `echo =====` aborts the whole chain, and joined
 output past a size is truncated, so a rules file read that way arrives without its last rules.
 `Bash` is for `git`, for the coverage check under **Output**, and for the `hookify` lens's one `python3 -c` regex test its rules file names.
