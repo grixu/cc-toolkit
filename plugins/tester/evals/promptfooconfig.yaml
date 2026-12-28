@@ -3,9 +3,7 @@ description: tester plugin — /tester:run against a live target app with plante
 
 # The slash command is routed through a {{message}} var rather than sitting in `prompts:`
 # directly: a prompts entry starting with "/" is parsed by promptfoo as a file path. The Agent
-# SDK dispatches slash commands from the plain query() string, and `disable-model-invocation:
-# true` on commands/run.md does not block explicit slash invocation — it only blocks the model
-# from auto-invoking.
+# SDK dispatches slash commands from the plain query() string.
 prompts:
   - '{{message}}'
 

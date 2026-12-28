@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+### Changed
+
+- The status row shows whether the plugin works, how many skills it hides and roughly how many tokens that saves, instead of the last suggested skill.
+- The transcript gets a line only when a key is set and the requests to the decision model fail: once per outage, and for slow answers from the third in a row.
+
+### Removed
+
+- The per-prompt log lines and the `logDecisions` option that turned them off.
+
 ## [0.2.0] - 2026-12-27
 
 ### Changed

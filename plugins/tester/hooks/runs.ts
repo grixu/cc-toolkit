@@ -11,6 +11,7 @@ export type Run = {
   worktree?: string
   scope?: string
   startedAt?: string
+  head?: string
 }
 
 export function readOptions(options: Record<string, unknown> | undefined): Options {
@@ -83,6 +84,7 @@ export function parseListing(stdout: string): Run[] {
       worktree: typeof meta.worktree === 'string' ? meta.worktree : undefined,
       scope: typeof meta.scope === 'string' ? meta.scope : undefined,
       startedAt: typeof meta.startedAt === 'string' ? meta.startedAt : undefined,
+      head: typeof meta.head === 'string' ? meta.head : undefined,
     })
   }
   return runs.sort((a, b) => a.id.localeCompare(b.id))
