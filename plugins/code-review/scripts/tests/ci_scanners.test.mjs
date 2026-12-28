@@ -293,6 +293,9 @@ test('the hit of one scanner job does not account for the failure of another', (
   answerWith([run('failure'), ...artifact('gitleaks.sarif', sarif('gitleaks')), jobs(failed)])
   assert.equal(scan('src/a.ts').scanners[0].state, 'job')
 
+  answerWith([run('failure'), ...artifact('gitleaks.sarif', sarif('gitleaks')), jobs([{ ...failed[0], conclusion: 'success' }, failed[1]])])
+  assert.equal(scan('src/a.ts').scanners[0].state, 'job')
+
   answerWith([run('failure'), ...artifact('gitleaks.sarif', '', { files: { 'web.sarif': sarif('gitleaks'), 'api.sarif': sarif('gitleaks') } }), jobs(failed)])
   assert.equal(scan('src/a.ts').scanners[0].state, 'read')
 })

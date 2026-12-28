@@ -112,6 +112,15 @@ function skipped(reason) {
   return { state: 'skipped', reason }
 }
 
+// A scanner fails its job on a hit, so only a failed job with no hit or no report of its own is suspect.
+function mayLackReport(jobs, hitsPerReport) {
+  const failed = jobs.filter(({ conclusion }) => conclusion === 'failure').length
+  if (failed === 0) return false
+
+  const ran = jobs.filter(({ conclusion }) => conclusion !== 'skipped').length
+  return hitsPerReport.length < ran || hitsPerReport.filter((hits) => hits > 0).length < failed
+}
+
 function joined(...reasons) {
   return [...new Set(reasons)].join('; ')
 }
@@ -122,9 +131,7 @@ function unlessPartial(result, jobs) {
   if (jobs.missing) return jobs
   if (jobs.some(({ conclusion }) => !FINISHED.has(conclusion))) return { missing: 'a job of it did not finish' }
 
-  // A scanner fails its job on a hit, so a failed job without one may have broken before its upload.
-  const failedJobs = jobs.filter(({ conclusion }) => conclusion === 'failure').length
-  return failedJobs > result.reportsWithHits ? { missing: 'a job of it failed and left no finding' } : result
+  return mayLackReport(jobs, result.hitsPerReport) ? { missing: 'a job of it failed, perhaps before its report' } : result
 }
 
 function resultWithinChange(source, found, review) {
@@ -164,8 +171,7 @@ function fromCodeScanning({ pattern }, { checkout, head, refs }) {
 
     const analyses = latestByCategory(listOf(parseJson(answer)).filter(({ tool }) => pattern.test(tool?.name ?? '')))
     if (analyses.length > 0 && allCover(analyses, ref, head, checkout)) {
-      const reportsWithHits = analyses.filter(({ results_count: hits }) => hits > 0).length
-      return { ...openAlerts(pattern, query, checkout), reportsWithHits }
+      return { ...openAlerts(pattern, query, checkout), hitsPerReport: analyses.map(({ results_count: hits }) => hits) }
     }
   }
   return { missing }
@@ -247,7 +253,7 @@ function fromArtifacts({ pattern }, runs, { checkout }) {
   const results = reports.map((report) => sarifFindings(report, pattern)).filter(Boolean)
   if (results.length === 0) return { missing: 'no readable SARIF artifact' }
 
-  return { findings: results.flat(), reportsWithHits: results.filter((findings) => findings.length > 0).length }
+  return { findings: results.flat(), hitsPerReport: results.map((findings) => findings.length) }
 }
 
 // An artifact may quote a secret, so it stays outside the context directory and is deleted at once.
