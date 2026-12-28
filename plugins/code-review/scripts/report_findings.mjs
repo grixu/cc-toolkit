@@ -3,6 +3,8 @@ const FILE_HEADING = /^### `?(.+?)`?$/
 const FINDING = /^- `([^`]+)` · (.+?) · (high|medium|nit|KEEP|REMOVE|REWRITE|MOVE|ADD) · (.+?) — (.+)$/
 const EARLIER_MARK = / \(from (\d{4}-\d{2}-\d{2})\)$/
 const WRAPPED_LINE = /\n[ \t]+(?=\S)/g
+// A project's own hookify rule may catch secrets under any name.
+const SECRET_RULE = /secret|credential|password|token|api[-_ ]?key/i
 const LINE_RANGE = /L(\d+)(?:\s*[-–]\s*L?(\d+))?/g
 
 export function parseReport(report, today) {
@@ -31,6 +33,10 @@ function parseFinding(line, path, today) {
 
   const [, family, rule, grade, location, text] = bullet
   return { path, family, rule, grade, lines: lineRanges(location), text, from }
+}
+
+export function isSecretRule(rule) {
+  return SECRET_RULE.test(rule)
 }
 
 export function lineRanges(location) {

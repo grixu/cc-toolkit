@@ -1,7 +1,7 @@
 // Keeps the findings a user left on purpose, one committed file each, and hands the merge those that still count.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, extname, isAbsolute, join, normalize } from 'node:path'
-import { git, hash } from './change_diffs.mjs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, extname, isAbsolute, join, normalize, sep } from 'node:path'
+import { git } from './change_diffs.mjs'
 import { citedHashes, codeLines } from './code_lines.mjs'
 import { parseEntry, refusal, renderEntry, renewEntry, settle } from './dismissal_entries.mjs'
 import { lineRanges } from './report_findings.mjs'
@@ -9,7 +9,9 @@ import { commandArgument, commandOperands, contextArgument, fail, optionalArgume
 import { dateOf, readCurrent, readEarlier, storePath, writeState } from './review_history.mjs'
 
 const DEFAULT_DIR = '.ai/code-review/dismissed'
-const USAGE = 'usage: dismissals.mjs match|record --context <dir> [--dir <path>], or list|renew|delete [<id>…] [--checkout <path>] [--dir <path>]'
+// An agent copies ids into a shell command, so a file whose name holds anything else is no entry.
+const ENTRY_FILE = /^\w[\w.-]*\.md$/
+const USAGE = 'usage: dismissals.mjs match|record --context <dir> [--dir <path>], or list|renew|delete [<id>…] [--checkout <path>] [--dir <path>] [--pr <number>]'
 
 const today = dateOf(new Date().toISOString())
 const directory = dismissalsDirectory()
@@ -27,12 +29,12 @@ function match() {
   const entries = trustedEntries(scope, readCurrent(context)?.store)
     .filter((entry) => entry.unreadable || isRelevant(entry.path))
     .map((entry) => settle(entry, scope.checkout, today))
-  const active = entries.filter(({ stopped }) => !stopped)
-  const stopped = entries.filter((entry) => entry.stopped)
+  const active = entries.filter(({ stopReason }) => !stopReason)
+  const stopped = entries.filter(({ stopReason }) => stopReason)
 
   writeJson(join(context, 'dismissed.json'), {
-    entries: active.map(({ id, family, rule, path, site, lines, reason }) => ({ id, family, rule, path, site, lines, reason })),
-    stopped: stopped.map(({ id, path = null, stopped: why }) => ({ id, path, why })),
+    entries: active.map(({ id, family, rule, path, site, lines, anchor, reason }) => ({ id, family, rule, path, site, lines, anchor, reason })),
+    stopped: stopped.map(({ id, path = null, stopReason }) => ({ id, path, why: stopReason })),
   })
   return { directory, entries: active.length, stopped: stopped.length }
 }
@@ -64,8 +66,8 @@ function list() {
   const entries = localEntries(checkout).map((entry) => settle(entry, checkout, today))
   return {
     directory,
-    entries: entries.map(({ id, family, rule, path, anchor, by, date, review_after, reason, stopped }) =>
-      ({ id, family, rule, path, anchor, by, date, review_after, reason, status: stopped ?? 'active' })),
+    entries: entries.map(({ id, family, rule, path, anchor, by, date, review_after, reason, stopReason }) =>
+      ({ id, family, rule, path, anchor, by, date, review_after, reason, status: stopReason ?? 'active' })),
   }
 }
 
@@ -77,16 +79,17 @@ function renew() {
   for (const entry of namedEntries(checkout)) {
     const file = entryFile(checkout, entry.id)
     const content = renewEntry(readFileSync(file, 'utf8'), today)
-    const { stopped, review_after } = settle(parseEntry(entry.id, content), checkout, today)
-    if (stopped) {
-      refused.push({ id: entry.id, why: stopped })
+    const { stopReason, review_after, digest } = settle(parseEntry(entry.id, content), checkout, today)
+    if (stopReason) {
+      refused.push({ id: entry.id, why: stopReason })
       continue
     }
+
     writeFileSync(file, content)
-    renewed.push({ id: entry.id, review_after, digest: hash(content) })
+    renewed.push({ id: entry.id, review_after, digest })
   }
 
-  const remembered = renewed.length > 0 && remember(storePath(checkout), renewed)
+  const remembered = renewed.length > 0 && remember(storePath(checkout, optionalArgument('pr')), renewed)
   return { renewed: renewed.map(({ id, review_after }) => ({ id, review_after })), refused, remembered }
 }
 
@@ -102,7 +105,7 @@ function dismissalsDirectory() {
   // An option the user never saved arrives as its own placeholder.
   const isUnsaved = wanted.startsWith('${')
   const leavesCheckout = isAbsolute(wanted) || /^\.{1,2}(\/|$)/.test(wanted)
-  return isUnsaved || leavesCheckout || wanted.startsWith('-') ? DEFAULT_DIR : wanted
+  return isUnsaved || leavesCheckout ? DEFAULT_DIR : wanted
 }
 
 function relevanceOf(context, scope) {
@@ -111,11 +114,16 @@ function relevanceOf(context, scope) {
     .map((name) => join(context, name))
     .filter((path) => existsSync(path))
     .map((path) => readFileSync(path, 'utf8'))
-  return (path) => inScope.has(path) || outputs.some((output) => output.includes(path))
+  return (path) => inScope.has(path) || outputs.some((output) => cites(output, path))
+}
+
+function cites(output, path) {
+  const literal = path.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+  return new RegExp(`(?<![\\w./-])${literal}(?![\\w-]|\\.\\w)`).test(output)
 }
 
 // Entries come from the commit the change is compared with, so a change cannot silence its own review.
-// The exception is an entry this user recorded on this branch, as long as nobody edited it since.
+// The exception is an entry this user recorded or renewed on this branch, until somebody edits it.
 function trustedEntries({ checkout, base }, store) {
   const local = localEntries(checkout)
   const remembered = (store && readEarlier(store)?.dismissals) || {}
@@ -134,8 +142,9 @@ function committedEntries(checkout, commit) {
 }
 
 function localEntries(checkout) {
-  const path = join(checkout, directory)
+  const path = entriesPath(checkout)
   if (!existsSync(path)) return []
+
   return readdirSync(path, { withFileTypes: true })
     .filter((entry) => entry.isFile() && isEntryFile(entry.name))
     .map(({ name }) => parseEntry(idOf(name), readFileSync(join(path, name), 'utf8')))
@@ -143,7 +152,7 @@ function localEntries(checkout) {
 
 function namedEntries(checkout) {
   const entries = new Map(localEntries(checkout).map((entry) => [entry.id, entry]))
-  const ids = commandOperands()
+  const ids = [...new Set(commandOperands())]
   const unknown = ids.filter((id) => !entries.has(id))
   if (ids.length === 0) fail(USAGE)
   if (unknown.length > 0) fail(`no dismissal named ${unknown.join(', ')} in ${directory}`)
@@ -162,9 +171,11 @@ function whyNotRecorded(request, checkout) {
 function writeEntry(request, checkout) {
   const content = renderEntry({ ...request, by: gitUser(checkout), today }, checkout)
   const id = freeId(request, checkout)
-  mkdirSync(join(checkout, directory), { recursive: true })
+  mkdirSync(entriesPath(checkout), { recursive: true })
   writeFileSync(entryFile(checkout, id), content, { flag: 'wx' })
-  return { id, file: `${directory}/${id}.md`, anchor: parseEntry(id, content).anchor, digest: hash(content) }
+
+  const { anchor, digest } = parseEntry(id, content)
+  return { id, file: `${directory}/${id}.md`, anchor, digest }
 }
 
 function freeId({ path, rule }, checkout) {
@@ -198,6 +209,7 @@ function gitUser(checkout) {
 
 function isGitIgnored(checkout, path) {
   try {
+    // check-ignore fails on literal pathspecs, and the catch would read that as "not ignored".
     git(checkout, ['check-ignore', '--quiet', path], { literalPaths: false })
     return true
   } catch {
@@ -210,11 +222,22 @@ function checkoutArgument() {
 }
 
 function entryFile(checkout, id) {
-  return join(checkout, directory, `${id}.md`)
+  return join(entriesPath(checkout), `${id}.md`)
+}
+
+// A pull request may commit the directory, or a parent of it, as a link that leads out of the checkout.
+function entriesPath(checkout) {
+  const path = join(checkout, directory)
+  const isInside = (realpathSync(nearestExisting(path)) + sep).startsWith(realpathSync(checkout) + sep)
+  return isInside ? path : fail(`${directory} leads out of the checkout`)
+}
+
+function nearestExisting(path) {
+  return existsSync(path) ? path : nearestExisting(dirname(path))
 }
 
 function isEntryFile(path) {
-  return path.endsWith('.md')
+  return ENTRY_FILE.test(basename(path))
 }
 
 function idOf(path) {

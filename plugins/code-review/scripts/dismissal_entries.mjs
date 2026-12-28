@@ -2,8 +2,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { citedHashes, codeLines, digestLines, findDigest } from './code_lines.mjs'
 import { hash } from './change_diffs.mjs'
+import { codeLines, findCopy, siteOf } from './code_lines.mjs'
+import { isSecretRule } from './report_findings.mjs'
+import { dateOf } from './review_history.mjs'
 
 const REFERENCES = join(dirname(fileURLToPath(import.meta.url)), '..', 'references')
 const NEVER_DISMISSED = ['security', 'spec']
@@ -12,8 +14,7 @@ const PROJECT_FAMILIES = ['standards', 'hookify']
 
 const ENTRY = /^---\r?\n([^]*?)\r?\n---(?:\r?\n([^]*))?$/
 const FIELD = /^(\w+):\s*(.*?)\s*$/
-const SITE = /^(\d+):(\d+):([0-9a-f]+)$/
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+const SITE = /^(\d+):([0-9a-f]+):(\d+)\/(\d+)$/
 const REQUIRED = ['family', 'rule', 'path', 'code', 'review_after']
 
 const MAX_ANCHOR_CHARS = 120
@@ -27,20 +28,22 @@ export function parseEntry(id, content) {
   const pairs = header.split(/\r?\n/).map((line) => line.match(FIELD)).filter(Boolean)
   const fields = Object.fromEntries(pairs.map(([, name, value]) => [name, unquote(value)]))
   const sites = (fields.code ?? '').split(' ').map(parseSite)
-  if (REQUIRED.some((name) => !fields[name]) || !sites.every(Boolean) || !DATE.test(fields.review_after)) return unreadable(id)
+  const isComplete = REQUIRED.every((name) => fields[name]) && sites.every(Boolean) && isCalendarDate(fields.review_after)
+  if (!isComplete) return unreadable(id)
 
-  return { ...fields, id, sites, reason: reason.trim(), digest: hash(content) }
+  // A checkout on Windows may rewrite the line ends, which is nobody's edit.
+  const digest = hash(content.replaceAll('\r\n', '\n'))
+  return { ...fields, id, sites, reason: reason.trim(), digest }
 }
 
 export function renderEntry({ family, rule, path, lines, reason, by, today }, checkout) {
   const code = codeLines(checkout, path)
-  const sites = lines.map((range) => ({ first: range[0], hashes: citedHashes(code, range) }))
   const header = {
     family,
     rule,
     path: JSON.stringify(path),
     anchor: JSON.stringify(firstCitedLine(checkout, path, lines)),
-    code: JSON.stringify(sites.map(({ first, hashes }) => `${first}:${hashes.length}:${digestLines(hashes)}`).join(' ')),
+    code: JSON.stringify(lines.map((range) => renderSite(siteOf(code, range))).join(' ')),
     by: JSON.stringify(by),
     date: today,
     review_after: reviewAfter(today),
@@ -49,31 +52,32 @@ export function renderEntry({ family, rule, path, lines, reason, by, today }, ch
   return ['---', ...fields, '---', reason.trim(), ''].join('\n')
 }
 
-export function reviewAfter(today) {
-  return new Date(Date.parse(today) + REVIEW_AFTER_DAYS * DAY_MS).toISOString().slice(0, 10)
-}
-
 export function renewEntry(content, today) {
   return content.replace(/^review_after:.*$/m, `review_after: ${reviewAfter(today)}`)
+}
+
+function reviewAfter(today) {
+  return dateOf(new Date(Date.parse(today) + REVIEW_AFTER_DAYS * DAY_MS).toISOString())
 }
 
 // Why a finding of this family and rule cannot be dismissed at all, or null.
 export function refusal({ family, rule }) {
   if (NEVER_DISMISSED.includes(family)) return `a ${family} finding cannot be dismissed`
+  if (isSecretRule(rule)) return 'a finding about a secret cannot be dismissed, since its entry would copy the line'
   if (!isKnownRule(family, rule)) return `no rule ${family} · ${rule} exists`
   return null
 }
 
-// Adds where the entry's code is now, and `stopped`: why it no longer counts, or null.
+// Adds where the entry's code is now, and `stopReason`: why it no longer counts, or null.
 export function settle(entry, checkout, today) {
-  if (entry.unreadable) return { ...entry, stopped: 'its file cannot be read as a dismissal' }
+  if (entry.unreadable) return { ...entry, stopReason: 'its file cannot be read as a dismissal' }
 
   const code = codeLines(checkout, entry.path)
-  const found = entry.sites.map((site) => findDigest(site, code))
+  const found = entry.sites.map((site) => findCopy(site, code))
   const isUnchanged = found.every(Boolean)
   const placed = { ...entry, site: isUnchanged ? 'unchanged' : 'changed', lines: isUnchanged ? found : [] }
 
-  return { ...placed, stopped: refusal(entry) ?? whyStopped(placed, checkout, today) }
+  return { ...placed, stopReason: refusal(entry) ?? whyStopped(placed, checkout, today) }
 }
 
 function whyStopped({ path, family, site, review_after: until }, checkout, today) {
@@ -100,9 +104,18 @@ function firstCitedLine(checkout, path, [[first, last]]) {
   return cited.find((line) => line.trim() !== '').trim().slice(0, MAX_ANCHOR_CHARS)
 }
 
+function renderSite({ count, digest, copy, copies }) {
+  return `${count}:${digest}:${copy}/${copies}`
+}
+
 function parseSite(text) {
-  const [, first, count, digest] = text.match(SITE) ?? []
-  return digest && Number(count) > 0 ? { first: Number(first), count: Number(count), digest } : null
+  const [, count, digest, copy, copies] = text.match(SITE) ?? []
+  return digest && Number(count) > 0 ? { count: Number(count), digest, copy: Number(copy), copies: Number(copies) } : null
+}
+
+function isCalendarDate(text) {
+  const time = Date.parse(text)
+  return !Number.isNaN(time) && dateOf(new Date(time).toISOString()) === text
 }
 
 function unquote(value) {

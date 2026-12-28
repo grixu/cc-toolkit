@@ -35,7 +35,7 @@ export function readCurrent(context) {
   return existsSync(path) ? readJson(path) : null
 }
 
-// A damaged history costs one full review, never the review itself.
+// A damaged history costs one full review and the dismissals it remembered, never the review itself.
 export function readEarlier(store) {
   try {
     const state = JSON.parse(readFileSync(store, 'utf8'))

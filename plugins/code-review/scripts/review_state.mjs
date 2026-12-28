@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { digestChange, git, hash } from './change_diffs.mjs'
 import { citedHashes, codeLines, findSite } from './code_lines.mjs'
 import { filesReadWhole } from './coverage.mjs'
-import { parseReport } from './report_findings.mjs'
+import { isSecretRule, parseReport } from './report_findings.mjs'
 import { commandArgument, contextArgument, fail, isExternalReview, optionalArgument, readJson, writeJson } from './review_context.mjs'
 import { currentPath, dateOf, readCurrent, readEarlier, storePath, writeState } from './review_history.mjs'
 
@@ -13,8 +13,6 @@ const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ROOT_RULES = ['CODING_STANDARDS.md', 'CODING_STANDARDS.local.md', 'CONTRIBUTING.md', 'CLAUDE.md', 'AGENTS.md', '.cursor/rules', '.claude/rules']
 const NESTED_RULES = ['CLAUDE.md', 'AGENTS.md', '.claude/rules/*.md'].map((name) => `:(glob)**/${name}`)
 const MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000
-// A project's own hookify rule may catch secrets under any name.
-const SECRET_RULE = /secret|credential|password|token|api[-_ ]?key/i
 
 const commands = { delta, narrow, save }
 const run = commands[commandArgument()] ?? fail('usage: review_state.mjs delta|narrow|save --context <dir> [--pr <number>]')
@@ -192,7 +190,7 @@ function readsOf(context, current, earlier) {
 
 // A secret's finding text may quote it, and a hash of its line can be guessed, so neither is stored.
 function anchor({ lines, ...finding }, checkout) {
-  if (SECRET_RULE.test(finding.rule)) return { ...finding, text: null, sites: [] }
+  if (isSecretRule(finding.rule)) return { ...finding, text: null, sites: [] }
 
   const code = codeLines(checkout, finding.path)
   const sites = lines.map(([first, last]) => ({ first, last, hashes: citedHashes(code, [first, last]) }))
