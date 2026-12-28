@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A changed file of a type the plugin does not know is always skipped with the reason `unlisted type` and named in the
   report. Before, each review decided for itself. `.sql` and `.prisma` files are now on the skip list by name.
 
+### Fixed
+
+- A changed file with a non-ASCII name is reviewed. Before, git's escaped form of the path named no file.
+
 ## [0.20.0] - 2026-12-27
 
 ### Changed

@@ -116,3 +116,12 @@ def test_a_rename_is_still_a_rename(origin_repo: Path):
     out = run_script(origin_repo, "--scope", "committed", "--base", "HEAD~1")
 
     assert [(f["path"], f["status"]) for f in out["files"]] == [("renamed.ts", "R")]
+
+
+def test_non_ascii_paths_are_listed_as_they_are(origin_repo: Path):
+    commit(origin_repo, "żółć.ts", "export const c = 3\n")
+    (origin_repo / "nowość.ts").write_text("export const d = 4\n")
+
+    out = run_script(origin_repo, "--scope", "both", "--base", "origin/main")
+
+    assert {"żółć.ts", "nowość.ts"} <= {f["path"] for f in out["files"]}
