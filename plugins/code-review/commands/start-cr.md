@@ -599,7 +599,7 @@ goes instead of rebuilding history afterwards:
   own commits above the base (`git rev-list --count <base>..HEAD` above zero): each fix
   becomes a `git commit --fixup=<sha>` of the branch commit `git blame` names for the line
   it edits. When `scope.json` has `stack`, `<base>` is `stack.current.base` here and in Step 7: only this layer's own
-  commits can be folded into;
+  commits can be folded into. A `stack.current.base` of `null` leaves this mode out;
 - **One commit** — every applied fix together, at the end;
 - **Leave uncommitted** — the edits stay in the working tree for the user.
 
