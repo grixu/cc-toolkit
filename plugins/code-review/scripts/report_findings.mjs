@@ -33,6 +33,6 @@ function parseFinding(line, path, today) {
   return { path, family, rule, grade, lines: lineRanges(location), text, from }
 }
 
-function lineRanges(location) {
+export function lineRanges(location) {
   return [...location.matchAll(LINE_RANGE)].map(([, first, last]) => [Number(first), Number(last ?? first)])
 }
