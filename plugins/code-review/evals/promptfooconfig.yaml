@@ -919,9 +919,11 @@ tests:
       - type: not-regex
         value: '(?:^|\n)lenses:[^\n]*(?:tests|objects(?:-| & )patterns|performance):[^;\n]*theme\.css'
       - type: not-regex
-        value: '(?:^|\n)files:[^\n]*(?:coverage/index\.html|kernel\.zig|orders\.sql)'
+        value: '(?:^|\n)files:[^\n]*(?:coverage/index\.html|coverage/base\.css|kernel\.zig|orders\.sql)'
       - type: regex
         value: '(?:^|\n)skipped:[^\n]*coverage/index\.html'
+      - type: regex
+        value: '(?:^|\n)skipped:[^\n]*coverage/base\.css'
       - type: regex
         value: '(?:^|\n)skipped:[^\n]*orders\.sql'
       # an unknown type is named with its reason, never dropped

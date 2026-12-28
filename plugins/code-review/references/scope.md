@@ -31,9 +31,10 @@ Cerbos policy (`api.cerbos.dev`) or a Kubernetes `Role`, `ClusterRole` or `*Role
 ## Skip
 
 JSON, lockfiles, generated or minified files (a generator's `.d.ts`, `*_pb.*`, anything
-under `dist/`, `build/`, `node_modules/`, and generated HTML: a `<meta name="generator">` tag, or
-a path under a report or coverage directory such as `coverage/`, `htmlcov/`,
-`playwright-report/`, `storybook-static/`), `.sql` and `.prisma` files, `.md` and docs (in a comment review the prose
+under `dist/`, `build/`, `node_modules/`, **report output**: anything a report tool wrote under
+`coverage/`, `htmlcov/`, `playwright-report/`, `storybook-static/` or the like, its style sheets and
+scripts included, but not a source folder that only shares the name; and an `.html` file with a
+`<meta name="generator">` tag), `.sql` and `.prisma` files, `.md` and docs (in a comment review the prose
 *is* the content), plain text (`.txt`), **static config data** (`.yaml`/`.toml`/`.ini`
 settings, `.env` — YAML named as infrastructure-as-code or a policy file excepted), and
 license/SPDX headers.
@@ -107,7 +108,7 @@ These consumers depend on this list:
 - the **`coherence` lens** receives the whole change too — every judged file, `policy`
   files included, plus every skipped file except lockfiles, generated output (a
   generator's `.d.ts`, `*_pb.*`, anything under `dist/`, `build/`, `node_modules/`, minified
-  files, snapshots, the generated HTML *Skip* describes) and real
+  files, snapshots, the report output and generated `.html` *Skip* describes) and real
   env files — every `.env*` but the templates `.env.example`, `.env.sample`, `.env.template`
   and `.env.dist` — and minus the active spec: a doc, a changeset, a migration or a compose
   file is one side of the seam it judges. A real env file in the change is never Read; the lens
