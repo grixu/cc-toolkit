@@ -772,3 +772,19 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
 - Caveats: the Gemini pass is by one pair on a file described to its writer; dev precision is in-sample to the rounds.
   Production hashes match the eval (dev 601/601, holdout 2807/2807).
 - Decision (owner, 2026-12-24): precision bar instead of the raw pair count; wired both models.
+
+## 2026-12-28 — Read coverage of large changes on Opus 5.6 (baseline, no change)
+
+- Change: none. Baseline for bounded diff parts, `.ai/plans/cr-large-prs-stacks-memory.md` unit 0.
+- Hypothesis: Opus 5.6 already receives at least 99% of its lines in every lens, so parts are not needed.
+- Data: two real changes, one prepare each, k=2, 22 `cr-scan` runs through `code-review:scanner`. Code: 111 files,
+  8,896 lines, mostly Terraform, 10 active lenses. Docs: 154 files, 13,450 lines, coherence alone. Received lines are
+  counted from the transcripts (`evals/local/cr-large-changes/coverage.mjs`). Cost $94.21, prepares included.
+- Result, code: mean unseen share per lens 67.7% in one review on Opus 5.5 (plugin 0.18.0) → 16.8% and 8.4%. Most of the
+  rest is three files of state moves (2,643 lines) that scanners read condensed to `from -> to`. Without them 12 of 20 scans
+  reach 99%; the other 8 miss 1.9–17.3%, seven of them in removed lines only.
+- Result, docs: coherence misses 17.3% and 35.6% (45.7% in the earlier 5.6 review, plugin 0.18.0, measured over 7,038
+  lines instead of 9,598). One scan reported `94 of 154` with the reason, the other `154 of 154`.
+- Caveats: the old and new runs differ in model, plugin version and harness, so the gain is not the model's alone. The counter
+  matches literal lines, so a condensed read counts as unseen. k=2, two repositories.
+- Decision: hypothesis rejected; unit 2 builds the parts. The gap to close is removed lines and `N of N` over partial reads.

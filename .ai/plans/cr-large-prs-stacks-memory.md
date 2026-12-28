@@ -1,0 +1,263 @@
+# code-review: large changes, PR stacks, repeat reviews and memory
+
+This plan makes `/start-cr` prove what it read, recognise a stack of pull requests, review only what
+is new since the last run, remember findings the team rejected on purpose, and show what the
+project's CI scanners found. Status: **approved 2026-12-27**, units 0 and 1 done. Each unit below lands as its own pull
+request, in the order given. Tick a step in the turn its change lands.
+
+## What the evidence says
+
+| Fact | Effect on the plan |
+|---|---|
+| 119 real reviews of 2,000+ lines: cut outputs explain about 3% of the lines a scanner never received. Scanners skipped the rest themselves (grep, `head`, unopened files) and still wrote `N of N`. | Raising a limit fixes the small part. Unit 2 also checks what was read. |
+| Missed lines: 28.6% on Opus/Sonnet 5.5, 0.7% on 5.6. CLI version and repositories changed too, so the model is not proven to be the cause. | Regrouping scanners (unit 3) waits for a measurement on 5.6. |
+| Splitting the `tests` lens's file list in two: +41% cost, the same 5 ground-truth hits, more noise (experiment 4, ~98 files). | No split by default. Unit 3 tests a different cut. |
+| Inline limits: Bash ~30,000 characters, Read 25,000 tokens, one REPL output ~30,000 characters. | A part of the diff is at most 24,000 characters, so it fits all three with line numbers added. |
+| A plain MCP server can raise its limit to 500,000 characters. The docs do not say a mod tool can, and Codex has no mods. | No custom read tool. A script and files work on both hosts. |
+| Probe: on layer B, `git blame` names a commit of layer A. After layer A is amended, git alone no longer sees A as a layer. | Unit 6 limits fixups to the layer and asks GitHub before git. |
+
+The regrouping question was checked against `agent-design`: reads may fan out, one agent merges and
+edits, and a split needs a baseline that fails for a reason the split fixes.
+
+## Unit 0: preparation
+
+- [x] Merge `origin/main` into `feat/cr-tweaks` (`/dev-kit:merge-in-head`). The branch is at 0.19.0,
+  main at 0.20.0, and this plan was written against main.
+- [x] Rerun two old reviews on 5.6, `k=2`, and count received lines per lens from the transcripts: a
+  code change above 8,000 lines, and the 13,450-line docs change where `coherence` missed 46%, mostly
+  removed text. This is the baseline for units 2 and 3. Agree the spend before the run.
+  Result ($94.21, `experiment-log.md` 2026-12-28): code, 12 of 20 scans at 99% or more once three state-move
+  files that scanners read condensed are left out, the other 8 miss 1.9–17.3%, nearly all removed lines;
+  docs, `coherence` misses 17.3% and 35.6%, once while claiming `154 of 154`.
+- [x] If both baselines already reach 99% for every lens, unit 2 ships only the line counts, the coverage
+  check and the fd3 threshold. The parts wait until a run falls short.
+  Not met, so unit 2 builds the parts.
+
+## Unit 1: file types nobody owned (item 3)
+
+- [x] `references/scope.md`: `.html`, `.svelte` and `.astro` become judged `source` files
+  (`.astro` added: all 6 saved cases were already judged). They can carry scripts and unescaped output, so
+  `security` and `correctness` must see them.
+- [x] `.css`, with `.scss`, `.sass` and `.less`, also becomes `source`, but is left out of the `tests`,
+  `objects-patterns` and `performance` lists, the way `.sh` is already left out of `performance`. No new
+  file kind is needed. *Language applicability* clears the rules with no CSS counterpart.
+- [x] Generated HTML is skipped: a `generator` meta tag, or a report or coverage directory.
+- [x] Any other extension on neither list is skipped as `unlisted type`, goes to `coherence`, and is named
+  in the `Tally`. The next gap then shows up instead of staying silent.
+- [x] Before adding that fallback, check in saved `scope.json` files how unlisted code types are treated
+  today. `.sql` is on neither list, while the text mentions both SQL rules and migrations as skipped
+  files. A type that is judged today gets its own entry, so the fallback downgrades nothing. Result over
+  1,135 saved scopes: `.sql` skipped 506 times and judged 8, `.prisma` skipped 283 of 283; both are now on
+  the skip list by name.
+- [x] Update `review-setup.md` (lens lists), `rules/performance.md`, `start-cr.md` and `CONTEXT.md`.
+  `scanner-contract.md` and `cr-prepare` needed no change: they take the lists from `scope.md`.
+- [x] Eval: new eval-67 (`evals/scope-types/`, synthetic and committed) instead of extending eval-19, whose
+  fixtures sit in the private R2 archive. eval-19 and eval-67 pass 3 of 3 on Opus 5.6.
+
+## Unit 2: bounded reads with proof (item 1)
+
+- [ ] New `scripts/change_parts.mjs --context <dir>`, run by `/start-cr` Step 2b and `cr-prepare` after
+  `scope.json` is written. It writes `parts/001.diff` and so on, each at most 24,000 characters:
+  - it covers every file some lens owns, including the docs and config that only `coherence`, `spec` and
+    `hookify` read, with removed lines. Real `.env` files, lockfiles and generated output are never
+    written to a part;
+  - files with the same set of lenses are packed together, neighbours by path, so a lens reads few
+    lines that are not its own;
+  - a file is split only when it does not fit, between hunks first, then inside a hunk with a
+    corrected `@@` header;
+  - untracked files and named paths are rendered as added lines, so every mode reads the same way;
+  - a single line above the limit is cut, and the file is reported as partial.
+- [ ] `scope.json` gains `added` and `removed` per file, and a `parts` list (number, files, lines).
+- [ ] Each part ends with a random receipt code. The codes also sit in `receipts.json`, which scanners
+  are told not to open. A scanner lists the codes it saw in its output.
+- [ ] `cr-scan`: read every part that holds one of your files, one part per call, never through `grep`
+  or `head`. Reading whole files for context stays as it is.
+- [ ] New `scripts/check_coverage.mjs`, run before the merge: compares codes and replaces the
+  self-reported `N of M` with measured files and lines. A lens below 100% is sent back once for the
+  missing parts only; if it stays short, the `Tally` names it as partial.
+- [ ] `Tally` gains `Lines: X of Y changed lines read by every lens that owns them`.
+- [ ] fd3 `implement-run.js`: the one-scanner shortcut now needs at most 3 files **and** at most 2 parts.
+  `cr-prepare` returns the part count. Three files of 3,000 lines pass today.
+- [ ] `merge-contract.md` and `cr-merge`: the merge reads the same parts.
+- [ ] Tests: `node --test` for packing, hunk splitting, renames, deletions, untracked files and
+  over-long lines; add the step to `code-review-scripts.yml`.
+- [ ] Eval: rerun both unit 0 cases. **Pass:** every lens receives at least 99% of its lines, `coherence` on
+  the docs change included; no lens reports a code whose part its transcript never received; and
+  ground-truth hits do not drop below the baseline.
+
+**Limit:** a receipt proves the end of a part reached the scanner, not that the model weighed it. A
+scanner could also grep for the codes, which is why the eval compares them with transcripts.
+
+## Unit 3: which scanner reads what (item 1, measured first)
+
+Three arrangements on the same cases, all with unit 2 in place:
+
+| Arm | Craft lenses (5) | Other lenses |
+|---|---|---|
+| A, today | one scanner each | one scanner each |
+| B, lens groups | one scanner judges all five in turn | one scanner each |
+| C, change slices × lens groups | one scanner per slice of the change, judging all five | one scanner each, never sliced |
+
+The other lenses stay whole because their evidence crosses files: callers, counterparts, tests,
+dependencies. `cr-scan` already accepts a lens list, so B needs no new mechanism.
+
+- [ ] Add slices to `scope.json` (whole parts, cut by directory) and `--slice <n>` to `cr-scan`.
+- [ ] Run A, B and C on 3 to 4 already labelled cases, `k=3`: one small, one medium, one above 8,000
+  lines. Agree the spend before the run.
+- [ ] Adopt B or C only where it keeps every `security` and `correctness` hit, loses no more than one
+  other ground-truth hit in total, adds at most 10% invalid findings, and costs at least 20% less.
+  Otherwise keep A.
+- [ ] Record the result in `experiment-log.md`. If adopted, set the threshold in changed characters
+  and write an ADR that amends 0001.
+
+Findings from one shared reader do not count as independent agreement; the `shared run` suffix
+already carries that.
+
+## Unit 4: review only what is new (item 4)
+
+- [ ] New `scripts/review_state.mjs` (`open`, `save`, `delta`, `prune`). Store:
+  `~/.cache/code-review/<repo>-<hash>/<branch>/`, under `$XDG_CACHE_HOME` when set, overridden by
+  `CODE_REVIEW_STATE_DIR`. It keys the repository like `tester`, so worktrees share it; `--pr` uses
+  `pr-<number>`. Directory mode 0700.
+- [ ] Each run saves its scope, report, findings with status, measured coverage, and one hash per file
+  of that file's diff without line numbers. The hash survives a rebase or force-push and covers
+  uncommitted work, where a commit id would not.
+- [ ] `/start-cr` with an earlier run asks once: **only what changed since <date>** (recommended) or
+  **everything**. `--since-last` and `--all` answer it in advance (not `--full`, too close to
+  `--fullAuto`, which applies structural fixes). `cr-prepare` takes `--since-last`
+  and never asks; fd3 does not pass it.
+- [ ] A file is new when its hash differs or a lens that owns it did not read it fully last time.
+  Everything is reviewed again when the plugin's rules, the conventions, the standards, the spec or
+  the base branch changed.
+- [ ] Lenses receive the new files as `files` and the rest as `context_files`: evidence to read, not
+  code to grade. `regressions` and `coherence` still search the whole repository, so a new commit that
+  breaks an already reviewed file is caught.
+- [ ] The merge gives each earlier open finding a status: still open, fixed, or dismissed. Still-open
+  ones stay in the report under their file, marked `(from <date>)`.
+- [ ] Finding identity, shared with unit 5: path, family, rule and the whitespace-normalised code at
+  the site, never line numbers. The script proposes matches and the merge decides, because two
+  runs may file one defect under different rules.
+- [ ] `Tally` gains `Incremental: 6 of 41 files new since <date>`.
+- [ ] Clean-up on every `save`: keep the newest 20 runs per branch, drop branches unused for 60 days.
+- [ ] Evals: (a) second run after one commit, with a planted defect in the new file and one in an
+  unchanged caller; (b) the same after a rebase; (c) no change: lists open findings, starts no scanner.
+
+## Unit 5: findings rejected on purpose (item 5)
+
+One committed file per decision, in `.ai/code-review/dismissed/<slug>.md`. The option
+`dismissals_dir` names another place; an unset or unreadable value falls back to the default.
+
+```markdown
+---
+id: checkout-rate-duplication
+family: simplicity
+rule: over-complex
+path: src/checkout/total.ts
+anchor: "const rate = tier === 'gold' ? 0.1 : 0"
+by: <git user.name>
+date: 2026-12-27
+review_after: 2027-06-25
+---
+The rate is repeated in three market files on purpose: the rates diverge in January.
+```
+
+- [ ] **Recording.** After the apply phase, one question offers to dismiss findings that were left.
+  Leaving a finding unselected is never a dismissal, and a reason is required. Nothing is recorded in
+  an auto run or in reviewer mode.
+- [ ] **Applying, in the merge only.** Scanners never see dismissals, so detection stays unbiased and
+  `conventions.md` keeps its ban on "do not raise" lists. A match goes to `Not flagged` with its id,
+  so it counts in `D` of the `Reconciliation` line and the sum still closes. The `Tally` adds
+  `Dismissed earlier: <n>`, so nothing disappears silently.
+- [ ] **What can be dismissed.** Never `security` or `spec`. In `correctness`, `regressions`,
+  `coherence` and `assumptions`, only while the anchored code is unchanged. In the other families, also
+  when the merge judges it the same point.
+- [ ] **Who can silence what.** Entries are read from the base commit, so a pull request cannot silence
+  its own review. The one exception: an entry the user recorded through `/start-cr` on this branch,
+  remembered in the unit 4 store, works in that user's local runs.
+- [ ] **Index.** New `scripts/dismissals.mjs` builds it on each run and hands the merge only the entries
+  for files in scope. It is not committed: a shared index file would conflict between branches.
+- [ ] **Clean-up.** An entry stops working when its file or anchored code is gone, its rule no longer
+  exists, or `review_after` (180 days by default) has passed. The report names such entries in one line.
+  New command `/code-review:dismissals` lists, renews and deletes them, deleting only on a yes.
+- [ ] Extend `.claude/rules/ai-directory.md` with the `code-review/` directory and its purpose.
+- [ ] Evals: a dismissed finding stays quiet; the same finding with changed code returns; a `security`
+  entry and an entry added by the reviewed pull request have no effect.
+
+## Unit 6: know the layer (item 2)
+
+- [ ] `get_changes.py` returns a `stack` object: layers below and above, their base commits, pull
+  request numbers, and the source of the answer. Sources in order: `gh stack view --json`; open pull
+  requests chained by base and head branch; local branches between trunk and `HEAD`.
+- [ ] First check `gh stack view --json` on a stack with open pull requests. The probe had none, so pull
+  request numbers in its output are unconfirmed; without them, take the numbers from `gh pr list`.
+- [ ] Local branches alone only justify the question, never a silent choice: a branch merged into this
+  one looks the same as a layer, and an amended parent disappears.
+- [ ] `/start-cr` without `--base` or `--pr` asks: **this layer** (recommended) or **everything from trunk
+  to here**, which is what it reviews today. The option for the full stack, with the layers above, arrives
+  with unit 7. `cr-prepare` records the stack and never asks.
+- [ ] For each file a later layer also changes, the merge reads it at the top of the stack. A finding
+  already fixed there stays, as report-only with `fixed in <branch>`, because this layer can merge
+  first. One whose lines are rewritten later is applied only with its own yes.
+- [ ] Fixup mode targets only commits of this layer. A line from a lower layer gets a normal commit.
+- [ ] Warn when a layer needs a rebase onto its parent (`needsRebase`).
+- [ ] Evals: three-layer fixture with a defect fixed above, a file rewritten above, and an amended parent.
+
+## Unit 7: `--stack`, one review of the whole stack (item 2)
+
+- [ ] Review trunk to top of the stack as one change in a detached worktree, with one set of scanners.
+  Three layers reviewed separately would start up to three sets.
+- [ ] Assign each finding to the layer whose commit introduced the line. Group the report by layer, then
+  by file.
+- [ ] Apply fixes only to the layer checked out. Fixes for other layers are listed with their branch,
+  since editing them means rebasing everything above.
+- [ ] In reviewer mode, write one draft per pull request and post only after one yes.
+- [ ] Say in the report that a defect added in one layer and fixed in a later one is invisible here.
+- [ ] Evals: each planted defect lands under the right layer; no edit reaches another layer's branch.
+
+## Unit 8: results of CI scanners (item 6)
+
+- [ ] New `scripts/ci_scanners.mjs`, run during preparation, never by a scanner agent. It acts only when
+  a workflow file already names Gitleaks, zizmor or OSV-Scanner. It installs and runs nothing.
+- [ ] Sources in order: code scanning alerts for the pull request, then a SARIF artifact of the run on the
+  exact head commit, then the job result alone. An older commit's result is reported as stale.
+- [ ] Before writing it, check the alert filters on a repository that has alerts. Today's token got
+  403 on a public repository and 404 here, so the response is unverified. No access means
+  `skipped: <tool> — <reason>`, never a failed review.
+- [ ] Keep only tool, rule, severity, path and line. **Gitleaks results can contain the secret itself:**
+  drop its message and snippet before anything is written or shown.
+- [ ] The report gets a `Static scanners` block, report-only and limited to changed files. A hit on the
+  same code as a `security` finding confirms that finding.
+- [ ] The `/security-review` pointer drops dependencies only when OSV-Scanner results for this commit
+  were read.
+- [ ] Tests with recorded SARIF per tool, one with a fake secret that must not appear in any output.
+
+## In every unit
+
+- [ ] Changelog `[Unreleased]`, README, docs pages in English and Polish, `CONTEXT.md` terms. No version
+  bump.
+- [ ] An ADR for units 2, 4, 5 and 6.
+- [ ] `codex/host.md`: how the step runs under Codex. `~/.cache` may be outside its writable area; then the
+  state features are off, with one line saying so.
+- [ ] New scripts are Node (`CLAUDE.md` prefers Bash, then Node). `get_changes.py` stays Python. Without
+  `node`, the review falls back to today's behaviour and the `Tally` says coverage is unmeasured.
+- [ ] Check readers of `scope.json`: fd3 `implement-run.js` and `readScope` in `hooks/register.ts`.
+- [ ] Private repository, branch and pull request names stay out of git; cases go to R2.
+- [ ] `/verify` and the unit's evals pass before commit.
+
+## Defaults chosen here, change any before approval
+
+1. HTML and Svelte are judged in full, style sheets by every lens but `tests`, `objects-patterns` and
+   `performance`. Any other unlisted type is skipped and named in the report.
+2. `security` findings can never be dismissed permanently.
+3. `--stack` fixes only the layer that is checked out.
+4. Regrouping scanners ships only if it passes the unit 3 bar.
+5. No custom read tool. Bounded files read with the normal tools do the same job and also work in Codex.
+6. A dismissal expires after 180 days unless renewed.
+
+## Not covered
+
+- Test-first proof for each fix, a "could this be split" hint and a public API list, all proposed in
+  the earlier research, are outside the six requests.
+- Splitting a huge generated file that has no recognisable name or directory.
+- GitLab and other hosts: stack detection falls back to local branches, scanner results are skipped.
+- Two reviews of one branch at the same time: each writes its own run, and the later one counts as last.
