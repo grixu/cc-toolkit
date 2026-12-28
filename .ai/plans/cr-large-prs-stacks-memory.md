@@ -262,16 +262,18 @@ The rate is repeated in three market files on purpose: the rates diverge in Janu
 
 ## In every unit
 
-- [ ] Changelog `[Unreleased]`, README, docs pages in English and Polish, `CONTEXT.md` terms. No version
+- [x] Changelog `[Unreleased]`, README, docs pages in English and Polish, `CONTEXT.md` terms. No version
   bump.
-- [ ] An ADR for units 2, 4, 5 and 6.
-- [ ] `codex/host.md`: how the step runs under Codex. `~/.cache` may be outside its writable area; then the
-  state features are off, with one line saying so.
-- [ ] New scripts are Node (`CLAUDE.md` prefers Bash, then Node). `get_changes.py` stays Python. Without
+- [x] An ADR for units 2, 4, 5 and 6. ADRs 0011–0014; unit 8 got one too, 0015.
+- [x] `codex/host.md`: how the step runs under Codex. `~/.cache` may be outside its writable area; then the
+  state features are off, with one line saying so. Changed: reading the history still works there, only
+  saving fails, and `CODE_REVIEW_STATE_DIR` can point at a writable directory.
+- [x] New scripts are Node (`CLAUDE.md` prefers Bash, then Node). `get_changes.py` stays Python. Without
   `node`, the review falls back to today's behaviour and the `Tally` says coverage is unmeasured.
-- [ ] Check readers of `scope.json`: fd3 `implement-run.js` and `readScope` in `hooks/register.ts`.
-- [ ] Private repository, branch and pull request names stay out of git; cases go to R2.
-- [ ] `/verify` and the unit's evals pass before commit.
+- [x] Check readers of `scope.json`: fd3 `implement-run.js` and `readScope` in `hooks/register.ts`.
+- [x] Private repository, branch and pull request names stay out of git; cases go to R2.
+- [x] `/verify` and the unit's evals pass before commit. Exception: unit 8's merge evals ran before its
+  review fixes and were not repeated.
 
 ## Defaults chosen here, change any before approval
 
