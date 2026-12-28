@@ -12,7 +12,7 @@ request, in the order given. Tick a step in the turn its change lands.
 | 119 real reviews of 2,000+ lines: cut outputs explain about 3% of the lines a scanner never received. Scanners skipped the rest themselves (grep, `head`, unopened files) and still wrote `N of N`. | Raising a limit fixes the small part. Unit 2 also checks what was read. |
 | Missed lines: 28.6% on Opus/Sonnet 5.5, 0.7% on 5.6. CLI version and repositories changed too, so the model is not proven to be the cause. | Regrouping scanners (unit 3) waits for a measurement on 5.6. |
 | Splitting the `tests` lens's file list in two: +41% cost, the same 5 ground-truth hits, more noise (experiment 4, ~98 files). | No split by default. Unit 3 tests a different cut. |
-| Inline limits: Bash ~30,000 characters, Read 25,000 tokens, one REPL output ~30,000 characters. | A part of the diff is at most 24,000 characters, so it fits all three with line numbers added. |
+| Inline limits: Bash ~30,000 characters, Read 25,000 tokens, one REPL output ~30,000 characters. | A part of the diff is at most 24,000 bytes, so it fits all three with line numbers added. |
 | A plain MCP server can raise its limit to 500,000 characters. The docs do not say a mod tool can, and Codex has no mods. | No custom read tool. A script and files work on both hosts. |
 | Probe: on layer B, `git blame` names a commit of layer A. After layer A is amended, git alone no longer sees A as a layer. | Unit 6 limits fixups to the layer and asks GitHub before git. |
 
@@ -57,7 +57,7 @@ edits, and a split needs a baseline that fails for a reason the split fixes.
 ## Unit 2: bounded reads with proof (item 1)
 
 - [x] New `scripts/change_parts.mjs --context <dir>`, run by `/start-cr` Step 2b and `cr-prepare` after
-  `scope.json` is written. It writes `parts/001.diff` and so on, each at most 24,000 characters:
+  `scope.json` is written. It writes `parts/001.diff` and so on, each at most 24,000 bytes:
   - it covers every file some lens owns, including the docs and config that only `coherence`, `spec` and
     `hookify` read, with removed lines. Real `.env` files, lockfiles and generated output are never
     written to a part;

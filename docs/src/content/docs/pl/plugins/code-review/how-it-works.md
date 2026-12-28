@@ -128,7 +128,7 @@ Każdy czyta zmianę niezależnie, więc gdy kilka trafia w ten sam kod, ta zgod
 ### Jak czyta dużą zmianę
 
 Jedno wywołanie narzędzia zwraca ograniczoną ilość tekstu, a długi diff może po cichu stracić środek.
-Dlatego review najpierw dzieli zmianę na numerowane części po najwyżej 24 000 znaków, a każda soczewka czyta wszystkie części, w których są jej pliki.
+Dlatego review najpierw dzieli zmianę na numerowane części po najwyżej 24 000 bajtów, a każda soczewka czyta wszystkie części, w których są jej pliki.
 
 Każda część kończy się losowym kodem potwierdzenia, który scanner przepisuje do swojego wyniku.
 Przed scaleniem skrypt porównuje kody, a `Tally` raportu podaje wynik: `Lines: 3,410 of 3,410 changed lines read by every lens that owns them`.

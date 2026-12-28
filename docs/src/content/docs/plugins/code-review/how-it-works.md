@@ -128,7 +128,7 @@ Each reads the change on its own, so when several land on the same code, that ag
 ### How it reads a large change
 
 A tool call returns only so much text, and a long diff can lose its middle without a word.
-So the review first cuts the change into numbered parts of at most 24,000 characters, and each lens reads every part that holds one of its files.
+So the review first cuts the change into numbered parts of at most 24,000 bytes, and each lens reads every part that holds one of its files.
 
 Each part ends with a random receipt code, which the scanner copies into its output.
 A script compares the codes before the merge, and the report's `Tally` gives the result: `Lines: 3,410 of 3,410 changed lines read by every lens that owns them`.
