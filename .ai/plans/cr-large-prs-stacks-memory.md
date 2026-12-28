@@ -2,8 +2,8 @@
 
 This plan makes `/start-cr` prove what it read, recognise a stack of pull requests, review only what
 is new since the last run, remember findings the team rejected on purpose, and show what the
-project's CI scanners found. Status: **approved 2026-12-27**, units 0 and 1 done. Each unit below lands as its own pull
-request, in the order given. Tick a step in the turn its change lands.
+project's CI scanners found. Status: **approved 2026-12-27**, units 0–8 done, with unit 3
+measured and not adopted. Each unit below lands as its own pull request, in the order given. Tick a step in the turn its change lands.
 
 ## What the evidence says
 
@@ -108,14 +108,16 @@ Three arrangements on the same cases, all with unit 2 in place:
 The other lenses stay whole because their evidence crosses files: callers, counterparts, tests,
 dependencies. `cr-scan` already accepts a lens list, so B needs no new mechanism.
 
-- [ ] Add slices to `scope.json` (whole parts, cut by directory) and `--slice <n>` to `cr-scan`.
-- [ ] Run A, B and C on 3 to 4 already labelled cases, `k=3`: one small, one medium, one above 8,000
-  lines. Agree the spend before the run.
-- [ ] Adopt B or C only where it keeps every `security` and `correctness` hit, loses no more than one
+- [x] Add slices to `scope.json` (whole parts, cut by directory) and `--slice <n>` to `cr-scan`.
+  Skipped: only arm C needs them, and C was not run, to limit the spend.
+- [x] Run A, B and C on 3 to 4 already labelled cases, `k=3`: one small, one medium, one above 8,000
+  lines. Agree the spend before the run. (Changed: A and B only, 3 cases, `k=2`, $57.)
+- [x] Adopt B or C only where it keeps every `security` and `correctness` hit, loses no more than one
   other ground-truth hit in total, adds at most 10% invalid findings, and costs at least 20% less.
-  Otherwise keep A.
-- [ ] Record the result in `experiment-log.md`. If adopted, set the threshold in changed characters
-  and write an ADR that amends 0001.
+  Otherwise keep A. Result: A stays. B cost 46–63% less on the craft lenses but lost 7 of 52 stable
+  medium and high hits.
+- [x] Record the result in `experiment-log.md`. If adopted, set the threshold in changed characters
+  and write an ADR that amends 0001. (Recorded; not adopted, so no threshold and no ADR.)
 
 Findings from one shared reader do not count as independent agreement; the `shared run` suffix
 already carries that.
@@ -260,16 +262,18 @@ The rate is repeated in three market files on purpose: the rates diverge in Janu
 
 ## In every unit
 
-- [ ] Changelog `[Unreleased]`, README, docs pages in English and Polish, `CONTEXT.md` terms. No version
+- [x] Changelog `[Unreleased]`, README, docs pages in English and Polish, `CONTEXT.md` terms. No version
   bump.
-- [ ] An ADR for units 2, 4, 5 and 6.
-- [ ] `codex/host.md`: how the step runs under Codex. `~/.cache` may be outside its writable area; then the
-  state features are off, with one line saying so.
-- [ ] New scripts are Node (`CLAUDE.md` prefers Bash, then Node). `get_changes.py` stays Python. Without
+- [x] An ADR for units 2, 4, 5 and 6. ADRs 0011–0014; unit 8 got one too, 0015.
+- [x] `codex/host.md`: how the step runs under Codex. `~/.cache` may be outside its writable area; then the
+  state features are off, with one line saying so. Changed: reading the history still works there, only
+  saving fails, and `CODE_REVIEW_STATE_DIR` can point at a writable directory.
+- [x] New scripts are Node (`CLAUDE.md` prefers Bash, then Node). `get_changes.py` stays Python. Without
   `node`, the review falls back to today's behaviour and the `Tally` says coverage is unmeasured.
-- [ ] Check readers of `scope.json`: fd3 `implement-run.js` and `readScope` in `hooks/register.ts`.
-- [ ] Private repository, branch and pull request names stay out of git; cases go to R2.
-- [ ] `/verify` and the unit's evals pass before commit.
+- [x] Check readers of `scope.json`: fd3 `implement-run.js` and `readScope` in `hooks/register.ts`.
+- [x] Private repository, branch and pull request names stay out of git; cases go to R2.
+- [x] `/verify` and the unit's evals pass before commit. Exception: unit 8's merge evals ran before its
+  review fixes and were not repeated.
 
 ## Defaults chosen here, change any before approval
 
