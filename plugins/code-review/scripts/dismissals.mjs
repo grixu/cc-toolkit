@@ -125,11 +125,12 @@ function cites(output, path) {
 
 // Entries come from the commit the change is compared with, so a change cannot silence its own review. In a
 // stack that is the trunk: the layers below are not merged either. The exception is an entry this user recorded
-// or renewed on this branch or on a layer below, until somebody edits it.
+// or renewed on any layer the review covers or stands on, until somebody edits it.
 function trustedEntries({ checkout, base, stack }, store) {
   const local = localEntries(checkout)
-  const lowerStores = (stack?.below ?? []).flatMap(({ branch, pr }) => [branchStorePath(checkout, branch), pr && storePath(checkout, String(pr))])
-  const remembered = [store, ...lowerStores].map((path) => (path && readEarlier(path)?.dismissals) || {})
+  const layers = [...(stack?.below ?? []), ...(stack?.whole ? [stack.current] : [])].filter(({ branch }) => branch)
+  const layerStores = layers.flatMap(({ branch, pr }) => [branchStorePath(checkout, branch), pr && storePath(checkout, String(pr))])
+  const remembered = [store, ...layerStores].map((path) => (path && readEarlier(path)?.dismissals) || {})
   const own = local.filter(({ id, digest }) => digest && remembered.some((digests) => digests[id] === digest))
 
   // An entry deleted in the checkout stops counting at once: that can only bring a finding back.

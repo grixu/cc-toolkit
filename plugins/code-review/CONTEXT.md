@@ -81,7 +81,7 @@ A user's decision, with their reason, to leave a Finding as it is: one committed
 _Avoid_: suppression, ignore list, accepted risk
 
 **Layer**:
-One branch of a stack: what it adds to the branch it was cut from, up to its own head. `stack` in `scope.json` lists the Layers `below` and `above` the reviewed one, each with its `base` and `head` commit, and the `source` that named them (`gh-stack`, `pull-requests` or `ancestry`). A review covers one Layer, or everything from the trunk up to it. A branch that stands alone on its trunk has no `stack`.
+One branch of a stack: what it adds to the branch it was cut from, up to its own head. `stack` in `scope.json` lists the Layers `below` and `above` the reviewed one, each with its `base` and `head` commit, and the `source` that named them (`gh-stack`, `pull-requests` or `ancestry`). A review covers one Layer, everything from the trunk up to it, or with `--stack` the whole stack: then `stack.whole` is `true`, `current` is the top, `checked_out` names the Layer the user stands on, and each Finding is assigned to the Layer that introduced its lines. A branch that stands alone on its trunk has no `stack`.
 _Avoid_: parent branch (that is the Layer below), slice, stage
 
 **Change type**:

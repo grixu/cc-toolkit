@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { createReview } from './review_fixture.mjs'
@@ -366,15 +366,7 @@ for (const [where, args] of [['', []], [' by its pull request number', ['--pr', 
     git('checkout', '-qb', 'bottom')
     commit({ 'a.ts': 'const a = 1\n' })
 
-    writeScope({ base: tipOf('main'), diff_args: ['main..HEAD'] })
-    review.run('review_state.mjs', 'delta', ...args)
-    writeFileSync(join(review.context, 'cr-report.md'), '**Tally:** 0 quality findings\n')
-    review.run('review_state.mjs', 'save')
-
-    const request = { path: 'a.ts', family: 'readability', rule: 'magic-literal', lines: 'L1', text: 'one', reason: 'Fixed by law.' }
-    writeFileSync(join(review.context, 'dismiss.json'), JSON.stringify([request]))
-    review.run('dismissals.mjs', 'record')
-    commit({})
+    dismissedHere(tipOf('main'), ...args)
 
     git('checkout', '-qb', 'middle')
     commit({ 'a.ts': 'const a = 1\nconst b = 2\n' })
@@ -387,6 +379,154 @@ for (const [where, args] of [['', []], [' by its pull request number', ['--pr', 
     assert.deepEqual(readContext('dismissed.json').entries.map(({ id }) => id), ['a-magic-literal'])
   })
 }
+
+test('the whole stack is read from its top, wherever in it the user stands', () => {
+  const { bottom, middle, top } = threeLayers()
+  answerGh({ pullRequests: chainOfThree() })
+
+  for (const branch of ['bottom', 'middle', 'top']) {
+    git('checkout', '-q', branch)
+    const whole = shownWhole()
+
+    assert.deepEqual([whole.checked_out, whole.trunk_base, whole.files], [branch, tipOf('main'), 3])
+    assert.deepEqual([...whole.below, whole.current].map(({ head }) => head), [bottom, middle, top])
+    assert.deepEqual(whole.above, [])
+  }
+})
+
+test('the whole stack of a pull request is read from any checkout', () => {
+  const { bottom, top } = threeLayers()
+  answerGh({ pullRequests: chainOfThree() })
+  git('checkout', '-q', 'main')
+  commit({ 'base.ts': 'const base = 1\n' })
+
+  const whole = shownWhole('--pr', '11')
+
+  assert.deepEqual([whole.below[0].head, whole.current.head, whole.checked_out], [bottom, top, null])
+})
+
+test('a pull request from a fork\'s `main` is not the `main` checked out here', () => {
+  const { bottom, middle } = threeLayers()
+  answerGh({ pullRequests: [pullRequest(11, 'bottom', 'main'), forked({ ...pullRequest(12, 'middle', 'bottom'), headRefName: 'main' })] })
+  git('checkout', '-q', 'main')
+
+  const whole = shownWhole('--pr', '12')
+
+  assert.deepEqual([whole.current.branch, whole.current.head, whole.current.base, whole.checked_out], ['someone:main', middle, bottom, null])
+})
+
+test('a branch that stands alone has no whole stack', () => {
+  git('checkout', '-qb', 'alone')
+  commit({ 'a.ts': 'const a = 1\n' })
+
+  assert.equal(shownWhole(), null)
+})
+
+test('the whole stack ends below a layer that cannot be fetched', () => {
+  const { middle } = threeLayers()
+  answerGh({ pullRequests: [...chainOfTwo(), { ...pullRequest(13, 'elsewhere', 'middle'), headRefOid: 'f'.repeat(40) }] })
+
+  const whole = shownWhole()
+
+  assert.equal(whole.current.head, middle)
+  assert.match(whole.notes[0], /elsewhere could not be fetched/)
+})
+
+test('a layer above one that cannot be fetched is not reviewed either', () => {
+  threeLayers()
+  const unread = { ...pullRequest(12, 'elsewhere', 'bottom'), headRefOid: 'f'.repeat(40) }
+  answerGh({ pullRequests: [pullRequest(11, 'bottom', 'main'), unread, pullRequest(13, 'top', 'elsewhere')] })
+
+  assert.equal(shownWhole('--pr', '11'), null)
+})
+
+test('commits the top never took in are named as not reviewed', () => {
+  threeLayers()
+  commit({ 'b.ts': 'const b = 9\n' })
+  answerGh({ pullRequests: chainOfThree() })
+
+  assert.ok(shownWhole().notes.includes('1 commit of middle not in top, so not reviewed'))
+})
+
+test('each place goes to the layer that introduced its lines, with the lines as that layer has them', () => {
+  git('checkout', '-qb', 'bottom')
+  commit({ 'a.ts': 'one\ntwo\n' })
+  git('checkout', '-qb', 'middle')
+  commit({ 'a.ts': 'zero\none\n  two\n' })
+  git('checkout', '-qb', 'top')
+  commit({ 'a.ts': 'minus\nzero\none\n  two\n' })
+  answerGh({ pullRequests: chainOfThree() })
+
+  const [introduced, indented, mixed] = assigned(['L3', 'L4', 'L1-3'])
+
+  assert.deepEqual(introduced.layers, [{ number: 1, branch: 'bottom', pr: 11, lines: 'L3', lines_at_head: 'L1' }])
+  assert.deepEqual(indented.layers.map(({ branch }) => branch), ['bottom'])
+  assert.deepEqual(mixed.layers.map(({ branch, lines, lines_at_head: atHead }) => [branch, lines, atHead]), [['bottom', 'L3', 'L1'], ['middle', 'L2', 'L1'], ['top', 'L1', 'L1']])
+})
+
+test('a place in a file the layer had under another name has no lines there', () => {
+  git('checkout', '-qb', 'bottom')
+  commit({ 'old.ts': 'one\ntwo\n' })
+  git('checkout', '-qb', 'middle')
+  git('mv', 'old.ts', 'a.ts')
+  git('commit', '-qm', 'rename')
+  answerGh({ pullRequests: chainOfTwo() })
+
+  assert.deepEqual(assigned(['L1'])[0].layers, [{ number: 1, branch: 'bottom', pr: 11, lines: 'L1', lines_at_head: null }])
+})
+
+test('a commit merged up from the layer below still belongs to the layer below', () => {
+  threeLayers()
+  git('checkout', '-q', 'bottom')
+  commit({ 'a.ts': 'const a = 1\nconst late = 1\n' })
+  for (const [child, parent] of [['middle', 'bottom'], ['top', 'middle']]) {
+    git('checkout', '-q', child)
+    git('merge', '-q', '--no-edit', parent)
+  }
+  answerGh({ pullRequests: chainOfThree() })
+
+  assert.deepEqual(branchesOf(assigned(['L2'])[0].layers), ['bottom'])
+})
+
+test('the old commits of an amended layer still belong to it', () => {
+  threeLayers()
+  amendBottom()
+  answerGh({ pullRequests: chainOfThree() })
+
+  assert.deepEqual(branchesOf(assigned(['L1'])[0].layers), ['bottom'])
+})
+
+test('a place no layer introduced names the layers that change its file', () => {
+  commit({ 'a.ts': 'one\ntwo\nthree\n' })
+  git('checkout', '-qb', 'bottom')
+  commit({ 'b.ts': 'const b = 1\n' })
+  git('checkout', '-qb', 'middle')
+  commit({ 'a.ts': 'one\nthree\n' })
+  answerGh({ pullRequests: chainOfTwo() })
+
+  assert.deepEqual(assigned(['L1', undefined]), [{ id: 1, layers: [], changed_by: ['middle'] }, { id: 2, layers: [], changed_by: ['middle'] }])
+})
+
+test('a review whose checkout is not the top of the stack records nothing', () => {
+  threeLayers()
+  answerGh({ pullRequests: chainOfThree() })
+  writeScope({})
+
+  assert.throws(() => review.run('stack_layers.mjs', 'record-whole', '--checkout', review.checkout), /the top of the stack moved/)
+})
+
+test('a dismissal this user recorded on the top layer counts for the whole stack', () => {
+  threeLayers()
+  git('checkout', '-q', 'top')
+  dismissedHere(tipOf('middle'))
+  rmSync(join(review.context, 'digests.json'))
+  answerGh({ pullRequests: chainOfThree() })
+
+  recordedWhole()
+  review.run('dismissals.mjs', 'match')
+
+  assert.deepEqual(readContext('dismissed.json').entries.map(({ id }) => id), ['a-magic-literal'])
+})
 
 function threeLayers() {
   git('checkout', '-qb', 'bottom')
@@ -421,6 +561,10 @@ function pullRequest(number, branch, base) {
   return { number, headRefName: branch, baseRefName: base, headRefOid: tipOf(branch), isCrossRepository: false }
 }
 
+function forked(pullRequest) {
+  return { ...pullRequest, headRepositoryOwner: { login: 'someone' }, isCrossRepository: true }
+}
+
 function branchesOf(layers) {
   return layers.map(({ branch }) => branch)
 }
@@ -432,6 +576,35 @@ function tipOf(branch) {
 function recorded(overrides = {}, ...args) {
   writeScope(overrides)
   return JSON.parse(review.run('stack_layers.mjs', 'record', ...args)).stack
+}
+
+function shownWhole(...args) {
+  return JSON.parse(review.run('stack_layers.mjs', 'show', '--checkout', review.checkout, ...args)).whole
+}
+
+function recordedWhole() {
+  git('checkout', '-q', '--detach', shownWhole().current.head)
+  writeScope({ base: tipOf('main') })
+  review.run('stack_layers.mjs', 'record-whole', '--checkout', review.checkout)
+}
+
+// Where each of these places in a.ts comes from.
+function assigned(lines) {
+  recordedWhole()
+  writeFileSync(join(review.context, 'sites.json'), JSON.stringify(lines.map((cited, index) => ({ id: index + 1, path: 'a.ts', lines: cited }))))
+  return JSON.parse(review.run('stack_layers.mjs', 'assign')).sites
+}
+
+function dismissedHere(base, ...args) {
+  writeScope({ base, diff_args: [`${base}..HEAD`] })
+  review.run('review_state.mjs', 'delta', ...args)
+  writeFileSync(join(review.context, 'cr-report.md'), '**Tally:** 0 quality findings\n')
+  review.run('review_state.mjs', 'save')
+
+  const request = { path: 'a.ts', family: 'readability', rule: 'magic-literal', lines: 'L1', text: 'one', reason: 'Fixed by law.' }
+  writeFileSync(join(review.context, 'dismiss.json'), JSON.stringify([request]))
+  review.run('dismissals.mjs', 'record')
+  commit({})
 }
 
 function writeScope(overrides) {

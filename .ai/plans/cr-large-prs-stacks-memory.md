@@ -226,15 +226,15 @@ The rate is repeated in three market files on purpose: the rates diverge in Janu
 
 ## Unit 7: `--stack`, one review of the whole stack (item 2)
 
-- [ ] Review trunk to top of the stack as one change in a detached worktree, with one set of scanners.
+- [x] Review trunk to top of the stack as one change in a detached worktree, with one set of scanners.
   Three layers reviewed separately would start up to three sets.
-- [ ] Assign each finding to the layer whose commit introduced the line. Group the report by layer, then
+- [x] Assign each finding to the layer whose commit introduced the line. Group the report by layer, then
   by file.
-- [ ] Apply fixes only to the layer checked out. Fixes for other layers are listed with their branch,
+- [x] Apply fixes only to the layer checked out. Fixes for other layers are listed with their branch,
   since editing them means rebasing everything above.
-- [ ] In reviewer mode, write one draft per pull request and post only after one yes.
-- [ ] Say in the report that a defect added in one layer and fixed in a later one is invisible here.
-- [ ] Evals: each planted defect lands under the right layer; no edit reaches another layer's branch.
+- [x] In reviewer mode, write one draft per pull request and post only after one yes.
+- [x] Say in the report that a defect added in one layer and fixed in a later one is invisible here.
+- [x] Evals: each planted defect lands under the right layer; no edit reaches another layer's branch.
 
 ## Unit 8: results of CI scanners (item 6)
 

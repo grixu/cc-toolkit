@@ -4,7 +4,7 @@ import { git } from './change_diffs.mjs'
 
 const GH_TIMEOUT_MS = 20_000
 const PULL_REQUEST_LIMIT = 1_000
-const PULL_REQUEST_FIELDS = 'number,headRefName,baseRefName,headRefOid,isCrossRepository'
+const PULL_REQUEST_FIELDS = 'number,headRefName,baseRefName,headRefOid,headRepositoryOwner,isCrossRepository'
 const TRUNK_NAMES = ['main', 'master']
 
 // Every answer lists its layers from the bottom of the stack up, trunk and current branch left out.
@@ -90,8 +90,10 @@ function chainFromPullRequests(pullRequests, current) {
   }
 }
 
-function pullRequestLayer({ headRefName, number, headRefOid }) {
-  return { branch: headRefName, pr: number, head: headRefOid, base: null }
+function pullRequestLayer({ headRefName, number, headRefOid, headRepositoryOwner, isCrossRepository }) {
+  // Written the way GitHub shows it, which no local branch can be named: a fork's `main` is not ours.
+  const branch = isCrossRepository ? `${headRepositoryOwner?.login ?? 'fork'}:${headRefName}` : headRefName
+  return { branch, pr: number, head: headRefOid, base: null }
 }
 
 // Git keeps no record of what a branch was cut from: a branch merged into this one looks like a layer too.
@@ -136,6 +138,11 @@ function lineage(checkout, branches) {
   }
 
   return chain
+}
+
+// With one commit, up to the working tree.
+export function changedPaths(checkout, ...commits) {
+  return git(checkout, ['diff', '--no-relative', '--no-renames', '--name-only', '-z', ...commits]).split('\0').filter(Boolean)
 }
 
 export function countCommits(checkout, range) {

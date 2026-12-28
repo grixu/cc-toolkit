@@ -42,6 +42,13 @@ built on a branch without one, whose head lies inside the reviewed change.
 
 **Fixup commits stay in the layer.** A line that a lower layer introduced gets a normal commit.
 
+**`--stack` reviews every layer as one change.** One set of Scanners reads the trunk to the top, in a detached worktree.
+`git blame` at the top names the commit behind each cited line, and the layer that holds the commit gets the finding. Lines
+that no layer wrote are left to the merge, which reads what each layer did to the file. Only the checked-out layer is
+edited: a commit in any other would leave the layers above it behind. There is no history, because the next review of one layer compares with
+that layer's own base, and no dismissal, which belongs to a review of the layer. A defect that one layer adds and a later one fixes does
+not show, and the report says so.
+
 **What stays open.**
 
 - When the branch below was squash-merged, GitHub moves the pull request to the trunk, and nothing says that its first

@@ -202,6 +202,7 @@ Before the first edit, the report and your selection go to a file in the session
 | context directory, in the session's scratch directory | `scope.json` (files, kinds, base, lens set), `conventions.md`, `standards.md`, the change in `parts/` with its index `parts.json`, and one `<lens>.md` per scanner. With a review history also `digests.json` and `earlier.json`. The dismissals that count are in `dismissed.json`, and the ones you add in `dismiss.json`. |
 | `cr-report.md`, in the context directory | The rendered report, your selection and a mark on each fix as it lands. |
 | `<repo>.worktrees/cr-pr-<number>` | With `--pr`, when your checkout isn't at the pull request's head. Remove it with `git worktree remove`. |
+| `<repo>.worktrees/cr-stack-<commit>` | With `--stack`, when your checkout isn't at the top of the stack or has uncommitted changes. Remove it the same way. |
 | draft review file | In reviewer mode, the request body for the GitHub review, kept when you choose not to post it. |
 | `~/.cache/code-review/<repo>-<hash>/<branch>.json` | What the last review of the branch read and left open: the findings with their text, and hashes instead of the code. A file unused for 60 days is deleted. |
 | `.ai/code-review/dismissed/<file>-<rule>.md` | One finding you dismissed: its rule, the first line of its code, a hash of all of it, your name, your reason and the date to look at it again. Meant to be committed. |

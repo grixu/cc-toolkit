@@ -8,7 +8,7 @@ sidebar:
 
 ## Arguments of start-cr
 
-`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--since-last | --all] [--auto | --fullAuto]`
+`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--stack] [--since-last | --all] [--auto | --fullAuto]`
 
 | Argument | What it does |
 |---|---|
@@ -16,6 +16,7 @@ sidebar:
 | `--base <branch>` | Measures the change against this branch. Without it: the upstream branch, `origin/main`, `origin/master`, `main`, then `master`. On a branch cut from another open branch the review [asks](/plugins/code-review/start-cr/#review-one-layer-of-a-stack) whether to start there or at the trunk. |
 | `--spec <path>` | Adds the spec lens for a local spec file. A URL or a ticket ID is not accepted; the review asks for a local path. |
 | `--pr <number>` | Reviews a GitHub pull request's head against its base, using `gh`. Takes no paths and no `--base`. |
+| `--stack` | Reviews [the whole stack](/plugins/code-review/start-cr/#review-a-whole-stack) the branch belongs to, from the trunk to its top. Takes no paths and no `--base`. |
 | `--since-last` | When the branch was reviewed before, covers only what changed since then, without asking. |
 | `--all` | Covers everything, without asking. |
 | `--auto` | Applies the safe fixes without the menu and lists the rest. |
@@ -140,6 +141,7 @@ An empty change or a lens that didn't report comes back as a status, never as a 
 | `<file>-<rule>.md`, one [dismissed finding](/plugins/code-review/start-cr/#dismiss-a-finding) | `start-cr`, when you give a reason to leave a finding | `.ai/code-review/dismissed/`, or `dismissals_dir`, in the repository |
 | draft review file | `start-cr` in reviewer mode | session scratch directory |
 | `<repo>.worktrees/cr-pr-<number>` | `start-cr --pr`, when the checkout isn't at the head | next to the repository |
+| `<repo>.worktrees/cr-stack-<commit>` | `start-cr --stack`, when the checkout isn't at the top of the stack or has uncommitted changes | next to the repository |
 
 Table 7. Files a review writes
 

@@ -62,6 +62,7 @@ Gdy twój branch powstał z innego brancha, który nie jest jeszcze scalony, rev
 
 - **Tylko ta warstwa** obejmuje to, co twój branch dodaje do brancha pod nim.
 - **Wszystko od trunka** obejmuje też warstwy poniżej.
+- **Cały stos** obejmuje także warstwy powyżej, tak jak [`--stack`](#review-całego-stosu). Ta odpowiedź pojawia się tylko wtedy, gdy są warstwy powyżej.
 
 Review znajduje warstwy przez `gh stack`, a bez niego przez otwarte pull requesty.
 Gdy żadne z nich nie zna twojego brancha, zgaduje z lokalnych branchy i nie poleca żadnej odpowiedzi, bo branch, który do siebie scaliłeś, wygląda tak samo jak warstwa.
@@ -74,6 +75,24 @@ Liczą się też warstwy powyżej. Gdy któraś zmienia oceniany plik, raport po
 `Tally` w raporcie podaje warstwę, na przykład `Stack: layer 2 of 3, on feat/login`, i mówi, kiedy wymaga ona merge'a albo rebase'u na branch poniżej.
 
 Gdy branch poniżej scalono przez squash, twój nadal niesie jego stare commity i review je obejmuje, dopóki nie dociągniesz trunka.
+
+### Review całego stosu
+
+Żeby przejrzeć wszystkie warstwy naraz, od trunka po szczyt stosu, uruchom komendę na dowolnym z jego branchy:
+
+<Strip cmd="/code-review:start-cr --stack" />
+
+Soczewki czytają cały stos raz, a nie osobno dla każdej warstwy, a raport grupuje uwagi według warstwy, która wprowadziła dany kod.
+Z `--pr <number>` wskazujesz pull request ze stosu i nie musisz przełączać się na żaden z jego branchy.
+
+Review czyta szczyt stosu w osobnym worktree, więc twój checkout zostaje na swoim branchu.
+Trzy rzeczy działają inaczej niż w review jednego brancha:
+
+- **Poprawki trafiają tylko na branch, na którym stoisz.** Poprawki dla innych warstw są wypisane razem z branchem, od najniższej warstwy, bo każda z nich musi dotrzeć do warstw powyżej przez merge albo rebase. Tak samo jest w trybie auto.
+- **W cudzym stosie** dostajesz po jednym szkicu na każdy cudzy pull request, a jedno pytanie decyduje, czy opublikować wszystkie.
+- **Części błędów nie widać.** Gdy jedna warstwa dodaje błąd, a późniejsza go naprawia, szczyt stosu jest czysty. Jeśli ta warstwa ma być scalona pierwsza, zrób jej osobne review.
+
+Niezacommitowane zmiany nie są oceniane, a uwag nie da się tu odrzucić; zrobisz to w review danej warstwy.
 
 ### Ponowne review brancha
 

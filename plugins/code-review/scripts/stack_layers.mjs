@@ -1,17 +1,24 @@
 // Says which layer of a stack of branches a review covers, and what the layers above it change.
 import { join } from 'node:path'
 import { git } from './change_diffs.mjs'
+import { assignSites } from './layer_owners.mjs'
 import { commandArgument, contextArgument, fail, optionalArgument, readJson, writeJson } from './review_context.mjs'
-import { commitOf, countCommits, findChain, isAncestor, trunkRef, tryGit } from './stack_sources.mjs'
+import { changedPaths, commitOf, countCommits, findChain, isAncestor, trunkRef, tryGit } from './stack_sources.mjs'
 
 const FETCH_TIMEOUT_MS = 60_000
 
-const commands = { show, record }
-const run = commands[commandArgument()] ?? fail('usage: stack_layers.mjs show [--checkout <path>], or record --context <dir> [--pr <number>]')
+const USAGE = 'usage: stack_layers.mjs show [--checkout <path>] [--pr <number>], record --context <dir> [--pr <number>], '
+  + 'record-whole --context <dir> --checkout <path> [--pr <number>], or assign --context <dir>'
+
+const commands = { show, record, 'record-whole': recordWhole, assign }
+const run = commands[commandArgument()] ?? fail(USAGE)
 console.log(JSON.stringify(run(), null, 1))
 
 function show() {
-  return { stack: readStack(git(optionalArgument('checkout') ?? '.', ['rev-parse', '--show-toplevel']).trim()) }
+  const checkout = checkoutArgument()
+  const stack = readStack(checkout, optionalArgument('pr'))
+  const whole = stack && wholeStack(stack, checkout)
+  return { stack, whole: whole && { ...whole, files: changedPaths(checkout, whole.trunk_base, whole.current.head).length } }
 }
 
 function record() {
@@ -33,6 +40,63 @@ function record() {
   return { stack: recorded }
 }
 
+// The review reads a detached worktree of the top layer, which no longer says where in the stack the user is.
+function recordWhole() {
+  const context = contextArgument()
+  const scope = readJson(join(context, 'scope.json'))
+  const checkout = checkoutArgument()
+  const stack = readStack(checkout, optionalArgument('pr'))
+  const whole = (stack && wholeStack(stack, checkout)) ?? fail('no stack to review as a whole')
+  if (tryGit(scope.checkout, ['rev-parse', 'HEAD']) !== whole.current.head) fail('the top of the stack moved since this review started')
+
+  const recorded = { ...whole, later: [] }
+  writeJson(join(context, 'scope.json'), { ...scope, base_ref: whole.trunk, stack: recorded })
+  return { stack: recorded }
+}
+
+function assign() {
+  const context = contextArgument()
+  const { checkout, stack } = readJson(join(context, 'scope.json'))
+  if (!stack?.whole) fail('scope.json records no whole stack')
+
+  const sites = readJson(join(context, 'sites.json'))
+  return { sites: assignSites(sites, { checkout, trunk: stack.trunk, layers: [...stack.below, stack.current] }) }
+}
+
+function checkoutArgument() {
+  return git(optionalArgument('checkout') ?? '.', ['rev-parse', '--show-toplevel']).trim()
+}
+
+// The same stack as its topmost layer sees it, which is the shape every reader of `stack` knows.
+function wholeStack({ source, trunk, below, current, above, notes }, checkout) {
+  const firstUnread = above.findIndex(({ head }) => !head)
+  const readAbove = firstUnread < 0 ? above : above.slice(0, firstUnread)
+  const layers = [...below.filter(({ head }) => head), current, ...readAbove]
+  if (layers.length < 2) return null
+
+  const top = layers.at(-1)
+  const userBranch = git(checkout, ['branch', '--show-current']).trim()
+  return {
+    source,
+    trunk,
+    trunk_base: tryGit(checkout, ['merge-base', top.head, trunk]),
+    whole: true,
+    checked_out: layers.find(({ branch }) => branch === userBranch)?.branch ?? null,
+    below: layers.slice(0, -1),
+    current: top,
+    above: [],
+    notes: [...notes, ...missingFrom(top, layers, checkout), 'a defect that one layer adds and a later one fixes does not show here'],
+  }
+}
+
+// What the top never took in from a layer is not in the code under review.
+function missingFrom(top, layers, checkout) {
+  return layers.flatMap(({ branch, head }) => {
+    const missing = countCommits(checkout, `${top.head}..${head}`)
+    return missing > 0 ? [`${missing} commit${missing > 1 ? 's' : ''} of ${branch} not in ${top.branch}, so not reviewed`] : []
+  })
+}
+
 function baseName({ base, base_ref: given }, { below, current, trunk, trunk_base: trunkBase }) {
   if (base === trunkBase) return trunk
   return base === current.base && below.length > 0 ? below.at(-1).branch : given
@@ -43,12 +107,14 @@ function readStack(checkout, pullRequest) {
   const chain = findChain(checkout, { pullRequest })
   if (!chain || chain.below.length + chain.above.length + chain.notes.length === 0) return null
 
+  const notes = [...chain.notes]
+  const current = isCheckedOut(chain.current, checkout)
+    ? { ...chain.current, head: git(checkout, ['rev-parse', 'HEAD']).trim() }
+    : withHead(chain.current, checkout, notes)
   const trunk = trunkRef(checkout, chain.trunk)
-  const trunkBase = trunk && tryGit(checkout, ['merge-base', 'HEAD', trunk])
+  const trunkBase = trunk && current.head && tryGit(checkout, ['merge-base', current.head, trunk])
   if (!trunkBase) return null
 
-  const notes = [...chain.notes]
-  const current = { ...chain.current, head: git(checkout, ['rev-parse', 'HEAD']).trim() }
   const [below, above] = [chain.below, chain.above].map((layers) => layers.map((layer) => withHead(layer, checkout, notes)))
   const placed = placeLayers([...below, current, ...above], { branch: chain.trunk, head: commitOf(checkout, trunk), isTrunk: true }, checkout, notes)
 
@@ -61,6 +127,12 @@ function readStack(checkout, pullRequest) {
     above: placed.slice(below.length + 1),
     notes,
   }
+}
+
+// A pull request may be asked about from any checkout. On no branch, the checkout is the worktree made for it.
+function isCheckedOut({ branch }, checkout) {
+  const userBranch = git(checkout, ['branch', '--show-current']).trim()
+  return !userBranch || userBranch === branch
 }
 
 // The pushed head wins over a local branch, since that is what its pull request will merge.
@@ -145,9 +217,4 @@ function laterChanges(checkout, above, reviewed) {
   }
 
   return [...later.values()]
-}
-
-// With one commit, up to the working tree.
-function changedPaths(checkout, ...commits) {
-  return git(checkout, ['diff', '--no-relative', '--no-renames', '--name-only', '-z', ...commits]).split('\0').filter(Boolean)
 }
