@@ -14,7 +14,7 @@ sidebar:
 | Argument | Co robi |
 |---|---|
 | `paths...` | Przegląda te pliki albo katalogi w całości zamiast diffu brancha. |
-| `--base <branch>` | Mierzy zmianę względem tego brancha. Bez niego: branch upstream, `origin/main`, `origin/master`, `main`, potem `master`. |
+| `--base <branch>` | Mierzy zmianę względem tego brancha. Bez niego: branch upstream, `origin/main`, `origin/master`, `main`, potem `master`. Na branchu odciętym od innego otwartego brancha review [pyta](/pl/plugins/code-review/start-cr/#review-jednej-warstwy-stosu), czy zacząć od niego, czy od trunka. |
 | `--spec <path>` | Dołącza soczewkę spec dla lokalnego pliku specu. Adres URL ani identyfikator zgłoszenia nie przejdą; review poprosi o lokalną ścieżkę. |
 | `--pr <number>` | Przegląda head pull requesta z GitHuba względem jego bazy, przez `gh`. Nie przyjmuje ścieżek ani `--base`. |
 | `--since-last` | Gdy branch był już oceniany, obejmuje bez pytania tylko to, co zmieniło się od tamtej pory. |

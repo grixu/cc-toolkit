@@ -326,7 +326,8 @@ if the change had made it.
 
 **A layer above decides first.** A bullet that ends `(fixed in <branch>)` is `report-only`: the fix exists, and a second one
 here would conflict with it. One that ends `(rewritten in <branch>)` is `structural` at least, whatever its rule, and says in
-its option that the layer above will conflict with the fix.
+its option that the layer above will conflict with the fix. With nobody to ask, as in `cr-merge`, it is `report-only` too:
+a caller there applies structural fixes unattended.
 
 **Security is never a Safe fix.** However small the edit looks — a bound parameter, a
 removed literal — it changes behaviour at a boundary, so a `security` finding always
@@ -522,7 +523,8 @@ Rules for filling it in:
   every lens that owns them`, the coverage check's own `lines`, or `Lines: not measured — <reason>`
   when the change was not cut into parts or the check failed. When `scope.json` has `incremental`,
   add `Incremental: <new> of <total> files new since <since>` from it; `Lines` then counts the new
-  files alone. When it has `stack`, add `Stack: layer <n> of <m>, on <the branch below>`, or, when `base` is not
+  files alone. When it has `stack`, add `Stack: layer <n> of <m>, on <the branch below>`, with uncommitted work alone
+  (`base` is `null`) `Stack: uncommitted work on layer <n> of <m>`, or, when `base` is not
   `stack.current.base`, `Stack: <trunk> to layer <n> of <m>`; `n` counts from the bottom, and the bottom layer is `on <trunk>`.
   Every entry of `stack.notes` follows, each after a `; `. When a dismissal matched, add `Dismissed earlier: <n>`, the `dismissed:` entries in `Not flagged`, in a
   collapsed report too; when `dismissals.mjs` failed, `Dismissed earlier: not read — <reason>`. The

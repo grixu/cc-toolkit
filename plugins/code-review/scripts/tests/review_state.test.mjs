@@ -298,6 +298,17 @@ test('a finding carried from an older review keeps its date', () => {
   assert.equal(secondReview({ security: ['src/a.ts'] }).earlier.findings[0].from, '2026-01-02')
 })
 
+for (const mark of ['(fixed in top) (from 2026-01-02)', '(rewritten in feat/top) (from 2026-01-02)']) {
+  test(`a finding marked ${mark} comes back without what a layer above did to it`, () => {
+    commit({ 'src/a.ts': 'const a = 2\n' })
+    reviewed({ security: ['src/a.ts'] }, { report: `### src/a.ts\n- \`security\` · injection-sink · high · L1 — p → f ${mark}\n` })
+
+    const [finding] = secondReview({ security: ['src/a.ts'] }).earlier.findings
+
+    assert.deepEqual([finding.text, finding.from], ['p → f', '2026-01-02'])
+  })
+}
+
 test('a bullet wrapped over several lines keeps its text and its date', () => {
   commit({ 'src/a.ts': 'const a = 2\n' })
   const report = '### src/a.ts\n- `comments` · R9 · REWRITE · L1 — stale →\n  "// one\n  // two" (from 2026-01-02)\n'

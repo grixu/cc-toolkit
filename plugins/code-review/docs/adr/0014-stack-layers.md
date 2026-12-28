@@ -11,8 +11,10 @@ keeps the base its caller gave.
 
 **Three sources, best first.**
 
-1. `gh stack view --json` knows the base commit of each layer.
-2. Open pull requests, chained by head and base branch. Two pull requests on one branch end the chain, with a note.
+1. `gh stack view --json` recorded a base commit for each layer. It is one candidate: a layer that took in the one below
+   since then starts later. Its head commits are not used, because they are as old as the extension's last command.
+2. Open pull requests, chained by head and base branch. Two pull requests on one branch end the chain, with a note. A
+   pull request that merges the trunk into another branch is a release, not a layer.
 3. Local branches between the trunk and `HEAD`. A branch merged into this one looks the same as a layer, so this source
    gets a question with no recommended answer.
 
@@ -24,15 +26,19 @@ commit this layer was cut from. A fresh clone has no such reflog. The merge-base
 the range may hold old commits.
 
 **The pushed head of a layer wins over the local branch**, because that is what its pull request will merge. The report
-names a layer whose local branch differs, and one that could not be fetched.
+names a layer whose local branch differs. One that could not be fetched is not read, even when a local branch exists,
+since that branch may hold a fix nobody pushed.
 
 **The layers above correct the merge.** For a file a later layer changes too, the merge reads that later version. A
 defect gone there stays in the report as `(fixed in <branch>)`, report-only, since this layer can merge first. A fix on lines
-rewritten there is never applied without its own yes, and never in an auto run.
+rewritten there is never applied without its own yes, and never in an auto run; `cr-merge` has nobody to ask and returns it
+as report-only. A layer cut before this one's latest change to a file never saw that version, so it says nothing about it.
 
 **Dismissals come from the trunk.** ADR 0013 reads them from the commit the change is compared with. In a stack that commit
 belongs to the layer below, which nobody has merged either, so a stack could silence its own review. Entries therefore come
-from where the stack leaves the trunk. Those this user recorded on a layer below still count on their machine.
+from where the stack leaves the trunk. Those this user recorded on a layer below still count on their machine. Two cases keep
+the base commit: layers guessed from local branches, where a shared `develop` looks like a layer, and a lowest pull request
+built on a branch without one, whose head lies inside the reviewed change.
 
 **Fixup commits stay in the layer.** A line that a lower layer introduced gets a normal commit.
 
@@ -42,7 +48,8 @@ from where the stack leaves the trunk. Those this user recorded on a layer below
   commits are already merged. The review covers them again until the branch takes in the trunk. With `gh stack` the
   recorded base still holds.
 - An amended branch below is invisible to the third source.
-- More than 1,000 open pull requests, or a host other than GitHub, leave only the third source.
+- A shared `develop` with an open pull request into the trunk looks like a layer to the second source.
+- More than 1,000 open pull requests, or a host other than GitHub, rule out the second source.
 
 ## Considered
 

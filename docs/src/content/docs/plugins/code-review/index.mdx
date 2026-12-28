@@ -48,7 +48,7 @@ The headless skills are hidden from the `/` menu; the [reference](/plugins/code-
 - `python3`: a bundled script finds the changed files and the base branch.
 - `node`, optional: measures how much of the change each lens read, and remembers the last review of a branch.
 - The `Agent` tool in your session: each lens runs as its own sub-agent.
-- `gh`, only to review a GitHub pull request.
+- `gh`, to review a GitHub pull request and to find the layers of a stack. Without it, layers are guessed from local branches.
 
 The plugin also runs in the OpenAI Codex CLI; see [Run it in Codex CLI](/plugins/code-review/codex/).
 

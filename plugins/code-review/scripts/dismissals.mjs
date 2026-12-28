@@ -7,6 +7,7 @@ import { parseEntry, refusal, renderEntry, renewEntry, settle } from './dismissa
 import { lineRanges } from './report_findings.mjs'
 import { commandArgument, commandOperands, contextArgument, fail, optionalArgument, readJson, writeJson } from './review_context.mjs'
 import { branchStorePath, dateOf, readCurrent, readEarlier, storePath, writeState } from './review_history.mjs'
+import { isAncestor } from './stack_sources.mjs'
 
 const DEFAULT_DIR = '.ai/code-review/dismissed'
 // An agent copies ids into a shell command, so a file whose name holds anything else is no entry.
@@ -127,19 +128,24 @@ function cites(output, path) {
 // or renewed on this branch or on a layer below, until somebody edits it.
 function trustedEntries({ checkout, base, stack }, store) {
   const local = localEntries(checkout)
-  const remembered = rememberedDigests([...(stack?.below ?? []).map(({ branch }) => branchStorePath(checkout, branch)), store])
-  const reference = base ? (stack?.trunk_base ?? base) : 'HEAD'
-  const own = local.filter(({ id, digest }) => digest && remembered[id] === digest)
+  const lowerStores = (stack?.below ?? []).flatMap(({ branch, pr }) => [branchStorePath(checkout, branch), pr && storePath(checkout, String(pr))])
+  const remembered = [store, ...lowerStores].map((path) => (path && readEarlier(path)?.dismissals) || {})
+  const own = local.filter(({ id, digest }) => digest && remembered.some((digests) => digests[id] === digest))
 
   // An entry deleted in the checkout stops counting at once: that can only bring a finding back.
   const present = new Set(local.map(({ id }) => id))
   const ownIds = new Set(own.map(({ id }) => id))
-  const fromBase = committedEntries(checkout, reference).filter(({ id }) => present.has(id) && !ownIds.has(id))
+  const fromBase = committedEntries(checkout, trustedCommit({ checkout, base, stack })).filter(({ id }) => present.has(id) && !ownIds.has(id))
   return [...own, ...fromBase]
 }
 
-function rememberedDigests(stores) {
-  return Object.assign({}, ...stores.map((store) => store && readEarlier(store)?.dismissals))
+function trustedCommit({ checkout, base, stack }) {
+  const compared = base ?? 'HEAD'
+  // Local branches are a guess: what looks like a layer may be a shared branch that teammates merge into.
+  if (!stack || stack.source === 'ancestry') return compared
+
+  // The lowest pull request may start from a branch nobody merged, and then its base lies inside the change.
+  return isAncestor(checkout, stack.trunk_base, compared) ? stack.trunk_base : compared
 }
 
 function committedEntries(checkout, commit) {

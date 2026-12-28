@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import { git } from './change_diffs.mjs'
 import { commandArgument, contextArgument, fail, optionalArgument, readJson, writeJson } from './review_context.mjs'
-import { commitOf, findChain, isAncestor, trunkRef, tryGit } from './stack_sources.mjs'
+import { commitOf, countCommits, findChain, isAncestor, trunkRef, tryGit } from './stack_sources.mjs'
 
 const FETCH_TIMEOUT_MS = 60_000
 
@@ -24,20 +24,24 @@ function record() {
 
   const paths = [...scope.files, ...(scope.skipped ?? [])].map(({ path }) => path)
   const recorded = { ...stack, later: laterChanges(scope.checkout, stack.above, new Set(paths)) }
-  const isThisLayer = scope.base === stack.current.base && stack.below.length > 0
   writeJson(join(context, 'scope.json'), {
     ...scope,
     // The review history tells one base from another by name, and a layer's base is passed as a commit.
-    base_ref: isThisLayer ? stack.below.at(-1).branch : scope.base_ref,
+    base_ref: baseName(scope, stack),
     stack: recorded,
   })
   return { stack: recorded }
 }
 
+function baseName({ base, base_ref: given }, { below, current, trunk, trunk_base: trunkBase }) {
+  if (base === trunkBase) return trunk
+  return base === current.base && below.length > 0 ? below.at(-1).branch : given
+}
+
 // Null for a branch that stands alone on its trunk.
 function readStack(checkout, pullRequest) {
   const chain = findChain(checkout, { pullRequest })
-  if (!chain || chain.below.length + chain.above.length === 0) return null
+  if (!chain || chain.below.length + chain.above.length + chain.notes.length === 0) return null
 
   const trunk = trunkRef(checkout, chain.trunk)
   const trunkBase = trunk && tryGit(checkout, ['merge-base', 'HEAD', trunk])
@@ -46,13 +50,7 @@ function readStack(checkout, pullRequest) {
   const notes = [...chain.notes]
   const current = { ...chain.current, head: git(checkout, ['rev-parse', 'HEAD']).trim() }
   const [below, above] = [chain.below, chain.above].map((layers) => layers.map((layer) => withHead(layer, checkout, notes)))
-
-  const placed = []
-  let parent = { branch: chain.trunk, head: commitOf(checkout, trunk), isTrunk: true }
-  for (const layer of [...below, current, ...above]) {
-    placed.push(layer.head && parent.head ? placeOn(parent, layer, checkout, notes) : { ...layer, base: null, behind_parent: null })
-    parent = layer
-  }
+  const placed = placeLayers([...below, current, ...above], { branch: chain.trunk, head: commitOf(checkout, trunk), isTrunk: true }, checkout, notes)
 
   return {
     source: chain.source,
@@ -69,9 +67,12 @@ function readStack(checkout, pullRequest) {
 function withHead(layer, checkout, notes) {
   const local = commitOf(checkout, `refs/heads/${layer.branch}`)
   const pushed = pushedHead(layer, checkout)
-  if (!pushed && !local) notes.push(`${layer.branch} is not in this clone and could not be fetched, so it was not read`)
+  // A local branch cannot stand in for a head GitHub named, because it may hold a fix nobody pushed.
+  const head = pushed ?? (layer.head ? null : local)
+
+  if (!head) notes.push(`the pushed head of ${layer.branch} could not be fetched, so the layer was not read`)
   if (pushed && local && pushed !== local) notes.push(`${layer.branch} was read as pushed, and the local branch differs`)
-  return { ...layer, head: pushed ?? local }
+  return { ...layer, head }
 }
 
 function pushedHead({ branch, head }, checkout) {
@@ -80,6 +81,17 @@ function pushedHead({ branch, head }, checkout) {
 
   tryGit(checkout, ['fetch', '--quiet', '--no-tags', 'origin', head], { timeout: FETCH_TIMEOUT_MS })
   return commitOf(checkout, head)
+}
+
+function placeLayers(layers, trunk, checkout, notes) {
+  const placed = []
+  let parent = trunk
+  for (const layer of layers) {
+    placed.push(layer.head && parent.head ? placeOn(parent, layer, checkout, notes) : { ...layer, base: null })
+    parent = placed.at(-1)
+  }
+
+  return placed
 }
 
 function placeOn(parent, layer, checkout, notes) {
@@ -91,38 +103,51 @@ function placeOn(parent, layer, checkout, notes) {
     const range = isCertain ? '' : `; if ${parent.branch} was rewritten, its old commits count as part of this layer`
     notes.push(`${layer.branch ?? 'HEAD'} is behind ${parent.branch} and needs a merge or a rebase${range}`)
   }
-  return { branch: layer.branch, pr: layer.pr, base, head: layer.head, behind_parent: isBehind }
+
+  return { branch: layer.branch, pr: layer.pr, base, head: layer.head }
 }
 
 function layerBase(parent, layer, checkout, isBehind) {
-  if (layer.base && isAncestor(checkout, layer.base, layer.head)) return { base: commitOf(checkout, layer.base), isCertain: true }
+  const recorded = layer.base && isAncestor(checkout, layer.base, layer.head) ? commitOf(checkout, layer.base) : null
+  if (!isBehind) return { base: closestTo(layer.head, [parent.head, recorded], checkout), isCertain: true }
 
   const refs = [`refs/heads/${parent.branch}`, `refs/remotes/origin/${parent.branch}`].filter((ref) => commitOf(checkout, ref))
   const mergeBases = [parent.head, ...refs].map((ref) => tryGit(checkout, ['merge-base', ref, layer.head]))
   // A parent that was amended is no longer an ancestor, but its reflog still knows the commit this layer was cut from.
-  const forkPoints = isBehind ? refs.map((ref) => tryGit(checkout, ['merge-base', '--fork-point', ref, layer.head])) : []
+  const forkPoints = refs.map((ref) => tryGit(checkout, ['merge-base', '--fork-point', ref, layer.head]))
+  // Once the reflog forgets that commit, the fork point is where the parent itself began.
+  const isInsideParent = (commit) => commit && !(parent.base && isAncestor(checkout, commit, parent.base))
 
   return {
-    base: closestTo(layer.head, [...mergeBases, ...forkPoints].filter(Boolean), checkout),
-    isCertain: !isBehind || forkPoints.some(Boolean),
+    base: closestTo(layer.head, [recorded, ...mergeBases, ...forkPoints], checkout),
+    isCertain: Boolean(recorded) || forkPoints.some(isInsideParent),
   }
 }
 
 function closestTo(head, commits, checkout) {
-  const distance = (commit) => Number(git(checkout, ['rev-list', '--count', `${commit}..${head}`]))
-  const [closest] = [...new Set(commits)].map((commit) => ({ commit, away: distance(commit) })).sort((a, b) => a.away - b.away)
+  const candidates = [...new Set(commits.filter(Boolean))]
+  const [closest] = candidates.map((commit) => ({ commit, away: countCommits(checkout, `${commit}..${head}`) })).sort((a, b) => a.away - b.away)
   return closest?.commit ?? null
 }
 
-// Each reviewed file a layer above changes too, with the last layer that does.
+// Each reviewed file the layers above change too, with every such branch and the head of the last one.
 function laterChanges(checkout, above, reviewed) {
   const later = new Map()
   for (const { branch, base, head } of above) {
-    if (!base) continue
-    const changed = git(checkout, ['diff', '--no-relative', '--no-renames', '--name-only', '-z', base, head]).split('\0')
-    for (const path of changed.filter((path) => reviewed.has(path))) {
+    const start = base && tryGit(checkout, ['merge-base', 'HEAD', head])
+    if (!start) continue
+
+    // A layer that never saw the reviewed version of a file cannot show that a defect in it was fixed.
+    const unseen = new Set(changedPaths(checkout, start))
+    for (const path of changedPaths(checkout, base, head).filter((path) => reviewed.has(path) && !unseen.has(path))) {
       later.set(path, { path, branches: [...(later.get(path)?.branches ?? []), branch], head })
     }
   }
+
   return [...later.values()]
+}
+
+// With one commit, up to the working tree.
+function changedPaths(checkout, ...commits) {
+  return git(checkout, ['diff', '--no-relative', '--no-renames', '--name-only', '-z', ...commits]).split('\0').filter(Boolean)
 }

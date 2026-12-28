@@ -13,7 +13,7 @@ sidebar:
 | Argument | What it does |
 |---|---|
 | `paths...` | Reviews these files or directories in full instead of the branch diff. |
-| `--base <branch>` | Measures the change against this branch. Without it: the upstream branch, `origin/main`, `origin/master`, `main`, then `master`. |
+| `--base <branch>` | Measures the change against this branch. Without it: the upstream branch, `origin/main`, `origin/master`, `main`, then `master`. On a branch cut from another open branch the review [asks](/plugins/code-review/start-cr/#review-one-layer-of-a-stack) whether to start there or at the trunk. |
 | `--spec <path>` | Adds the spec lens for a local spec file. A URL or a ticket ID is not accepted; the review asks for a local path. |
 | `--pr <number>` | Reviews a GitHub pull request's head against its base, using `gh`. Takes no paths and no `--base`. |
 | `--since-last` | When the branch was reviewed before, covers only what changed since then, without asking. |

@@ -213,7 +213,7 @@ The rate is repeated in three market files on purpose: the rates diverge in Janu
 - [x] Local branches alone only justify the question, never a silent choice: a branch merged into this
   one looks the same as a layer, and an amended parent disappears.
 - [x] `/start-cr` without `--base` or `--pr` asks: **this layer** (recommended) or **everything from trunk
-  to here**, which is what it reviews today. The option for the full stack, with the layers above, arrives
+  to here**, which is what it reviews today. Changed: no recommendation when only local branches name the layers. The option for the full stack, with the layers above, arrives
   with unit 7. `cr-prepare` records the stack and never asks.
 - [x] For each file a later layer also changes, the merge reads it at the top of the stack. A finding
   already fixed there stays, as report-only with `fixed in <branch>`, because this layer can merge

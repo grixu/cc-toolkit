@@ -227,7 +227,7 @@ When a fix removes a secret from the source, the secret itself stays valid. Rota
 A finding you leave comes back in the next review. To keep one quiet, answer the question that follows the fixes: name the finding and say why it is fine as it is.
 The review writes the decision to a file of its own in `.ai/code-review/dismissed/`, with your reason, and commits it unless you left the fixes uncommitted.
 
-- **Who it covers.** Your own reviews of this branch at once, and everyone's after the file is merged into the base branch. A file that a pull request adds or edits has no effect on that pull request's review, so nobody can silence a review of their own change.
+- **Who it covers.** Your own reviews of this branch and of the layers above it at once, and everyone's after the file is merged into the base branch. In a stack that means the trunk: a dismissal merged only into the layer below does not count for others yet. A file that a pull request adds or edits has no effect on that pull request's review, so nobody can silence a review of their own change.
 - **What can be dismissed.** Anything but `security` and `spec` findings and those under a project rule named after a secret, a password or a token. A `correctness`, `regressions`, `coherence` or `assumptions` finding stays dismissed only while the code it cites is unchanged.
 - **For how long.** 180 days. The review names an entry that no longer counts, and why.
 
@@ -265,7 +265,7 @@ To turn a level on for every run, set the **Apply fixes without asking** [option
 Unless you set a default commit mode, an auto run makes one commit per finding family.
 
 Auto mode decides only which fixes to apply.
-The review still asks about the scope, what to cover when it has seen the branch before, a spec it found, external reviews, a lens that failed and pushing to a pull request.
+The review still asks about the scope, how much of a stack to review, what to cover when it has seen the branch before, a spec it found, external reviews, a lens that failed and pushing to a pull request.
 As the reviewer of someone else's pull request it still edits nothing, and if you choose to review that branch's local changes instead, the menu comes back.
 The review learns whose branch it is from `gh`; when that check fails, it says so and applies fixes as on your own branch.
 
