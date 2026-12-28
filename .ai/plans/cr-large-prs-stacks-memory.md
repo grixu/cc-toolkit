@@ -108,14 +108,16 @@ Three arrangements on the same cases, all with unit 2 in place:
 The other lenses stay whole because their evidence crosses files: callers, counterparts, tests,
 dependencies. `cr-scan` already accepts a lens list, so B needs no new mechanism.
 
-- [ ] Add slices to `scope.json` (whole parts, cut by directory) and `--slice <n>` to `cr-scan`.
-- [ ] Run A, B and C on 3 to 4 already labelled cases, `k=3`: one small, one medium, one above 8,000
-  lines. Agree the spend before the run.
-- [ ] Adopt B or C only where it keeps every `security` and `correctness` hit, loses no more than one
+- [x] Add slices to `scope.json` (whole parts, cut by directory) and `--slice <n>` to `cr-scan`.
+  Skipped: only arm C needs them, and C was not run, to limit the spend.
+- [x] Run A, B and C on 3 to 4 already labelled cases, `k=3`: one small, one medium, one above 8,000
+  lines. Agree the spend before the run. (Changed: A and B only, 3 cases, `k=2`, $57.)
+- [x] Adopt B or C only where it keeps every `security` and `correctness` hit, loses no more than one
   other ground-truth hit in total, adds at most 10% invalid findings, and costs at least 20% less.
-  Otherwise keep A.
-- [ ] Record the result in `experiment-log.md`. If adopted, set the threshold in changed characters
-  and write an ADR that amends 0001.
+  Otherwise keep A. Result: A stays. B cost 46–63% less on the craft lenses but lost 7 of 52 stable
+  medium and high hits.
+- [x] Record the result in `experiment-log.md`. If adopted, set the threshold in changed characters
+  and write an ADR that amends 0001. (Recorded; not adopted, so no threshold and no ADR.)
 
 Findings from one shared reader do not count as independent agreement; the `shared run` suffix
 already carries that.
