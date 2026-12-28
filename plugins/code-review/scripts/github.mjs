@@ -14,7 +14,7 @@ export function askGh(checkout, args) {
   }
 }
 
-// No `gh`, no login, no network or no such command all mean the same here: ask the next source.
+// Null whatever went wrong, for a caller that does not need the reason.
 export function ghJson(checkout, args) {
   return parseJson(askGh(checkout, args).answer ?? '')
 }

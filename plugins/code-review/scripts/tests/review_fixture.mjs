@@ -40,7 +40,6 @@ export function createReview() {
   }
 }
 
-// The first answer whose `to` the command line holds is given: `out` printed, `files` written to `--dir`, or a failure.
 function installGh(bin, answers) {
   mkdirSync(bin, { recursive: true })
   writeFileSync(join(bin, 'gh'), `#!${process.execPath}

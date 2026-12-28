@@ -15,6 +15,8 @@ const MERGE = 'a'.repeat(40)
 const OLDER = 'b'.repeat(40)
 const TMPDIR = tmpdir()
 
+const ALERT = { tool: 'zizmor', rule: 'zizmor/artipacked', severity: 'medium', path: WORKFLOW, line: 3 }
+
 let review
 
 beforeEach(() => {
@@ -60,10 +62,11 @@ test('a hit in a file the change does not touch is only counted', () => {
 for (const [where, uri, lockfile] of [
   ['a container', 'file:///src/package-lock.json', 'package-lock.json'],
   ['a container, for a nested lockfile', 'file:///src/apps/web/package-lock.json', 'apps/web/package-lock.json'],
+  ['an unknown folder', 'file:///work/apps/web/package-lock.json', 'apps/web/package-lock.json'],
   ['a GitHub runner whose folder is named like one in the repository', 'file:///home/runner/work/app/app/package-lock.json', 'package-lock.json'],
 ]) {
   test(`OSV-Scanner's absolute path from ${where} is read as the path in the repository`, () => {
-    review.commit({ 'package-lock.json': '{}', 'apps/web/package-lock.json': '{}', 'app/package-lock.json': '{}' })
+    review.commit({ 'package-lock.json': '{}', 'apps/web/package-lock.json': '{}', 'app/package-lock.json': '{}', 'src/package-lock.json': '{}' })
     commitWorkflow('uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2')
     answerWith([run(), ...artifact('OSV Scanner SARIF file', sarif('osv-scanner').replaceAll('file:///src/package-lock.json', uri))])
     const skipped = [{ path: lockfile, reason: 'lockfile' }]
@@ -74,7 +77,7 @@ for (const [where, uri, lockfile] of [
 
 for (const [shape, text, outcome] of [
   ['a readable report', (report) => report, /"rule": "slack-bot-token"/],
-  ['a report cut in the middle', (report) => report.slice(0, report.lastIndexOf(SECRET) + SECRET.length), /no readable SARIF artifact/],
+  ['a report cut in the middle', (report) => report.slice(0, report.lastIndexOf(SECRET) + SECRET.length), /a SARIF artifact could not be read/],
 ]) {
   test(`a secret Gitleaks found is nowhere in the output of ${shape}`, () => {
     commitWorkflow('uses: gitleaks/gitleaks-action@v2')
@@ -89,7 +92,7 @@ for (const [shape, text, outcome] of [
 
 test('open code scanning alerts of the merge of the pull request answer before any artifact', () => {
   commitWorkflow('uses: zizmorcore/zizmor-action@v1')
-  answerWith([...analysis(MERGE), alerts([{ tool: 'zizmor', rule: 'zizmor/artipacked', severity: 'medium', path: WORKFLOW, line: 3 }, { tool: 'CodeQL', rule: 'js/xss', severity: 'high', path: WORKFLOW, line: 1 }])])
+  answerWith([...analysis(MERGE), alerts([ALERT, { tool: 'CodeQL', rule: 'js/xss', severity: 'high', path: WORKFLOW, line: 1 }]), run(), ...artifact('zizmor.sarif', sarif('zizmor'))])
 
   const [result] = scan(WORKFLOW, {}, '--pr', '12').scanners
 
@@ -98,11 +101,113 @@ test('open code scanning alerts of the merge of the pull request answer before a
 
 test('alerts of an older commit do not stand in for the reviewed one', () => {
   commitWorkflow('uses: zizmorcore/zizmor-action@v1')
-  const outdated = alerts([{ tool: 'zizmor', rule: 'zizmor/artipacked', severity: 'medium', path: WORKFLOW, line: 3 }])
-  answerWith([...analysis(MERGE, OLDER), outdated, run(), jobs([{ name: 'zizmor', conclusion: 'success' }])])
+  answerWith([...analysis(MERGE, OLDER), alerts([ALERT]), run(), jobs([{ name: 'zizmor', conclusion: 'success' }])])
 
   assert.equal(scan(WORKFLOW, {}, '--pr', '12').scanners[0].state, 'job')
 })
+
+for (const [state, other] of [
+  ['failed', { commit: MERGE, error: 'upload failed' }],
+  ['read an older commit', { commit: OLDER }],
+]) {
+  test(`alerts are not read as complete when one of the scanner's analyses ${state}`, () => {
+    commitWorkflow('uses: zizmorcore/zizmor-action@v1')
+    const { commit, error = '' } = other
+    answerWith([...analysis(MERGE, headCommit(), [analysisOf(commit, { error, category: 'api' })]), alerts([]), run(), jobs([{ name: 'zizmor', conclusion: 'success' }])])
+
+    assert.equal(scan(WORKFLOW, {}, '--pr', '12').scanners[0].state, 'job')
+  })
+}
+
+test('a scan of the branch itself answers for its last commit, and not for the commit before it', () => {
+  commitWorkflow('uses: zizmorcore/zizmor-action@v1')
+  const scanned = (commit) => [
+    { to: 'pr view', exit: 1 },
+    { to: 'code-scanning/analyses?ref=refs%2Fheads%2Fmain', out: [analysisOf(commit)] },
+    { to: `git/commits/${commit}`, out: { parents: [{ sha: OLDER }, { sha: headCommit() }] } },
+    alerts([ALERT]),
+  ]
+
+  review.answerGh(scanned(headCommit()))
+  assert.equal(scan(WORKFLOW).scanners[0].source, 'code scanning')
+
+  review.answerGh(scanned(MERGE))
+  assert.equal(scan(WORKFLOW).scanners[0].state, 'skipped')
+})
+
+test('the pull request named for the review is the one asked about', () => {
+  commitWorkflow('uses: zizmorcore/zizmor-action@v1')
+  review.answerGh([...analysis(MERGE), alerts([ALERT]), { to: 'pr view 12', out: { number: 12, headRefName: 'main', isCrossRepository: false } }])
+
+  assert.equal(scan(WORKFLOW, {}, '--pr', '12').scanners[0].state, 'read')
+  assert.equal(scan(WORKFLOW, { stack: { current: { pr: 12 } } }).scanners[0].state, 'read')
+  assert.equal(scan(WORKFLOW).scanners[0].state, 'skipped')
+})
+
+test('an expired artifact does not stand in the way of a readable one', () => {
+  commitWorkflow('uses: zizmorcore/zizmor-action@v1')
+  answerWith([run(), ...artifact('zizmor.sarif', sarif('zizmor'), undefined, [{ name: 'old.sarif', expired: true, size_in_bytes: 1 }])])
+
+  assert.equal(scan(WORKFLOW).scanners[0].state, 'read')
+})
+
+for (const [amount, others] of [
+  ['six reports', Array.from({ length: 5 }, () => ({ name: 'zizmor.sarif', expired: false, size_in_bytes: 1 }))],
+  ['a report over 20 MB', [{ name: 'large.sarif', expired: false, size_in_bytes: 20_000_001 }]],
+]) {
+  test(`${amount} are not downloaded, and not read as clean`, () => {
+    commitWorkflow('uses: zizmorcore/zizmor-action@v1')
+    answerWith([run(), ...artifact('zizmor.sarif', sarif('zizmor'), undefined, others)])
+
+    assert.match(scan(WORKFLOW).scanners[0].reason, /too many or too large/)
+  })
+}
+
+test('the only job of the workflow is the scanner\'s, whatever its name', () => {
+  commitWorkflow('run: zizmor .')
+  answerWith([run('failure'), jobs([{ name: 'audit', conclusion: 'failure' }])])
+  assert.equal(scan(WORKFLOW).scanners[0].conclusion, 'failure')
+
+  answerWith([run('failure'), jobs([{ name: 'audit', conclusion: 'failure' }, { name: 'tests', conclusion: 'failure' }])])
+  assert.equal(scan(WORKFLOW).scanners[0].state, 'skipped')
+})
+
+test('the run of another workflow is not the scanner\'s', () => {
+  commitWorkflow('uses: zizmorcore/zizmor-action@v1')
+  const other = { ...workflowRun('success', 'completed', headCommit()), path: '.github/workflows/tests.yml' }
+  answerWith([{ to: 'runs?head_sha', out: { workflow_runs: [other] } }, ...artifact('zizmor.sarif', sarif('zizmor'))])
+
+  assert.match(scan(WORKFLOW).scanners[0].reason, /no run for this commit/)
+})
+
+test('one unreadable report makes the readable one beside it no clean result', () => {
+  commitWorkflow('uses: gitleaks/gitleaks-action@v2')
+  const files = { 'web.sarif': JSON.stringify({ runs: [{ tool: { driver: { name: 'gitleaks' } }, results: [] }] }), 'api.sarif': sarif('gitleaks').slice(0, -50) }
+  answerWith([run(), ...artifact('gitleaks.sarif', '', { files })])
+
+  assert.match(scan('src/config.ts').scanners[0].reason, /could not be read/)
+})
+
+test('a report with malformed rules still gives its findings', () => {
+  commitWorkflow('uses: gitleaks/gitleaks-action@v2')
+  const report = JSON.parse(sarif('gitleaks'))
+  report.runs[0].tool.driver.rules = {}
+  answerWith([run('failure'), ...artifact('gitleaks.sarif', JSON.stringify(report))])
+
+  assert.equal(scan('src/config.ts').scanners[0].findings[0].rule, 'slack-bot-token')
+})
+
+for (const [score, severity] of [['9.0', 'critical'], ['7.0', 'high'], ['6.9', 'medium'], ['4.0', 'medium'], ['3.9', 'low']]) {
+  test(`a security score of ${score} is ${severity}`, () => {
+    review.commit({ 'package-lock.json': '{}' })
+    commitWorkflow('uses: google/osv-scanner-action@v2')
+    const report = JSON.parse(sarif('osv-scanner'))
+    for (const rule of report.runs[0].tool.driver.rules) rule.properties = { 'security-severity': score }
+    answerWith([run(), ...artifact('osv.sarif', JSON.stringify(report))])
+
+    assert.equal(scan('package-lock.json').scanners[0].findings[0].severity, severity)
+  })
+}
 
 test('an alert of an unknown shape is not read as a clean result', () => {
   commitWorkflow('uses: zizmorcore/zizmor-action@v1')
@@ -114,13 +219,13 @@ test('an alert of an unknown shape is not read as a clean result', () => {
   assert.match(reason, /unexpected answer/)
 })
 
-test('without a readable report the outcome of the scanner\'s own step is given, and why it was not read', () => {
+test('without a readable report the outcome of the job that runs the scanner is given, and why it was not read', () => {
   commitWorkflow('uses: gitleaks/gitleaks-action@v2')
-  const steps = [{ name: 'Run gitleaks/gitleaks-action@v2', conclusion: 'success' }, { name: 'Run tests', conclusion: 'failure' }]
-  answerWith([{ to: 'code-scanning', exit: 1, error: 'gh: You are not authorized (HTTP 403)' }, run('failure'), jobs([{ name: 'checks', conclusion: 'failure', steps }])])
+  const steps = [{ name: 'Install gitleaks', conclusion: 'success' }, { name: 'Scan', conclusion: 'failure' }]
+  answerWith([{ to: 'code-scanning', exit: 1, error: 'gh: You are not authorized (HTTP 403)' }, run('failure'), jobs([{ name: 'checks', conclusion: 'failure', steps }, { name: 'tests', conclusion: 'cancelled', steps: [] }])])
 
   assert.deepEqual(scan('src/a.ts').scanners, [
-    { tool: 'Gitleaks', state: 'job', conclusion: 'success', reason: 'code scanning: HTTP 403; no readable SARIF artifact' },
+    { tool: 'Gitleaks', state: 'job', conclusion: 'failure', reason: 'code scanning: HTTP 403; no readable SARIF artifact' },
   ])
 })
 
@@ -157,11 +262,11 @@ test('the report of another tool is not read as a clean result', () => {
   assert.match(scan(WORKFLOW).scanners[0].reason, /no readable SARIF artifact/)
 })
 
-test('one failed job of a scanner outweighs its passed ones', () => {
+test('a job of a scanner that did not finish outweighs its passed ones', () => {
   commitWorkflow('uses: google/osv-scanner-action@v2')
-  answerWith([run('failure'), jobs([{ name: 'osv-scanner (web)', conclusion: 'success' }, { name: 'osv-scanner (api)', conclusion: 'failure' }, { name: 'tests', conclusion: 'success' }])])
+  answerWith([run('failure'), jobs([{ name: 'osv-scanner (docs)', conclusion: 'skipped' }, { name: 'osv-scanner (web)', conclusion: 'success' }, { name: 'osv-scanner (api)', conclusion: 'timed_out' }])])
 
-  assert.equal(scan().scanners[0].conclusion, 'failure')
+  assert.equal(scan().scanners[0].conclusion, 'timed_out')
 })
 
 test('the failure of another job of the workflow is not the scanner\'s', () => {
@@ -175,8 +280,7 @@ test('the branch of a fork is not looked up among the branches of this repositor
   commitWorkflow('uses: zizmorcore/zizmor-action@v1')
   review.answerGh([
     { to: 'pr view', out: { number: 12, headRefName: 'main', isCrossRepository: true } },
-    { to: 'runs?head_sha', out: { workflow_runs: [] } },
-    { to: 'runs?branch=main', out: { workflow_runs: [workflowRun('failure', 'completed', OLDER)] } },
+    ...olderRunOnly(),
   ])
 
   assert.equal(scan(WORKFLOW).scanners[0].state, 'skipped')
@@ -191,7 +295,7 @@ test('a scanner still running on the commit is not read as clean', () => {
 
 test('a result for another commit of the branch is stale and lists nothing', () => {
   commitWorkflow('uses: zizmorcore/zizmor-action@v1')
-  answerWith([{ to: 'runs?head_sha', out: { workflow_runs: [] } }, { to: 'runs?branch=main', out: { workflow_runs: [workflowRun('failure', 'completed', OLDER)] } }])
+  answerWith(olderRunOnly())
 
   assert.deepEqual(scan(WORKFLOW).scanners, [{ tool: 'zizmor', state: 'stale', commit: OLDER, conclusion: 'failure' }])
 })
@@ -206,11 +310,14 @@ test('without an answer from GitHub every scanner is skipped with the reason', (
   ])
 })
 
-test('uncommitted changes are not matched with a result of the commit under them', () => {
+test('uncommitted edits under review are not matched with a result of the commit under them', () => {
   commitWorkflow('uses: zizmorcore/zizmor-action@v1')
   answerWith([run(), ...artifact('zizmor.sarif', sarif('zizmor'))])
+  review.write({ [WORKFLOW]: 'uses: zizmorcore/zizmor-action@v2' })
+  const stateOf = (diffArgs, path = WORKFLOW) => scan(path, { diff_args: diffArgs }).scanners[0].state
 
-  assert.equal(scan(WORKFLOW, { diff_args: ['HEAD'] }).scanners[0].state, 'skipped')
+  assert.deepEqual([stateOf(['HEAD']), stateOf(['main']), stateOf(null)], ['skipped', 'skipped', 'skipped'])
+  assert.deepEqual([stateOf(['main..HEAD']), stateOf(['main'], 'src/a.ts')], ['read', 'read'])
 })
 
 function commitWorkflow(text) {
@@ -225,13 +332,20 @@ function run(conclusion = 'success', status = 'completed') {
   return { to: 'runs?head_sha', out: { workflow_runs: [workflowRun(conclusion, status, headCommit())] } }
 }
 
+function olderRunOnly() {
+  return [
+    { to: 'runs?head_sha', out: { workflow_runs: [] } },
+    { to: 'runs?branch=main', out: { workflow_runs: [workflowRun('failure', 'completed', OLDER)] } },
+  ]
+}
+
 function workflowRun(conclusion, status, commit) {
   return { id: 7, path: WORKFLOW, status, conclusion, created_at: '2026-12-28T03:00:00Z', head_sha: commit }
 }
 
-function artifact(name, text, download = { files: { 'results.sarif': text } }) {
+function artifact(name, text, download = { files: { 'results.sarif': text } }, others = []) {
   return [
-    { to: 'runs/7/artifacts', out: { artifacts: [{ name, expired: false, size_in_bytes: text.length }] } },
+    { to: 'runs/7/artifacts', out: { artifacts: [{ name, expired: false, size_in_bytes: text.length }, ...others] } },
     { to: `run download 7 --name=${name}`, ...download },
   ]
 }
@@ -240,11 +354,15 @@ function jobs(list) {
   return { to: 'runs/7/jobs', out: { jobs: list } }
 }
 
-function analysis(commit, parent = headCommit()) {
+function analysis(commit, parent = headCommit(), others = []) {
   return [
-    { to: 'code-scanning/analyses?ref=refs%2Fpull%2F12%2Fmerge', out: [{ commit_sha: commit, error: '', created_at: '2026-12-28T03:00:00Z', tool: { name: 'zizmor' } }] },
-    { to: `git/commits/${commit}`, out: { parents: [{ sha: parent }] } },
+    { to: 'code-scanning/analyses?ref=refs%2Fpull%2F12%2Fmerge', out: [analysisOf(commit), ...others] },
+    { to: `git/commits/${commit}`, out: { parents: [{ sha: OLDER }, { sha: parent }] } },
   ]
+}
+
+function analysisOf(commit, overrides) {
+  return { commit_sha: commit, error: '', category: 'web', created_at: '2026-12-28T03:00:00Z', tool: { name: 'zizmor' }, ...overrides }
 }
 
 function alerts(list) {

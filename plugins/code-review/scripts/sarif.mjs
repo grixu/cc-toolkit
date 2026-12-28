@@ -1,17 +1,18 @@
-// Reads a scanner's SARIF file and keeps nothing of it that could hold a secret.
-import { parseJson } from './github.mjs'
-
+// Reads a scanner's SARIF report and keeps nothing of it that could hold a secret.
 const PLAIN_RULE = /^[\w./:@-]{1,120}$/
 const SEVERITY_BY_SCORE = [[9, 'critical'], [7, 'high'], [4, 'medium'], [0, 'low']]
 
-// Null when the text is no SARIF file or no run in it is this tool's. A message, a snippet or a fingerprint may quote the
+// Null when the report is not SARIF or no run in it is this tool's. A message, a snippet or a fingerprint may quote the
 // secret a scanner found, so findings are built from named fields only.
-export function sarifFindings(text, toolPattern) {
-  const runs = parseJson(text)?.runs
-  if (!Array.isArray(runs)) return null
+export function sarifFindings(report, toolPattern) {
+  if (!Array.isArray(report.runs)) return null
 
-  const own = runs.filter((run) => toolPattern.test(run?.tool?.driver?.name ?? '') && Array.isArray(run.results))
-  return own.length > 0 ? own.flatMap(({ tool, results }) => results.filter(Boolean).map((result) => findingOf(result, tool.driver.rules ?? []))) : null
+  const own = report.runs.filter((run) => toolPattern.test(run?.tool?.driver?.name ?? '') && Array.isArray(run.results))
+  return own.length > 0 ? own.flatMap(({ tool, results }) => results.filter(Boolean).map((result) => findingOf(result, rulesOf(tool)))) : null
+}
+
+function rulesOf({ driver }) {
+  return Array.isArray(driver.rules) ? driver.rules.filter(Boolean) : []
 }
 
 export function plainRule(rule) {

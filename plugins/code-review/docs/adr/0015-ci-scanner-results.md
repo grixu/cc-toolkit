@@ -15,7 +15,10 @@ not be there yet. CI also has longer to finish.
 
 **Three sources, the most exact first.** Code scanning alerts, then a SARIF artifact of the run on the exact head commit, then
 the outcome of the job. Each result names its source and its commit. A result for an earlier commit is shown as stale and
-supports nothing.
+supports nothing. Neither does any result when the review covers uncommitted edits, because CI has not seen them.
+
+**A partial result is not a clean one.** When one analysis failed or is older, one report cannot be read, or one job did not
+finish, the script goes on to the next source instead of listing what it has.
 
 **No access is a line, never a failed review.** Reading alerts needs a permission many tokens lack. Whatever cannot be read
 becomes `skipped: <reason>`. The reason is written by the script and never copied from the answer.
@@ -28,8 +31,11 @@ dropped because it quotes the text.
 is not enough: it may be set never to fail.
 
 **What stays open.** The answer of the alerts API is taken from GitHub's documentation. No repository we could reach let us read
-alerts, so that source is tested on recorded answers only. A scanner called through a reusable workflow, or outside
-GitHub Actions, is not recognised.
+alerts, so that source is tested on recorded answers only. A scanner is not recognised when the
+workflow calls it through a reusable workflow of another name, or when it runs outside GitHub Actions. For a pull request
+from a fork, no earlier result is looked up, since its branch may share a name with one here. The author of a pull request
+can change the workflow that produces the artifact, so an OSV-Scanner result can be forged. It costs the reader the
+dependency part of the pointer to `/security-review`, and the change to the workflow is in the review.
 
 ## Considered
 

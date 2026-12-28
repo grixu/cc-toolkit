@@ -65,6 +65,7 @@ So the lens rules have one source, and a fix to a rule reaches both hosts.
 | `/security-review`, `/code-review` | Claude Code's built-in commands don't exist in Codex and are never offered. |
 | Review history | It is saved outside the workspace, which `workspace-write` refuses, so the next review covers everything again. Set `CODE_REVIEW_STATE_DIR` to a writable directory to keep it. |
 | Stacked branches | Without network, `gh` can't name the pull requests, so the layers are guessed from local branches. `--stack` needs a worktree beside the repository, like `--pr`, and is untested under Codex. |
+| CI scanners | Without network, `gh` can't read their results, so `Static scanners` lists each one as skipped. |
 | Dismissed findings | The review writes the files into the checkout. It can't note them in the review history, so they count only after they are merged into the base branch. |
 | Auto mode | The plugin options don't exist in Codex, so only `--auto` and `--fullAuto` turn it on, and an auto run commits per finding family. |
 | Decision backend | It is a Claude Code plugin option, so under Codex no file is skipped by change type and every structural fix in the walk is asked one at a time. |

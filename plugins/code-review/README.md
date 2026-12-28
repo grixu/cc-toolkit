@@ -37,8 +37,9 @@ against a fixed rule.
 - `python3`. A bundled script finds the changed files and the base branch.
 - `node`, optional. Bundled scripts cut the change into parts, measure how much of it each lens read,
   remember the last review of a branch, read the findings you dismissed, recognise a stack of
-  branches, and read the results of your CI scanners. Without it the review still runs, its `Tally` says `Lines: not measured`, every review covers
-  everything, and dismissed findings come back.
+  branches, and read the results of your CI scanners. Without it the review still runs, its `Tally`
+  says `Lines: not measured`, every review covers everything, dismissed findings come back, and
+  `Static scanners` is missing.
 - The `Agent` tool in your session. `/code-review:start-cr` runs its reviewers as sub-agents. Where
   that tool is missing, such as inside another agent or a workflow step, it says so first instead
   of passing off a single read as a full review.
@@ -192,7 +193,8 @@ An example report:
 
 A report may also carry a `Boy-scout` block, with optional fixes in code the change did not touch,
 and a `Reconciliation` line above it that counts how the reviewers' notes to each other were
-resolved. A clean change gets a one-line verdict and the tally.
+resolved. `Static scanners` stands above the `Tally` when your CI runs a scanner the review
+[can read](#what-it-reviews-and-what-it-skips). A clean change gets a one-line verdict, `Static scanners` if there is one, and the tally.
 
 Right after the report, one menu asks what to apply:
 
@@ -536,6 +538,8 @@ Limits under Codex:
   the PR worktree. `workspace-write` gives none of them, and this path is untested under Codex.
   When the check cannot run, the review says so in one line, and an interactive run asks to
   escalate first.
+- `workspace-write` has no network, so the results of your CI scanners can't be read and each one is
+  listed as skipped.
 - Scanner sub-agents get Codex's full toolset, since Codex has no per-agent tool list like
   `agents/scanner.md`'s, so a Scanner editing nothing rests on its prompt alone. This is an
   accepted difference.

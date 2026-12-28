@@ -511,12 +511,12 @@ Rules for filling it in:
   `Tally` counts the met lines as rendered. With a spec given and nothing met, the block is
   one `- none` bullet. When `incremental` left the `spec` Lens inactive, nothing was checked: omit the
   block, and the `Spec` clause of the `Tally` reads `Spec: not checked again, nothing new since <date>`.
-- **`Static scanners`** has one bullet for each entry of `ci-scanners.json`, and is left out when it lists none or is missing. It is report-only:
+- **`Static scanners`** has one bullet for each entry of `ci-scanners.json`, and is left out when it lists none or is missing. The parenthesis stands for `read` and `job` alone; for `job` its `<source>` is the word `job`. The block is report-only:
   nothing in it enters an apply bucket or the counts of the `Tally`. `<commit>` is the first 8 characters. By `state`:
   - `read` → the `findings`, all of one rule in one file together, at most ten and then `and <n> more`. Without a severity or a line,
     leave that part out. With none, `nothing in the changed files`. When `elsewhere` is above zero, end with `<n> in other files`.
     Lines are those of the commit the scanner read, so look at the code before you quote one.
-  - `job` → `the job passed` or `the job failed`, then `results not read: <reason>`.
+  - `job` → `the job passed` for `success`, `the job failed` for `failure`, else `the job did not finish (<conclusion>)`, then `results not read: <reason>`.
   - `stale` → `last result is for <commit>, not for the reviewed commit`.
   - `skipped` → `skipped: <reason>`.
 - **A finding from an earlier review ends `(from <YYYY-MM-DD>)`**, after everything else in its bullet, a layer mark included.

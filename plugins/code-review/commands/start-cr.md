@@ -499,8 +499,8 @@ had not seen it (add `--pr <number>` under `--pr`):
 node ${CLAUDE_PLUGIN_ROOT}/scripts/ci_scanners.mjs --context <the context directory>
 ```
 
-It writes `<context>/ci-scanners.json` when a workflow of the project runs Gitleaks, zizmor or OSV-Scanner, for the contract's **CI scanners**
-rule and the `Static scanners` block. It runs no scanner. When it fails or there is no `node`, leave the block out. Never open a scanner's
+It writes `<context>/ci-scanners.json` for the contract's **CI scanners** rule and the `Static scanners` block, with an entry for each of
+Gitleaks, zizmor and OSV-Scanner that a workflow of the project runs. It runs no scanner. When it fails or there is no `node`, leave the block out. Never open a scanner's
 own report, log or artifact: it may quote the secret it found.
 
 **Check the grades against the table before you render.** Go down your merged list once with
