@@ -55,7 +55,7 @@ Arguments:
   patch|minor|major   Semantic version bump type
 
 Example:
-  $(basename "$0") codex-plan-improver minor
+  $(basename "$0") code-review minor
 EOF
   exit 1
 }

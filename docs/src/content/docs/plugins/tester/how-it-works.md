@@ -12,7 +12,7 @@ You don't need it to use tester; read it when a verdict surprises you or before 
 
 ## The parts
 
-`/tester:run` is the only part you start.
+`/tester:run` is the only part you or Claude start.
 It discovers the stack, derives the suites, asks the questions and writes the report.
 It hands each suite to one of four agents:
 
@@ -51,7 +51,8 @@ flowchart LR
 
 Figure 1. API and UI suites run in parallel; exploration and its reproduction follow; the fault suite runs alone and last.
 
-Before any suite starts, the main thread runs a few read-only readiness probes: one API call outside the scope under test, each test user's session, the start page of each UI suite, and each dependency the fault suite will disrupt.
+Before any suite starts, the main thread runs a few read-only readiness probes: one API call outside the scope under test, each test user's session, a request shaped like the ones the checks will send, the start page of each UI suite, and each dependency the fault suite will disrupt.
+After you answer the questions, one more probe sends a write that must be denied.
 A failed probe becomes a question, or `BLOCKED "doctor: <probe>"` on the suites that rest on it, never a `FAIL`.
 The probes stay outside the scope so that a real defect in the feature isn't mistaken for a broken environment, and they run again after every restart.
 
@@ -106,12 +107,13 @@ The ledger lists either.
 
 An LLM derives slightly different checks each time, so a fresh run after a fix doesn't compare like with like.
 `--rerun` repeats the `FAIL`, `BLOCKED` and `ERROR` rows of a kept run with the exact commands recorded in its `evidence/`, instead of deriving them again.
+It also repeats the passed rows whose code changed since that run's commit and, with exploration on, explores around the fix.
 Discovery, the readiness probes, sessions, the starting snapshot and the questions are all redone, because none of them carry over between runs.
-The report groups the repeated rows as fixed, still failing and changed.
+The report groups the repeated rows as fixed, still failing, broken by the fix and changed.
 
 ## Safety rules
 
-- It refuses production-looking base URLs.
+- It refuses base URLs, databases, buckets, queues and key prefixes that look like production.
 - It makes real changes through the app only on the surface you allowed.
 - It records every change to your environment in the ledger when it makes it, reverts it, and checks the result against the starting snapshot.
 - It deletes data it created in your stores, such as a bucket or a mailbox, by the exact name the app recorded, never by pattern. A delete count that doesn't match stops the cleanup.

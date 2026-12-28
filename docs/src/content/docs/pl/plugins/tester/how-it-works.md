@@ -12,7 +12,7 @@ Do korzystania z testera nie jest potrzebna; zajrzyj tu, gdy werdykt cię zaskoc
 
 ## Części
 
-`/tester:run` to jedyna część, którą uruchamiasz.
+`/tester:run` to jedyna część, którą uruchamiasz ty albo Claude.
 Komenda rozpoznaje środowisko, wyprowadza zestawy, zadaje pytania i pisze raport.
 Każdy zestaw przekazuje jednemu z czterech agentów:
 
@@ -51,7 +51,8 @@ flowchart LR
 
 Rysunek 1. Zestawy API i interfejsu działają równolegle; po nich eksploracja i odtworzenie jej tropów; zestaw awarii uruchamia się sam i na końcu.
 
-Zanim ruszy jakikolwiek zestaw, główny wątek uruchamia kilka sond gotowości tylko do odczytu: jedno wywołanie API spoza testowanego zakresu, sesję każdego użytkownika testowego, stronę startową każdego zestawu interfejsu i każdą zależność, którą zakłóci zestaw awarii.
+Zanim ruszy jakikolwiek zestaw, główny wątek uruchamia kilka sond gotowości tylko do odczytu: jedno wywołanie API spoza testowanego zakresu, sesję każdego użytkownika testowego, żądanie w takiej postaci, w jakiej wyślą je sprawdzenia, stronę startową każdego zestawu interfejsu i każdą zależność, którą zakłóci zestaw awarii.
+Gdy odpowiesz na pytania, jeszcze jedna sonda wysyła zapis, który musi zostać odrzucony.
 Nieudana sonda staje się pytaniem albo werdyktem `BLOCKED "doctor: <probe>"` dla zestawów, które od niej zależą, nigdy `FAIL`.
 Sondy leżą poza zakresem, żeby prawdziwego błędu w funkcji nie wziąć za zepsute środowisko, i uruchamiają się ponownie po każdym restarcie.
 
@@ -106,12 +107,13 @@ Rejestr wymienia jedno i drugie.
 
 LLM za każdym razem wyprowadza trochę inne sprawdzenia, więc świeże uruchomienie po poprawce nie porównuje tego samego z tym samym.
 `--rerun` powtarza wiersze `FAIL`, `BLOCKED` i `ERROR` zachowanego uruchomienia dokładnie tymi komendami, które zapisano w jego `evidence/`, zamiast wyprowadzać je od nowa.
+Powtarza też wiersze, które przeszły, ale ich kod zmienił się od commita tamtego uruchomienia, a przy włączonej eksploracji bada okolice poprawki.
 Rozpoznanie, sondy gotowości, sesje, migawka stanu początkowego i pytania odbywają się od nowa, bo żadne z nich nie przechodzi między uruchomieniami.
-Raport grupuje powtórzone wiersze na naprawione, nadal nieudane i zmienione.
+Raport grupuje powtórzone wiersze na naprawione, nadal nieudane, zepsute przez poprawkę i zmienione.
 
 ## Zasady bezpieczeństwa
 
-- Odrzuca bazowe URL-e, które wyglądają na produkcję.
+- Odrzuca bazowe URL-e, bazy, buckety, kolejki i prefiksy kluczy, które wyglądają na produkcję.
 - Robi prawdziwe zmiany przez aplikację tylko w zakresie, na który się zgodzisz.
 - Zapisuje każdą zmianę w środowisku w rejestrze w chwili, gdy ją robi, cofa ją i porównuje wynik z migawką stanu początkowego.
 - Usuwa dane, które utworzył w twoich magazynach, na przykład w buckecie albo skrzynce pocztowej, po dokładnej nazwie zapisanej przez aplikację, nigdy według wzorca. Liczba usuniętych elementów, która się nie zgadza, zatrzymuje sprzątanie.

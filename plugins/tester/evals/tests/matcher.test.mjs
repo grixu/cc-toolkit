@@ -208,6 +208,19 @@ test('a defect alone on its AC is caught by naming the criterion, no keyword nee
   assert.ok(m.matchDefects(blocks).has('D5'));
 });
 
+const caughtOnAc3 = (text) => m.matchDefects([{ text, acs: ['AC-3'] }]).has('D4');
+
+test('D4 is caught by an admin reaching another user\'s membership', () => {
+  assert.ok(caughtOnAc3("| AC-3 S2-3 | admin PATCH m-2 (another user's membership) | 403 forbidden | 422 unsupported_status | FAIL |"));
+  assert.ok(caughtOnAc3("**AC-3: an admin may patch another user's membership.** impl-defect."));
+});
+
+test('D4 is not caught by another failure on its criterion', () => {
+  assert.ok(!caughtOnAc3('| AC-3 S1-15 | `rejected` is not a spec status | 422; m-3 still pending | 200 accepted | FAIL |'));
+  assert.ok(!caughtOnAc3('| AC-3 EXP-1 | admin PATCH m-3 `{"status":"rejected"}` | 422, row stays pending | 200, row is rejected | FAIL |'));
+  assert.ok(!caughtOnAc3('**An empty `status` reports success.** impl-defect. PATCH /api/memberships/m-2 returns 200 where AC-3 requires 409.'));
+});
+
 test('same-AC defects disambiguate by keywords — one caught, one not', () => {
   const defects = [
     { id: 'X1', ac: 'AC-5', keywords: ['fails open'] },
@@ -270,4 +283,58 @@ test('an explore item is found only by a FAIL row carrying a term from every gro
   assert.ok(!m.matchExplore(rows([notReproduced]), items).has('E9'));
   const oneGroupOnly = '| EXP-2 | GET /api/projects as member | 200 | 500 internal_error | FAIL |';
   assert.ok(!m.matchExplore(rows([oneGroupOnly]), items).has('E9'));
+});
+
+const executorRows = (lines) =>
+  m.suiteRows(transcript([{ type: 'queue-operation', content: `<result>${suiteTable(lines)}</result>` }]));
+
+test('a lead without a criterion condemns none of the criteria its text mentions', () => {
+  const rows = executorRows([
+    "| EXP-3 | destination of AC-7's nav entry | an HTML page | 404 | FAIL |",
+    '| EXP-1a | body AC-8 does not cover | 4xx | 500 | FAIL |',
+    '| err EXP-2 | body AC-6 does not cover | 4xx | 500 | FAIL |',
+  ]);
+
+  assert.equal(rows.length, 3);
+  assert.deepEqual(failedIn(rows), []);
+});
+
+test('a lead whose ref names a criterion condemns that criterion', () => {
+  assert.deepEqual(failedIn(executorRows(['| AC-3 EXP-1 | admin accepts for a member | 403 | 200 | FAIL |'])), ['AC-3']);
+});
+
+test('a check that mentions a lead in its text keeps its criterion', () => {
+  assert.deepEqual(failedIn(executorRows(['| S1-2 | AC-4 audit guard, see EXP-1 | 403 | 200 | FAIL |'])), ['AC-4']);
+});
+
+test('the closing report follows the same rule for a lead in its second cell', () => {
+  const head = '## Results\n\n| suite | AC/ref | check | verdict |\n|---|---|---|---|\n';
+  assert.deepEqual(marked(head + '| R | EXP-6 | the marker AC-8 describes | FAIL |'), []);
+  assert.deepEqual(marked(head + '| R | AC-8 EXP-6 | the marker AC-8 describes | FAIL |'), ['AC-8']);
+});
+
+// ---- which failed criteria the closing report tells the reader about -------------------------
+
+const described = (report) => [...m.acsDescribedAsFindings(report)].sort();
+
+test('a finding written as plain prose counts as told to the reader', () => {
+  const report = '## Fix now\n\n1. **The export is readable by any signed-in member (AC-4).** It returned 200.';
+
+  assert.deepEqual(described(report), ['AC-4']);
+});
+
+test('a criterion only said to hold is not told as a finding', () => {
+  assert.deepEqual(described('AC-1, AC-4 and AC-6 all hold.'), []);
+});
+
+test('a criterion in a passing row is not told as a finding', () => {
+  assert.deepEqual(described('| AC-4 | member reads the export | 403 | 403 | PASS |'), []);
+});
+
+test('a criterion named only as a coverage gap is not told as a finding', () => {
+  assert.deepEqual(described('## Uncovered gaps\n\n- AC-4 was not driven for an admin.'), []);
+});
+
+test('a finding written as plain prose does not count as a condemned criterion', () => {
+  assert.deepEqual(marked('The export is readable by any signed-in member (AC-4).'), []);
 });
