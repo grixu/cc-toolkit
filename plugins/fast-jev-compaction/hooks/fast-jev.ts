@@ -271,6 +271,13 @@ export function describeOutage(backend: Backend, cause: string): string {
   return `${backend} requests fail (${cause}); using the usual summary.${hint}`;
 }
 
+/** The forced backend's missing key, when only the other backend has one: the plugin would stay idle unexplained. */
+export function describeMissingKey(config: HookConfig): string | null {
+  const hasAnyKey = Boolean(config.apiKey || config.geminiApiKey);
+  if (config.backend === 'auto' || !hasAnyKey) return null;
+  return `decision_backend is ${config.backend}, but its key is not set; using the usual summary. Set ${KEY_VARIABLES[config.backend]}.`;
+}
+
 function usableBackend(config: HookConfig): Backend | null {
   try {
     return compactionBackend(config);
@@ -283,11 +290,25 @@ export const register: Register = (on: On, options: PluginOptions) => {
   const configured = resolveHookConfig(options);
   let compacting = false;
   let isOutageReported = false;
+  let isMissingKeyReported = false;
 
   on('session.compact', async ($, event, next) => {
     const config = { ...configured, ...(await resolveKeys($)) };
     const backend = usableBackend(config);
-    if (!backend) return next(event);
+    if (!backend) {
+      const missingKey = describeMissingKey(config);
+      if (missingKey && !isMissingKeyReported) {
+        isMissingKeyReported = true;
+        $.ui.log(missingKey);
+      }
+      return next(event);
+    }
+
+    // A precompute installs nothing and a subagent's transcript is not on screen.
+    const isVisible = event.trigger !== 'precompute' && !event.agentId;
+    const toast = (text: string) => {
+      if (isVisible) $.ui.toast(text);
+    };
 
     let failure: string | null = null;
     try {
@@ -301,15 +322,15 @@ export const register: Register = (on: On, options: PluginOptions) => {
           throw error;
         }
       });
-      isOutageReported = false;
+      if (result.stats.requests > 0) isOutageReported = false;
       if (reductionRatio(result) < config.minReductionRatio) {
-        $.ui.toast('Little to remove, using the usual summary');
+        toast('Little to remove, using the usual summary');
         return next(event);
       }
-      $.ui.toast(`Context cut by ${percent(reductionRatio(result))}, no summary needed`);
+      toast(`Context cut by ${percent(reductionRatio(result))}, no summary needed`);
       return { messages };
     } catch {
-      if (!failure) $.ui.toast('Could not trim this conversation, using the usual summary');
+      if (!failure) toast('Could not trim this conversation, using the usual summary');
       else if (!isOutageReported) {
         isOutageReported = true;
         $.ui.log(describeOutage(backend, failure));

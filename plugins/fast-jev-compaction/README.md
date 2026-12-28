@@ -59,6 +59,8 @@ A failed or malformed answer, a missing key, a conversation that cannot be fitte
 | Trimmed | A toast: `Context cut by 42%, no summary needed` |
 | Too little to remove, or the conversation cannot be trimmed | A toast that says the usual summary runs |
 | Requests fail | One transcript line with the status code, not repeated until a compaction succeeds |
+| `decision_backend` forces a backend with no key, and the other one has a key | One transcript line per session that names the missing variable |
+| Compaction computed ahead of time, or a subagent's | No toast |
 | No key | Nothing, and the plugin does not ask for a compaction at `compactAtPercent` either |
 
 ## Privacy

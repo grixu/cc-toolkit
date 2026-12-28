@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Each compaction shows one short toast instead of a toast and a log line with internal numbers.
 - Failing requests are logged once until a compaction succeeds again.
+- When `decision_backend` forces a backend with no key and the other one has a key, one transcript line names the missing variable.
 
 ### Removed
 

@@ -236,7 +236,8 @@ describe('what the user sees', () => {
     ...transcript(),
     ...Array.from({ length: 6 }, (_, i) => message('assistant', `step ${i}`, { handle: `s-${i}` })),
   ];
-  const compactNow = ($) => $.session.compact({ messages: longTranscript(), trigger: 'manual' });
+  const compactNow = ($, overrides = {}) =>
+    $.session.compact({ messages: longTranscript(), trigger: 'manual', ...overrides });
   const endTurn = ($) =>
     $.turn.complete({ turnId: 't', reason: 'answer', answer: 'Done.', durationMs: 0, isAborted: false });
 
@@ -270,6 +271,39 @@ describe('what the user sees', () => {
 
     expect(seen.logs).toEqual(['typesafe requests fail (401); using the usual summary. Check TYPESAFE_API_KEY.']);
     expect(seen.toasts).toEqual([]);
+    expect(seen.compactions).toBe(2);
+  });
+
+  it('announces no cut for a compaction computed ahead of time or run by a subagent', async ($, on) => {
+    const seen = session(on, { TYPESAFE_API_KEY: 'k' });
+
+    await compactNow($, { trigger: 'precompute' });
+    await compactNow($, { agentId: 'a-1' });
+
+    expect(seen.toasts).toEqual([]);
+    expect(seen.compactions).toBe(0);
+  });
+
+  it('does not repeat an outage after a compaction that sent no request', async ($, on) => {
+    const seen = session(on, { TYPESAFE_API_KEY: 'k' });
+    seen.status = 401;
+
+    await compactNow($);
+    await compactNow($, { messages: [message('user', 'hello', { handle: 'h-0' })] });
+    await compactNow($);
+
+    expect(seen.logs).toHaveLength(1);
+  });
+
+  it('names the missing key once when a forced backend has none but the other does', { options: { decision_backend: 'gemini' } }, async ($, on) => {
+    const seen = session(on, { TYPESAFE_API_KEY: 'k' });
+
+    await compactNow($);
+    await compactNow($);
+
+    expect(seen.logs).toEqual([
+      'decision_backend is gemini, but its key is not set; using the usual summary. Set GEMINI_DECISIONS_API_KEY or GEMINI_API_KEY.',
+    ]);
     expect(seen.compactions).toBe(2);
   });
 
