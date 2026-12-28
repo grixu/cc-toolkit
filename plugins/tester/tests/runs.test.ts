@@ -43,14 +43,14 @@ test('a run id sorts by start time and names its scope', () => {
 test('the listing parser keeps run ids only and tolerates a torn run.json', () => {
   const runs = parseListing(
     [
-      '20261116T100000Z-b\t1\t{"worktree":"/repo","scope":"b"}',
+      '20261116T100000Z-b\t1\t{"worktree":"/repo","scope":"b","head":"abc123"}',
       'not-a-run\t1\t{}',
       '20261115T100000Z-a\t0\t{"worktree":',
       '',
     ].join('\n'),
   )
   expect(runs.map((r) => r.id)).toEqual(['20261115T100000Z-a', '20261116T100000Z-b'])
-  expect(runs[1]).toEqual({ id: '20261116T100000Z-b', finished: true, worktree: '/repo', scope: 'b', startedAt: undefined })
+  expect(runs[1]).toEqual({ id: '20261116T100000Z-b', finished: true, worktree: '/repo', scope: 'b', startedAt: undefined, head: 'abc123' })
   expect(runs[0].finished).toBe(false)
 })
 
@@ -113,7 +113,7 @@ test('registers the runs tool at session start', async ($, on) => {
 
 test('a rerun opens a new run beside the previous one and strips old secrets', async ($, on) => {
   const listing = [
-    '20261115T100000Z-spec-md\t1\t{"worktree":"/repo","scope":"spec.md"}',
+    '20261115T100000Z-spec-md\t1\t{"worktree":"/repo","scope":"spec.md","head":"0ldc0de"}',
     '20261116T100000Z-spec-md\t1\t{"worktree":"/repo-wt","scope":"spec.md"}',
   ].join('\n')
   const calls = fakeHost(on, listing)
@@ -126,6 +126,7 @@ test('a rerun opens a new run beside the previous one and strips old secrets', a
   expect(out.work.startsWith(`${store}/`)).toBe(true)
   expect(out.previous.id).toBe('20261115T100000Z-spec-md')
   expect(out.previous.path).toBe(`${store}/20261115T100000Z-spec-md`)
+  expect(out.previous.head).toBe('0ldc0de')
   expect(out.explore).toBe(true)
   expect(out.retention).toBe(50)
   expect(out.pruned).toEqual([])
@@ -135,6 +136,13 @@ test('a rerun opens a new run beside the previous one and strips old secrets', a
   expect(JSON.parse(create?.[6] ?? '{}').rerunOf).toBe('20261115T100000Z-spec-md')
   const removed = calls.find((c) => c[3] === 'tester-remove')?.slice(4)
   expect(removed).toEqual([`${store}/20261115T100000Z-spec-md/secrets`, `${store}/20261116T100000Z-spec-md/secrets`])
+})
+
+test('a rerun of a run that recorded no commit answers with a null head', async ($, on) => {
+  fakeHost(on, '20261115T100000Z-spec-md\t1\t{"worktree":"/repo","scope":"spec.md","head":null}')
+  await startSession($, on)
+  const answer = await $.tool.call({ tool: TOOL, scope: 'spec.md', rerun: 'last' })
+  expect(JSON.parse(answer.result).previous.head).toBe(null)
 })
 
 test('a rerun with nothing to repeat answers with the reason', async ($, on) => {
