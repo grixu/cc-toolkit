@@ -1,7 +1,8 @@
-// Reads the open findings back out of a report rendered by merge-contract.md's skeleton.
+// Reads the open findings back out of a rendered review report.
 const FILE_HEADING = /^### `?(.+?)`?$/
 const FINDING = /^- `([^`]+)` · (.+?) · (high|medium|nit|KEEP|REMOVE|REWRITE|MOVE|ADD) · (.+?) — (.+)$/
 const EARLIER_MARK = / \(from (\d{4}-\d{2}-\d{2})\)$/
+const WRAPPED_LINE = /\n[ \t]+(?=\S)/g
 const LINE_RANGE = /L(\d+)(?:\s*[-–]\s*L?(\d+))?/g
 
 export function parseReport(report, today) {
@@ -9,7 +10,7 @@ export function parseReport(report, today) {
   const unparsed = []
   let path = null
 
-  for (const line of report.split('\n')) {
+  for (const line of report.replace(WRAPPED_LINE, ' ').split('\n')) {
     const heading = line.match(FILE_HEADING)
     if (heading) path = heading[1]
     // The first bold block after the files opens the sections that hold no open finding.

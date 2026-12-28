@@ -1,7 +1,7 @@
 // Compares the receipts each lens lists with the parts it was given.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { EXTERNAL_REVIEWS, RECEIPT_BYTES, readJson } from './review_context.mjs'
+import { RECEIPT_BYTES, isExternalReview, readJson } from './review_context.mjs'
 
 const RECEIPT = new RegExp(`\\b[0-9a-f]{${RECEIPT_BYTES * 2}}\\b`, 'g')
 
@@ -14,28 +14,29 @@ export function measureCoverage(context, wantedLens) {
   return { lenses: readings.map(({ report }) => report), lines: readByEveryOwner(readings, parts) }
 }
 
-// A file no part carries has no receipt to miss, so the lens's own delivery counts for it.
+// A file no part carries has no receipt, so the header's own count is the only evidence for it.
 export function filesReadWhole(context) {
-  const { parts } = existsSync(join(context, 'parts.json')) ? readJson(join(context, 'parts.json')) : { parts: [] }
+  const partsPath = join(context, 'parts.json')
+  const parts = existsSync(partsPath) ? readJson(partsPath).parts : []
+  const inParts = pathsIn(parts)
 
   return activeLenses(context).map(({ lens, files }) => {
     const output = lensOutput(context, lens)
-    if (!hasJudgedEveryFile(output, parts.length > 0)) return { lens, files: [] }
-
     const receipts = listedReceipts(output)
     const unread = pathsIn(parts.filter(({ receipt }) => !receipts.has(receipt)))
-    return { lens, files: files.filter((path) => !unread.has(path)) }
+    const claimsEveryFile = hasClaimedEveryFile(output)
+
+    return { lens, files: files.filter((path) => (inParts.has(path) ? !unread.has(path) : claimsEveryFile)) }
   })
 }
 
-// Without receipts the header's own count is the only evidence.
-function hasJudgedEveryFile(output, isMeasured) {
-  const header = output.match(/^Lens: .* · files judged: (\d+) of (\d+)/m)
-  return header !== null && Number(header[1]) > 0 && (isMeasured || header[1] === header[2])
+function hasClaimedEveryFile(output) {
+  const [, judged, total] = output.match(/^Lens: .* · files judged: (\d+) of (\d+)/m) ?? []
+  return Number(judged) > 0 && judged === total
 }
 
 function activeLenses(context) {
-  return readJson(join(context, 'scope.json')).lenses.active.filter(({ lens }) => !EXTERNAL_REVIEWS.includes(lens))
+  return readJson(join(context, 'scope.json')).lenses.active.filter(({ lens }) => !isExternalReview(lens))
 }
 
 // A lens without an output read nothing; whether it reported at all is the merge's check.

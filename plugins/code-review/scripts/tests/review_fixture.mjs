@@ -1,4 +1,3 @@
-// A temporary repository and context directory for one test, and the scripts run on them.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -29,7 +28,24 @@ export function createReview() {
       git('add', '-A')
       git('commit', '-qm', 'change')
     },
+    writeScope: (lenses, overrides) => writeFileSync(join(context, 'scope.json'), JSON.stringify({ checkout, ...scopeOf(lenses), ...overrides })),
+    writeLensOutput: (lens, receipts, judged = '1 of 1') =>
+      writeFileSync(join(context, `${lens}.md`), `Lens: ${lens} · files judged: ${judged}\nReceipts: ${receipts.join(', ')}\n`),
     remove: () => rmSync(root, { recursive: true, force: true }),
+  }
+}
+
+function scopeOf(lenses) {
+  const paths = [...new Set(Object.values(lenses).flat())]
+  return {
+    base: 'main',
+    diff_args: ['main...HEAD'],
+    files: paths.map((path) => ({ path, status: 'M', kind: 'source' })),
+    skipped: [],
+    spec: null,
+    spec_focus: null,
+    hookify: null,
+    lenses: { active: Object.entries(lenses).map(([lens, files]) => ({ lens, files })), inactive: [] },
   }
 }
 

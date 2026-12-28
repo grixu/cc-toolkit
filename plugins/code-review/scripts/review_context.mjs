@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 
 // They ride the lens-file channel but read the change through their own harness.
-export const EXTERNAL_REVIEWS = ['codex', 'omp']
+const EXTERNAL_REVIEWS = ['codex', 'omp']
 
 export const RECEIPT_BYTES = 4
 
@@ -19,6 +19,10 @@ export function optionalArgument(name) {
 
 export function commandArgument() {
   return parsed().positionals[0]
+}
+
+export function isExternalReview(lens) {
+  return EXTERNAL_REVIEWS.includes(lens)
 }
 
 export function readJson(path) {

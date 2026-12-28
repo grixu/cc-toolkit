@@ -1,21 +1,25 @@
 // Reads the change under review from git, one entry per file, as parsed hunks.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync, readlinkSync } from 'node:fs'
+import { constants, lstatSync, readFileSync, readlinkSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
-import { EXTERNAL_REVIEWS } from './review_context.mjs'
+import { isExternalReview } from './review_context.mjs'
 
 // Read silently cuts a line longer than 2,000 characters.
 const MAX_LINE_CHARS = 1_800
 const MAX_SOURCE_LINE_CHARS = 5_000
 const CONTINUATION = '\\ continued: '
 
+const FILE_MODE = '100644'
+const EXECUTABLE_MODE = '100755'
+const LINK_MODE = '120000'
+
 const ENV_TEMPLATES = new Set(['.env.example', '.env.sample', '.env.template', '.env.dist'])
 const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@([^]*)$/
 
 export function readChange(scope) {
   const owners = lensesByFile(scope)
-  const judged = new Map(scope.files.map((file) => [file.path, file]))
+  const judged = new Set(scope.files.map(({ path }) => path))
   const diffTextOf = diffReader(scope)
   const diffs = []
   const outside = []
@@ -38,17 +42,23 @@ export function readChange(scope) {
 
 // One hash per file, the same after a rebase, a force-push or a commit of work reviewed uncommitted.
 export function digestChange(scope) {
-  const diffTextOf = diffReader(scope)
+  // Latin-1 keeps every byte apart, where UTF-8 would turn all invalid ones into the same character.
+  const diffTextOf = diffReader(scope, 'latin1')
   return Object.fromEntries([...lensesByFile(scope).keys()].map((path) => [path, digestOf(diffTextOf(path))]))
 }
 
 function digestOf(text) {
+  // A binary diff shows no content, so its index line is the only trace of what changed.
   const isBinaryChange = /^Binary files /m.test(text)
-  const lines = text
-    .replace(/\n$/, '')
-    .split('\n')
-    .filter((line) => isBinaryChange || !line.startsWith('index '))
-    .map((line) => (line.startsWith('@@ ') ? '@@' : line.replace(/^new file mode .*/, 'new file')))
+  const unstable = isBinaryChange ? /^(diff --git|---|\+\+\+) / : /^(diff --git|index|---|\+\+\+) /
+  let isHeader = true
+
+  const lines = text.replace(/\n$/, '').split('\n').flatMap((line) => {
+    if (line.startsWith('diff --git ')) isHeader = true
+    if (line.startsWith('@@ ')) isHeader = false
+    if (isHeader && unstable.test(line)) return []
+    return line.replace(HUNK_HEADER, '@@$5').replace(/^Binary files .*/, 'Binary files differ')
+  })
   return hash(lines.join('\n'))
 }
 
@@ -57,21 +67,21 @@ export function hash(content) {
 }
 
 // Git lists a deleted file that is still on disk as changed and as untracked; the change is the deletion.
-function diffReader(scope) {
-  if (!scope.diff_args) return (path) => addedFileDiff(scope.checkout, path)
+function diffReader(scope, encoding = 'utf8') {
+  if (!scope.diff_args) return (path) => addedFileDiff(scope.checkout, path, encoding)
 
   const oldPaths = changedPaths(scope)
   const untracked = untrackedPaths(scope.checkout)
   return (path) => {
-    if (oldPaths.has(path)) return gitDiff(scope, path, oldPaths.get(path))
-    return untracked.has(path) ? addedFileDiff(scope.checkout, path) : ''
+    if (oldPaths.has(path)) return gitDiff(scope, path, oldPaths.get(path), encoding)
+    return untracked.has(path) ? addedFileDiff(scope.checkout, path, encoding) : ''
   }
 }
 
 function lensesByFile(scope) {
   const owners = new Map()
   for (const { lens, files } of scope.lenses.active) {
-    if (EXTERNAL_REVIEWS.includes(lens)) continue
+    if (isExternalReview(lens)) continue
     for (const path of files) owners.set(path, (owners.get(path) ?? new Set()).add(lens))
   }
   return owners
@@ -108,24 +118,25 @@ function untrackedPaths(checkout) {
 }
 
 // Naming the old path of a file that used to be a real env file would print its removed secrets.
-function gitDiff(scope, path, oldPath) {
+function gitDiff(scope, path, oldPath, encoding) {
   const paths = oldPath && !isRealEnvFile(oldPath) ? [oldPath, path] : [path]
-  const readable = ['-U3', '-M', '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short']
-  return git(scope.checkout, ['diff', '--no-relative', ...readable, ...scope.diff_args, '--', ...paths])
+  const readable = ['-U3', '--full-index', '-M', '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short']
+  return git(scope.checkout, ['diff', '--no-relative', ...readable, ...scope.diff_args, '--', ...paths], { encoding })
 }
 
-export function git(checkout, args, { literalPaths = true } = {}) {
+export function git(checkout, args, { literalPaths = true, encoding = 'utf8' } = {}) {
   const pathspecs = literalPaths ? ['--literal-pathspecs'] : []
   const plainPrefixes = ['-c', 'core.quotepath=off', '-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false']
-  return execFileSync('git', [...pathspecs, '-C', checkout, ...plainPrefixes, ...args], { encoding: 'utf8', maxBuffer: 1 << 30 })
+  return execFileSync('git', [...pathspecs, '-C', checkout, ...plainPrefixes, ...args], { encoding, maxBuffer: 1 << 30 })
 }
 
-function addedFileDiff(checkout, path) {
-  const content = readWorkingCopy(resolve(checkout, path))
-  if (content === null) return ''
+function addedFileDiff(checkout, path, encoding) {
+  const working = readWorkingCopy(resolve(checkout, path), encoding)
+  if (working === null) return ''
 
-  const header = [`diff --git a/${path} b/${path}`, 'new file']
-  if (content.includes('\0')) return [...header, `index ${hash(content)}`, 'Binary files differ'].join('\n')
+  const { content, mode } = working
+  const header = [`diff --git a/${path} b/${path}`, `new file mode ${mode}`]
+  if (content.includes('\0')) return [...header, addedBlobLine(checkout, path), 'Binary files differ'].join('\n')
   if (content === '') return header.join('\n')
 
   const endsWithNewline = content.endsWith('\n')
@@ -136,12 +147,20 @@ function addedFileDiff(checkout, path) {
 }
 
 // A link's target may sit outside the checkout, so its text is the change, as git records it.
-function readWorkingCopy(file) {
+function readWorkingCopy(file, encoding) {
   try {
-    return lstatSync(file).isSymbolicLink() ? readlinkSync(file) : readFileSync(file, 'utf8')
+    const stats = lstatSync(file)
+    if (stats.isSymbolicLink()) return { content: readlinkSync(file, encoding), mode: LINK_MODE }
+    return { content: readFileSync(file, encoding), mode: stats.mode & constants.S_IXUSR ? EXECUTABLE_MODE : FILE_MODE }
   } catch {
     return null
   }
+}
+
+// As git writes it once the file is committed.
+function addedBlobLine(checkout, path) {
+  const id = git(checkout, ['hash-object', '--', path]).trim()
+  return `index ${'0'.repeat(id.length)}..${id}`
 }
 
 // A file whose type changed comes as two sections, a deletion and an addition.

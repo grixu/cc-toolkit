@@ -11,7 +11,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { countSign, readChange } from './change_diffs.mjs'
-import { EXTERNAL_REVIEWS, RECEIPT_BYTES, contextArgument, readJson, writeJson } from './review_context.mjs'
+import { RECEIPT_BYTES, contextArgument, isExternalReview, readJson, writeJson } from './review_context.mjs'
 
 // One part has to fit one Read (25,000 tokens, 2,000 lines) and one shell output (~30,000
 // characters) on every host, with the line numbers those tools add.
@@ -32,10 +32,6 @@ function main() {
   writeParts(context, parts, diffs)
   writeJson(scopePath, withParts(scope, parts, diffs, outside))
   console.log(`parts: ${parts.length} · changed lines: ${countLines(diffs)} · outside parts: ${outside.length}`)
-}
-
-function countRowsWithout(rows, sign) {
-  return rows.length - countSign(rows, sign)
 }
 
 // Files read by the same lenses share parts, so a lens reads few lines that are not its own. A group
@@ -169,6 +165,10 @@ function splitHunk(hunk, count) {
   return [head, tail]
 }
 
+function countRowsWithout(rows, sign) {
+  return rows.length - countSign(rows, sign)
+}
+
 function countChangedRows(hunks) {
   const rows = hunks.flatMap((hunk) => hunk.rows)
   return countSign(rows, '+') + countSign(rows, '-')
@@ -201,7 +201,7 @@ function withParts(scope, parts, diffs, outside) {
     return parts.flatMap((part, i) => (part.pieces.some((piece) => wanted.has(piece.path)) ? [i + 1] : []))
   }
   const active = scope.lenses.active.map((entry) =>
-    EXTERNAL_REVIEWS.includes(entry.lens) ? entry : { ...entry, parts: partsOf(entry.files) },
+    isExternalReview(entry.lens) ? entry : { ...entry, parts: partsOf(entry.files) },
   )
 
   return {
