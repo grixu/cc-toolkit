@@ -50,7 +50,18 @@ The plugin hooks `session.compact` and `turn.complete`. At the end of a turn who
 6. Per call: when the answer reaches the backend's cutoff, the output stays; otherwise it is cut to `truncateHeadChars` plus a note. A `Read` output gets a lower cutoff: 0.40 instead of 0.90 on Jev, 0.23 instead of 0.28 on Gemini. Calls themselves always stay. The models and cutoffs are fixed, because the cutoffs were measured on these models and do not carry over to another one.
 7. The message list is rebuilt. Untouched messages keep their identity, and no output is ever left without its call.
 
-A failed or malformed answer, a missing key, a conversation that cannot be fitted, or a reduction under `minReductionRatio` falls back to Claude Code's summary. Each outcome shows as a toast, and a `decisions:` log line lists every call with its probability.
+A failed or malformed answer, a missing key, a conversation that cannot be fitted, or a reduction under `minReductionRatio` falls back to Claude Code's summary.
+
+## What you see
+
+| Outcome | What appears |
+|---|---|
+| Trimmed | A toast: `Context cut by 42%, no summary needed` |
+| Too little to remove, or the conversation cannot be trimmed | A toast that says the usual summary runs |
+| Requests fail | One transcript line with the status code, not repeated until a compaction succeeds |
+| `decision_backend` forces a backend with no key, and the other one has a key | One transcript line per session that names the missing variable |
+| Compaction computed ahead of time, or a subagent's | No toast |
+| No key | Nothing, and the plugin does not ask for a compaction at `compactAtPercent` either |
 
 ## Privacy
 

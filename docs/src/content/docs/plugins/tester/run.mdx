@@ -37,7 +37,7 @@ The full list is in the [reference](/plugins/tester/reference/#requirements).
 
   <Strip cmd="/tester:run" />
 
-To repeat an earlier run's failed checks after a fix, pass `--rerun` instead of a scope; see [Repeat the failed checks](#repeat-the-failed-checks).
+To test a fix against an earlier run, pass `--rerun` instead of a scope; see [Repeat the failed checks](#repeat-the-failed-checks).
 
 A spec from [`/fd3:build-spec`](/plugins/fd3/build-spec/) works here: tester derives its checks from the spec's acceptance criteria, then widens them from the code around the change.
 
@@ -61,7 +61,7 @@ A spec from [`/fd3:build-spec`](/plugins/fd3/build-spec/) works here: tester der
 Discovery happens on every run, because ports, routes and test users are what goes stale in stored configuration.
 If a piece can't be found, such as database access or a working login, the brief records the gap and the affected checks become `BLOCKED` instead of a false `FAIL`.
 
-Before deriving checks, tester confirms the stack is worth driving: one read-only call to the API, each test user's session, the start page of each UI suite, and each dependency the fault suite will disrupt.
+Before deriving checks, tester confirms the stack is worth driving: one read-only call to the API, each test user's session, a request shaped like the ones the checks will send, the start page of each UI suite, and each dependency the fault suite will disrupt.
 A failed probe turns into a question, or into `BLOCKED` on the suites that rest on it; it is never a `FAIL`.
 The probes run again just before the checks start and after every restart of the app.
 
@@ -90,8 +90,9 @@ Without a disposable address from you, those checks are `BLOCKED`.
 
 The report arrives in the conversation and leads with the outcome:
 
+- what to fix now, worst first, or a line saying there is nothing;
 - a result table per suite, with each check marked `PASS`, `FAIL`, `BLOCKED`, `ERROR` or `SKIP`;
-- every `FAIL` tied to its acceptance criterion, with expected and actual output, and classified as an implementation defect, a test defect or a spec defect;
+- every `FAIL` tied to its acceptance criterion, with expected and actual output, and classified as an implementation defect, a test defect or a spec defect, and as new, already on the base branch or unknown;
 - a root cause for a failure marked `PLAUSIBLE` or `CONFIRMED`, and `CONFIRMED` only after an experiment that tells the two apart;
 - exploratory findings a check reproduced; one the spec says nothing about is a spec defect, a question for whoever owns the spec;
 - anomalies noticed along the way and exploratory leads no check reproduced, each in its own `observation` row marked as not investigated;
@@ -115,13 +116,14 @@ After you fix a defect, repeat the checks that failed rather than deriving them 
 tester repeats that run's `FAIL`, `BLOCKED` and `ERROR` rows with the commands it recorded, so the before and after compare the same checks.
 Discovery, the readiness check and the questions run again, because sessions and your answers never carry over.
 
-The report groups the rows as fixed, still failing, and changed.
-Rows that passed before are not repeated, so a regression among them would not show; run fresh with the scope for that.
+It also repeats the passed rows whose code the fix changed and, with exploration on, explores around the fix.
+The report groups the rows as fixed, still failing, broken by the fix, and changed, and says how many passed rows were left out because the fix doesn't touch them; run fresh with the scope to check those too.
+When the earlier run recorded no commit, only the open rows run and the report says so.
 A check whose route or page no longer exists is `ERROR "check stale — run fresh"`, never a `FAIL`.
 
 ## What can go wrong
 
-- **The base URL looks like production.** tester halts. Point it at a local or staging stack.
+- **The base URL, or a database, bucket or key prefix in the app's configuration, looks like production.** tester halts. Point it at a local or staging stack.
 - **There is no scope.** With no argument and an empty diff, tester asks you to name a scope.
 - **A test user can't log in, or a session expires mid-run.** That user's checks become `BLOCKED`; the rest still run.
 - **A readiness probe fails.** tester asks for the fix, such as starting a service or logging in again; if you decline, the suites that rest on it are `BLOCKED "doctor: <probe>"`.

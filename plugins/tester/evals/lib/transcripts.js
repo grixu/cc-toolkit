@@ -46,4 +46,25 @@ function transcriptFiles(projectPath) {
   return files;
 }
 
-module.exports = { transcriptStores, encodeProjectDir, transcriptFiles };
+const SANDBOX_SUFFIX = encodeProjectDir('/plugins/tester/evals/.sandbox/target-app');
+
+// Eval runs from every checkout, removed worktrees included: a session's directory is named after
+// the checkout that recorded it, so one checkout's path alone would lose the rest.
+function evalTranscriptFiles() {
+  const files = [];
+  for (const store of transcriptStores()) {
+    let projects;
+    try {
+      projects = fs.readdirSync(store).filter((d) => d.endsWith(SANDBOX_SUFFIX));
+    } catch {
+      continue;
+    }
+    for (const project of projects) {
+      const dir = path.join(store, project);
+      files.push(...fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(dir, f)));
+    }
+  }
+  return files;
+}
+
+module.exports = { transcriptStores, encodeProjectDir, transcriptFiles, evalTranscriptFiles };

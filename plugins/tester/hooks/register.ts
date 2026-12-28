@@ -2,7 +2,7 @@ import { RUN_ID, isLive, parseListing, pickRerun, prunable, readOptions, repoKey
 
 const TOOL = 'runs'
 const DESCRIPTION =
-  "Open the run directory for one /tester:run pass. Creates a fresh directory in the repository's run store outside the repo (shared by all its worktrees), prunes the oldest runs beyond the retention limit, removes leftover secrets from finished runs, and returns JSON: `work` (the run directory), `runId`, `previous` (the run to repeat when `rerun` is given), `explore` (whether the exploratory suite is enabled), `retention`, `pruned` and `warnings`. Call it once at the start of /tester:run."
+  "Open the run directory for one /tester:run pass. Creates a fresh directory in the repository's run store outside the repo (shared by all its worktrees), prunes the oldest runs beyond the retention limit, removes leftover secrets from finished runs, and answers with JSON text to parse: `work` (the run directory, an absolute path), `runId`, `previous` (the run to repeat when `rerun` is given; its `head` is the commit that run tested, or null), `explore` (whether the exploratory suite is enabled), `retention`, `pruned` and `warnings`. Call it once at the start of /tester:run."
 
 const LIST = 'for d in "$1"/*/; do [ -f "$d/run.json" ] || continue; n=$(basename "$d"); f=0; [ -f "$d/RESULTS.md" ] && f=1; printf "%s\\t%s\\t" "$n" "$f"; tr -d "\\n" < "$d/run.json"; printf "\\n"; done; exit 0'
 const CREATE = 'umask 077 && mkdir -p "$1" && mkdir "$2" && mkdir "$2/secrets" && printf "%s\\n" "$3" > "$2/run.json"'
@@ -78,7 +78,7 @@ async function openRun($, input: Input, config: ReturnType<typeof readOptions>) 
     runId: id,
     store,
     worktree,
-    previous: previous ? { id: previous.id, path: `${store}/${previous.id}`, scope: previous.scope ?? null, startedAt: previous.startedAt ?? null } : null,
+    previous: previous ? { id: previous.id, path: `${store}/${previous.id}`, scope: previous.scope ?? null, startedAt: previous.startedAt ?? null, head: previous.head ?? null } : null,
     explore: config.explore,
     retention: config.retention,
     pruned,

@@ -11,6 +11,7 @@
 #   scripts/run-evals.sh fd3 implement     # implement group → promptfooconfig.implement.yaml
 #   scripts/run-evals.sh fd3 implement-fix-cr
 #                                          # one implement pattern: the two review-fixer scenarios
+#   scripts/run-evals.sh tester rerun      # --rerun after a fix → promptfooconfig.rerun.yaml
 #   scripts/run-evals.sh fd3 split-baseline --trials 3
 #                                          # 3 sequential trials, sandboxes reset before each
 #   scripts/run-evals.sh fd3 split-baseline --trials 2 --gate any
@@ -66,6 +67,11 @@ export GIT_CONFIG_KEY_1=tag.gpgsign GIT_CONFIG_VALUE_1=false
 # tester keeps each run in a store under the operator's cache dir; an eval run belongs in the
 # sandbox its reset wipes, not among the operator's real runs and their retention count.
 export TESTER_RUNS_DIR="$PWD/plugins/tester/evals/.sandbox/runs"
+# The CLI bundled with the pinned SDK loads a plugin's mod only with this set; without it a suite
+# measures the plugin minus its mod's tools and hooks (tester loses `runs`, so a rerun halts).
+# CLI 2.1.280 still rejects the code-review and dev-kit mods, which pass `$` to an imported function;
+# those suites run without them until the SDK is upgraded.
+export CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1
 # The suites load a copy of evals-isolation.json written here, because the sandbox matches only
 # literal absolute paths, and these differ per worktree and per operator:
 # - agents running from this repository would read its CLAUDE.md and rules as the conventions of
@@ -239,6 +245,8 @@ if [ $# -ge 1 ] && [ -f "plugins/${1}/evals/promptfooconfig.yaml" ]; then
       e2e*) cfg="${evals_dir}/promptfooconfig.e2e.yaml" ;;
       researcher*) cfg="${evals_dir}/promptfooconfig.network.yaml" ;;
       implement*) cfg="${evals_dir}/promptfooconfig.implement.yaml" ;;
+      # tester's reset reads the scenario, since the two share one sandbox and stack.
+      rerun*) cfg="${evals_dir}/promptfooconfig.rerun.yaml"; export TESTER_EVAL_SCENARIO=rerun ;;
     esac
     filter=(--filter-pattern "$pattern")
   fi
