@@ -36,7 +36,8 @@ is not enough: it may be set never to fail.
 alerts, so that source is tested on recorded answers only. A scanner is not recognised when the
 workflow calls it through a reusable workflow of another name, or when it runs outside GitHub Actions. When two workflows name
 the same scanner and only one ran on the commit, that one answers alone: the other may be a nightly scan that never runs on a
-pull request, and nothing tells that apart from one that should have run. For a pull request
+pull request, and nothing tells that apart from one that should have run. Reports are counted, not matched to
+their jobs, so a job that uploads two of them can hide one that failed without any. For a pull request
 from a fork, no earlier result is looked up, since its branch may share a name with one here. The author of a pull request
 can change the workflow that produces the artifact, so an OSV-Scanner result can be forged. It costs the reader the
 dependency part of the pointer to `/security-review`, and the change to the workflow is in the review.
