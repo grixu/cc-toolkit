@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/code-review:start-cr --stack` reviews a whole stack at once, from the trunk to its top layer, and groups the findings by
   the layer that introduced them. It edits only the branch you have checked out and lists the fixes for the others. On someone
   else's stack it drafts one review for each pull request and posts them after one yes.
+- When the project's GitHub workflows run Gitleaks, zizmor or OSV-Scanner, the report lists what they found in the changed files
+  of the reviewed commit, under `Static scanners`. A hit on the same code as a `security` finding confirms it. The results come
+  through `gh`, from code scanning alerts, else a SARIF artifact, else the outcome of the job. No message or snippet is kept, since
+  Gitleaks can quote the secret. With OSV-Scanner results for this commit, the report stops pointing to `/security-review` for
+  dependencies.
 
 ### Changed
 

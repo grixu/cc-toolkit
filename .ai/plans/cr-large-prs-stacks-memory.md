@@ -239,20 +239,24 @@ The rate is repeated in three market files on purpose: the rates diverge in Janu
 
 ## Unit 8: results of CI scanners (item 6)
 
-- [ ] New `scripts/ci_scanners.mjs`, run during preparation, never by a scanner agent. It acts only when
+- [x] New `scripts/ci_scanners.mjs`, run during preparation, never by a scanner agent. It acts only when
   a workflow file already names Gitleaks, zizmor or OSV-Scanner. It installs and runs nothing.
-- [ ] Sources in order: code scanning alerts for the pull request, then a SARIF artifact of the run on the
+  Changed: it runs at the merge, once every scanner delivered, so no lens repeats a hit it was shown and
+  CI has longer to finish (ADR 0015).
+- [x] Sources in order: code scanning alerts for the pull request, then a SARIF artifact of the run on the
   exact head commit, then the job result alone. An older commit's result is reported as stale.
-- [ ] Before writing it, check the alert filters on a repository that has alerts. Today's token got
+- [x] Before writing it, check the alert filters on a repository that has alerts. Today's token got
   403 on a public repository and 404 here, so the response is unverified. No access means
   `skipped: <tool> — <reason>`, never a failed review.
-- [ ] Keep only tool, rule, severity, path and line. **Gitleaks results can contain the secret itself:**
+  Not confirmed live: no repository we could reach let us read alerts, so the filters follow GitHub's
+  documentation and recorded answers. The artifact source was read live on a public repository.
+- [x] Keep only tool, rule, severity, path and line. **Gitleaks results can contain the secret itself:**
   drop its message and snippet before anything is written or shown.
-- [ ] The report gets a `Static scanners` block, report-only and limited to changed files. A hit on the
+- [x] The report gets a `Static scanners` block, report-only and limited to changed files. A hit on the
   same code as a `security` finding confirms that finding.
-- [ ] The `/security-review` pointer drops dependencies only when OSV-Scanner results for this commit
+- [x] The `/security-review` pointer drops dependencies only when OSV-Scanner results for this commit
   were read.
-- [ ] Tests with recorded SARIF per tool, one with a fake secret that must not appear in any output.
+- [x] Tests with recorded SARIF per tool, one with a fake secret that must not appear in any output.
 
 ## In every unit
 

@@ -179,6 +179,18 @@ One the merge can neither confirm nor refute stays in the report as a report-onl
 Step 5 is published as one counted line above the report, for example `Reconciliation: 3 handoffs + 2 candidates → 2 merged · 1 own bullet · 0 boy-scout · 2 Not flagged; 0 primary dropped · 1 passed on`.
 The numbers must add up, so an entry that went missing shows.
 
+## What your CI scanners said
+
+When a GitHub workflow of the project runs Gitleaks, zizmor or OSV-Scanner, the report lists what that run found in the changed files, under `Static scanners`.
+The review runs none of them. It asks `gh` for code scanning alerts, then for a SARIF artifact of the run on the reviewed commit, then for the outcome of the job.
+
+The block is for reading: its hits are not findings and the apply menu does not offer them.
+A hit on the same code as a `security` finding confirms that finding.
+A result for an older commit is marked as such, and a scanner whose results can't be read is listed as skipped with the reason.
+The merge fetches the results after every lens delivered, so no lens is led by them.
+
+A Gitleaks result can quote the secret it found, so only the rule, severity, path and line are kept.
+
 ## One apply menu
 
 Every kept finding gets one risk class for its fix: `safe`, `structural` or `report-only`.
@@ -199,7 +211,7 @@ Before the first edit, the report and your selection go to a file in the session
 
 | Path | What it holds |
 |---|---|
-| context directory, in the session's scratch directory | `scope.json` (files, kinds, base, lens set), `conventions.md`, `standards.md`, the change in `parts/` with its index `parts.json`, and one `<lens>.md` per scanner. With a review history also `digests.json` and `earlier.json`. The dismissals that count are in `dismissed.json`, and the ones you add in `dismiss.json`. |
+| context directory, in the session's scratch directory | `scope.json` (files, kinds, base, lens set), `conventions.md`, `standards.md`, the change in `parts/` with its index `parts.json`, and one `<lens>.md` per scanner. With a review history also `digests.json` and `earlier.json`. The dismissals that count are in `dismissed.json`, and the ones you add in `dismiss.json`. What your CI scanners found is in `ci-scanners.json`. |
 | `cr-report.md`, in the context directory | The rendered report, your selection and a mark on each fix as it lands. |
 | `<repo>.worktrees/cr-pr-<number>` | With `--pr`, when your checkout isn't at the pull request's head. Remove it with `git worktree remove`. |
 | `<repo>.worktrees/cr-stack-<commit>` | With `--stack`, when your checkout isn't at the top of the stack or has uncommitted changes. Remove it the same way. |

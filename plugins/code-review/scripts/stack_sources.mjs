@@ -1,8 +1,7 @@
 // Finds the chain of branches the reviewed one belongs to, from the best source that can tell.
-import { execFileSync } from 'node:child_process'
 import { checkedOutBranch, git } from './change_diffs.mjs'
+import { ghJson } from './github.mjs'
 
-const GH_TIMEOUT_MS = 20_000
 const PULL_REQUEST_LIMIT = 1_000
 const PULL_REQUEST_FIELDS = 'number,headRefName,baseRefName,headRefOid,headRepositoryOwner,isCrossRepository'
 const TRUNK_NAMES = ['main', 'master']
@@ -179,17 +178,6 @@ export function isAncestor(checkout, ancestor, commit) {
 export function tryGit(checkout, args, options = {}) {
   try {
     return git(checkout, args, { ...options, quiet: true }).trim()
-  } catch {
-    return null
-  }
-}
-
-// No `gh`, no login, no network or no such command all mean the same here: ask the next source.
-function ghJson(checkout, args) {
-  try {
-    const environment = { ...process.env, GH_PROMPT_DISABLED: '1' }
-    const stdio = ['ignore', 'pipe', 'ignore']
-    return JSON.parse(execFileSync('gh', args, { cwd: checkout, encoding: 'utf8', env: environment, maxBuffer: 1 << 28, stdio, timeout: GH_TIMEOUT_MS }))
   } catch {
     return null
   }

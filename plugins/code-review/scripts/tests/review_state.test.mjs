@@ -330,6 +330,9 @@ test('kept comments, boy-scout and cleared entries are not remembered as open fi
     '',
     '**Boy-scout (untouched code, optional):**',
     '- `naming` · role-name · src/b.ts:L1 — p',
+    '',
+    '**Static scanners:**',
+    '- Gitleaks (artifact, 1a2b3c4d): `generic-api-key` · high · src/a.ts:L1',
   ].join('\n')
 
   assert.deepEqual(reviewed({ security: ['src/a.ts'] }, { report }), { saved: true, findings: 0, unparsed: [] })

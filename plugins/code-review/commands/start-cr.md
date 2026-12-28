@@ -492,6 +492,17 @@ It writes `<context>/dismissed.json`, the findings this project left on purpose,
 **Dismissed findings** rule. When it fails or there is no `node`, nothing is dismissed: say why in the
 `Tally`.
 
+**Fetch the CI scanners' results** in the same place, and for the same reason: a hit confirms a finding only when the Lens that raised it
+had not seen it (add `--pr <number>` under `--pr`):
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/ci_scanners.mjs --context <the context directory>
+```
+
+It writes `<context>/ci-scanners.json` when a workflow of the project runs Gitleaks, zizmor or OSV-Scanner, for the contract's **CI scanners**
+rule and the `Static scanners` block. It runs no scanner. When it fails or there is no `node`, leave the block out. Never open a scanner's
+own report, log or artifact: it may quote the secret it found.
+
 **Check the grades against the table before you render.** Go down your merged list once with
 `${CLAUDE_PLUGIN_ROOT}/references/severity.md` open and compare every bullet's severity with
 its rule's row. A Scanner's grade drifts low far more often than high — a `composed-method`
@@ -864,7 +875,7 @@ The review you render is the Step 5 skeleton, nothing else: a `**Conventions:**`
 and a `**Headline:**` line first, `###` headers that are **file paths** (never
 "Findings" or "Finding 1"; the spec's own path is one, when `--spec` was given), one
 markdown bullet per finding or verdict, then
-`Not flagged`, `Boy-scout`, `Spec met` (when a spec was given), and `Tally`. No fenced code blocks anywhere in the report:
+`Not flagged`, `Boy-scout`, `Spec met` (when a spec was given), `Static scanners` (when the project's CI runs one), and `Tally`. No fenced code blocks anywhere in the report:
 every fix is a clause naming a symbol or a move. The tally ends the report, and the
 Step 6 `AskUserQuestion`, or at apply level `standard` or `full` the apply phase, follows it in the same turn — never end the turn on the report.
 </report_shape_reminder>

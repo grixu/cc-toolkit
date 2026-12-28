@@ -56,6 +56,14 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   no finding matched is not mentioned. What `stopped` lists no longer counts: judge those findings as
   usual, and name the entries once at the end of `Not flagged`, `stopped dismissals: <id> (<why>), …`, outside the
   Reconciliation counts, with `/code-review:dismissals` as the place to renew or delete them.
+- **The project's CI scanners may confirm a finding, and never add one.** `ci-scanners.json` in the context directory holds
+  what Gitleaks, zizmor and OSV-Scanner said in the project's own CI. Hold the `findings` of each scanner in `state`
+  `read` against the `security` findings, candidates, `HANDOFF`s and external-review findings:
+  - A hit with a `line` that names the same defect on the same code confirms it. Drop its `(verify)` or `(unconfirmed — …)`
+    and add `confirmed by <tool>` to its clause. The severity stays that of the table.
+  - Any other hit stays in the `Static scanners` block alone, where the author's CI already shows it. It becomes no bullet under a file
+    and enters no count of the `Reconciliation` line.
+  - No hit, a `stale` result or a passed job clears nothing.
 - **Dedup overlaps**: when two findings point at the same code — including across
   different lenses, and across **every family**, craft and `correctness` /
   `regressions` / `security` / `performance` / `spec` / `coherence` / `assumptions` / `standards` / `hookify` alike — re-grade each against the table
@@ -404,6 +412,9 @@ each when one is a real problem with no rule to land on; omit when empty>
 **Spec met:**
 - <spec path>:L<lines> — "<short quote>" → <path>:L<lines>
 
+**Static scanners:**
+- <tool> (<source>, <commit>): `<rule>` · <severity> · <path>:L<line>; …
+
 **Tally:** N quality findings (H high · M medium · K nit) · C comments (X remove · Y rewrite · Z move · V add · W keep) · F files. Lenses: L of A (skipped: <lens> — <reason>; partial: <lens> — <K> of <M> files; search blocked: <lens> — <what>). Lines: <X> of <Y> changed lines read by every lens that owns them. Incremental: <X> of <Y> files new since <date>. Stack: <this layer or range>. Dismissed earlier: <n>. External review: <id>, … · skipped: <id> — <reason>; …. Spec: R of T requirements met. Change types: <backend> — <typed> of <of> source files typed. Skipped: <files + reason>.
 ```
 
@@ -500,6 +511,14 @@ Rules for filling it in:
   `Tally` counts the met lines as rendered. With a spec given and nothing met, the block is
   one `- none` bullet. When `incremental` left the `spec` Lens inactive, nothing was checked: omit the
   block, and the `Spec` clause of the `Tally` reads `Spec: not checked again, nothing new since <date>`.
+- **`Static scanners`** has one bullet for each entry of `ci-scanners.json`, and is left out when it lists none or is missing. It is report-only:
+  nothing in it enters an apply bucket or the counts of the `Tally`. `<commit>` is the first 8 characters. By `state`:
+  - `read` → the `findings`, all of one rule in one file together, at most ten and then `and <n> more`. Without a severity or a line,
+    leave that part out. With none, `nothing in the changed files`. When `elsewhere` is above zero, end with `<n> in other files`.
+    Lines are those of the commit the scanner read, so look at the code before you quote one.
+  - `job` → `the job passed` or `the job failed`, then `results not read: <reason>`.
+  - `stale` → `last result is for <commit>, not for the reviewed commit`.
+  - `skipped` → `skipped: <reason>`.
 - **A finding from an earlier review ends `(from <YYYY-MM-DD>)`**, after everything else in its bullet, a layer mark included.
   The next review reads the date back from there.
 - **Resolved findings only.** The body lists confirmed findings; a refuted one goes in
@@ -541,7 +560,7 @@ Rules for filling it in:
   <reason>`; the Lenses it emptied are already in the `skipped:` parenthesis with their reasons.
 
 Collapse the report you show to the title line plus a one-sentence verdict, the
-`Spec met` block when a spec was given, and the tally **only when the change reads cleanly** — the quality tally is empty or
+`Spec met` block when a spec was given, the `Static scanners` block when there is one, and the tally **only when the change reads cleanly** — the quality tally is empty or
 nits-only and every comment is KEEP, no finding is kept from an earlier review, and no `spec` · missing-requirement or
 wrong-implementation stands. `<context>/cr-report.md` never collapses: it holds every bullet, nits
 included, because the next review reads the open findings from it. Match the report to what you found: neither pad

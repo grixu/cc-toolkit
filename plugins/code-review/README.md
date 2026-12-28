@@ -36,8 +36,8 @@ against a fixed rule.
 - `git`. The change under review is read from git.
 - `python3`. A bundled script finds the changed files and the base branch.
 - `node`, optional. Bundled scripts cut the change into parts, measure how much of it each lens read,
-  remember the last review of a branch, read the findings you dismissed, and recognise a stack of
-  branches. Without it the review still runs, its `Tally` says `Lines: not measured`, every review covers
+  remember the last review of a branch, read the findings you dismissed, recognise a stack of
+  branches, and read the results of your CI scanners. Without it the review still runs, its `Tally` says `Lines: not measured`, every review covers
   everything, and dismissed findings come back.
 - The `Agent` tool in your session. `/code-review:start-cr` runs its reviewers as sub-agents. Where
   that tool is missing, such as inside another agent or a workflow step, it says so first instead
@@ -437,7 +437,10 @@ Limits:
 
 - It is not a security audit. The security lens reads source, policy and CI workflow files for
   the problems listed above. It does not scan dependencies, `.env` files, lockfiles or action
-  pinning; run Claude Code's `/security-review` for those.
+  pinning; run Claude Code's `/security-review` for those. When the project's own GitHub workflows run
+  Gitleaks, zizmor or OSV-Scanner, the report lists what they found in the changed files, under
+  `Static scanners`. It reads their results through `gh` and runs none of them. With OSV-Scanner results
+  for the reviewed commit, the report no longer sends you to `/security-review` for dependencies.
 - The correctness, coherence and assumptions lenses read; they never run the code. A claim that
   needs a run to settle comes back marked `(verify)`.
 - The assumptions lens reads the installed dependencies. In a checkout with none it uses the main
