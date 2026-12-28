@@ -52,7 +52,8 @@ from typing import Optional
 
 
 def _run(cmd: list[str], check: bool = True) -> str:
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    # A path need not be valid UTF-8, and one such name must not stop the review.
+    res = subprocess.run(cmd, capture_output=True, text=True, errors="surrogateescape")
     if check and res.returncode != 0:
         raise SystemExit(f"command failed ({res.returncode}): {' '.join(cmd)}\n{res.stderr.strip()}")
     return res.stdout

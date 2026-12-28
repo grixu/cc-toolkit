@@ -125,3 +125,18 @@ def test_non_ascii_paths_are_listed_as_they_are(origin_repo: Path):
     out = run_script(origin_repo, "--scope", "both", "--base", "origin/main")
 
     assert {"żółć.ts", "nowość.ts"} <= {f["path"] for f in out["files"]}
+
+
+def test_a_path_that_is_not_utf8_leaves_the_other_files_listed(origin_repo: Path):
+    # Written to the index alone: macOS refuses such a name on disk.
+    blob = git(origin_repo, "rev-parse", "HEAD:feature.ts").strip()
+    subprocess.run(
+        ["git", "update-index", "--index-info"],
+        cwd=origin_repo, input=f"100644 {blob} 0\t".encode() + b"caf\xe9.ts\n", check=True,
+    )
+    git(origin_repo, "commit", "-m", "add a Latin-1 name")
+
+    out = run_script(origin_repo, "--scope", "committed", "--base", "origin/main")
+
+    assert out["count"] == 2
+    assert "feature.ts" in {f["path"] for f in out["files"]}

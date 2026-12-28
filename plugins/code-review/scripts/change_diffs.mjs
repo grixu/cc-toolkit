@@ -56,12 +56,16 @@ export function hash(content) {
   return createHash('sha256').update(content).digest('hex')
 }
 
+// Git lists a deleted file that is still on disk as changed and as untracked; the change is the deletion.
 function diffReader(scope) {
   if (!scope.diff_args) return (path) => addedFileDiff(scope.checkout, path)
 
-  const oldPaths = renamedFrom(scope)
+  const oldPaths = changedPaths(scope)
   const untracked = untrackedPaths(scope.checkout)
-  return (path) => gitDiff(scope, path, oldPaths.get(path)) || (untracked.has(path) ? addedFileDiff(scope.checkout, path) : '')
+  return (path) => {
+    if (oldPaths.has(path)) return gitDiff(scope, path, oldPaths.get(path))
+    return untracked.has(path) ? addedFileDiff(scope.checkout, path) : ''
+  }
 }
 
 function lensesByFile(scope) {
@@ -85,16 +89,18 @@ function isRealEnvFile(path) {
   return name.startsWith('.env') && !ENV_TEMPLATES.has(name)
 }
 
-// A diff limited to the new path alone shows a renamed file as wholly added.
-function renamedFrom(scope) {
+// Each changed path with the one it was renamed from, without which a renamed file reads as wholly
+// added. Asking git for a path outside this list prints the files under a directory of that name.
+function changedPaths(scope) {
   const fields = git(scope.checkout, ['diff', '--no-relative', '--name-status', '-z', '-M', ...scope.diff_args]).split('\0')
-  const renames = new Map()
+  const oldPaths = new Map()
   for (let i = 0; i + 1 < fields.length; ) {
     const moved = /^[RC]/.test(fields[i])
-    if (moved) renames.set(fields[i + 2], fields[i + 1])
+    if (moved) oldPaths.set(fields[i + 2], fields[i + 1])
+    else oldPaths.set(fields[i + 1], null)
     i += moved ? 3 : 2
   }
-  return renames
+  return oldPaths
 }
 
 function untrackedPaths(checkout) {

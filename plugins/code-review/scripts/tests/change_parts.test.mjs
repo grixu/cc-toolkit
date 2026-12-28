@@ -144,6 +144,18 @@ test('an untracked file beside a tracked change reads as added lines, whether ju
   assert.deepEqual(scope.outside_parts, [])
 })
 
+test('a link that replaces a tracked directory shows its own line, never the secrets of a file it replaced', () => {
+  commit({ 'config/.env': 'TOKEN=hunter2\n', 'src/a.ts': '1\n' })
+  rmSync(join(checkout, 'config'), { recursive: true })
+  symlinkSync('src', join(checkout, 'config'))
+
+  const { scope, parts } = split({ security: ['config'] }, { diff_args: ['HEAD'], files: [{ path: 'config', untracked: true }] })
+
+  assert.ok(!parts.join('').includes('hunter2'))
+  assert.deepEqual(changedLines(parts), ['+src'])
+  assert.deepEqual([scope.files[0].added, scope.files[0].removed], [1, 0])
+})
+
 test('a file the branch deleted reads as removed even when a copy is left in the working tree', () => {
   commit({ 'src/gone.ts': 'guard()\n' })
   git('rm', '-q', '--cached', 'src/gone.ts')
