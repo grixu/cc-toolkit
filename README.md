@@ -84,7 +84,6 @@ for example when you paste a failed CI link. Each plugin's README covers usage a
 |---|---|---|
 | [fd3](plugins/fd3/README.md) | Turns a rough idea into working code in stages. Claude questions you until the design decisions are settled, writes them up as a spec, checks the spec against your code, splits it into tasks, then implements the tasks in parallel in separate git worktrees and validates the result. Nothing is pushed without your approval. | `/fd3:build-spec <topic>` |
 | [collegium](plugins/collegium/README.md) | Hands a task to another coding agent and model, such as OpenAI Codex, while you keep working, and shows its result when it ends: a summary, the answer, and the assumptions and open questions it had. Codex reads your checkout without changing it, or writes in a git worktree, a branch or a merge when you ask. Codex stays off until you turn it on. | `/collegium:run <task>` |
-| [codex-plan-improver](plugins/codex-plan-improver/README.md) | Gets a second opinion on Claude's plans. When you leave plan mode, it sends the plan to OpenAI Codex and revises it until Codex approves, for up to 5 rounds. | Runs on leaving plan mode, or `/codex-plan-improver:codex-review` |
 
 ### Review and test code
 
@@ -106,7 +105,7 @@ for example when you paste a failed CI link. Each plugin's README covers usage a
 
 | Plugin | What it does | Start with |
 |---|---|---|
-| [researcher](plugins/researcher/README.md) | Answers a research question with an HTML report in which every claim links to a numbered source. Follow-up questions extend the same report. | `/researcher:research "<question>"` |
+| [deep-research](plugins/deep-research/README.md) | Researches a question on the web and writes a cited report in which each claim is checked against its source page. Narrow questions take minutes and broad ones up to an hour; you choose between a private Claude artifact and an HTML file for the report. | `/deep-research:research "<question>"` |
 | [anti-slop](plugins/anti-slop/README.md) | Rewrites English or Polish prose so it reads plain and human: common words over rare exact ones, no staged contrasts, closers or forced lists of three, and no claim the source does not back. Every fact, number and caveat stays. code-story and dev-kit run it on what they write. | `/anti-slop:anti-slop <file or text>` |
 
 ### Improve Claude Code itself
@@ -125,12 +124,10 @@ Most plugins need only Claude Code. These need more:
 
 | Plugin | Needs |
 |---|---|
-| codex-plan-improver | [OpenAI Codex CLI](https://github.com/openai/codex), `jq` |
 | code-review | Python 3, git |
 | collegium | Claude Code 2.1.327 or later; [OpenAI Codex CLI](https://github.com/openai/codex) |
 | hookify | Python 3 |
 | fd3 | git; [dynamic workflows](https://code.claude.com/docs/en/workflows) for `/fd3:implement`; code-review 0.4.0 or later for its optional review step |
-| researcher | [Dynamic workflows](https://code.claude.com/docs/en/workflows); the [firecrawl](https://www.firecrawl.dev) MCP server with `FIRECRAWL_API_KEY`; optional `mmdc` for diagrams |
 | tester | A running, non-production app; optional [`agent-browser`](https://github.com/vercel-labs/agent-browser) for UI checks; Docker for one failure-injection mode |
 | dev-kit | git, the GitHub CLI (`gh`); installs code-story and anti-slop with it |
 | code-story | Node.js 22 or later, git, `gh`; installs anti-slop with it |

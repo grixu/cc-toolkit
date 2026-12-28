@@ -18,13 +18,13 @@ sidebar:
 | a spec path or URL | the spec's acceptance criteria, its error and edge-case sections, and any API, database or config contracts it states |
 | free text, such as `"the org-role assignment endpoints"` | the code behind that area and any nearby spec |
 | nothing | the `git diff` against the merge base with the main branch, plus any spec the diff references |
-| `--rerun` | the `FAIL`, `BLOCKED` and `ERROR` rows of the current worktree's last finished run, with the commands that run recorded |
+| `--rerun` | the `FAIL`, `BLOCKED` and `ERROR` rows of the current worktree's last finished run, with the commands that run recorded, plus the passed rows whose code changed since |
 | `--rerun <run id>` | the same rows of the named run; the report gives each run's id |
 
 Table 1. What each form of the argument scopes.
 
 `--rerun` takes no scope text beside it.
-You start tester yourself; Claude doesn't run it on its own.
+You or Claude can start tester, in the main conversation only: a subagent can't ask you questions, so it stops and hands back the command.
 
 ## Settings
 
@@ -99,7 +99,8 @@ A root cause is `PLAUSIBLE` until an experiment confirms it, and then `CONFIRMED
 | `~/.cache/tester/<repository>/<run id>/` | the run's directory, shared by every worktree of the repository and under `$XDG_CACHE_HOME` when that is set; the report gives its path |
 | `BRIEF.md` | everything the suites need: base URLs, test users, starting snapshot, patterns, dependencies, expected behavior, readiness probes, safety rules |
 | `SUITES.md` | the checks as derived, which a rerun repeats |
-| `evidence/` | the command and output behind every row, one file per suite |
+| `evidence/` | the command and output behind every row, one file per suite, and a log of every browser command |
+| `scripts/` | the helper scripts the recorded commands use |
 | `TEARDOWN.md` | the teardown ledger: each environment change, how to revert it, and whether it was reverted |
 | `secrets/` | test users' sessions and generated passwords; deleted when the run ends |
 | screenshots | screenshots of failing UI checks |

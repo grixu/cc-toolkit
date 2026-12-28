@@ -14,7 +14,7 @@ Three backends, chosen by whichever key is set:
 | `gemini` | `POST generativelanguage.googleapis.com/v1beta/decisions` | `gemini-decision-2` | reported per answer |
 | `gateway` | `POST ai-gateway.vercel.sh/v4/ai/evaluation-model` | `typesafe-ai/jev` | derived from an optional distribution |
 
-Under `auto`, TypeSafe's own API wins, then Gemini, then the Gateway: on the skill-choice eval Jev 1.16 suggested the right skill more often than Gemini Decision 2 (35.6% of units against 28.4%) and a wrong one less often (2 of 222 units against 4 of 74). Each backend has its own wording and thresholds, measured on its model (see *How it decides*); the models are pinned, since the thresholds hold only for the model they were measured on. The Gateway's model is not known, so it gets Jev's wording and thresholds. Gemini takes 2 to 255 options in one choice, so with a single skill or more than 255 the ranking falls back to the built-in classifier. Set `decision_backend` to force one, or to `builtin` to use none. Each backend keeps its own URL and model option, so an override written for one is never sent to the other. A `decision_backend` forced onto a backend whose key is missing degrades to the built-in classifier and says so once in the log.
+Under `auto`, TypeSafe's own API wins, then Gemini, then the Gateway: on the skill-choice eval Jev 1.16 suggested the right skill more often than Gemini Decision 2 (35.6% of units against 28.4%) and a wrong one less often (2 of 222 units against 4 of 74). Each backend has its own wording and thresholds, measured on its model (see *How it decides*); the models are pinned, since the thresholds hold only for the model they were measured on. The Gateway's model is not known, so it gets Jev's wording and thresholds. Gemini takes 2 to 255 options in one choice, so with a single skill or more than 255 the ranking falls back to the built-in classifier. Set `decision_backend` to force one, or to `builtin` to use none. Each backend keeps its own URL and model option, so an override written for one is never sent to the other. A `decision_backend` forced onto a backend whose key is missing degrades to the built-in classifier, and the status row says which key is missing.
 
 Keys come only from environment variables: `TYPESAFE_API_KEY` for `typesafe`; `GEMINI_DECISIONS_API_KEY`, then `GEMINI_API_KEY`, for `gemini`; `AI_GATEWAY_API_KEY` for `gateway`. Export them before you start `claude`, for example in your shell profile.
 
@@ -33,7 +33,7 @@ Five steps, in this order. Each one is checkable before the next.
 
 Export `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY` or `AI_GATEWAY_API_KEY` before starting `claude`; with none, the built-in classifier picks. If you installed the upstream mod with `claude-code-templates --mod`, delete its `.claude/skills/jev-skill-suggestion/` copy (in the project or `~/.claude/skills/`), or both copies run on every prompt.
 
-The first prompt of the session prints `[jev-skill-suggestion] ready on …; withholding the skill listing` in the transcript. From here on the listing is already kept from the model on every prompt — but `/skills` and `/context` do not know that yet (see [Checking that it works](#checking-that-it-works)), which is what the next step is for.
+After the first prompt, the row under the prompt reads `on · 58 skills, 57 hidden · ~2.0k tokens saved`. From here on the listing is already kept from the model on every prompt — but `/skills` and `/context` do not know that yet (see [Checking that it works](#checking-that-it-works)), which is what the next step is for.
 
 **2. Hand the skills over.** In Claude Code:
 
@@ -57,7 +57,7 @@ Say yes, and Claude first writes the previous values to `~/.claude/jev-skill-sug
 Make me a 5-slide pptx deck about Q3 results. Before building anything, tell me which skill instructions you have and what their first workflow step is.
 ```
 
-The status row under the prompt reads `jev · skill: <name>`, the transcript shows `suggesting /<name>` and `injected /<name> from <its SKILL.md> (N characters)`, and the answer follows that skill's own steps — the skill was never in the model's listing and the Skill tool would have refused it. A prompt with no skill in it (`Explain in two sentences what a monad is`) reads `jev · no skill` and `no suggestion`.
+The status row under the prompt reads `on · 58 skills, 57 hidden · ~2.0k tokens saved`, and the answer follows that skill's own steps — the skill was never in the model's listing and the Skill tool would have refused it.
 
 **5. Undo, whenever.** `/jev-skill-suggestion:setup restore` puts the saved values back (and removes the backup); restart afterwards. Do this before uninstalling the mod, or your skills stay hidden from the model with nothing left to inject them.
 
@@ -71,7 +71,7 @@ Three hooks do the work, two on the way in and one on the way out; two more only
 |---|---|
 | `prompt.attachment` on `skill_listing` | Answers the engine's skill listing with `{ text: null }`, so the model never reads it — or with the listing trimmed to the names in `alwaysListed`. The names the listing carried are remembered. |
 | `prompt.submit` | Runs the two requests below and attaches the one winner, if any, to the prompt as a `<skill_relevance>` block the model reads and the user never sees — with the skill's own `SKILL.md` inside it (`inject: "content"`, the default), or with its name alone for the Skill tool (`inject: "suggest"`). |
-| `skill.prompt` | Observation: logs whether a skill the model loaded was the suggested one. Also writes the prompt of `/jev-skill-suggestion:setup` (see Install). |
+| `skill.prompt` | Writes the prompt of `/jev-skill-suggestion:setup` (see Install). |
 | `session.end`, `session.compact` | Forget which skills were already attached, so after `/clear`, a resume or a compaction the next pick goes in whole again. |
 
 The block the model reads, in place of the listing:
@@ -144,41 +144,28 @@ Every failure — a non-2xx response, a timeout past `timeoutMs` on either reque
 
 Prompts that are not a task get no suggestion: notifications, peer messages, observer reports, and a prompt that is itself a `/name` (its skill is already named).
 
-## What you see in the transcript
+## What you see
 
-With `logDecisions` on (the default), the mod reports every step of its own work, because nothing else in Claude Code shows it — a listing that was never sent leaves no trace:
+One line under the prompt, updated on every prompt you type:
 
-```
-[jev-skill-suggestion] ready on typesafe (https://api.typesafe.ai/v1/systemone); withholding the skill listing
-[jev-skill-suggestion] jev: needs a skill 0.76 · top of 58: powerpoint (0.70), pptx-author (0.30), chroma (0.00) · 160ms
-[jev-skill-suggestion] jev: rerank → pptx-author (0.81) · fits powerpoint 0.73, pptx-author 0.94, chroma 0.02 · 90ms · 3/3 bodies read
-[jev-skill-suggestion] suggesting /pptx-author: rerank of 3, fits 0.94
-[jev-skill-suggestion] injected /pptx-author from /home/me/.claude/skills/pptx-author/SKILL.md (4210 characters)
-[jev-skill-suggestion] withheld the skill listing (58 skills, 9127 characters); kept listed: none
-[jev-skill-suggestion] jev: needs a skill 0.05 · top of 58: debug (0.41), code-review (0.22), commit (0.05) · 150ms
-[jev-skill-suggestion] no suggestion: needs a skill 0.05 < 0.08
-```
+| Line | Meaning |
+|---|---|
+| `on · 58 skills, 57 hidden · ~2.0k tokens saved` | The decision model answers. |
+| `on (built-in classifier) · …` | No key is set, so Claude Code's small model picks the skill. When `decision_backend` names a backend without a key, the line says which key is missing. With Gemini it also appears for a single skill or more than 255, as `gemini takes 2 to 255 skills`. |
+| `on · 58 skills, none hidden` | `hideListing` is off. |
+| `not working: typesafe 401` | The requests fail or return an answer without a decision (`unreadable answer`), and no skill is suggested until they work again. |
 
-- The first line appears once per session, the first time a hook runs. It is the proof the module loaded and which backend answers it.
-- The two `jev:` lines are what the decision model replied to each request, before any policy is applied — the gate, the top of the ranking, then the rerank's winner and every `fits`, with how long each call took and how many SKILL.md bodies were found.
-- `injected /name from <file>` is the skill going in with the prompt; `already injected this session; named again` on a repeat.
-- `withheld the skill listing` is the listing hook firing, with what it cost the context and what it kept. It appears after the first prompt's lines, because that is when the engine renders the listing. While it still counts skills, the mod adds `N skills are still listed for the model … run /jev-skill-suggestion:setup` once per session.
-- `skill /name loaded` is the model calling the Skill tool on its own (`inject: "suggest"`, or a typed `/name`): `as suggested`, or which skill was suggested instead when it reached for another.
+The savings are an estimate: the names and descriptions of the hidden skills at four characters a token, capped at 1% of the context window (2k tokens of 200k, 10k of 1M), the most Claude Code gives the listing by default. Skills with `disable-model-invocation` are counted too, although Claude Code never lists them.
 
-It also keeps a one-line status on screen, replaced as it goes:
+The transcript stays empty unless a key is set and its requests fail. Then it gets one line, such as `typesafe requests fail (401); no skills are suggested. Check TYPESAFE_API_KEY.`, and no other until a request has succeeded in between. Slow answers past `timeoutMs` count from the third prompt in a row. `/jev-skill-suggestion:setup` also logs an error when it cannot read what it needs.
 
-```
-jev · skill: pptx-author
-jev · no skill
-```
+**No status row** has three causes:
 
-**No lines at all** has three causes, and only the last is the module failing to load. Check them in this order:
-
-1. **You ran `claude -p` (or the SDK).** A headless run has no transcript and no status row: every line still goes to the debug log, `~/.claude/debug/<session-id>.txt` (a `.txt`, not a `.log`; `latest` is a symlink to the newest), and an SDK host receives each one as `ui_log`.
-2. **The plugin was never loaded.** Check `/plugin` that it is installed and enabled. `claude --debug` settles it: a loaded module prints `hooks module jev-skill-suggestion@cc-toolkit loaded (worker, …); events: prompt.attachment,prompt.submit,skill.prompt,session.end,session.compact`; `Found N plugins` without it means the plugin is not in the session.
+1. **You ran `claude -p` (or the SDK).** A headless run has no status row.
+2. **The plugin was never loaded.** Check `/plugin` that it is installed and enabled. `claude --debug` settles it: a loaded module prints `hooks module jev-skill-suggestion@cc-toolkit loaded`.
 3. **Claude Code is too old.** Mods are on by default from 2.1.287; on an older build the debug log says `installed plugins' hooks modules not loaded: rollout flag (tengu_plugin_hooks_modules) is off`. Update Claude Code (this mod needs 2.1.278+, see below).
 
-A `ready on the built-in classifier, no key set` line when you did set a key means the key did not reach Claude Code's environment.
+`on (built-in classifier)` when you did set a key means the key did not reach Claude Code's environment.
 
 ## Checking that it works
 
@@ -190,7 +177,7 @@ Three places tell you different things, and only one of them is what the model w
 | `/context` → Skills | an estimate rendered from the roster, without asking the `prompt.attachment` hooks | **no** while skills are `on`: it reads the same with the mod as without (5.4k tokens for a 40-skill roster in our test). After `setup` it counts only what is still listed — the plugin skills |
 | the API request | what the model read | **yes**: the first request's `input_tokens` in the session's `.jsonl` under `~/.claude/projects/` drop by the listing's size (5,496 tokens in that test), `/context`'s "Messages" row — computed from what was sent — drops the same, and a model asked *"is there a skill listing in your context?"* answers no |
 
-So the mod is at work from the first prompt, and `setup` is what makes the two panels agree with it. The transcript lines (above) are the running proof: `withheld the skill listing (N skills, …)` says what was kept from the model on that prompt, and `injected /name from …` that the one skill needed went in instead.
+So the mod is at work from the first prompt, and `setup` is what makes the two panels agree with it. The status row (above) is the running proof.
 
 What stays counted after `setup`: skills shipped by plugins (`/skills` marks them `locked by plugin`; disable the plugin in `/plugin` to remove them) — the mod's own `/jev-skill-suggestion:setup` is not among them, its `disable-model-invocation: true` keeps its description out of the listing.
 
@@ -215,7 +202,6 @@ With a key set, the prompt text and every candidate skill's name and one-line de
   alwaysListed:     string  comma-separated names that stay in the listing
   neverSuggested:   string  comma-separated names never offered to the decision model
   timeoutMs:        number  latency budget per request (default 800)
-  logDecisions:     boolean log each decision (default true)
 ```
 
 `inject: "suggest"` with `hideListing: false` reproduces the cookbook exactly — the listing stays, the suggestion goes on top — and is the way to measure the suggestions against what the model would have chosen on its own before committing to the saving. The thresholds and the TypeSafe model are fixed per backend rather than options, because each pair was measured for one model and one wording. `alwaysListed` is for the one or two skills you want the model to know about on every prompt (a house-style `commit`, say); `neverSuggested` for skills that should only ever run when the user types them.

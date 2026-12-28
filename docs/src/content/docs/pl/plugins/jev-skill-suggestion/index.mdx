@@ -29,7 +29,7 @@ Plugin wymaga Claude Code 2.1.278 lub nowszego.
 1. **Ustaw klucz.** Wyeksportuj `TYPESAFE_API_KEY`, `GEMINI_DECISIONS_API_KEY` albo `AI_GATEWAY_API_KEY` przed uruchomieniem `claude`. Bez klucza plugin też działa, z małym modelem samego Claude Code (zobacz [Backendy i klucze](#backendy-i-klucze)). Jeśli masz moda z `claude-code-templates --mod`, usuń jego kopię `.claude/skills/jev-skill-suggestion/`, bo inaczej przy każdym prompcie działają obie.
 2. **Ukryj skille przed modelem.** Uruchom `/jev-skill-suggestion:setup`. Zanim cokolwiek zmieni, pokazuje trzy listy: skille, które ustawi na `user-invocable-only` w `~/.claude/settings.json`, wbudowane skille Claude Code (wyłączane przez `disableBundledSkills: true`) i skille z pluginów, których nie da się ukryć. Gdy się zgodzisz, Claude zapisuje stare wartości w `~/.claude/jev-skill-suggestion.skill-overrides.backup.json`, a potem edytuje `settings.json`. Ponowne uruchomienie proponuje tylko to, co jeszcze zostało do zmiany.
 3. **Uruchom Claude Code ponownie.** `/skills` i `/context` czytają ustawienia przy starcie.
-4. **Sprawdź.** `/skills` pokazuje każdy ukryty skill jako `user-only`. Poproś o coś, co robi jeden z twoich skilli: wiersz statusu pokaże `jev · skill: <nazwa>`, a Claude wykona kroki tego skilla.
+4. **Sprawdź.** `/skills` pokazuje każdy ukryty skill jako `user-only`. Poproś o coś, co robi jeden z twoich skilli: Claude wykona kroki tego skilla, a wiersz statusu pokaże, ile skilli jest ukrytych.
 5. **Cofnij.** `/jev-skill-suggestion:setup restore` przywraca zapisane wartości. Uruchom to przed odinstalowaniem pluginu, bo inaczej skille zostaną ukryte i nic ich nie załaduje.
 
 Plugin wstrzymuje listę od pierwszego promptu, jeszcze przed `setup`.
@@ -51,7 +51,7 @@ Klucze pochodzą tylko z tych zmiennych środowiskowych. Plugin nie ma opcji na 
 Przy `decision_backend` ustawionym na `auto`, czyli domyślnie, odpowiada pierwszy backend z kluczem, w kolejności z tabeli.
 TypeSafe jest pierwszy, bo w [ewaluacji skill-choice](https://github.com/grixu/cc-toolkit/blob/main/plugins/jev-skill-suggestion/evals/skill-choice/README.md) Jev 1.16 częściej proponował właściwy skill niż Gemini Decision 2 (35,6% jednostek wobec 28,4%) i rzadziej niewłaściwy (2 z 222 jednostek wobec 4 z 74).
 Gemini przyjmuje od 2 do 255 opcji w jednym pytaniu, więc przy jednym skillu albo ponad 255 wybiera model wbudowany.
-`decision_backend` wymuszony na backend bez klucza przechodzi na model wbudowany i raz pisze o tym w transkrypcie.
+`decision_backend` wymuszony na backend bez klucza przechodzi na model wbudowany, a wiersz statusu podaje, którego klucza brakuje.
 
 Model wbudowany daje jedną odpowiedź, bez bramki i bez drugiego zapytania.
 
@@ -81,22 +81,24 @@ Nieudane zapytanie, przekroczony `timeoutMs` albo zniekształcona odpowiedź prz
 
 ## Jak sprawdzić, że działa
 
-Przy włączonym `logDecisions`, domyślnie, transkrypt pokazuje każdy krok:
+Wiersz statusu pod promptem pokazuje, czy plugin działa, ile skilli ukrywa i ile mniej więcej kontekstu to oszczędza:
 
 ```
-[jev-skill-suggestion] ready on typesafe (https://api.typesafe.ai/v1/systemone); withholding the skill listing
-[jev-skill-suggestion] suggesting /pptx-author: rerank of 3, fits 0.94
-[jev-skill-suggestion] injected /pptx-author from /home/me/.claude/skills/pptx-author/SKILL.md (4210 characters)
-[jev-skill-suggestion] withheld the skill listing (58 skills, 9127 characters); kept listed: none
+on · 58 skills, 57 hidden · ~2.0k tokens saved
 ```
 
-Wiersz statusu pod promptem pokazuje `jev · skill: <nazwa>` albo `jev · no skill`.
+- `on (built-in classifier)` znaczy, że nie ma klucza. Jeśli go ustawiłeś, nie dotarł do środowiska Claude Code.
+- `on (built-in classifier, gemini takes 2 to 255 skills)` znaczy, że Gemini nie obsłuży takiej liczby skilli, więc wybiera wbudowany model.
+- `not working: typesafe 401` znaczy, że zapytania się nie udają albo zwracają nieczytelną odpowiedź i dopóki nie zaczną działać, żaden skill nie jest proponowany.
+
+Oszczędność to szacunek z długości nazw i opisów, ograniczony do 1% okna kontekstu, czyli domyślnego limitu Claude Code na tę listę.
+
+W transkrypcie pojawia się linia tylko wtedy, gdy klucz jest ustawiony, a zapytania się nie udają: raz na awarię, a przy zbyt wolnych odpowiedziach od trzeciego promptu z rzędu.
 
 `/context` szacuje wiersz Skills z listy skilli i nie pyta pluginu, więc przed `setup` pokazuje to samo z pluginem i bez niego.
 Faktyczny spadek widać w `input_tokens` pierwszego zapytania w pliku `.jsonl` sesji w `~/.claude/projects/`.
 
-Gdy nie widać żadnych linii, sprawdź po kolei: uruchomienie `claude -p` zapisuje je tylko w `~/.claude/debug/<session-id>.txt`; `/plugin` pokazuje, czy plugin jest włączony; Claude Code starszy niż 2.1.287 może mieć wyłączone mody.
-Linia `ready on the built-in classifier, no key set`, choć klucz ustawiłeś, znaczy, że klucz nie dotarł do środowiska Claude Code.
+Gdy nie ma wiersza statusu, sprawdź po kolei: uruchomienie `claude -p` go nie ma; `/plugin` pokazuje, czy plugin jest włączony; Claude Code starszy niż 2.1.287 może mieć wyłączone mody.
 
 ## Prywatność
 
@@ -118,7 +120,6 @@ Klucze API nie są opcjami; zobacz [Backendy i klucze](#backendy-i-klucze).
 | `alwaysListed` | brak | Skille po przecinku, które zostają na liście |
 | `neverSuggested` | brak | Skille po przecinku, których model nigdy nie dostaje do wyboru |
 | `timeoutMs` | `800` | Limit czasu na zapytanie |
-| `logDecisions` | `true` | Zapisuje każdą decyzję w transkrypcie |
 
 Tabela 3. Główne opcje jev-skill-suggestion.
 
