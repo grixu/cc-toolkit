@@ -122,8 +122,9 @@ function unlessPartial(result, jobs) {
   if (jobs.missing) return jobs
   if (jobs.some(({ conclusion }) => !FINISHED.has(conclusion))) return { missing: 'a job of it did not finish' }
 
-  const hasFailedJob = jobs.some(({ conclusion }) => conclusion === 'failure')
-  return hasFailedJob && result.findings.length === 0 ? { missing: 'a job of it failed and left no finding' } : result
+  // A scanner fails its job on a hit, so a failed job without one may have broken before its upload.
+  const failedJobs = jobs.filter(({ conclusion }) => conclusion === 'failure').length
+  return failedJobs > result.reportsWithHits ? { missing: 'a job of it failed and left no finding' } : result
 }
 
 function resultWithinChange(source, found, review) {
@@ -162,7 +163,10 @@ function fromCodeScanning({ pattern }, { checkout, head, refs }) {
     }
 
     const analyses = latestByCategory(listOf(parseJson(answer)).filter(({ tool }) => pattern.test(tool?.name ?? '')))
-    if (analyses.length > 0 && allCover(analyses, ref, head, checkout)) return openAlerts(pattern, query, checkout)
+    if (analyses.length > 0 && allCover(analyses, ref, head, checkout)) {
+      const reportsWithHits = analyses.filter(({ results_count: hits }) => hits > 0).length
+      return { ...openAlerts(pattern, query, checkout), reportsWithHits }
+    }
   }
   return { missing }
 }
@@ -241,7 +245,9 @@ function fromArtifacts({ pattern }, runs, { checkout }) {
   if (reports.includes(null)) return { missing: 'a SARIF artifact could not be read' }
 
   const results = reports.map((report) => sarifFindings(report, pattern)).filter(Boolean)
-  return results.length > 0 ? { findings: results.flat() } : { missing: 'no readable SARIF artifact' }
+  if (results.length === 0) return { missing: 'no readable SARIF artifact' }
+
+  return { findings: results.flat(), reportsWithHits: results.filter((findings) => findings.length > 0).length }
 }
 
 // An artifact may quote a secret, so it stays outside the context directory and is deleted at once.

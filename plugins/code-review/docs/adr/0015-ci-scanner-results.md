@@ -19,7 +19,7 @@ supports nothing. Neither does any result when the review covers uncommitted edi
 
 **A partial result is not a clean one.** When one analysis failed or is older, one report or one list of artifacts or jobs
 cannot be read, or one job did not finish, the script goes on to the next source instead of listing what it has. It does the
-same when a job failed and nothing was found, because that job may have broken before it uploaded its report.
+same when more jobs failed than reports hold a hit, because one of them may have broken before it uploaded its report.
 
 **No access is a line, never a failed review.** Reading alerts needs a permission many tokens lack. Whatever cannot be read
 becomes `skipped: <reason>`. The reason is written by the script and never copied from the answer.

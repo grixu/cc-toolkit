@@ -287,6 +287,26 @@ for (const conclusion of ['timed_out', 'failure']) {
   })
 }
 
+test('the hit of one scanner job does not account for the failure of another', () => {
+  commitWorkflow('uses: gitleaks/gitleaks-action@v2')
+  const failed = [{ name: 'gitleaks (web)', conclusion: 'failure' }, { name: 'gitleaks (api)', conclusion: 'failure' }]
+  answerWith([run('failure'), ...artifact('gitleaks.sarif', sarif('gitleaks')), jobs(failed)])
+  assert.equal(scan('src/a.ts').scanners[0].state, 'job')
+
+  answerWith([run('failure'), ...artifact('gitleaks.sarif', '', { files: { 'web.sarif': sarif('gitleaks'), 'api.sarif': sarif('gitleaks') } }), jobs(failed)])
+  assert.equal(scan('src/a.ts').scanners[0].state, 'read')
+})
+
+test('alerts account for a failed job only when its analysis has results', () => {
+  commitWorkflow('uses: zizmorcore/zizmor-action@v1')
+  const stateWith = (hits) => {
+    answerWith([...analysis(MERGE, headCommit(), [analysisOf(MERGE, { category: 'api', results_count: hits })]), alerts([]), run('failure'), jobs([{ name: 'zizmor', conclusion: 'failure' }])])
+    return scan(WORKFLOW, {}, '--pr', '12').scanners[0].state
+  }
+
+  assert.deepEqual([stateWith(0), stateWith(1)], ['job', 'read'])
+})
+
 test('the findings of a scanner that fails its job on a hit are listed', () => {
   commitWorkflow('uses: gitleaks/gitleaks-action@v2')
   answerWith([run('failure'), ...artifact('gitleaks.sarif', sarif('gitleaks')), jobs([{ name: 'gitleaks', conclusion: 'failure' }])])
