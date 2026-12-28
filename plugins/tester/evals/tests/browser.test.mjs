@@ -38,6 +38,13 @@ test('the value inside a saved cookie header is masked in a page\'s output', (t)
   assert.match(log, /sid is \[secret\] and \[secret\]/);
 });
 
+test('a saved browser state masks its values and leaves an asserted false readable', (t) => {
+  const state = JSON.stringify({ cookies: [{ name: 'sid', value: 'statevalue777', secure: false, path: '/' }] }, null, 2);
+  const log = logOf(t, { secrets: { 'state.json': state }, args: ['is', 'checked', '#terms', '--json'], output: '{"checked":false,"origin":"statevalue777"}' });
+
+  assert.match(log, /\{"checked":false,"origin":"\[secret\]"\}/);
+});
+
 test('a typed password is masked in the logged command', (t) => {
   const log = logOf(t, { secrets: { 'admin.pass': "p@ss'w;rd=1\n" }, args: ['fill', '#pw', "p@ss'w;rd=1"] });
 

@@ -41,13 +41,23 @@ without_secrets() {
 # listed on its own, after the whole line that holds it.
 secrets_in() {
   local line pair
+  if jq -e 'type == "object" or type == "array"' "$1" >/dev/null 2>&1; then
+    secrets_in_json "$1"
+    return
+  fi
   while IFS= read -r line || [ -n "$line" ]; do
     printf '%s\n' "$line" "${line#*: }" "${line##* }"
     while IFS= read -r pair; do
       printf '%s\n' "${pair#*=}"
     done < <(printf '%s\n' "$line" | tr ';' '\n')
   done <"$1"
-  jq -r '.. | objects | .value? | strings' "$1" 2>/dev/null
+}
+
+# By key, because a saved browser state also holds words a check asserts on, such as false.
+secrets_in_json() {
+  jq -r '.. | objects | to_entries[]
+    | select(.key | test("^value$|authorization|cookie|token|secret|password"; "i"))
+    | .value | strings | ., (split(" ") | last)' "$1"
 }
 
 # Single quotes, not printf %q: bash 3.2 escapes every non-ASCII byte, and a rerun reads this line.
