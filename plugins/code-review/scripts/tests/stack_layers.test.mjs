@@ -515,6 +515,18 @@ test('each place goes to the layer that introduced its lines, with the lines as 
   assert.deepEqual([adjacent.layers[0].lines, adjacent.layers[0].lines_at_head], ['L3-4', 'L1-2'])
 })
 
+test('a renamed file counts once in the size of the whole stack', () => {
+  commit({ 'old.ts': 'one\ntwo\n' })
+  git('checkout', '-qb', 'bottom')
+  git('mv', 'old.ts', 'new.ts')
+  git('commit', '-qm', 'rename')
+  git('checkout', '-qb', 'middle')
+  commit({ 'b.ts': 'const b = 1\n' })
+  answerGh({ pullRequests: chainOfTwo() })
+
+  assert.equal(shownWhole().files, 2)
+})
+
 test('a place in a file the layer had under another name has no lines there', () => {
   git('checkout', '-qb', 'bottom')
   commit({ 'old.ts': 'one\ntwo\n' })
