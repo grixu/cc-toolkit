@@ -137,6 +137,16 @@ test('an untracked file beside a tracked change reads as added lines, whether ju
   assert.deepEqual(scope.outside_parts, [])
 })
 
+test('a file the branch deleted reads as removed even when a copy is left in the working tree', () => {
+  commit({ 'src/gone.ts': 'guard()\n' })
+  git('rm', '-q', '--cached', 'src/gone.ts')
+  git('commit', '-qm', 'remove')
+
+  const { parts } = split({ regressions: ['src/gone.ts'] })
+
+  assert.deepEqual(changedLines(parts), ['-guard()'])
+})
+
 test('a file that became a link shows both the deleted lines and the new target', () => {
   commit({ 'config.ts': 'one\ntwo\n' })
   rmSync(join(checkout, 'config.ts'))

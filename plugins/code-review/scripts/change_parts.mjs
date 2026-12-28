@@ -58,8 +58,9 @@ function collectDiffs(scope) {
       continue
     }
 
-    const isWhollyAdded = !scope.diff_args || untracked.has(path)
-    const text = isWhollyAdded ? addedFileDiff(scope.checkout, path) : gitDiff(scope, path, oldPaths.get(path))
+    const recorded = scope.diff_args ? gitDiff(scope, path, oldPaths.get(path)) : ''
+    const isWhollyAdded = !scope.diff_args || (recorded === '' && untracked.has(path))
+    const text = isWhollyAdded ? addedFileDiff(scope.checkout, path) : recorded
     const sections = sectionsOf(path, parseSections(text))
 
     if (sections.length === 0) outside.push({ path, reason: 'no readable change' })
