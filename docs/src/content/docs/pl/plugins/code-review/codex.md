@@ -30,7 +30,7 @@ Po edycji uruchom ponownie `codex plugin add code-review@cc-toolkit`, co odświe
 W Codeksie skill wywołuje się przez `$`, nie `/`:
 
 ```
-$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--auto | --fullAuto]
+$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--since-last | --all] [--auto | --fullAuto]
 ```
 
 Argumenty znaczą to samo co w [`/code-review:start-cr`](/pl/plugins/code-review/reference/#argumenty-start-cr).
@@ -63,6 +63,7 @@ Reguły soczewek mają więc jedno źródło, a poprawka reguły trafia do obu �
 | `--pr` | Potrzebuje sieci dla `gh` i `git fetch`, zapisywalnego `.git` oraz zapisywalnego katalogu obok repozytorium na worktree pull requesta. `workspace-write` nie daje żadnej z tych rzeczy, a ta ścieżka nie była testowana w Codeksie. |
 | Narzędzia scannera | Codex nie ma listy narzędzi per agent, więc scanner dostaje pełny zestaw narzędzi Codeksa. To, że niczego nie edytuje, zależy wyłącznie od jego promptu. |
 | `/security-review`, `/code-review` | Wbudowane komendy Claude Code nie istnieją w Codeksie i nigdy nie są proponowane. |
+| Historia review | Zapisuje się poza katalogiem roboczym, na co `workspace-write` nie pozwala, więc następne review znów obejmuje całość. Żeby ją zachować, ustaw `CODE_REVIEW_STATE_DIR` na katalog z prawem zapisu. |
 | Tryb auto | Opcje pluginu nie istnieją w Codeksie, więc włączają go tylko `--auto` i `--fullAuto`, a przebieg auto robi jeden commit na rodzinę uwag. |
 | Decision backend | To opcja pluginu w Claude Code, więc w Codeksie żaden plik nie jest pomijany według typu zmiany, a każda poprawka strukturalna idzie do pytania osobno. |
 

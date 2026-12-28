@@ -56,6 +56,25 @@ To measure against another branch, pass `--base`:
 If the current branch is someone else's open pull request, the review first asks whether to review it as its reviewer or to review the local changes.
 See [Review someone else's pull request](#review-someone-elses-pull-request).
 
+### Review the branch again
+
+After new commits or fixes, run the same command.
+When the review has seen the branch before, it asks whether to cover only what changed since then (recommended) or everything:
+
+- **Only what changed** runs the lenses on the files whose change is new and uses the files they already read as context. Findings the last review left open stay in the report, marked `(from <date>)`, until the code shows them fixed. When nothing is new, no lens runs and you get the open findings.
+- **Everything** runs every lens on the whole change. Open findings stay in the report here too.
+
+To answer in advance, pass `--since-last` or `--all`:
+
+<Strip cmd="/code-review:start-cr --since-last" />
+
+A rebase or a force-push doesn't make a file new: the review compares each file's change, not its commits.
+When your project's conventions, the spec or the review's own rules have changed since the last review, it covers everything again and says so.
+
+:::caution
+A moved base branch doesn't make your files new. If the base changed in a way that could break them, choose everything.
+:::
+
 ## Review specific files
 
 Pass file or directory paths to review them in full, not as a diff:
@@ -209,7 +228,7 @@ To turn a level on for every run, set the **Apply fixes without asking** [option
 Unless you set a default commit mode, an auto run makes one commit per finding family.
 
 Auto mode decides only which fixes to apply.
-The review still asks about the scope, a spec it found, external reviews, a lens that failed and pushing to a pull request.
+The review still asks about the scope, what to cover when it has seen the branch before, a spec it found, external reviews, a lens that failed and pushing to a pull request.
 As the reviewer of someone else's pull request it still edits nothing, and if you choose to review that branch's local changes instead, the menu comes back.
 The review learns whose branch it is from `gh`; when that check fails, it says so and applies fixes as on your own branch.
 

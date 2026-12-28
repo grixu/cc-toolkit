@@ -17,7 +17,7 @@ description: >-
   someone else's pull request it drafts review comments instead of applying fixes. Without
   `--pr`, on a branch that is someone else's open pull request, it offers that reviewer mode.
 allowed-tools: Read, Bash, Grep, Glob, Agent, AskUserQuestion, Edit, Write, mcp__code-review__apply_decision, mcp__code-review__change_types, ToolSearch, mcp__collegium__collegium_run, mcp__collegium__collegium_status, mcp__collegium__collegium_result
-argument-hint: "[paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--auto | --fullAuto]"
+argument-hint: "[paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--since-last | --all] [--auto | --fullAuto]"
 ---
 
 # start-cr — one review, every active lens in parallel
@@ -65,7 +65,7 @@ not listed here, reads as `off` for the apply level and `ask` for the commit mod
 When the level is `standard` or `full`, say so in one line before Step 1, naming the flag or the
 setting it came from. The level answers one question only, which fixes to apply. Every other question
 in this command is still asked: the scope, the spec offer, someone else's pull request, the external
-reviews, the decision backend for change types, a lens that did not deliver, and the push under
+reviews, the decision backend for change types, what to cover when the branch was reviewed before, a lens that did not deliver, and the push under
 `--pr`. Reviewer mode edits nothing at any level.
 
 ## Step 1 — Resolve scope (once)
@@ -74,6 +74,8 @@ Parse the invocation arguments. Resolve the file list **exactly once here**; eve
 Scanner's `<files>` is cut from this one list in Step 2b, and all of them get the same
 `diff_args`.
 
+- **`--since-last`** and **`--all`** answer Step 2b's question about an earlier review in advance. Take
+  them out of the arguments; they name no target.
 - **Arguments are file or directory paths** → review those targets in full.
   Expand directories to their source files. Skip the diff machinery below.
 - **`--base <branch>`** → pass it straight through to the script as
@@ -273,15 +275,47 @@ directory**, in exactly that shape:
 
 - `conventions.md` — the Step 2 note; `standards.md` — the standards slot, or `none`;
 - `scope.json` — `checkout` the absolute path of the checkout under review (the PR worktree with
-  `--pr`), `base` and `diff_args` from the script, `files` with each judged file's `status`, `kind` and
+  `--pr`), `base`, `base_ref` and `diff_args` from the script, `files` with each judged file's `status`, `kind` and
   `untracked` (plus `types` for each file the tool typed), `skipped` with its reasons, `spec` the absolute spec path or `null`, `spec_focus`
   `null`, `hookify` the rule files the lens set recorded or `null`, `change_types` as `cr-prepare`
   describes it, and `lenses` with every Lens once — active with its own `files`, inactive with its
   reason — named by its rules file's basename (`naming-module`, `objects-patterns`, …), plus a
   `codex` and an `omp` entry for each external review Step 2b decided runs.
 
-A review of named paths has no diff: write `diff_args` as `null` and `base` as `null`, and each
+A review of named paths has no diff: write `diff_args`, `base` and `base_ref` as `null`, and each
 file's `status` as `A`.
+
+**Look for an earlier review of this branch**, now that the full lens set is on disk (add
+`--pr <number>` under `--pr`):
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/review_state.mjs delta --context <the context directory>
+```
+
+It compares each file's change with the one the last review read. `"history": "first"` or `"none"`,
+or a command that fails, means a full review. Say why in one line only under `--since-last`. With
+`"history": "earlier"` it also writes the last review's open findings to `<context>/earlier.json`,
+which Step 4 reads whether you narrow or not:
+
+- `rules_changed` true → review everything, and say in one line that the review's rules, the
+  project's conventions or the spec changed since the last review on `at`.
+- `--all`, or `new_files` equal to `total_files` → review everything, without a question.
+- `--since-last` → narrow, without a question.
+- otherwise ask with **one** `AskUserQuestion`: **Only what changed since <the date of `at`>
+  (Recommended)** — `new_files` of `total_files` files, with the `open_findings` of the last review
+  kept until the code shows them fixed — or **Everything**. When `base_changed` is set, name both
+  bases in the first option's description.
+
+To narrow, run this before anything else touches `scope.json`:
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/review_state.mjs narrow --context <the context directory>
+```
+
+Each active Lens keeps the files that are new for it in `files` and gets the rest as
+`context_files`; a Lens with nothing new turns inactive with that reason, and **N** is the count that
+stays active. With no Lens left active, tell the user nothing is new, skip Step 3 and render Step 4's report from
+`earlier.json` alone.
 
 Then cut the change into parts, so each Scanner gets it whole and Step 4 can measure what it read:
 
@@ -413,7 +447,8 @@ the N outputs by the **Merge and re-grade** half of
 `${CLAUDE_PLUGIN_ROOT}/references/merge-contract.md` — read it now if you have not. Every rule
 there binds this step: dedup, convergence, routing every `HANDOFF` and candidate, the published
 `Reconciliation` line, `(verify)` resolution, re-grading against the severity table, and judging
-each fix before it can reach Step 6.
+each fix before it can reach Step 6. When the context directory holds `earlier.json`, the contract's
+**Earlier findings** rule joins the last review's open findings in.
 
 **Check the grades against the table before you render.** Go down your merged list once with
 `${CLAUDE_PLUGIN_ROOT}/references/severity.md` open and compare every bullet's severity with
@@ -426,7 +461,17 @@ existence: calibration may still clear it, but never soften it.
 
 Render the review with **exactly** the skeleton in the **Report** half of
 `${CLAUDE_PLUGIN_ROOT}/references/merge-contract.md`, and by every rule for filling it in that
-follows the skeleton there — same structure between runs, nothing added.
+follows the skeleton there — same structure between runs, nothing added. Write the same text to
+`<context>/cr-report.md`, in full even when the one you show collapses; when the directory holds `digests.json`, also save the review for the next
+one:
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/review_state.mjs save --context <the context directory>
+```
+
+Run it once, before any fix: a file you then fix counts as new next time, so the fix gets reviewed. It
+prints the bullets it could not read under `unparsed`: correct those in the file to the skeleton's
+shape and run it again. A save that fails costs only the history; name the reason in the wrap-up.
 
 **`Tally` ends the report text, not the turn.** Go straight into Step 6's
 `AskUserQuestion` — or its auto selection, or, in reviewer mode, its draft and closing question — same turn,
@@ -528,8 +573,8 @@ goes instead of rebuilding history afterwards:
 **Put the review on disk before the apply phase starts.** The apply walk is the longest stretch
 of the run and the one most likely to be compacted; when that happens mid-walk, the report and
 the user's answer are gone, and a run that had to reconstruct its approved list by parsing its
-own transcript spent that effort for nothing. Write the rendered report to a file in the session
-scratchpad before the menu, or before the first edit of an auto run, and the selection — each approved finding with its file, site
+own transcript spent that effort for nothing. The report is already in `<context>/cr-report.md` from
+Step 5; write the selection — each approved finding with its file, site
 and exact fix, and the commit mode — under it as soon as the answer arrives or the level settles it. Add the selection, and any later
 mark on it, with `Edit`, never `cat >>`, `tee -a` or `sed -i`: this file is a file on disk like any
 other. Read it back rather than recalling it, and say where it is in the wrap-up.

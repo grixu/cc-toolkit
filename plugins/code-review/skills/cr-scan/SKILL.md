@@ -55,6 +55,7 @@ The contract's brief arrives as files, not as a message. Assemble it slot by slo
 | `<lens>` | the lens you are judging, one name from `--lens` — the rules file's basename (`naming-module` is the contract's `naming & module`) |
 | `<rules_file>` | `${CLAUDE_PLUGIN_ROOT}/references/rules/<lens>.md` — read it completely |
 | `<files>` | this lens's `files` under `lenses.active` in `scope.json` |
+| `<context_files>` | this lens's `context_files` in the same entry, when it has any: files the last review already judged for this lens; a part may carry one for another lens, and it stays evidence there too |
 | `<diff_args>` | `diff_args` in `scope.json`; `null` there is the contract's `none` |
 | `<parts>` | this lens's `parts` in the same entry: `N` is the file `<context>/parts/<N in three digits>.diff`; see **Read the change in parts** |
 | `<how_to_view>` | for a file no part carries, and for every file when `scope.json` has no `parts`: `diff_args` `null` → read `<checkout>/<path>` whole; tracked → `git -C <checkout> diff <diff_args> -- <path>`; untracked → read `<checkout>/<path>` |

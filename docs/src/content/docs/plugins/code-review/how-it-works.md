@@ -137,6 +137,15 @@ A scanner that missed a part goes back to read it. If it still falls short, the 
 A receipt shows that the end of a part reached the scanner, not how closely it read the lines.
 The scripts need `node`. Without it, scanners read the diff file by file and the `Tally` says `not measured`.
 
+### How it knows what is new
+
+After each report the review saves one small file for the branch: a hash of every file's change, which lenses read it, and the findings still open.
+The next review hashes the change again. A file is new for a lens when its hash differs or that lens did not read it to the end last time.
+
+The hash leaves out line numbers and commit IDs, so a rebase changes nothing, and neither does committing work the review saw uncommitted.
+All worktrees of a repository share the history. A pull request reviewed with `--pr` has its own.
+Without `node` no history is kept and every review covers everything.
+
 ## Conventions suppress, standards generate
 
 Before any lens runs, the review reads your project's own rules.
@@ -188,10 +197,11 @@ Before the first edit, the report and your selection go to a file in the session
 
 | Path | What it holds |
 |---|---|
-| context directory, in the session's scratch directory | `scope.json` (files, kinds, base, lens set), `conventions.md`, `standards.md`, the change in `parts/` with its index `parts.json`, and one `<lens>.md` per scanner. |
-| report file, in the session's scratch directory | The rendered report, your selection and a mark on each fix as it lands. |
+| context directory, in the session's scratch directory | `scope.json` (files, kinds, base, lens set), `conventions.md`, `standards.md`, the change in `parts/` with its index `parts.json`, and one `<lens>.md` per scanner. With a review history also `digests.json` and `earlier.json`. |
+| `cr-report.md`, in the context directory | The rendered report, your selection and a mark on each fix as it lands. |
 | `<repo>.worktrees/cr-pr-<number>` | With `--pr`, when your checkout isn't at the pull request's head. Remove it with `git worktree remove`. |
 | draft review file | In reviewer mode, the request body for the GitHub review, kept when you choose not to post it. |
+| `~/.cache/code-review/<repo>-<hash>/<branch>.json` | What the last review of the branch read and left open: the findings with their text, and hashes instead of the code. A file unused for 60 days is deleted. |
 
 Table 3. What a review leaves behind
 

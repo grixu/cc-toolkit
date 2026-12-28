@@ -1,28 +1,22 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { createReview } from './review_fixture.mjs'
 
-const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MAX_READ_BYTES = 24_000
 const MAX_READ_LINES = 2_000
 const MAX_READ_LINE_CHARS = 2_000
 
-let root, checkout, context
+let review, checkout, context, git, commit, run
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'change-parts-'))
-  checkout = join(root, 'repo')
-  context = join(root, 'context')
-  mkdirSync(checkout)
-  mkdirSync(context)
-  git('init', '-q')
+  review = createReview()
+  ;({ checkout, context, git, commit, run } = review)
 })
 
-afterEach(() => rmSync(root, { recursive: true, force: true }))
+afterEach(() => review.remove())
 
 test('a small change stays in one part whatever lenses its files have', () => {
   commit({ 'src/a.ts': 'old\n', 'docs/a.md': 'old\n' })
@@ -285,10 +279,10 @@ test('coverage counts only the parts whose receipt a lens lists, and never print
   const receipts = parts.map((part) => part.match(/receipt (\w+)/)[1])
   const { security, coherence } = partsByLens(scope)
 
-  report('security', security.map((number) => receipts[number - 1]))
+  review.writeLensOutput('security', security.map((number) => receipts[number - 1]))
   const [missed, ...received] = coherence.filter((number) => security.includes(number))
   const ownAlone = coherence.filter((number) => !security.includes(number))
-  report('coherence', [...[...received, ...ownAlone].map((number) => receipts[number - 1]), 'deadbeef'])
+  review.writeLensOutput('coherence', [...[...received, ...ownAlone].map((number) => receipts[number - 1]), 'deadbeef'])
 
   const measured = coverage()
   const [securityRow, coherenceRow] = ['security', 'coherence'].map((lens) => measured.lenses.find((row) => row.lens === lens))
@@ -310,32 +304,8 @@ test('a lens that lists no receipts has read nothing', () => {
   assert.deepEqual(coverage('security').lenses[0].files, { read: 0, total: 1 })
 })
 
-function git(...args) {
-  const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false']
-  return execFileSync('git', ['-C', checkout, ...identity, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 })
-}
-
-function commit(files) {
-  for (const [path, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(checkout, path)), { recursive: true })
-    writeFileSync(join(checkout, path), content)
-  }
-  git('add', '-A')
-  git('commit', '-qm', 'change')
-}
-
 function split(lenses, overrides = {}) {
-  const paths = [...new Set(Object.values(lenses).flat())]
-  const scope = {
-    checkout,
-    base: null,
-    diff_args: ['HEAD~1..HEAD'],
-    files: paths.map((path) => ({ path, status: 'M', kind: 'source' })),
-    skipped: [],
-    lenses: { active: Object.entries(lenses).map(([lens, files]) => ({ lens, files })), inactive: [] },
-    ...overrides,
-  }
-  writeFileSync(join(context, 'scope.json'), JSON.stringify(scope))
+  review.writeScope(lenses, { diff_args: ['HEAD~1..HEAD'], ...overrides })
   run('change_parts.mjs')
 
   const directory = join(context, 'parts')
@@ -347,14 +317,6 @@ function split(lenses, overrides = {}) {
 
 function coverage(lens) {
   return JSON.parse(run('check_coverage.mjs', ...(lens ? ['--lens', lens] : [])))
-}
-
-function run(script, ...args) {
-  return execFileSync('node', [join(SCRIPTS, script), '--context', context, ...args], { encoding: 'utf8' })
-}
-
-function report(lens, receipts) {
-  writeFileSync(join(context, `${lens}.md`), `Lens: ${lens} · files judged: 1 of 1\nReceipts: ${receipts.join(', ')}\n`)
 }
 
 function numbered(word, count) {

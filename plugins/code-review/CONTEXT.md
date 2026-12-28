@@ -64,6 +64,18 @@ _Avoid_: checksum, token
 How many changed lines a Lens received, out of those in its own files, measured from Receipts. A line too long to show whole counts as received, and its file is listed as `cut`; a file under `outside_parts` is in neither number. The Tally's `Lines:` clause counts the lines read by every Lens that owns them. Without `node` it reads `not measured`, and a Scanner's own `files judged` is a claim, not Coverage.
 _Avoid_: test coverage
 
+**Review history**:
+What the last review of a branch left for the next one, one file per branch outside the repository: each file's change digest, the Lenses that read it whole, and the open Findings with hashes of the lines they cite. `scripts/review_state.mjs` writes it after the report; a review of named paths keeps none.
+_Avoid_: cache, baseline
+
+**New file**:
+In a review of what changed, a file whose change digest differs from the Review history's, or one a Lens has not read whole. New is decided per Lens. The digest leaves out line numbers and commit ids. The rest of a Lens's list becomes its `context_files`: evidence, not judged again.
+_Avoid_: added file (that is status `A`), changed file
+
+**Earlier finding**:
+A Finding or Verdict the last review left open. It stays in the report, ending `(from <date>)`, until the merge reads the code and sees it fixed; no Lens has to raise it again.
+_Avoid_: stale finding, carried-over finding
+
 **Change type**:
 What a decision model says a changed `source` file is, through the mod tool `change_types`: `frontend`, `backend` or `database` (area types, recorded and never excluding anything), or the narrowing types `tooling`, `migration` and `presentation-only`, which take the file away from the lenses whose rules cannot judge it (`references/review-setup.md`). It runs only when the user set a decision backend; an uncertain or failed answer gives no type and narrows nothing. Distinct from a file's kind, which the path decides.
 _Avoid_: file kind (that is `source | test | iac | policy`), category, area

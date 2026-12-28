@@ -19,6 +19,7 @@ Output (JSON on stdout):
 {
   "scope": "both",
   "base": "abc1234",                      // null for uncommitted-only
+  "base_ref": "origin/main",              // the ref the base came from, or null
   "diff_args": ["abc1234"],               // pass to `git diff <args> -- <file>`
   "files": [
     {"path": "src/foo.ts", "status": "M", "binary": false}
@@ -88,7 +89,7 @@ def _resolve_base(explicit: Optional[str]) -> tuple[str, str]:
     for ref in BASE_CANDIDATES:
         mb = _merge_base(ref)
         if mb:
-            return mb, ref
+            return mb, _run(["git", "rev-parse", "--abbrev-ref", ref]).strip()
     raise SystemExit(
         "could not resolve a base ref — set upstream, push to origin/main, "
         "or pass --base <ref>"
@@ -214,6 +215,7 @@ def main() -> int:
     payload = {
         "scope": args.scope,
         "base": base,
+        "base_ref": used_ref,
         "diff_args": ref_args,
         "files": files,
         "count": len(files),

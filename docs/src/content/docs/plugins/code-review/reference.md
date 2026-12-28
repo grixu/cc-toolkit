@@ -8,7 +8,7 @@ sidebar:
 
 ## Arguments of start-cr
 
-`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--auto | --fullAuto]`
+`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--since-last | --all] [--auto | --fullAuto]`
 
 | Argument | What it does |
 |---|---|
@@ -16,6 +16,8 @@ sidebar:
 | `--base <branch>` | Measures the change against this branch. Without it: the upstream branch, `origin/main`, `origin/master`, `main`, then `master`. |
 | `--spec <path>` | Adds the spec lens for a local spec file. A URL or a ticket ID is not accepted; the review asks for a local path. |
 | `--pr <number>` | Reviews a GitHub pull request's head against its base, using `gh`. Takes no paths and no `--base`. |
+| `--since-last` | When the branch was reviewed before, covers only what changed since then, without asking. |
+| `--all` | Covers everything, without asking. |
 | `--auto` | Applies the safe fixes without the menu and lists the rest. |
 | `--fullAuto` | Also applies the structural, security and correctness fixes. Wins when both flags are given. |
 
@@ -30,7 +32,7 @@ The change and the spec decide which run; see [How it works](/plugins/code-revie
 |---|---|
 | `git` | The change is read from git. |
 | `python3` | The bundled `get_changes.py` script finds the changed files and resolves the base. |
-| `node` | Optional. Cuts the change into parts and measures how much of it each lens read. Without it the `Tally` says `Lines: not measured`. |
+| `node` | Optional. Cuts the change into parts, measures how much of it each lens read and keeps the review history. Without it the `Tally` says `Lines: not measured` and every review covers everything. |
 | `Agent` tool | Each lens runs as its own sub-agent. Without it, `start-cr` says so before doing anything. |
 | `gh` | Only for `--pr`, and to detect that the current branch is someone else's open pull request. |
 
@@ -97,7 +99,7 @@ They are hidden from the `/` menu and not meant to be run by hand.
 
 | Skill | Arguments | Writes |
 |---|---|---|
-| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]]` | `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` |
+| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--since-last]` | `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` |
 | `code-review:cr-scan` | `--lens <lens>[,<lens>…] --context <dir>` | `<lens>.md` per lens |
 | `code-review:cr-merge` | `--context <dir>` | `cr-report.md` |
 
@@ -107,6 +109,7 @@ Table 5. The headless steps
 - **Asks nothing, edits nothing.** Each skill writes only into the context directory and returns a closing block with a status.
 - **Lens names** are the rules files' basenames: `comments`, `readability`, `naming-module`, `objects-patterns`, `simplicity-types`, `tests`, `correctness`, `regressions`, `security`, `coherence`, `assumptions`, `performance`, `spec`, `hookify`.
 - **`--spec-focus "DB-1,D3"`** names, by element code or decision ID, the part of the spec the change implements. It needs `--spec`. The spec and correctness lenses judge the change against those elements first.
+- **`--since-last`** limits the review to the files that changed since the last review of the branch, and saves the history for the next one. Without it these skills neither read nor write a history. `/fd3:implement` does not pass it.
 - **A lens list** (`--lens comments,security`) runs the lenses one after another in one agent. It pays the start-up reading once, but later lenses read with the earlier ones in context, and their agreement doesn't count as convergence. Coherence, assumptions, tests and regressions run as their own agents on a large change. `/fd3:implement` uses one agent for all lenses on a change of at most three judged files and two parts.
 
 | Skill | Statuses |
@@ -125,9 +128,11 @@ An empty change or a lens that didn't report comes back as a status, never as a 
 | File | Written by | Where |
 |---|---|---|
 | `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` | `start-cr` or `cr-prepare` | context directory |
+| `digests.json`, and `earlier.json` with the last review's open findings | `start-cr`, or `cr-prepare --since-last` | context directory |
 | `<lens>.md` | each scanner, through `cr-scan` | context directory |
-| `cr-report.md` | `cr-merge` | context directory |
-| report and selection file | `start-cr`, before the apply phase | session scratch directory |
+| `cr-report.md` | `start-cr` or `cr-merge` | context directory |
+| your selection, under the report in `cr-report.md` | `start-cr`, before the apply phase | context directory |
+| `<repo>-<hash>/<branch>.json`, the review history | `start-cr`, or `cr-merge` after `cr-prepare --since-last` | `$CODE_REVIEW_STATE_DIR`, else `code-review/` in `$XDG_CACHE_HOME` or `~/.cache` |
 | draft review file | `start-cr` in reviewer mode | session scratch directory |
 | `<repo>.worktrees/cr-pr-<number>` | `start-cr --pr`, when the checkout isn't at the head | next to the repository |
 

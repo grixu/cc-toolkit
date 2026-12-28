@@ -25,7 +25,7 @@ as its Orchestrator under the host mapping.
    rules.
 4. Follow that body under the mapping. Its `$ARGUMENTS` is the text written after this skill's
    mention, verbatim: paths, `--base <branch>`, `--spec <path>`, `--pr <number>`,
-   `--auto`, `--fullAuto`. The body's `${user_config.…}` settings do not exist in Codex and stay
+   `--since-last`, `--all`, `--auto`, `--fullAuto`. The body's `${user_config.…}` settings do not exist in Codex and stay
    literal, so only the flags set the apply level.
 
 The notes below cover what the body needs from Codex beyond `host.md`.

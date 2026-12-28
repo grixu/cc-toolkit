@@ -66,6 +66,12 @@ def test_committed_reports_alternate_base_when_upstream_sees_nothing(origin_repo
     assert [f["path"] for f in files] == ["feature.ts"]
 
 
+def test_the_base_is_named_by_its_branch(origin_repo: Path):
+    assert run_script(origin_repo, "--scope", "committed")["base_ref"] == "origin/feature"
+    assert run_script(origin_repo, "--scope", "both", "--base", "origin/main")["base_ref"] == "origin/main"
+    assert run_script(origin_repo, "--scope", "uncommitted")["base_ref"] is None
+
+
 def test_alternate_appears_until_the_resolved_base_sees_the_change(origin_repo: Path):
     git(origin_repo, "commit", "--allow-empty", "-m", "unpushed")
 
