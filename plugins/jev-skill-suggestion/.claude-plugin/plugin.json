@@ -1,6 +1,6 @@
 {
   "name": "jev-skill-suggestion",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Saves context when many skills are installed by showing Claude only the skill that fits each prompt, not every skill's description. Any skill still runs when you type /name.",
   "author": {
     "name": "Mateusz Gostański",
@@ -99,12 +99,6 @@
       "title": "Latency budget (ms)",
       "description": "How long to wait for a decision before letting the prompt through without a suggestion",
       "default": 800
-    },
-    "logDecisions": {
-      "type": "boolean",
-      "title": "Log decisions",
-      "description": "Write each selection to the session log",
-      "default": true
     }
   }
 }

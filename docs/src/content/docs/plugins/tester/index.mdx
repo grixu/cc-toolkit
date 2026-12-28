@@ -15,7 +15,7 @@ tester does that check against your local or staging stack.
 It works out what to test, runs each check as a real command, and reports what passed and failed with the recorded output behind every verdict.
 
 It saves no test plan to maintain.
-Each run discovers the environment from scratch, leaves a report, and keeps its checks outside your repository so that after a fix you can repeat exactly the ones that failed.
+Each run discovers the environment from scratch, leaves a report, and keeps its checks outside your repository so that after a fix you can repeat the ones that failed and see whether the fix broke anything else.
 
 ## Where it works
 
@@ -33,7 +33,7 @@ tester reports problems; it doesn't fix your code.
 
 ## What you need
 
-- A local or staging stack. tester stops if a base URL looks like production.
+- A local or staging stack. tester stops if a base URL, or a database, bucket or key prefix in the app's configuration, looks like production.
 - `curl` and `git`.
 - [agent-browser](https://github.com/vercel-labs/agent-browser), for UI checks and for logging test users in. Without it, UI checks are `BLOCKED`, with the reason stated.
 - Docker, for fault checks that pause a dependency's container or put a WireMock proxy in front of it.
@@ -42,7 +42,7 @@ The [reference](/plugins/tester/reference/#requirements) lists the optional data
 
 ## Run it
 
-You start tester yourself; Claude doesn't run it on its own.
+Start it yourself, or let Claude start it, for example when a project rule says to test a change before it ships. Either way it asks before it changes anything.
 Give it a spec, a named area of the app, or nothing, and it checks what changed since the main branch:
 
 <Strip cmd="/tester:run" />
@@ -52,7 +52,7 @@ Give it a spec, a named area of the app, or nothing, and it checks what changed 
 ## What you get
 
 A report in the conversation: a result table per suite, every `FAIL` tied to its acceptance criterion and classified, the defects an exploratory suite found beyond the spec and reproduced, the behaviors it could not check, and a ledger of every change it made to your environment and how it reverted it.
-After a fix, `/tester:run --rerun` repeats the checks that failed.
+After a fix, `/tester:run --rerun` repeats the checks that failed and those the fix touched.
 
 ## Next steps
 
