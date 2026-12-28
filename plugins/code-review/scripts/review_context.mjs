@@ -10,11 +10,15 @@ export const RECEIPT_BYTES = 4
 const JSON_WIDTH = 160
 
 export function contextArgument() {
-  return parsed().context ?? fail('--context is required')
+  return optionalArgument('context') ?? fail('--context is required')
 }
 
 export function optionalArgument(name) {
-  return parsed()[name]
+  return parsed().values[name]
+}
+
+export function commandArgument() {
+  return parsed().positionals[0]
 }
 
 export function readJson(path) {
@@ -58,13 +62,14 @@ function fillLines(items, indent) {
 
 function parsed() {
   try {
-    return parseArgs({ options: { context: { type: 'string' }, lens: { type: 'string' } } }).values
+    const options = { context: { type: 'string' }, lens: { type: 'string' }, pr: { type: 'string' } }
+    return parseArgs({ options, allowPositionals: true })
   } catch (error) {
     fail(error.message)
   }
 }
 
-function fail(message) {
+export function fail(message) {
   console.error(message)
   process.exit(1)
 }

@@ -1,5 +1,6 @@
 // Reads the change under review from git, one entry per file, as parsed hunks.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, readlinkSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { EXTERNAL_REVIEWS } from './review_context.mjs'
@@ -15,8 +16,7 @@ const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@([^]*)$/
 export function readChange(scope) {
   const owners = lensesByFile(scope)
   const judged = new Map(scope.files.map((file) => [file.path, file]))
-  const oldPaths = scope.diff_args ? renamedFrom(scope) : new Map()
-  const untracked = scope.diff_args ? untrackedPaths(scope.checkout) : new Set()
+  const diffTextOf = diffReader(scope)
   const diffs = []
   const outside = []
 
@@ -27,16 +27,41 @@ export function readChange(scope) {
       continue
     }
 
-    const recorded = scope.diff_args ? gitDiff(scope, path, oldPaths.get(path)) : ''
-    const isWhollyAdded = !scope.diff_args || (recorded === '' && untracked.has(path))
-    const text = isWhollyAdded ? addedFileDiff(scope.checkout, path) : recorded
-    const sections = sectionsOf(path, parseSections(text))
+    const sections = sectionsOf(path, parseSections(diffTextOf(path)))
 
     if (sections.length === 0) outside.push({ path, reason: 'no readable change' })
     else if (sections.some(isBinary)) outside.push({ path, reason: 'binary' })
     else diffs.push({ path, sections, ...summarize(sections), group: [...lenses].sort().join(' ') })
   }
   return { diffs, outside }
+}
+
+// One hash per file, the same after a rebase, a force-push or a commit of work reviewed uncommitted.
+export function digestChange(scope) {
+  const diffTextOf = diffReader(scope)
+  return Object.fromEntries([...lensesByFile(scope).keys()].map((path) => [path, digestOf(diffTextOf(path))]))
+}
+
+function digestOf(text) {
+  const isBinaryChange = /^Binary files /m.test(text)
+  const lines = text
+    .replace(/\n$/, '')
+    .split('\n')
+    .filter((line) => isBinaryChange || !line.startsWith('index '))
+    .map((line) => (line.startsWith('@@ ') ? '@@' : line.replace(/^new file mode .*/, 'new file')))
+  return hash(lines.join('\n'))
+}
+
+export function hash(content) {
+  return createHash('sha256').update(content).digest('hex')
+}
+
+function diffReader(scope) {
+  if (!scope.diff_args) return (path) => addedFileDiff(scope.checkout, path)
+
+  const oldPaths = renamedFrom(scope)
+  const untracked = untrackedPaths(scope.checkout)
+  return (path) => gitDiff(scope, path, oldPaths.get(path)) || (untracked.has(path) ? addedFileDiff(scope.checkout, path) : '')
 }
 
 function lensesByFile(scope) {
@@ -83,9 +108,10 @@ function gitDiff(scope, path, oldPath) {
   return git(scope.checkout, ['diff', '--no-relative', ...readable, ...scope.diff_args, '--', ...paths])
 }
 
-function git(checkout, args) {
+export function git(checkout, args, { literalPaths = true } = {}) {
+  const pathspecs = literalPaths ? ['--literal-pathspecs'] : []
   const plainPrefixes = ['-c', 'core.quotepath=off', '-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false']
-  return execFileSync('git', ['--literal-pathspecs', '-C', checkout, ...plainPrefixes, ...args], { encoding: 'utf8', maxBuffer: 1 << 30 })
+  return execFileSync('git', [...pathspecs, '-C', checkout, ...plainPrefixes, ...args], { encoding: 'utf8', maxBuffer: 1 << 30 })
 }
 
 function addedFileDiff(checkout, path) {
@@ -93,7 +119,7 @@ function addedFileDiff(checkout, path) {
   if (content === null) return ''
 
   const header = [`diff --git a/${path} b/${path}`, 'new file']
-  if (content.includes('\0')) return [...header, 'Binary files differ'].join('\n')
+  if (content.includes('\0')) return [...header, `index ${hash(content)}`, 'Binary files differ'].join('\n')
   if (content === '') return header.join('\n')
 
   const endsWithNewline = content.endsWith('\n')

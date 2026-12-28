@@ -1,0 +1,37 @@
+// Reads the open findings back out of a report rendered by merge-contract.md's skeleton.
+const FILE_HEADING = /^### `?(.+?)`?$/
+const FINDING = /^- `([^`]+)` · (.+?) · (high|medium|nit|KEEP|REMOVE|REWRITE|MOVE|ADD) · (.+?) — (.+)$/
+const EARLIER_MARK = / \(from (\d{4}-\d{2}-\d{2})\)$/
+const LINE_RANGE = /L(\d+)(?:\s*[-–]\s*L?(\d+))?/g
+
+export function parseReport(report, today) {
+  const findings = []
+  const unparsed = []
+  let path = null
+
+  for (const line of report.split('\n')) {
+    const heading = line.match(FILE_HEADING)
+    if (heading) path = heading[1]
+    // The first bold block after the files opens the sections that hold no open finding.
+    else if (line.startsWith('**')) path = null
+    else if (path && line.startsWith('- ')) {
+      const finding = parseFinding(line, path, today)
+      if (!finding) unparsed.push(line)
+      else if (finding.grade !== 'KEEP') findings.push(finding)
+    }
+  }
+  return { findings, unparsed }
+}
+
+function parseFinding(line, path, today) {
+  const from = line.match(EARLIER_MARK)?.[1] ?? today
+  const bullet = line.replace(EARLIER_MARK, '').match(FINDING)
+  if (!bullet) return null
+
+  const [, family, rule, grade, location, text] = bullet
+  return { path, family, rule, grade, lines: lineRanges(location), text, from }
+}
+
+function lineRanges(location) {
+  return [...location.matchAll(LINE_RANGE)].map(([, first, last]) => [Number(first), Number(last ?? first)])
+}
