@@ -18,7 +18,12 @@ function show() {
   const checkout = checkoutArgument()
   const stack = readStack(checkout, optionalArgument('pr'))
   const whole = stack && wholeStack(stack, checkout)
-  return { stack, whole: whole && { ...whole, files: changedPaths(checkout, whole.trunk_base, whole.current.head).length } }
+  return { stack, whole: whole && { ...whole, files: changedFiles(checkout, whole.trunk_base, whole.current.head) } }
+}
+
+// A renamed file is one file to the reader, though two paths.
+function changedFiles(checkout, base, head) {
+  return git(checkout, ['diff', '--name-only', '--find-renames', '-z', base, head]).split('\0').filter(Boolean).length
 }
 
 function record() {
