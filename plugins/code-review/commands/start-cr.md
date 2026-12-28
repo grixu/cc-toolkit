@@ -427,6 +427,12 @@ gives the head count). A file the change grows past **~1000 total lines** with n
 decomposition in the same change gets its **own bullet in `Not flagged`** — a real
 problem with no rule to land on, never compressed into the one-line list.
 
+**Above 2,000 changed lines over the judged files, skip that pre-read** and run the file-growth check
+alone. The `--numstat` calls give the count; an untracked file counts whole. A diff that size takes
+the room the merge needs, and the compaction it causes drops the diff before the first finding lands.
+In Step 4, open what each finding cites instead: the lines around its site in the checkout, plus that
+file's part or its `git diff` when the finding is about what the change removed or altered.
+
 ### What a Scanner returns
 
 `cr-scan` assembles each Scanner's brief from the context directory and its own lens's rules, and
