@@ -68,5 +68,47 @@
     "prose": "D1 D2 D3 D4",
     "recall": "4/5",
     "fp": "none"
+  },
+  "0c2471bd-819f-444f-ab46-10d4fed1c8c7": {
+    "rows": 86,
+    "tables": "D2 D3 D5",
+    "prose": "D5",
+    "recall": "3/5",
+    "fp": "none"
+  },
+  "338c3474-5a1f-405b-9937-24ae1759e97a": {
+    "rows": 48,
+    "tables": "D1 D2 D3 D4 D5",
+    "prose": "D1 D2 D3 D4 D5",
+    "recall": "5/5",
+    "fp": "none"
+  },
+  "d0adcc79-e35d-4042-a51c-8805c6238318": {
+    "rows": 59,
+    "tables": "D1 D2 D3 D4 D5",
+    "prose": "-",
+    "recall": "5/5",
+    "fp": "none"
+  },
+  "5ee3d656-bbc5-4916-bc05-fd524126a64d": {
+    "rows": 49,
+    "tables": "D1 D2 D3 D5",
+    "prose": "-",
+    "recall": "4/5",
+    "fp": "none"
+  },
+  "d59df953-82e4-4755-b35a-1df2a3c6240b": {
+    "rows": 61,
+    "tables": "D1 D2 D3 D4 D5",
+    "prose": "-",
+    "recall": "5/5",
+    "fp": "AC-8"
+  },
+  "e7e1d44a-1427-4ddb-8fa3-cebcead2b732": {
+    "rows": 65,
+    "tables": "D1 D2 D3 D4 D5",
+    "prose": "-",
+    "recall": "5/5",
+    "fp": "none"
   }
 }

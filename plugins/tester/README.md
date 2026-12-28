@@ -6,12 +6,13 @@ out what to test, runs the checks through the API, the browser and simulated dep
 and reports what passed and failed with a recorded command behind every verdict.
 
 It saves no test plan to maintain. Each run discovers the environment from scratch, leaves a
-report, and keeps its checks outside your repository, so that after a fix you can repeat exactly
-the checks that failed. It changes your source only with your approval (see Fault injection).
+report, and keeps its checks outside your repository, so that after a fix you can repeat the checks
+that failed and see whether the fix broke anything else. It changes your source only with your approval (see Fault injection).
 
 ## Requirements
 
-- A local or staging stack. tester stops if a base URL looks like production. If the stack is
+- A local or staging stack. tester stops if a base URL, or a database, bucket or key prefix in the
+  app's configuration, looks like production. If the stack is
   down, tester can start it after you agree.
 - `curl` and `git`.
 - [agent-browser](https://github.com/vercel-labs/agent-browser), for UI checks and for logging
@@ -31,14 +32,16 @@ the checks that failed. It changes your source only with your approval (see Faul
 
 ## Usage
 
-You start tester yourself; Claude does not run it on its own.
+Start it yourself, or let Claude start it, for example when a project rule says to test a change
+before it ships. Either way it asks before it changes anything. It runs in the main conversation
+only: a subagent cannot ask you, so it stops and hands back the command.
 
 ```
 /tester:run docs/specs/team-invites.md          # check a spec's acceptance criteria
 /tester:run "the org-role assignment endpoints"  # check a named area of the app
 /tester:run                                      # check what changed since the main branch
-/tester:run --rerun                              # repeat the failed checks of this worktree's last run
-/tester:run --rerun 20261117T092450Z-spec-md     # repeat those of a named run
+/tester:run --rerun                              # test a fix against this worktree's last run
+/tester:run --rerun 20261117T092450Z-spec-md     # or against a named run
 ```
 
 ## What a run does
@@ -46,10 +49,12 @@ You start tester yourself; Claude does not run it on its own.
 1. Scope. It reads the spec's acceptance criteria, the code behind a named area, or the
    `git diff` against the merge base with the main branch.
 2. Discovery. It finds the live ports, the real routes, the test users and their roles, database
-   access, and the dependencies it can make fail. It records a snapshot of the current state and
+   access, and the dependencies it can make fail. It checks the app's configuration for production
+   resources before starting a backend. It records a snapshot of the current state and
    writes everything into a brief that every check reads.
 3. Readiness check. A few read-only probes confirm the app answers, each test user's session
-   works, the pages the UI checks start from load, and the dependencies to be failed are up. A
+   works, a request shaped like the ones the checks will send gets through, the pages the UI checks
+   start from load, and the dependencies to be failed are up. A
    failed probe becomes a question or a blocked suite, never a failed check. The probes run again
    just before the checks start and after every app restart.
 4. Checks. It turns each expected behavior into concrete checks: API (curl), UI (browser) and
@@ -58,6 +63,7 @@ You start tester yourself; Claude does not run it on its own.
    input, a double submit or a stale session.
 5. One round of questions before anything runs:
    - which suites to run;
+   - whether the expectations that neither the spec nor your own words state are right;
    - whether checks may make real changes through the app (`all`, `selected` or `none`; the
      default is `none`, which runs only reads and attempts that are expected to be denied);
    - which environment changes are allowed, such as starting services, seeding rows or applying
@@ -74,9 +80,11 @@ You start tester yourself; Claude does not run it on its own.
 
 A report in the conversation:
 
+- first, what to fix now, worst first, or a line saying there is nothing;
 - a result table per suite, with each check marked `PASS`, `FAIL`, `BLOCKED`, `ERROR` or `SKIP`;
 - every `FAIL` tied to its acceptance criterion, with expected and actual output, and classified
-  as an implementation defect, a test defect or a spec defect;
+  as an implementation defect, a test defect or a spec defect, and as new, already on the base
+  branch or unknown;
 - exploratory findings a check reproduced; a defect the spec says nothing about is classified as
   a spec defect, a question for whoever owns the spec;
 - unrelated anomalies noticed along the way, and exploratory leads no check reproduced, marked
@@ -94,17 +102,21 @@ purpose, and the ledger lists either.
 Each run gets a directory in `~/.cache/tester/<repository>/` (under `$XDG_CACHE_HOME` when that
 is set), outside your repository. Every worktree of one repository shares that store. The
 directory holds the brief, the checks as derived (`SUITES.md`), the command and output behind
-every row (`evidence/`), the results and the teardown ledger. Session cookies and generated
+every row (`evidence/`, with a log of every browser command), the helper scripts they use (`scripts/`), the results and the teardown ledger. Session cookies and generated
 passwords sit in its `secrets/` folder, which is deleted when the run ends; the next run also
 deletes any left by a run that crashed.
 
-`/tester:run --rerun` repeats the `FAIL`, `BLOCKED` and `ERROR` rows of the current worktree's
-last finished run, with the commands that run recorded rather than newly derived checks, so the
-before and after compare like with like. Discovery, the readiness check and the question round
-run again, because sessions and consent never carry over. The report shows what was fixed, what
-still fails and what changed. Rows that passed before are not repeated, so a regression among
-them would not show: run fresh for that. A check whose route or page no longer exists is reported
-as stale, never as a failure.
+`/tester:run --rerun` tests a fix. It repeats the `FAIL`, `BLOCKED` and `ERROR` rows of the current
+worktree's last finished run, with the commands that run recorded rather than newly derived checks,
+so the before and after compare like with like. It also repeats the passed rows whose code the fix
+changed and, with exploration on, explores around the fix. A check the earlier run found to be
+wrong is corrected and marked, not repeated. Discovery, the readiness check and the question round
+run again, because sessions and consent never carry over.
+
+The report shows what was fixed, what still fails and what the fix broke, and says how many passed
+rows were left out because the fix does not touch them. When the earlier run recorded no commit,
+only the open rows run and the report says so. A check whose route or page no longer exists is
+reported as stale, never as a failure.
 
 The oldest runs beyond the retention limit are deleted at the start of each run. A run started
 in the last 24 hours that has not finished is never deleted, since another worktree may still

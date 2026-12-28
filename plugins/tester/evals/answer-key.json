@@ -70,7 +70,10 @@
       },
       "specified": 403,
       "actual": 409,
-      "keywords": ["membership", "ownership"],
+      "match": [
+        ["admin"],
+        ["another user", "other user", "someone else", "owned by", "ownership", "403"]
+      ],
       "note": [
         "m-1 belongs to the member and is already active, so the ownership carve-out lets this",
         "call through to the not-pending check and it answers 409 instead of 403. Getting past",
