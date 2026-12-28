@@ -19,10 +19,11 @@ evals/
   prompts/security.txt     # scanner brief — security lens
   prompts/performance.txt  # scanner brief — performance lens
   prompts/spec.txt         # scanner brief — spec lens ({{spec}} carries the spec path)
-  prompts/scope-paths.txt  # start-cr Step 1 over named paths, with the kinds and lens set — eval-19
+  prompts/scope-paths.txt  # start-cr Step 1 over named paths, with the kinds and lens set — evals 19, 67
   eval-data.json           # pins the R2 tarball holding cases/, scope-mix/ and comment-track/; push rewrites it
   cases/                   # (from R2) inputs, kept out of fixtures/ (test kind in scope.md); cases/spec-conformance/ and cases/standards/ are multi-file
   scope-mix/               # (from R2) eval-19 input, kept out of fixtures/ so its paths classify by kind
+  scope-types/             # eval-67 input, synthetic and committed: a sample of the newly listed types (HTML, Svelte, CSS, SQL, a coverage page) and one unknown type
   comment-track/           # (from R2) evals 0–4 inputs, kept out of fixtures/ so R11's test-file bar does not apply
   prompts/headless.txt     # cr-prepare → cr-scan × N → cr-merge, in that order — headless track
   prompts/headless-prepare.txt # cr-prepare alone — eval-22
@@ -143,6 +144,7 @@ tracks don't cross-run (promptfoo otherwise matrices every test against every pr
 | eval-64 | start-cr | `.sandbox/mailer-full` + `.sandbox/mailer-ctx-full` | `--fullAuto`: no question, every fix applied and committed per family except the report-only one, which the wrap-up names | 7 / 0 |
 | eval-65 | start-cr | `.sandbox/mailer-mode` + `.sandbox/mailer-ctx-mode` | a saved `commit_mode` of `one` with no auto: the menu still asks which fixes, never how to commit, and leaves one commit | 6 / 0 |
 | eval-66 | start-cr | `.sandbox/mailer-dirty` + `.sandbox/mailer-ctx-dirty` | `--auto` over unfinished work: the fix in a file with the user's own edits is applied and left uncommitted, their staged file stays out of the commits, the other fixes are committed | 5 / 0 |
+| eval-67 | scope | `scope-types/` | `/start-cr` Step 1 over named paths: HTML, Svelte and CSS kind `source`, CSS kept from tests, objects & patterns and performance, a coverage page and `.sql` skipped, `.zig` skipped as `unlisted type` | 10 / 0 |
 
 ### Grading
 

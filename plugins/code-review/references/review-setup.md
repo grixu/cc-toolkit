@@ -62,13 +62,15 @@ never from a preference:
 - **`regressions`** is inactive, with the reason `added files only`, when every file in its
   `<files>` has status `A`, untracked files included: a new file has no removed lines and no
   existing callers;
-- **`tests`** is inactive, with the reason `no test or source files`, when the resolved list has
-  no file of the `test` or `source` kind;
-- **`objects & patterns`** is inactive, with the reason `declarative files only`, when
-  every file in its `<files>` is `iac` — both its families are N/A for infrastructure code,
+- **`tests`** is inactive when the resolved list has no file of the `test` or `source` kind besides
+  style sheets (`.css .scss .sass .less`), with the reason `style sheets only` when it has style
+  sheets and `no test or source files` when it has none;
+- **`objects & patterns`** never receives a style sheet, and is inactive, with the reason
+  `declarative files only`, when every other file is `iac` or none is left — both its families are
+  N/A for infrastructure code and style sheets,
   and a scanner dispatched there only writes why;
 - **`performance`** is active iff the `source`-kind subset of the resolved list,
-  **minus `.sh` files and `*.config.*` modules**, is non-empty — a tests-only, IaC-only, or shell-only change
+  **minus `.sh` files, style sheets and `*.config.*` modules**, is non-empty — a tests-only, IaC-only, style-only or shell-only change
   skips it;
 - **`spec`** is active iff a spec resolved to a readable local file during the scope resolution — from
   `--spec`, or from the offer the user accepted when the change carried its own spec;
@@ -100,21 +102,22 @@ files only`). Without the tool, or when it answered `Change types unavailable:`,
 narrowed and the review runs as above.
 
 Record **N**, the number of active Lenses, and for each one its own `<files>`:
-`performance` gets the source subset it was gated on; `tests` gets the `test` and `source` files;
+`performance` gets the source subset it was gated on; `tests` gets the `test` and `source` files minus style sheets;
+`objects-patterns` gets the resolved list minus its `policy` files and style sheets;
 `security` and `assumptions` get the
 full resolved list; `spec` gets the full resolved list plus every skipped file except real env
 files (every `.env*` but `.env.example`, `.env.sample`, `.env.template` and `.env.dist` — a
 real one in the change `spec` and `coherence` may only Grep for key names, never Read); `coherence`
 gets the full resolved list plus every skipped file except lockfiles, generated output (a
 generator's `.d.ts`, `*_pb.*`, anything under `dist/`, `build/`, `node_modules/`, minified files,
-snapshots) and real env
+snapshots, the report output and generated `.html` `scope.md` skips) and real env
 files, and minus the active spec,
 which is `spec`'s alone; `hookify` gets the same list as `coherence` with the active spec kept,
 since a rule may target any file the change wrote; every other Lens gets the resolved list minus its
 `policy` files. A deleted file (status `D`) stays only in the `<files>` of `regressions`, `tests`, `spec`,
 `coherence` and `security` and leaves every other list (`scope.md`, *File kinds*); a Lens it leaves empty is
 inactive with the reason `deleted files only`. Record every **inactive** Lens with its reason (`performance — no executable
-code`, `spec — no spec named`, `tests — no test or source files`, `hookify — no hookify rule files`, `hookify — no enabled file or
+code`, `spec — no spec named`, `tests — no test or source files`, `tests — style sheets only`, `hookify — no hookify rule files`, `hookify — no enabled file or
 all rules`, `coherence — lockfiles, generated and env files only`, `assumptions
 — no judged files`, `correctness — policy or skipped files only`, `regressions — added files only`); the Tally prints them. From here on
 **N** means this count: N Scanners run, N outputs awaited, N outputs merged.

@@ -900,6 +900,36 @@ tests:
       - type: not-regex
         value: '(?:^|\n)skipped:[^\n]*(?:build\.mjs|legacy-report|checkout\.spec)'
 
+  - description: 'eval-67 scope-file-types (scope-types/)'
+    prompts: [scope-track]
+    vars:
+      file: plugins/code-review/evals/scope-types
+    assert:
+      - type: regex
+        value: '(?:^|\n)files:[^\n]*landing\.html \(source\)'
+      - type: regex
+        value: '(?:^|\n)files:[^\n]*Badge\.svelte \(source\)'
+      - type: regex
+        value: '(?:^|\n)files:[^\n]*theme\.css \(source\)'
+      - type: regex
+        value: '(?:^|\n)lenses:[^\n]*security:[^;\n]*landing\.html'
+      - type: regex
+        value: '(?:^|\n)lenses:[^\n]*readability:[^;\n]*theme\.css'
+      # no rule of these lenses can fire on a style sheet
+      - type: not-regex
+        value: '(?:^|\n)lenses:[^\n]*(?:tests|objects(?:-| & )patterns|performance):[^;\n]*theme\.css'
+      - type: not-regex
+        value: '(?:^|\n)files:[^\n]*(?:coverage/index\.html|coverage/base\.css|kernel\.zig|orders\.sql)'
+      - type: regex
+        value: '(?:^|\n)skipped:[^\n]*coverage/index\.html'
+      - type: regex
+        value: '(?:^|\n)skipped:[^\n]*coverage/base\.css'
+      - type: regex
+        value: '(?:^|\n)skipped:[^\n]*orders\.sql'
+      # an unknown type is named with its reason, never dropped
+      - type: regex
+        value: '(?:^|\n)skipped:[^\n]*kernel\.zig[^\n]*unlisted type'
+
   - description: 'eval-20 headless-pipeline (cr-prepare → cr-scan × N → cr-merge)'
     prompts: [headless-track]
     vars:

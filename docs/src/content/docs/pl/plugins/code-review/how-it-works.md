@@ -47,9 +47,9 @@ Jest ich czternaście: dziewięć rusza przy każdej zmianie kodu, cztery zależ
 | comments | zawsze | Komentarzy, które opowiadają kod, cytują zgłoszenia albo inne pliki, przeczą kodowi albo go przeżyły, usprawiedliwiają skrót, zapisują decyzję, której miejsce jest w ADR, albo ich brakuje tam, gdzie decyzja wymaga wyjaśnienia. |
 | readability | zawsze | Zagnieżdżeń, które spłaszczyłby guard clause, nienazwanych magicznych wartości, funkcji robiących kilka rzeczy, helperów nie w kolejności czytania. |
 | naming & module | zawsze | Nazw ukrywających intencję, zapytań zmieniających stan, importów w złą stronę, helperów dublujących te, które repozytorium już ma. |
-| objects & patterns | zawsze, oprócz zmian samego kodu infrastruktury | Niedokończonych obiektów, wystawionych wewnętrznych kolekcji, metod na złym obiekcie, powtarzanych switchy po typie. |
+| objects & patterns | zawsze, oprócz zmian samego kodu infrastruktury albo arkuszy stylów | Niedokończonych obiektów, wystawionych wewnętrznych kolekcji, metod na złym obiekcie, powtarzanych switchy po typie. |
 | simplicity & types | zawsze | Duplikacji, która składa się w jeden kształt, kodu dłuższego niż jego idea, zbędnych rzutowań, martwego kodu. |
-| tests | w zmianie są pliki testów albo źródeł | Testów, które nie powinny istnieć albo które zmiana uczyniła zbędnymi, testów odtwarzających implementację albo dublujących inny test, nazw scenariuszy opowiadających wywołania, testów, które nie sprawdzają tego, co obiecuje ich nazwa, albo przeszłyby po odwróceniu nowej decyzji, i gwarancji bezpieczeństwa lub kontraktu, ścieżki rollbacku albo kryterium specu, do których nie sięga żaden test. |
+| tests | w zmianie są pliki testów albo źródeł inne niż arkusze stylów | Testów, które nie powinny istnieć albo które zmiana uczyniła zbędnymi, testów odtwarzających implementację albo dublujących inny test, nazw scenariuszy opowiadających wywołania, testów, które nie sprawdzają tego, co obiecuje ich nazwa, albo przeszłyby po odwróceniu nowej decyzji, i gwarancji bezpieczeństwa lub kontraktu, ścieżki rollbacku albo kryterium specu, do których nie sięga żaden test. |
 | correctness | zawsze | Warunków wybierających złą gałąź, nieobsłużonych przypadków, błędów o jeden, połkniętych błędów, wyścigów, złamanych kontraktów wywołań, obliczeń zwracających złą wartość. |
 | regressions | zmiana modyfikuje albo usuwa plik, a nie tylko dodaje nowe | Zachowania, które trzymały usunięte linie, a nowy kod je gubi (guardu, statusu błędu, przyjmowanego wejścia, efektu ubocznego, wartości domyślnej), i niezmienionych wywołujących zmodyfikowanej funkcji, komponentu albo route'a, którym zmiana teraz coś psuje; czyta ich o jeden krok dalej. |
 | security | zawsze | Sekretów w źródłach, injection, brakujących kontroli dostępu, niewalidowanego wejścia, niebezpiecznych ustawień, poszerzonego dostępu, w kodzie, politykach i workflowach CI. |
@@ -63,12 +63,12 @@ Tabela 1. Czternaście soczewek i kiedy każda rusza
 
 ### Jak wejście je włącza
 
-- **tests** rusza, gdy w zmianie jest plik testu albo źródła. Czyta oba rodzaje, bo zmiana źródła może sprawić, że stary test traci sens, a nowa gwarancja zostaje bez testu.
+- **tests** rusza, gdy w zmianie jest plik testu albo źródła inny niż arkusz stylów. Czyta oba rodzaje, bo zmiana źródła może sprawić, że stary test traci sens, a nowa gwarancja zostaje bez testu.
 - **regressions** rusza, gdy zmiana modyfikuje albo usuwa plik. Jest wyłączona, gdy każdy oceniany plik został dodany, bo nowy plik nie ma usuniętych linii ani istniejących wywołujących.
-- **performance** rusza, gdy w zmianie jest kod wykonywalny. Testy, helpery testowe, kod infrastruktury, pliki `.sh` i moduły `*.config.*` się nie liczą.
+- **performance** rusza, gdy w zmianie jest kod wykonywalny. Testy, helpery testowe, kod infrastruktury, arkusze stylów, pliki `.sh` i moduły `*.config.*` się nie liczą.
 - **spec** rusza, gdy `--spec` wskazuje czytelny lokalny plik albo gdy przyjmiesz spec znaleziony przez review w zmianie.
 - **hookify** rusza, gdy folder `.claude/` checkoutu zawiera pliki reguł hookify (`hookify.*.rule.md` albo `hookify.*.local.md`) z co najmniej jedną włączoną regułą dla edycji plików. Uwaga z reguły `block` ma wagę `high`, z każdej innej `medium`.
-- **objects & patterns** jest wyłączona, gdy każdy plik, który by czytała, to kod infrastruktury, bo jej reguły nie mają tam odpowiednika.
+- **objects & patterns** jest wyłączona, gdy w zmianie jest tylko kod infrastruktury albo arkusze stylów, bo jej reguły nie mają tam odpowiednika.
 - **Soczewka bez własnych plików jest wyłączona.** Zmiana samych polityk dostępu uruchamia tylko security, assumptions i coherence. Zmiana samych dokumentów, changesetów albo danych konfiguracyjnych uruchamia tylko coherence, która czyta z repozytorium kod opisywany przez każde twierdzenie.
 
 Gdy spec jest aktywny, każda z tych soczewek rusza razem ze spec.
@@ -97,10 +97,13 @@ Tally w raporcie liczy soczewki, które ruszyły (`Lenses: L of 14`), i wymienia
 
 Każdy oceniany plik dostaje rodzaj: `source`, `test`, `iac` albo `policy`.
 Testy dostają wszystkie soczewki oprócz performance.
+Pliki HTML, Svelte i Astro liczą się jako źródło.
+Arkusze stylów (`.css`, `.scss`, `.sass`, `.less`) też, ale pomijają je tests, objects & patterns i performance.
 Polityki dostępu (`*.rego`, `*.cedar`, manifesty Cerbos i RBAC Kubernetesa, pliki polityk IAM), `CODEOWNERS` i pliki workflowów CI trafiają tylko do security, assumptions, coherence i spec.
 Usunięte pliki trafiają tylko do regressions, tests, coherence, security i spec, które oceniają usunięcie; soczewka, której zostają same usunięte pliki, jest wyłączona.
 
-JSON, lockfile'e, pliki wygenerowane albo zminifikowane, Markdown, `.txt` i statyczna konfiguracja, np. `.yaml`, `.toml`, `.ini` i `.env`, są pomijane i wymienione w linii `Skipped` raportu.
+JSON, lockfile'e, pliki wygenerowane albo zminifikowane, Markdown, `.txt`, `.sql`, `.prisma` i statyczna konfiguracja, np. `.yaml`, `.toml`, `.ini` i `.env`, są pomijane i wymienione w linii `Skipped` raportu.
+Plik typu, którego review nie zna, też jest pomijany, z powodem `unlisted type`.
 Dwie soczewki i tak je czytają:
 
 - **coherence** czyta każdy pominięty plik oprócz lockfile'i, wygenerowanego kodu i prawdziwych plików `.env`, bo README, migracja albo plik compose to jedna ze stron niezgodności, których szuka.

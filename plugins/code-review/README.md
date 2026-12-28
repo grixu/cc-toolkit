@@ -80,15 +80,15 @@ from the repository.
 | comments | always | Comments that narrate the code, cite tickets or other files, contradict or outlive the code, excuse a shortcut, hold a decision that belongs in an ADR, or are missing where a decision needs explaining. |
 | readability | always | Nesting a guard clause would flatten, unnamed magic values, functions doing several jobs, helpers out of reading order. |
 | naming & module | always | Names that hide intent, queries that change state, imports pointing the wrong way, helpers that duplicate one the repository already has, wrappers that only forward a call. |
-| objects & patterns | always, except on a change of infrastructure code only | Half-built objects, exposed internal collections, methods living on the wrong object, repeated type switches. |
+| objects & patterns | always, except on a change of infrastructure code or style sheets only | Half-built objects, exposed internal collections, methods living on the wrong object, repeated type switches. |
 | simplicity & types | always | Duplication that collapses into one shape, code longer than its idea, needless casts, dead code. |
-| tests | the change includes test or source files | Tests that should not exist (a new unit spec bolted onto an untested file for a small change, an integration or e2e test that adds no scenario, tests of framework wiring, or outside the project's own test-scope rule), tests the change made obsolete, tests that mirror the implementation through mocks of the project's own code, scenario names that narrate calls, tests that duplicate another, tests that do not check what their name claims or would pass with the new decision reverted, and a security or contract guarantee, rollback path or spec criterion no test reaches. Doubtful cases come to you as candidates. |
+| tests | the change includes test or source files other than style sheets | Tests that should not exist (a new unit spec bolted onto an untested file for a small change, an integration or e2e test that adds no scenario, tests of framework wiring, or outside the project's own test-scope rule), tests the change made obsolete, tests that mirror the implementation through mocks of the project's own code, scenario names that narrate calls, tests that duplicate another, tests that do not check what their name claims or would pass with the new decision reverted, and a security or contract guarantee, rollback path or spec criterion no test reaches. Doubtful cases come to you as candidates. |
 | correctness | always | Conditions that pick the wrong branch, cases nothing handles, off-by-one bounds, swallowed errors, races on shared state, calls that break their callee's contract, computations that return the wrong value (two inputs that collide, a regex that matches too much, money in floats). |
 | regressions | the change modifies or deletes a file, not only adds new ones | Behaviour the removed lines held that the new code drops (a guard, an error status, an accepted input, a side effect, a default, a callee swapped for one that handles errors differently), and unchanged callers of a modified function, component or route that now break: a new precondition, a changed return value, a lifecycle the caller does not provide. It reads those callers one hop out. |
 | security | always | Secrets in source, injection, missing access checks, unvalidated input, insecure settings, exposed infrastructure, widened access, including in access policies, RBAC, `CODEOWNERS` and CI workflows. |
 | coherence | always | Two artifacts that describe the same thing differently: docs or a changeset stating what the code does not do (including docs the change never touched that still name what it removed or renamed), an API contract, a committed generated client or a migration out of step with the code, a behaviour change with no changeset in a repo that uses Changesets, a config key the code reads that compose, Helm or a workflow does not set, one of several parallel paths skipping a shared step, a new enum member a sibling listing misses, code breaking a rule an accepted ADR or `CONTEXT.md` states. |
 | assumptions | always | Code that relies on a library, runtime, CI or platform behaving in a way it does not: an option's real scope or default, an API the locked version lacks, a job reading a secret its environment does not grant, a test double the real dependency would not match. |
-| performance | the change includes executable source (not tests, test helpers, `*.config.*`, infrastructure code or `.sh`) | N+1 calls, parallel calls with no concurrency cap against a rate-limited service, unbounded fetches, blocking calls on async paths, wasted React renders, queries on unindexed columns. |
+| performance | the change includes executable source (not tests, test helpers, `*.config.*`, infrastructure code, style sheets or `.sh`) | N+1 calls, parallel calls with no concurrency cap against a rate-limited service, unbounded fetches, blocking calls on async paths, wasted React renders, queries on unindexed columns. |
 | spec | you name a spec with `--spec`, or accept the one the change carries | Spec lines nothing implements, implemented wrongly or only partly, behaviour the spec never asked for, and spec lines still describing what an approved departure replaced. Each met spec line is listed with the code line that meets it, so you can check the mapping. |
 | hookify | the checkout has hookify rule files (`.claude/hookify.*.local.md` or `.claude/hookify.*.rule.md`) with an enabled `file` or `all` rule | Added lines that the project's hookify rules would have warned about or blocked, had every edit gone through the hooks. |
 
@@ -361,16 +361,19 @@ neither exists and neither is offered.
 ## What it reviews and what it skips
 
 Reviewed: source files with the extensions `.ts .tsx .mts .cts .js .jsx .mjs .cjs .py .go .rs .java
-.kt .swift .c .cpp .h .rb .php .vue .scala .cs .sh`, plus Terraform, Dockerfiles, Helm charts,
+.kt .swift .c .cpp .h .rb .php .vue .svelte .astro .html .scala .cs .sh`, style sheets (`.css .scss
+.sass .less`), plus Terraform, Dockerfiles, Helm charts,
 compose files and other infrastructure-as-code. Tests get every lens except performance;
-infrastructure code also skips objects & patterns. Access policies (`*.rego`,
+infrastructure code also skips objects & patterns, and style sheets skip tests, objects & patterns
+and performance. Access policies (`*.rego`,
 `*.cedar`, Cerbos and Kubernetes RBAC manifests, IAM policy files), `CODEOWNERS` and CI workflow
 files are reviewed by the security, assumptions and coherence lenses only, plus hookify when it
 runs.
 
-Skipped, and listed on the report's `Skipped` line: JSON, lockfiles, generated or minified files,
-Markdown and other docs, `.txt`, other static config (`.yaml`, `.toml`, `.ini`, `.env`), and
-license headers. Two lenses read them anyway, three in a project with hookify rules. Coherence judges every skipped file except
+Skipped, and listed on the report's `Skipped` line: JSON, lockfiles, generated or minified files
+(committed coverage and test reports included), Markdown and other docs, `.txt`, `.sql` and `.prisma` files, other static
+config (`.yaml`, `.toml`, `.ini`, `.env`), and license headers. A file type on neither list is
+skipped too, with the reason `unlisted type`. Two lenses read them anyway, three in a project with hookify rules. Coherence judges every skipped file except
 lockfiles, generated output and real `.env` files, because a README, a migration or a compose file
 is one side of the disagreements it looks for; a real `.env` it only Greps for key names, never
 reading a value. The spec lens, with a spec given, maps the spec against every changed
