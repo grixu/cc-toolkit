@@ -371,7 +371,7 @@ files are reviewed by the security, assumptions and coherence lenses only, plus 
 runs.
 
 Skipped, and listed on the report's `Skipped` line: JSON, lockfiles, generated or minified files
-(HTML reports included), Markdown and other docs, `.txt`, `.sql` and `.prisma` files, other static
+(committed coverage and test reports included), Markdown and other docs, `.txt`, `.sql` and `.prisma` files, other static
 config (`.yaml`, `.toml`, `.ini`, `.env`), and license headers. A file type on neither list is
 skipped too, with the reason `unlisted type`. Two lenses read them anyway, three in a project with hookify rules. Coherence judges every skipped file except
 lockfiles, generated output and real `.env` files, because a README, a migration or a compose file
