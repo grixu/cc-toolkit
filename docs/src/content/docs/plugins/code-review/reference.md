@@ -23,6 +23,8 @@ sidebar:
 
 Table 1. Arguments of `/code-review:start-cr`
 
+`/code-review:dismissals [id...]` lists the [dismissed findings](/plugins/code-review/start-cr/#dismiss-a-finding-for-good), all or the named ones, and asks which to renew or delete.
+
 There is no argument to pick lenses.
 The change and the spec decide which run; see [How it works](/plugins/code-review/how-it-works/#the-lenses).
 
@@ -133,6 +135,8 @@ An empty change or a lens that didn't report comes back as a status, never as a 
 | `cr-report.md` | `start-cr` or `cr-merge` | context directory |
 | your selection, under the report in `cr-report.md` | `start-cr`, before the apply phase | context directory |
 | `<repo>-<hash>/<branch>.json`, the review history | `start-cr`, or `cr-merge` after `cr-prepare --since-last` | `$CODE_REVIEW_STATE_DIR`, else `code-review/` in `$XDG_CACHE_HOME` or `~/.cache` |
+| `dismissed.json`, the dismissals that apply to this review | `start-cr` or `cr-merge`, once every lens delivered | context directory |
+| `<file>-<rule>.md`, one [dismissed finding](/plugins/code-review/start-cr/#dismiss-a-finding-for-good) | `start-cr`, when you give a reason to leave a finding | `.ai/code-review/dismissed/`, or `dismissals_dir`, in the repository |
 | draft review file | `start-cr` in reviewer mode | session scratch directory |
 | `<repo>.worktrees/cr-pr-<number>` | `start-cr --pr`, when the checkout isn't at the head | next to the repository |
 
@@ -147,6 +151,7 @@ The `change_types` and `apply_decision` tools are registered when a session star
 |---|---|---|
 | `auto_apply` | `off` | Which fixes `start-cr` [applies without its menu](/plugins/code-review/start-cr/#apply-fixes-without-the-menu): `off` asks, `standard` works like `--auto`, `full` like `--fullAuto`. |
 | `commit_mode` | `ask` | How applied fixes are committed, with or without auto mode: `family` (one commit per finding family), `fixup`, `one`, or `none` to leave them uncommitted. `ask` asks in the menu and means `family` in an auto run. `fixup` becomes `family` on a branch with no commits of its own. |
+| `dismissals_dir` | `.ai/code-review/dismissed` | Where dismissed findings are kept, as a path inside the repository. A path outside it falls back to the default. |
 | `decision_backend` | `off` | The model that [types changed source files](/plugins/code-review/how-it-works/#how-change-types-narrow-them) so lenses skip what their rules can't judge, and answers [walk questions](/plugins/code-review/start-cr/#let-a-model-answer-walk-questions). `off` runs every lens on every file, asks about every fix and sends nothing anywhere. `typesafe` uses TypeSafe Jev, `gemini` uses Gemini Decision. `auto` uses Jev when `TYPESAFE_API_KEY` is set, otherwise Gemini, because Jev scored better in the evals of both decisions. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Base URL of the TypeSafe API. |
 | `collegium_run` | `ask` | Adds an OpenAI Codex review through the [collegium](https://github.com/grixu/cc-toolkit/tree/main/plugins/collegium) plugin beside the lenses: `always`, `never`, or `ask` once per review. Sends the change to OpenAI. |

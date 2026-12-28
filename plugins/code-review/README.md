@@ -72,6 +72,9 @@ project's conventions, the spec or the review's own rules changed. The history i
 `~/.cache/code-review/`: findings with their text, and hashes instead of the code. A file unused for 60 days
 is deleted.
 
+When you leave a finding on purpose, name it and give the reason after the fixes, and later reviews keep it
+quiet; see [Dismiss a finding](#dismiss-a-finding).
+
 With `--pr <number>` it reviews a GitHub pull request's head against the PR's base, using `gh`.
 When your checkout is not at the PR's head, it reviews and applies fixes in a detached worktree
 next to the repository, and your checkout is never switched. When someone else authored the pull
@@ -221,6 +224,7 @@ plugin options (`/plugin` → code-review → configure):
 | Option | Values | Default |
 |---|---|---|
 | **Apply fixes without asking** (`auto_apply`) | `off`, `standard` (as `--auto`), `full` (as `--fullAuto`) | `off` |
+| **Dismissed findings directory** (`dismissals_dir`) | a path inside the repository | `.ai/code-review/dismissed` |
 | **Default commit mode** (`commit_mode`) | `ask`, `family` (one commit per finding family), `fixup`, `one`, `none` (leave uncommitted) | `ask` |
 
 A flag beats the saved level, so `--auto` lowers a saved `full` for that run. With both flags, full
@@ -240,6 +244,22 @@ reviewer of someone else's pull request it still edits nothing, and when you cho
 branch's local changes instead, the menu comes back. It learns whose branch it is from `gh`: when
 that check fails, the review says so and applies fixes as on your own branch. The build and tests run once, after the commits of the family
 and fixup modes are made: when they fail, the review reports it and reverts nothing.
+
+## Dismiss a finding
+
+After the fixes, one question offers to dismiss findings you left. Each dismissal needs your reason and becomes
+one file in `.ai/code-review/dismissed/` (option `dismissals_dir`), committed like the fixes. A finding you only leave
+unselected is not dismissed. The question does not come up in an auto run or for someone else's pull request.
+
+- It counts at once in your own reviews of this branch, and in everyone's once it is merged into the base branch.
+  Entries are read from the base commit, so a pull request cannot silence its own review.
+- `security` and `spec` findings cannot be dismissed. A `correctness`, `regressions`, `coherence` or
+  `assumptions` one comes back as soon as its code changes.
+- It lasts 180 days, or until its file or rule is gone. The report names an entry that stopped counting.
+- Scanners never see the dismissals. The merge moves a match to `Not flagged` with the entry's id, and the `Tally`
+  says `Dismissed earlier: <n>`.
+
+`/code-review:dismissals` lists them, renews the expired ones and deletes those you pick.
 
 ## Customize with your project's rules
 

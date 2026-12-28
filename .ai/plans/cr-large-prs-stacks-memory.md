@@ -173,25 +173,28 @@ review_after: 2027-06-25
 The rate is repeated in three market files on purpose: the rates diverge in January.
 ```
 
-- [ ] **Recording.** After the apply phase, one question offers to dismiss findings that were left.
+- [x] **Recording.** After the apply phase, one question offers to dismiss findings that were left.
   Leaving a finding unselected is never a dismissal, and a reason is required. Nothing is recorded in
-  an auto run or in reviewer mode.
-- [ ] **Applying, in the merge only.** Scanners never see dismissals, so detection stays unbiased and
+  an auto run or in reviewer mode. (Changed: the file name is the id, with no `id` field, and `code` holds a hash of
+  the cited lines beside the readable `anchor`.)
+- [x] **Applying, in the merge only.** Scanners never see dismissals, so detection stays unbiased and
   `conventions.md` keeps its ban on "do not raise" lists. A match goes to `Not flagged` with its id,
-  so it counts in `D` of the `Reconciliation` line and the sum still closes. The `Tally` adds
+  so it counts in `D` of the `Reconciliation` line and the sum still closes. (Changed: `D` holds channel entries only, so
+  a primary finding counts in `P` and an earlier one in `L`.) The `Tally` adds
   `Dismissed earlier: <n>`, so nothing disappears silently.
-- [ ] **What can be dismissed.** Never `security` or `spec`. In `correctness`, `regressions`,
+- [x] **What can be dismissed.** Never `security` or `spec`. In `correctness`, `regressions`,
   `coherence` and `assumptions`, only while the anchored code is unchanged. In the other families, also
   when the merge judges it the same point.
-- [ ] **Who can silence what.** Entries are read from the base commit, so a pull request cannot silence
+- [x] **Who can silence what.** Entries are read from the base commit, so a pull request cannot silence
   its own review. The one exception: an entry the user recorded through `/start-cr` on this branch,
   remembered in the unit 4 store, works in that user's local runs.
-- [ ] **Index.** New `scripts/dismissals.mjs` builds it on each run and hands the merge only the entries
-  for files in scope. It is not committed: a shared index file would conflict between branches.
-- [ ] **Clean-up.** An entry stops working when its file or anchored code is gone, its rule no longer
+- [x] **Index.** New `scripts/dismissals.mjs` builds it on each run and hands the merge only the entries
+  for files in scope. (Changed: also for a file outside the change that a lens cites.) It is not committed: a shared index file would conflict between branches.
+- [x] **Clean-up.** An entry stops working when its file or anchored code is gone, its rule no longer
   exists, or `review_after` (180 days by default) has passed. The report names such entries in one line.
-  New command `/code-review:dismissals` lists, renews and deletes them, deleting only on a yes.
-- [ ] Extend `.claude/rules/ai-directory.md` with the `code-review/` directory and its purpose.
+  New command `/code-review:dismissals` lists, renews and deletes them, deleting only on a yes. (Changed: outside the four strict families changed code does not stop an entry; the merge
+  decides.)
+- [x] Extend `.claude/rules/ai-directory.md` with the `code-review/` directory and its purpose.
 - [ ] Evals: a dismissed finding stays quiet; the same finding with changed code returns; a `security`
   entry and an entry added by the reviewed pull request have no effect.
 

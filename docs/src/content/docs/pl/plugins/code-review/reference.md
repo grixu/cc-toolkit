@@ -24,6 +24,8 @@ sidebar:
 
 Tabela 1. Argumenty `/code-review:start-cr`
 
+`/code-review:dismissals [id...]` wymienia [odrzucone uwagi](/pl/plugins/code-review/start-cr/#odrzucenie-uwagi-na-stałe), wszystkie albo podane, i pyta, które odnowić lub usunąć.
+
 Nie ma argumentu do wyboru soczewek.
 O tym, które ruszają, decydują zmiana i spec; zobacz [Jak to działa](/pl/plugins/code-review/how-it-works/#soczewki).
 
@@ -134,6 +136,8 @@ Pusta zmiana albo soczewka, która się nie zgłosiła, wraca jako status, nigdy
 | `cr-report.md` | `start-cr` albo `cr-merge` | katalog kontekstu |
 | twój wybór, pod raportem w `cr-report.md` | `start-cr`, przed stosowaniem poprawek | katalog kontekstu |
 | `<repo>-<hash>/<branch>.json`, historia review | `start-cr` albo `cr-merge` po `cr-prepare --since-last` | `$CODE_REVIEW_STATE_DIR`, a bez niej `code-review/` w `$XDG_CACHE_HOME` albo `~/.cache` |
+| `dismissed.json` z odrzuconymi uwagami, które dotyczą tego review | `start-cr` albo `cr-merge`, gdy każda soczewka dostarczyła wynik | katalog kontekstu |
+| `<plik>-<reguła>.md`, jedna [odrzucona uwaga](/pl/plugins/code-review/start-cr/#odrzucenie-uwagi-na-stałe) | `start-cr`, gdy podasz powód zostawienia uwagi | `.ai/code-review/dismissed/` albo `dismissals_dir` w repozytorium |
 | plik szkicu review | `start-cr` w trybie reviewera | katalog roboczy sesji |
 | `<repo>.worktrees/cr-pr-<number>` | `start-cr --pr`, gdy checkout nie stoi na headzie | obok repozytorium |
 
@@ -148,6 +152,7 @@ Narzędzia `change_types` i `apply_decision` rejestrują się na starcie sesji, 
 |---|---|---|
 | `auto_apply` | `off` | Które poprawki `start-cr` [stosuje bez menu](/pl/plugins/code-review/start-cr/#poprawki-bez-menu): `off` pyta, `standard` działa jak `--auto`, `full` jak `--fullAuto`. |
 | `commit_mode` | `ask` | Jak commitować zastosowane poprawki, z trybem auto i bez niego: `family` (jeden commit na rodzinę uwag), `fixup`, `one` albo `none`, czyli bez commita. `ask` pyta w menu, a w przebiegu auto oznacza `family`. `fixup` zmienia się w `family` na branchu bez własnych commitów. |
+| `dismissals_dir` | `.ai/code-review/dismissed` | Gdzie trzymać odrzucone uwagi, jako ścieżka wewnątrz repozytorium. Gdy ścieżka wychodzi poza nie, obowiązuje domyślna. |
 | `decision_backend` | `off` | Model, który [nadaje typy zmienionym plikom źródłowym](/pl/plugins/code-review/how-it-works/#jak-typy-zmian-je-zawężają), żeby soczewki pomijały to, czego ich reguły nie ocenią, i odpowiada na [pytania o poprawki strukturalne](/pl/plugins/code-review/start-cr/#model-odpowiada-na-pytania-o-poprawki). `off` uruchamia każdą soczewkę na każdym pliku, pyta o każdą poprawkę i niczego nie wysyła. `typesafe` używa TypeSafe Jev, `gemini` używa Gemini Decision. `auto` używa Jev, gdy ustawiony jest `TYPESAFE_API_KEY`, a w przeciwnym razie Gemini, bo Jev wypadł lepiej w ewaluacjach obu decyzji. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Bazowy URL API TypeSafe. |
 | `collegium_run` | `ask` | Dodaje obok soczewek recenzję OpenAI Codex przez plugin [collegium](https://github.com/grixu/cc-toolkit/tree/main/plugins/collegium): `always`, `never` albo `ask` raz na review. Wysyła zmianę do OpenAI. |

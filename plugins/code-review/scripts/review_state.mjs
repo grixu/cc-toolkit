@@ -89,6 +89,7 @@ function save(context) {
     rules: current.rules,
     reads: { ...readsStillValid(earlier, current), ...readsOf(context, current, earlier) },
     findings: findings.map((finding) => anchor(finding, scope.checkout)),
+    dismissals: earlier?.dismissals ?? {},
   }
   writeState(current.store, state)
   dropOldStates(dirname(current.store))

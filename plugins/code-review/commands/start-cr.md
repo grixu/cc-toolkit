@@ -233,6 +233,9 @@ list. Then classify every surviving file by that file's `## File kinds` section 
 alone and deleted files to the Lenses that judge a removal, and the
 `comments` Scanner's test-file bar (R11) keys off the same classification.
 
+The dismissals directory, which `scope.md` keeps from every lens, is `${user_config.dismissals_dir}`;
+`.ai/code-review/dismissed` when that reads as a literal `${user_config.…}` text or is empty.
+
 **Type the `source` files.** When the session has `mcp__code-review__change_types` (look it up
 with `ToolSearch`; it exists only when the user configured a decision backend), call it once with
 `checkout` the absolute checkout path, `diff_args` from the script (left out for a review of named
@@ -445,6 +448,16 @@ there binds this step: dedup, convergence, routing every `HANDOFF` and candidate
 each fix before it can reach Step 6. When the context directory holds `earlier.json`, the contract's
 **Earlier findings** rule joins the last review's open findings in.
 
+**Fetch the dismissals now, and not before every Scanner has delivered**, so none of them could read one:
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/dismissals.mjs match --context <the context directory> --dir '${user_config.dismissals_dir}'
+```
+
+It writes `<context>/dismissed.json`, the findings this project left on purpose, for the contract's
+**Dismissed findings** rule. When it fails or there is no `node`, nothing is dismissed: say why in the
+`Tally`.
+
 **Check the grades against the table before you render.** Go down your merged list once with
 `${CLAUDE_PLUGIN_ROOT}/references/severity.md` open and compare every bullet's severity with
 its rule's row. A Scanner's grade drifts low far more often than high — a `composed-method`
@@ -594,10 +607,10 @@ deleted a test where the approved fix was to fold it into another) and mention i
 afterwards. The wrap-up lists every approved fix that was skipped, substituted or extended, with
 its reason, and claims nothing the tree does not carry.
 
-**`Write` creates a file that does not exist yet, and nothing else.** Three cases: a new file
+**`Write` creates a file that does not exist yet, and nothing else.** Four cases: a new file
 the user picked from the menu — the missing spec a correctness bucket offered, say — the new
-ADR an R14 MOVE creates once the structural walk approves it, and the review's own scratchpad
-file above, which lives outside the repository. Every change to a file already on disk goes through `Edit`, so a
+ADR an R14 MOVE creates once the structural walk approves it, the review's own scratchpad
+file above, and the `dismiss.json` of Step 7 — both outside the repository. Every change to a file already on disk goes through `Edit`, so a
 targeted fix can never turn into a wholesale rewrite of a file the review only read
 in part. This is the Orchestrator's alone: a Scanner writes only its own lens file.
 
@@ -703,6 +716,32 @@ staged. The user's other files and the review's scratchpad file stay out. Match 
 repository's commit style from `git log`; a message describes the change, never "address
 review findings". A hook that rejects a commit is reported with its output, never bypassed
 with `--no-verify`.
+
+**Then offer to dismiss what was left**, when a finding was left that can be: one with a rule of its own and lines
+in a file, outside `security` and `spec`. Skip this in an auto run. A finding the user did not pick is only
+left, never dismissed, until they name it here. Ask **one** `AskUserQuestion`: its text lists those findings,
+numbered, as `path:L<lines> — rule` (above ten, the ten graded highest, and the number of the others),
+and says that a dismissed one stays out of later reviews for 180 days. Two options: **Keep them all open
+(Recommended)**, and **Dismiss some** — answer with each number and why it is fine as it is.
+
+The reason is the user's: never propose one, never fill one in. For a number without a reason, ask for it once
+in chat; without an answer the finding stays open. Then write `<context>/dismiss.json`, one entry per
+finding, `lines` as the code stands **after** the fixes, located by content:
+
+```json
+[{ "family": "simplicity", "rule": "over-complex", "path": "src/checkout/total.ts", "lines": "L18, L34-36", "reason": "<the user's words>" }]
+```
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/dismissals.mjs record --context <the context directory> --dir '${user_config.dismissals_dir}'
+```
+
+It writes one file per finding. Check each `anchor` it prints: a line of other code means wrong `lines`, so
+delete that file with `dismissals.mjs delete <id> --checkout <checkout> --dir '${user_config.dismissals_dir}'` and record it again. Commit the files in one commit
+of their own, whatever the commit mode, except under **Leave uncommitted**. The wrap-up names them and says
+that they count in this user's reviews of this branch now, and in everyone's once they are merged into the base.
+With `remembered` false they count only after that merge; with `git_ignored` true they can never be merged, so
+say that git ignores the directory. Name every `refused` one with its `why`.
 
 **With `--pr`, also offer the push.** After the commits, one more `AskUserQuestion`: push
 them to the PR's branch or keep them local. A same-repository PR pushes with

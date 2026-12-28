@@ -164,17 +164,18 @@ The scanners judge the code; the orchestrator decides what survives.
 It merges the lens files through these checks:
 
 1. **Check that every lens delivered.** A missing lens file, a file with no `Lens:` header, or one that presents itself as a partial list counts as a lens that didn't report. The review runs that lens again, and never merges around the gap.
-2. **Dedup.** When two findings point at the same code, from any lenses, each is re-graded first, then the one whose rule grades highest survives.
-3. **Count convergence.** A finding several lenses reached on their own leads its file. Convergence raises confidence and order, never severity.
-4. **Route every handoff and candidate.** Each one becomes a graded finding, merges into one, or is cleared in `Not flagged` with a reason.
-5. **Resolve every `(verify)` mark** by reading the code. A refuted finding is dropped and noted.
-6. **Re-grade every severity** against one master table of 79 rules. A scanner's grade is a first pass; the table's row is the one that ships.
-7. **Judge the fix, not only the finding.** A fix that would change what callers observe, contradict another fix, or create the next finding is moved to the structural walk or to report only.
+2. **Set aside what was dismissed.** A finding that matches one you [dismissed for good](/plugins/code-review/start-cr/#dismiss-a-finding-for-good) goes to `Not flagged`. Only this step reads the dismissals.
+3. **Dedup.** When two findings point at the same code, from any lenses, each is re-graded first, then the one whose rule grades highest survives.
+4. **Count convergence.** A finding several lenses reached on their own leads its file. Convergence raises confidence and order, never severity.
+5. **Route every handoff and candidate.** Each one becomes a graded finding, merges into one, or is cleared in `Not flagged` with a reason.
+6. **Resolve every `(verify)` mark** by reading the code. A refuted finding is dropped and noted.
+7. **Re-grade every severity** against one master table of 79 rules. A scanner's grade is a first pass; the table's row is the one that ships.
+8. **Judge the fix, not only the finding.** A fix that would change what callers observe, contradict another fix, or create the next finding is moved to the structural walk or to report only.
 
-In `correctness`, `regressions`, `security`, `coherence` and `assumptions`, a finding is cleared only on a quoted line that refutes it, never on "it matches an existing pattern".
+In `correctness`, `regressions`, `security`, `coherence` and `assumptions`, a finding is cleared only on a quoted line that refutes it or by your own dismissal, never on "it matches an existing pattern".
 One the merge can neither confirm nor refute stays in the report as a report-only bullet marked `(unconfirmed — …)`.
 
-Step 4 is published as one counted line above the report, for example `Reconciliation: 3 handoffs + 2 candidates → 2 merged · 1 own bullet · 0 boy-scout · 2 Not flagged; 0 primary dropped · 1 passed on`.
+Step 5 is published as one counted line above the report, for example `Reconciliation: 3 handoffs + 2 candidates → 2 merged · 1 own bullet · 0 boy-scout · 2 Not flagged; 0 primary dropped · 1 passed on`.
 The numbers must add up, so an entry that went missing shows.
 
 ## One apply menu
@@ -202,6 +203,7 @@ Before the first edit, the report and your selection go to a file in the session
 | `<repo>.worktrees/cr-pr-<number>` | With `--pr`, when your checkout isn't at the pull request's head. Remove it with `git worktree remove`. |
 | draft review file | In reviewer mode, the request body for the GitHub review, kept when you choose not to post it. |
 | `~/.cache/code-review/<repo>-<hash>/<branch>.json` | What the last review of the branch read and left open: the findings with their text, and hashes instead of the code. A file unused for 60 days is deleted. |
+| `.ai/code-review/dismissed/<file>-<rule>.md` | One finding you dismissed: its rule, the first line of its code, a hash of all of it, your name, your reason and the date to look at it again. Meant to be committed. |
 
 Table 3. What a review leaves behind
 

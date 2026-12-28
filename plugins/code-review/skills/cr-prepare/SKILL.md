@@ -118,6 +118,9 @@ Write each file with the `Write` tool:
 }
 ```
 
+The dismissals directory, which `scope.md` keeps from every lens, is `${user_config.dismissals_dir}`;
+`.ai/code-review/dismissed` when that reads as a literal `${user_config.…}` text or is empty.
+
 `types` is the list the `change_types` tool returned for that file, left out for a file it did
 not type. `change_types` holds the tool's `backend` and `model`, `typed` the files that got at
 least one type and `of` the files sent; it is `{ "unavailable": "<reason>" }` when the tool failed,
@@ -127,8 +130,8 @@ list when the `hookify` lens is active, and `null` when it is inactive. `files` 
 `files` is its own list — the `source` subset for `performance`, the `test` and `source` files
 minus style sheets for `tests`, the judged list minus its `policy` files and style sheets for
 `objects-patterns`, the whole judged list for
-`security` and `assumptions`, the whole judged list plus every skipped path but real `.env*` files (every one but `.env.example`, `.env.sample`, `.env.template` and `.env.dist`) for `spec`, the whole judged list plus
-every skipped path but lockfiles, generated output and real `.env*` files, minus the spec, for `coherence`, the
+`security` and `assumptions`, the whole judged list plus every skipped path but dismissals and real `.env*` files (every one but `.env.example`, `.env.sample`, `.env.template` and `.env.dist`) for `spec`, the whole judged list plus
+every skipped path but dismissals, lockfiles, generated output and real `.env*` files, minus the spec, for `coherence`, the
 same list with the spec kept for `hookify`, and the
 judged list minus its `policy` files for every other lens — and a deleted file (status `D`) only
 in the lists `review-setup.md` names for it. With `--codex`, append

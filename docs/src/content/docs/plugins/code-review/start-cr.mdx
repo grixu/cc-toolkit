@@ -203,6 +203,23 @@ The wrap-up lists the commits made and every approved fix that was skipped or co
 When a fix removes a secret from the source, the secret itself stays valid. Rotating it is your step; the review can't do it.
 :::
 
+### Dismiss a finding for good
+
+A finding you leave comes back in the next review. To keep one quiet, answer the question that follows the fixes: name the finding and say why it is fine as it is.
+The review writes the decision to a file of its own in `.ai/code-review/dismissed/`, with your reason, and commits it unless you left the fixes uncommitted.
+
+- **Who it covers.** Your own reviews of this branch at once, and everyone's after the file is merged into the base branch. A file that a pull request adds or edits has no effect on that pull request's review, so nobody can silence a review of their own change.
+- **What can be dismissed.** Anything but `security` and `spec` findings. A `correctness`, `regressions`, `coherence` or `assumptions` finding stays dismissed only while the code it cites is unchanged.
+- **For how long.** 180 days. The review names an entry that no longer counts, and why.
+
+A dismissed finding is not hidden. It moves to `Not flagged` with the name of its file, and the `Tally` counts it as `Dismissed earlier`. The lenses never see the list, so they go on looking for the same problem elsewhere.
+
+To see all dismissals, renew the expired ones or delete some:
+
+<Strip cmd="/code-review:dismissals" />
+
+The question doesn't come up with `--auto` or `--fullAuto`, or when you review someone else's pull request.
+
 ## Apply fixes without the menu
 
 Auto mode is this plugin's own setting; Claude Code's auto permission mode does not turn it on.
