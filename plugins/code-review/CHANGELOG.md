@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `.html`, `.svelte` and `.astro` files are now judged by every lens, and style sheets (`.css`, `.scss`, `.sass`,
-  `.less`) by every lens except tests, objects & patterns and performance. Generated HTML is skipped.
+  `.less`) by every lens except tests, objects & patterns and performance. Generated HTML and
+  everything a report tool wrote, such as a committed `coverage/` directory, is skipped.
 
 ### Changed
 
