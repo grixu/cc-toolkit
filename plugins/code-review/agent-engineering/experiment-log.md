@@ -816,9 +816,10 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
   Medium: 64 files, 4,429 lines. Large: the code change of the baseline above, mostly Terraform, where `objects-patterns` is
   inactive, so four lenses. Its A scans are the ones unit 2 paid for.
 - Scoring: 634 findings and candidates, shuffled and stripped of their origin in seven groups (by change, comments apart from
-  the other lenses, the small change whole), then merged into issues and checked in the code by one LLM judge per group. A stable hit is a valid medium or high issue that both runs of an arm
-  reported, as a finding or a candidate; a lost one is in neither run of the other arm. The bar was fixed before the first
-  scan, the counting rules before the judge ran.
+  the other lenses, the small change whole), then merged into issues and checked in the code by one
+  LLM judge per group. A stable hit is a valid medium or high issue that both runs of an arm reported, as a finding or a
+  candidate; a lost one is in neither run of the other arm. The bar was fixed before the first scan, the counting rules
+  before the judge ran.
 
 | Per review, mean of two | A | B |
 |---|---|---|
@@ -838,5 +839,5 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
 - Not run: one scanner per directory slice (the plan's third arm), and k=3. Both were cut to keep the spend near $80; it was $57,
   without the reused scans.
 - Not answered: unit 2 left open whether full reading finds more. Both arms here read the same parts, so this run does not say.
-- Decision: keep one scanner per lens in `/start-cr`. fd3 still gives a change of at most three judged files and two parts to one scanner
-  for all lenses; that shortcut was not tested and stays.
+- Decision: keep one scanner per lens in `/start-cr`. fd3 still gives a change of at most three judged files and
+  two parts to one scanner for all lenses; that shortcut was not tested and stays.
