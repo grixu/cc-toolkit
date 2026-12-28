@@ -36,7 +36,9 @@ The highlighted column shows where it sits in the cycle.
 
 1. **Resolve the scope.** It finds the changed files against the base branch, or against a pull request's base.
 2. **Read the conventions.** It reads your project rules, such as `CLAUDE.md` and `.claude/rules/`, once for every lens. A finding that your rules allow is dropped.
-3. **Pick the lenses.** The change decides which lenses run, never a preference. Nine run on every change. Three depend on the input:
+3. **Pick the lenses.** The change decides which lenses run, never a preference. Nine run on every change. Five depend on the input:
+   - tests runs only on test and source files, style sheets aside;
+   - regressions runs only when the change modifies or deletes a file;
    - performance runs only on executable source files;
    - spec runs only on a spec you named or accepted;
    - hookify runs only when the project's `.claude/` holds an enabled rule that checks file edits.
