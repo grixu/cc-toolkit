@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { EXTERNAL_REVIEWS, contextArgument, readJson } from './review_context.mjs'
+import { EXTERNAL_REVIEWS, RECEIPT_BYTES, contextArgument, readJson } from './review_context.mjs'
 
 // One part has to fit one Read (25,000 tokens, 2,000 lines) and one shell output (~30,000
 // characters) on every host, with the line numbers those tools add.
@@ -19,15 +19,16 @@ const MAX_PART_BYTES = 24_000
 const MAX_PART_LINES = 1_500
 const LINE_NUMBER_BYTES = 8
 const TRAILER_BYTES = 80
+const MAX_PART_CONTENT_BYTES = MAX_PART_BYTES - TRAILER_BYTES
 
-// Read cuts a longer line without a word.
+// Read silently cuts a line longer than 2,000 characters.
 const MAX_LINE_CHARS = 1_800
 const MAX_SOURCE_LINE_CHARS = 5_000
 const CONTINUATION = '\\ continued: '
 
 const JSON_WIDTH = 160
 const ENV_TEMPLATES = new Set(['.env.example', '.env.sample', '.env.template', '.env.dist'])
-const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/
+const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@([^]*)$/
 
 function main() {
   const context = contextArgument()
@@ -46,6 +47,7 @@ function collectDiffs(scope) {
   const owners = lensesByFile(scope)
   const judged = new Map(scope.files.map((file) => [file.path, file]))
   const oldPaths = scope.diff_args ? renamedFrom(scope) : new Map()
+  const untracked = scope.diff_args ? untrackedPaths(scope.checkout) : new Set()
   const diffs = []
   const outside = []
 
@@ -56,12 +58,13 @@ function collectDiffs(scope) {
       continue
     }
 
-    const added = !scope.diff_args || isUntracked(judged.get(path) ?? skippedEntry(scope, path))
-    const text = added ? addedFileDiff(scope.checkout, path) : gitDiff(scope, path, oldPaths.get(path))
-    const diff = text && !/^(Binary files |GIT binary patch)/m.test(headerOf(text)) ? parseDiff(path, text) : null
+    const isWhollyAdded = !scope.diff_args || untracked.has(path)
+    const text = isWhollyAdded ? addedFileDiff(scope.checkout, path) : gitDiff(scope, path, oldPaths.get(path))
+    const sections = sectionsOf(path, parseSections(text))
 
-    if (diff) diffs.push({ ...diff, group: [...lenses].sort().join(' ') })
-    else outside.push({ path, reason: text ? 'binary' : 'no readable change' })
+    if (sections.length === 0) outside.push({ path, reason: 'no readable change' })
+    else if (sections.some(isBinary)) outside.push({ path, reason: 'binary' })
+    else diffs.push({ path, sections, ...summarize(sections), group: [...lenses].sort().join(' ') })
   }
   return { diffs, outside }
 }
@@ -87,14 +90,6 @@ function isRealEnvFile(path) {
   return name.startsWith('.env') && !ENV_TEMPLATES.has(name)
 }
 
-function skippedEntry(scope, path) {
-  return scope.skipped.find((file) => file.path === path)
-}
-
-function isUntracked(entry) {
-  return entry?.untracked === true
-}
-
 // A diff limited to the new path alone shows a renamed file as wholly added.
 function renamedFrom(scope) {
   const fields = git(scope.checkout, ['diff', '--no-relative', '--name-status', '-z', '-M', ...scope.diff_args]).split('\0')
@@ -107,9 +102,15 @@ function renamedFrom(scope) {
   return renames
 }
 
+function untrackedPaths(checkout) {
+  return new Set(git(checkout, ['ls-files', '--others', '--exclude-standard', '--full-name', '-z']).split('\0'))
+}
+
+// Naming the old path of a file that used to be a real env file would print its removed secrets.
 function gitDiff(scope, path, oldPath) {
-  const paths = [oldPath, path].filter(Boolean)
-  return git(scope.checkout, ['diff', '--no-relative', '-U3', '-M', '--no-color', '--no-ext-diff', '--no-textconv', ...scope.diff_args, '--', ...paths])
+  const paths = oldPath && !isRealEnvFile(oldPath) ? [oldPath, path] : [path]
+  const readable = ['-U3', '-M', '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short']
+  return git(scope.checkout, ['diff', '--no-relative', ...readable, ...scope.diff_args, '--', ...paths])
 }
 
 function git(checkout, args) {
@@ -118,7 +119,7 @@ function git(checkout, args) {
 }
 
 function addedFileDiff(checkout, path) {
-  const content = readUntracked(resolve(checkout, path))
+  const content = readWorkingCopy(resolve(checkout, path))
   if (content === null) return ''
 
   const header = [`diff --git a/${path} b/${path}`, 'new file']
@@ -133,7 +134,7 @@ function addedFileDiff(checkout, path) {
 }
 
 // A link's target may sit outside the checkout, so its text is the change, as git records it.
-function readUntracked(file) {
+function readWorkingCopy(file) {
   try {
     return lstatSync(file).isSymbolicLink() ? readlinkSync(file) : readFileSync(file, 'utf8')
   } catch {
@@ -141,26 +142,48 @@ function readUntracked(file) {
   }
 }
 
-function headerOf(text) {
-  const firstHunk = text.search(/^@@ /m)
-  return firstHunk < 0 ? text : text.slice(0, firstHunk)
+// A file whose type changed comes as two sections, a deletion and an addition.
+function parseSections(text) {
+  const sections = []
+  let oldLeft = 0
+  let newLeft = 0
+
+  for (const line of text.replace(/\n$/, '').split('\n')) {
+    const section = sections.at(-1)
+    const opening = line.match(HUNK_HEADER)
+
+    if (line.startsWith('\\')) {
+      section.hunks.at(-1).rows.at(-1).text.push(line)
+    } else if (oldLeft > 0 || newLeft > 0) {
+      section.hunks.at(-1).rows.push(toRow(line))
+      if (line[0] !== '+') oldLeft--
+      if (line[0] !== '-') newLeft--
+    } else if (line.startsWith('diff --git ')) {
+      sections.push({ header: [line], hunks: [] })
+    } else if (opening) {
+      section.hunks.push(openHunk(opening))
+      oldLeft = Number(opening[2] ?? 1)
+      newLeft = Number(opening[4] ?? 1)
+    } else {
+      section?.header.push(line)
+    }
+  }
+  return sections
 }
 
-function parseDiff(path, text) {
-  const lines = text.replace(/\n$/, '').split('\n')
-  const firstHunk = lines.findIndex((line) => HUNK_HEADER.test(line))
-  const header = firstHunk < 0 ? lines : lines.slice(0, firstHunk)
-  const hunks = []
+// Git also prints the files under a path that is a directory on one side of the change.
+function sectionsOf(path, sections) {
+  const own = sections.length > 1 ? sections.filter(({ header }) => header[0].endsWith(` b/${path}`)) : sections
+  return own.map((section) => ({ ...section, path }))
+}
 
-  for (const line of firstHunk < 0 ? [] : lines.slice(firstHunk)) {
-    const opening = line.match(HUNK_HEADER)
-    if (opening) hunks.push(openHunk(opening))
-    else if (line.startsWith('\\')) hunks.at(-1).rows.at(-1).text.push(line)
-    else hunks.at(-1).rows.push(toRow(line))
-  }
+function isBinary({ header }) {
+  return header.some((line) => line.startsWith('Binary files '))
+}
 
-  const rows = hunks.flatMap((hunk) => hunk.rows)
-  return { path, header, hunks, added: countSign(rows, '+'), removed: countSign(rows, '-'), cut: rows.some((row) => row.cut) }
+function summarize(sections) {
+  const rows = sections.flatMap(({ hunks }) => hunks).flatMap((hunk) => hunk.rows)
+  return { added: countSign(rows, '+'), removed: countSign(rows, '-'), cut: rows.some((row) => row.cut) }
 }
 
 // Git writes the line before the gap when a side has no lines.
@@ -175,15 +198,25 @@ function openHunk([, oldStart, oldCount, newStart, newCount, heading]) {
 
 function toRow(line) {
   const cut = line.length > MAX_SOURCE_LINE_CHARS
-  const kept = cut ? line.slice(0, MAX_SOURCE_LINE_CHARS) : line
-  const text = [kept.slice(0, MAX_LINE_CHARS)]
-  for (let at = MAX_LINE_CHARS; at < kept.length; at += MAX_LINE_CHARS) text.push(CONTINUATION + kept.slice(at, at + MAX_LINE_CHARS))
+  const [kept] = chunksOf(line, MAX_SOURCE_LINE_CHARS)
+
+  const text = chunksOf(kept, MAX_LINE_CHARS).map((chunk, i) => (i === 0 ? chunk : CONTINUATION + chunk))
   if (cut) text.push(`\\ cut here: the line has ${line.length} characters`)
+
   return { sign: line[0], text, cut }
+}
+
+// The lookbehind keeps both halves of an emoji in one chunk.
+function chunksOf(text, size) {
+  return text.match(new RegExp(`[^]{1,${size}}(?<![\\uD800-\\uDBFF])`, 'g')) ?? ['']
 }
 
 function countSign(rows, sign) {
   return rows.filter((row) => row.sign === sign).length
+}
+
+function countRowsWithout(rows, sign) {
+  return rows.length - countSign(rows, sign)
 }
 
 // Files read by the same lenses share parts, so a lens reads few lines that are not its own. A change
@@ -191,13 +224,13 @@ function countSign(rows, sign) {
 function pack(diffs) {
   const packer = new Packer()
   const ordered = [...diffs].sort((a, b) => compare(a.group, b.group) || compare(a.path, b.path))
-  const fitsOnePart = fits(ordered.flatMap(wholeFile))
+  const fitsOnePart = fits(ordered.flatMap(({ sections }) => sections).flatMap(wholeSection))
 
   let group = null
   for (const diff of ordered) {
     if (!fitsOnePart && diff.group !== group) packer.startPart()
     group = diff.group
-    packer.add(diff)
+    diff.sections.forEach((section) => packer.add(section))
   }
   return packer.parts.filter((part) => part.pieces.length > 0)
 }
@@ -206,12 +239,16 @@ function compare(a, b) {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
-function wholeFile(diff) {
-  return [...diff.header, ...diff.hunks.flatMap(renderHunk)]
+function wholeSection({ header, hunks }) {
+  return [...header, ...hunks.flatMap(renderHunk)]
 }
 
 function fits(lines) {
-  return lines.length <= MAX_PART_LINES && byteCost(lines) <= MAX_PART_BYTES - TRAILER_BYTES
+  return isWithinPartLimits(lines.length, byteCost(lines))
+}
+
+function isWithinPartLimits(lineCount, bytes) {
+  return lineCount <= MAX_PART_LINES && bytes <= MAX_PART_CONTENT_BYTES
 }
 
 function byteCost(lines) {
@@ -219,90 +256,98 @@ function byteCost(lines) {
 }
 
 function renderHunk({ oldLine, newLine, heading, rows }) {
-  const oldCount = rows.filter((row) => row.sign !== '+').length
-  const newCount = rows.filter((row) => row.sign !== '-').length
+  const oldCount = countRowsWithout(rows, '+')
+  const newCount = countRowsWithout(rows, '-')
   const oldStart = oldCount === 0 ? oldLine - 1 : oldLine
   const newStart = newCount === 0 ? newLine - 1 : newLine
   return [`@@ -${oldStart},${oldCount} +${newStart},${newCount} @@${heading}`, ...rows.flatMap((row) => row.text)]
 }
 
 class Packer {
-  parts = [{ lines: [], pieces: [] }]
+  parts = [emptyPart()]
 
   get current() {
     return this.parts.at(-1)
   }
 
   startPart() {
-    if (this.current.pieces.length > 0) this.parts.push({ lines: [], pieces: [] })
+    if (this.current.pieces.length > 0) this.parts.push(emptyPart())
   }
 
-  add(diff) {
-    const whole = wholeFile(diff)
+  add(section) {
+    const whole = wholeSection(section)
     if (!this.hasRoom(whole)) this.startPart()
-    if (this.hasRoom(whole)) this.append(diff, whole, diff.added + diff.removed)
-    else diff.hunks.forEach((hunk) => this.addHunk(diff, hunk))
+    if (this.hasRoom(whole)) this.append(section, whole, section.hunks)
+    else section.hunks.forEach((hunk) => this.addHunk(section, hunk))
   }
 
-  addHunk(diff, hunk) {
-    if (!this.hasRoom(this.withHeader(diff, renderHunk(hunk)))) this.startPart()
+  addHunk(section, hunk) {
+    if (!this.hasRoom(this.withHeader(section, renderHunk(hunk)))) this.startPart()
 
     let rest = hunk
     while (rest.rows.length > 0) {
       const isFresh = this.current.pieces.length === 0
-      const count = Math.max(this.rowsThatFit(diff, rest), isFresh ? 1 : 0)
+      const count = Math.max(this.rowsThatFit(section, rest), isFresh ? 1 : 0)
       if (count === 0) {
         this.startPart()
         continue
       }
       const [head, tail] = splitHunk(rest, count)
-      this.append(diff, this.withHeader(diff, renderHunk(head)), changedRows(head))
+      this.append(section, this.withHeader(section, renderHunk(head)), [head])
       rest = tail
     }
   }
 
   // Costs rows one by one: rendering every candidate length would be quadratic on a large file.
-  rowsThatFit(diff, hunk) {
-    const opening = [...this.withHeader(diff, []), renderHunk(hunk)[0]]
+  rowsThatFit(section, hunk) {
+    const opening = [...this.withHeader(section, []), renderHunk(hunk)[0]]
     let bytes = byteCost(this.current.lines) + byteCost(opening)
     let lines = this.current.lines.length + opening.length
 
     const firstOver = hunk.rows.findIndex((row) => {
       bytes += byteCost(row.text)
       lines += row.text.length
-      return lines > MAX_PART_LINES || bytes > MAX_PART_BYTES - TRAILER_BYTES
+      return !isWithinPartLimits(lines, bytes)
     })
     return firstOver < 0 ? hunk.rows.length : firstOver
   }
 
-  withHeader(diff, lines) {
-    return this.current.pieces.at(-1)?.path === diff.path ? lines : [...diff.header, ...lines]
+  withHeader(section, lines) {
+    return this.current.lastSection === section ? lines : [...section.header, ...lines]
   }
 
   hasRoom(lines) {
     return fits([...this.current.lines, ...lines])
   }
 
-  append(diff, lines, changed) {
+  append(section, lines, hunks) {
     const { pieces } = this.current
+    const changedLines = countChangedRows(hunks)
+
     this.current.lines.push(...lines)
-    if (pieces.at(-1)?.path === diff.path) pieces.at(-1).lines += changed
-    else pieces.push({ path: diff.path, lines: changed })
+    this.current.lastSection = section
+    if (pieces.at(-1)?.path === section.path) pieces.at(-1).changedLines += changedLines
+    else pieces.push({ path: section.path, changedLines })
   }
+}
+
+function emptyPart() {
+  return { lines: [], pieces: [], lastSection: null }
 }
 
 function splitHunk(hunk, count) {
   const head = { ...hunk, rows: hunk.rows.slice(0, count) }
   const tail = {
     ...hunk,
-    oldLine: hunk.oldLine + head.rows.filter((row) => row.sign !== '+').length,
-    newLine: hunk.newLine + head.rows.filter((row) => row.sign !== '-').length,
+    oldLine: hunk.oldLine + countRowsWithout(head.rows, '+'),
+    newLine: hunk.newLine + countRowsWithout(head.rows, '-'),
     rows: hunk.rows.slice(count),
   }
   return [head, tail]
 }
 
-function changedRows({ rows }) {
+function countChangedRows(hunks) {
+  const rows = hunks.flatMap((hunk) => hunk.rows)
   return countSign(rows, '+') + countSign(rows, '-')
 }
 
@@ -313,7 +358,7 @@ function writeParts(context, parts, diffs) {
 
   const index = parts.map(({ lines, pieces }, i) => {
     const number = i + 1
-    const receipt = randomBytes(4).toString('hex')
+    const receipt = randomBytes(RECEIPT_BYTES).toString('hex')
     const trailer = `# end of part ${number} of ${parts.length} · receipt ${receipt}`
     writeFileSync(join(directory, partName(number)), [...lines, trailer].join('\n') + '\n')
     return { number, receipt, files: pieces }
@@ -370,7 +415,8 @@ function fillLines(items, indent) {
   items.forEach((item, i) => {
     const text = i < items.length - 1 ? `${item},` : item
     const last = lines.at(-1)
-    if (last && !last.includes('\n') && !text.includes('\n') && last.length + text.length < JSON_WIDTH) lines[lines.length - 1] = `${last} ${text}`
+    const fitsOnLastLine = last && !last.includes('\n') && !text.includes('\n') && last.length + text.length < JSON_WIDTH
+    if (fitsOnLastLine) lines[lines.length - 1] = `${last} ${text}`
     else lines.push(text)
   })
   return lines.map((line) => indent + line).join('\n')

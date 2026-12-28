@@ -5,10 +5,12 @@
 //
 // Prints JSON: `lenses`, each with `files` and `lines` as read/total, `missing_parts`, `cut` (files with
 // a line too long to show whole) and `unknown_receipts`; and `lines`, the changed lines read by every lens
-// that owns them. It never prints a receipt: a scanner runs this too, and could copy one it never read.
+// that owns them, among the lenses reported. It never prints a receipt: a scanner runs this too, and could copy one it never read.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { EXTERNAL_REVIEWS, contextArgument, optionalArgument, readJson } from './review_context.mjs'
+import { EXTERNAL_REVIEWS, RECEIPT_BYTES, contextArgument, optionalArgument, readJson } from './review_context.mjs'
+
+const RECEIPT = new RegExp(`\\b[0-9a-f]{${RECEIPT_BYTES * 2}}\\b`, 'g')
 
 function main() {
   const context = contextArgument()
@@ -31,7 +33,7 @@ function listedReceipts(context, lens) {
     // A lens without an output read nothing; whether it reported at all is the merge's check.
   }
   const line = output.match(/^Receipts:(.*)$/m)?.[1] ?? ''
-  return new Set(line.match(/\b[0-9a-f]{8}\b/g) ?? [])
+  return new Set(line.match(RECEIPT) ?? [])
 }
 
 function measure({ lens, files }, parts, cut, receipts) {
@@ -40,13 +42,15 @@ function measure({ lens, files }, parts, cut, receipts) {
     .map((part) => ({ ...part, files: part.files.filter(({ path }) => owned.has(path)) }))
     .filter((part) => part.files.length > 0)
   const missing = ownParts.filter(({ receipt }) => !receipts.has(receipt))
-  const missingPaths = pathsIn(missing)
   const known = new Set(parts.map(({ receipt }) => receipt))
+
+  const ownFileCount = pathsIn(ownParts).size
+  const ownLineCount = linesIn(ownParts)
 
   const report = {
     lens,
-    files: { read: pathsIn(ownParts).size - missingPaths.size, total: pathsIn(ownParts).size },
-    lines: { read: linesIn(ownParts) - linesIn(missing), total: linesIn(ownParts) },
+    files: { read: ownFileCount - pathsIn(missing).size, total: ownFileCount },
+    lines: { read: ownLineCount - linesIn(missing), total: ownLineCount },
     missing_parts: missing.map(({ number }) => number),
     cut: cut.filter((path) => owned.has(path)),
     unknown_receipts: [...receipts].filter((receipt) => !known.has(receipt)).length,
@@ -59,20 +63,20 @@ function pathsIn(parts) {
 }
 
 function linesIn(parts) {
-  return parts.flatMap(({ files }) => files).reduce((sum, { lines }) => sum + lines, 0)
+  return parts.flatMap(({ files }) => files).reduce((sum, { changedLines }) => sum + changedLines, 0)
 }
 
 function readByEveryOwner(readings, parts) {
-  const total = { read: 0, total: 0 }
+  const coverage = { read: 0, total: 0 }
   for (const { number, files } of parts) {
-    for (const { path, lines } of files) {
+    for (const { path, changedLines } of files) {
       const owners = readings.filter(({ owned }) => owned.has(path))
       if (owners.length === 0) continue
-      total.total += lines
-      if (owners.every(({ report }) => !report.missing_parts.includes(number))) total.read += lines
+      coverage.total += changedLines
+      if (owners.every(({ report }) => !report.missing_parts.includes(number))) coverage.read += changedLines
     }
   }
-  return total
+  return coverage
 }
 
 main()

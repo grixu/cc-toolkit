@@ -5,8 +5,10 @@ import { parseArgs } from 'node:util'
 // They ride the lens-file channel but read the change through their own harness.
 export const EXTERNAL_REVIEWS = ['codex', 'omp']
 
+export const RECEIPT_BYTES = 4
+
 export function contextArgument() {
-  return requiredArgument('context')
+  return parsed().context ?? fail('--context is required')
 }
 
 export function optionalArgument(name) {
@@ -19,10 +21,6 @@ export function readJson(path) {
   } catch (error) {
     fail(`cannot read ${path}: ${error.message}`)
   }
-}
-
-function requiredArgument(name) {
-  return parsed()[name] ?? fail(`--${name} is required`)
 }
 
 function parsed() {

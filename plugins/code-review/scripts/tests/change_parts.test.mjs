@@ -46,6 +46,16 @@ test('a large file is split into parts that each fit one read and lose no change
   assert.deepEqual(changedLines(parts), changedLines([git('diff', 'HEAD~1..HEAD')]))
 })
 
+test('a part of short lines stops at the line limit of one read', () => {
+  commit({ 'src/short.ts': '' })
+  commit({ 'src/short.ts': 'x\n'.repeat(3_000) })
+
+  const { parts } = split({ security: ['src/short.ts'] })
+
+  parts.forEach(assertFitsOneRead)
+  assert.equal(changedLines(parts).length, 3_000)
+})
+
 test('every split part is a diff git can read, with line numbers of the real file', () => {
   const before = Array.from({ length: 4_000 }, (_, i) => `line ${i + 1} with some text to fill the row`)
   const after = before.map((line, i) => (i % 3 === 0 ? line.toUpperCase() : line))
@@ -55,8 +65,9 @@ test('every split part is a diff git can read, with line numbers of the real fil
   const { parts } = split({ security: ['src/big.ts'] })
 
   assert.ok(parts.length > 1)
-  assert.equal(parts.map(numstat).reduce((sum, stat) => sum + stat.added, 0), 1_334)
-  for (const { newLine, text } of parts.flatMap(addedLinesWithNumbers)) assert.equal(after[newLine - 1], text)
+  assert.equal(parts.map(addedByGit).reduce((sum, added) => sum + added, 0), 1_334)
+  for (const { number, text } of parts.flatMap((part) => numberedSide(part, '+'))) assert.equal(after[number - 1], text)
+  for (const { number, text } of parts.flatMap((part) => numberedSide(part, '-'))) assert.equal(before[number - 1], text)
 })
 
 test('files with the same lenses share parts, so a lens skips the parts it does not own', () => {
@@ -71,15 +82,17 @@ test('files with the same lenses share parts, so a lens skips the parts it does 
   assert.equal(coherence.length, scope.parts)
 })
 
-test('a renamed file shows only the lines that changed', () => {
-  commit({ 'src/old.ts': numbered('same', 50) })
-  git('mv', 'src/old.ts', 'src/new.ts')
-  commit({ 'src/new.ts': numbered('same', 50) + 'one more\n' })
+test('each renamed file shows only the lines that changed', () => {
+  commit({ 'src/a-old.ts': numbered('same', 50), 'src/b.ts': 'old\n', 'src/c-old.ts': numbered('other', 50) })
+  git('mv', 'src/a-old.ts', 'src/a-new.ts')
+  git('mv', 'src/c-old.ts', 'src/c-new.ts')
+  commit({ 'src/a-new.ts': numbered('same', 50) + 'more\n', 'src/b.ts': 'new\n', 'src/c-new.ts': numbered('other', 50) + 'more\n' })
 
-  const { scope, parts } = split({ security: ['src/new.ts'] })
+  const { scope, parts } = split({ security: ['src/a-new.ts', 'src/b.ts', 'src/c-new.ts'] })
 
-  assert.match(parts[0], /rename from src\/old\.ts/)
-  assert.equal(scope.files[0].added, 1)
+  assert.match(parts[0], /rename from src\/a-old\.ts/)
+  assert.match(parts[0], /rename from src\/c-old\.ts/)
+  assert.deepEqual(scope.files.map(({ added, removed }) => [added, removed]), [[1, 0], [1, 1], [1, 0]])
 })
 
 test('a deleted file shows its removed lines', () => {
@@ -89,10 +102,11 @@ test('a deleted file shows its removed lines', () => {
 
   const { parts } = split({ regressions: ['src/gone.ts'] })
 
+  assert.match(parts[0], /^@@ -1,1 \+0,0 @@$/m)
   assert.match(parts[0], /^-guard\(\)$/m)
 })
 
-test('untracked files, named paths and links read as added lines', () => {
+test('a named file and a link read as added lines when the review has no diff', () => {
   writeFileSync(join(checkout, 'new.ts'), 'one\ntwo')
   symlinkSync('/etc/hosts', join(checkout, 'link'))
 
@@ -101,6 +115,61 @@ test('untracked files, named paths and links read as added lines', () => {
   assert.match(parts[0], /@@ -0,0 \+1,2 @@\n\+one\n\+two\n\\ No newline/)
   assert.match(parts[0], /^\+\/etc\/hosts$/m)
   assert.deepEqual(scope.files.map((file) => file.added), [2, 1])
+})
+
+test('an untracked file beside a tracked change reads as added lines, whether judged or skipped', () => {
+  commit({ 'src/a.ts': 'old\n' })
+  writeFileSync(join(checkout, 'src/a.ts'), 'new\n')
+  writeFileSync(join(checkout, 'new.ts'), 'judged\n')
+  writeFileSync(join(checkout, 'README.md'), 'skipped\n')
+
+  const { scope, parts } = split(
+    { coherence: ['src/a.ts', 'new.ts', 'README.md'] },
+    {
+      diff_args: ['HEAD'],
+      files: [{ path: 'src/a.ts' }, { path: 'new.ts', untracked: true }],
+      skipped: [{ path: 'README.md', reason: 'documentation' }],
+    },
+  )
+
+  assert.match(parts.join(''), /^\+judged$/m)
+  assert.match(parts.join(''), /^\+skipped$/m)
+  assert.deepEqual(scope.outside_parts, [])
+})
+
+test('a file that became a link shows both the deleted lines and the new target', () => {
+  commit({ 'config.ts': 'one\ntwo\n' })
+  rmSync(join(checkout, 'config.ts'))
+  symlinkSync('shared/config.ts', join(checkout, 'config.ts'))
+  commit({})
+
+  const { scope, parts } = split({ regressions: ['config.ts'] })
+
+  assert.deepEqual(changedLines(parts), changedLines([git('diff', 'HEAD~1..HEAD')]))
+  assert.deepEqual([scope.files[0].added, scope.files[0].removed], [1, 2])
+})
+
+test('a file replaced by a directory of the same name keeps each path to its own lines', () => {
+  commit({ hooks: 'old hook\n' })
+  rmSync(join(checkout, 'hooks'))
+  commit({ 'hooks/index.ts': 'new hook\n' })
+
+  const { scope, parts } = split({ regressions: ['hooks', 'hooks/index.ts'] })
+
+  assert.deepEqual(changedLines(parts).sort(), ['+new hook', '-old hook'])
+  assert.deepEqual(scope.files.map(({ added, removed }) => [added, removed]), [[0, 1], [1, 0]])
+})
+
+test('a real env file renamed to a template never shows the secrets it held', () => {
+  const settings = Array.from({ length: 20 }, (_, i) => `SETTING_${i}=on\n`).join('')
+  commit({ '.env': settings + 'TOKEN=secret\n' })
+  rmSync(join(checkout, '.env'))
+  commit({ '.env.example': settings + 'TOKEN=\n' })
+
+  const { parts } = split({ security: ['.env.example'] })
+
+  assert.match(parts.join(''), /^\+TOKEN=$/m)
+  assert.doesNotMatch(parts.join(''), /secret/)
 })
 
 test('a path with spaces and non-ASCII letters keeps its name', () => {
@@ -122,6 +191,16 @@ test('a long line is wrapped whole, and an over-long one is cut and reported', (
   assert.match(parts.join(''), /x+END/)
   assert.doesNotMatch(parts.join(''), /y+END/)
   assert.deepEqual(coverage().lenses[0].cut, ['b.ts'])
+})
+
+test('a long line of emoji is wrapped between characters', () => {
+  commit({ 'a.ts': '' })
+  commit({ 'a.ts': '😀'.repeat(2_000) + '\n' })
+
+  const { parts } = split({ security: ['a.ts'] })
+
+  parts.forEach(assertFitsOneRead)
+  assert.equal(parts.join('').match(/😀/g).length, 2_000)
 })
 
 test('env files, binaries and what only the spec lens reads stay outside the parts, with a reason', () => {
@@ -154,6 +233,16 @@ test('scope.json stays readable in one tool call on a change of many files', () 
   assert.ok(lines.length < MAX_READ_LINES)
 })
 
+test('an external review gets no parts and no coverage row', () => {
+  commit({ 'a.ts': 'old\n' })
+  commit({ 'a.ts': 'new\n' })
+
+  const { scope } = split({ security: ['a.ts'], codex: ['a.ts'] })
+
+  assert.deepEqual(partsByLens(scope), { security: [1], codex: undefined })
+  assert.deepEqual(coverage().lenses.map(({ lens }) => lens), ['security'])
+})
+
 test('coverage counts only the parts whose receipt a lens lists, and never prints a receipt', () => {
   commit({ 'src/big.ts': '', 'docs/a.md': '' })
   commit({ 'src/big.ts': numbered('new', 3_000), 'docs/a.md': 'text\n' })
@@ -162,15 +251,19 @@ test('coverage counts only the parts whose receipt a lens lists, and never print
   const { security, coherence } = partsByLens(scope)
 
   report('security', security.map((number) => receipts[number - 1]))
-  report('coherence', [...coherence.slice(1).map((number) => receipts[number - 1]), 'deadbeef'])
+  const [missed, ...received] = coherence.filter((number) => security.includes(number))
+  const ownAlone = coherence.filter((number) => !security.includes(number))
+  report('coherence', [...[...received, ...ownAlone].map((number) => receipts[number - 1]), 'deadbeef'])
 
   const measured = coverage()
   const [securityRow, coherenceRow] = ['security', 'coherence'].map((lens) => measured.lenses.find((row) => row.lens === lens))
   assert.deepEqual(securityRow.lines, { read: 3_000, total: 3_000 })
-  assert.deepEqual(coherenceRow.missing_parts, [coherence[0]])
+  assert.deepEqual(coherenceRow.missing_parts, [missed])
+  assert.deepEqual(coherenceRow.files, { read: 1, total: 2 })
   assert.equal(coherenceRow.unknown_receipts, 1)
   assert.equal(measured.lines.total, 3_001)
-  assert.ok(measured.lines.read < 3_001)
+  assert.equal(measured.lines.read, 3_001 - changedLines([parts[missed - 1]]).length)
+  assert.deepEqual(coverage('security').lenses, [securityRow])
   for (const receipt of receipts) assert.ok(!JSON.stringify(measured).includes(receipt))
 })
 
@@ -252,19 +345,18 @@ function assertFitsOneRead(part) {
   assert.ok(lines.every((line) => line.length <= MAX_READ_LINE_CHARS))
 }
 
-function numstat(part) {
-  const [added, removed] = execFileSync('git', ['apply', '--numstat', '-'], { input: part, encoding: 'utf8' }).split('\t')
-  return { added: Number(added), removed: Number(removed) }
+function addedByGit(part) {
+  const [added] = execFileSync('git', ['apply', '--numstat', '-'], { input: part, encoding: 'utf8' }).split('\t')
+  return Number(added)
 }
 
-function addedLinesWithNumbers(part) {
+function numberedSide(part, sign) {
   const lines = []
-  let newLine = 0
+  let next = 0
   for (const line of part.split('\n')) {
-    const opening = line.match(/^@@ -\S+ \+(\d+)/)
-    if (opening) newLine = Number(opening[1])
-    else if (newLine > 0 && line.startsWith('+')) lines.push({ newLine: newLine++, text: line.slice(1) })
-    else if (newLine > 0 && line.startsWith(' ')) newLine++
+    const opening = line.match(/^@@ -(\d+)\S* \+(\d+)/)
+    if (opening) next = Number(sign === '-' ? opening[1] : opening[2])
+    else if (next > 0 && (line[0] === sign || line[0] === ' ')) lines.push({ number: next++, text: line.slice(1) })
   }
   return lines
 }
