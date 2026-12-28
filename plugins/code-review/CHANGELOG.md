@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A changed file with a non-ASCII name is reviewed. Before, git's escaped form of the path named no file.
+- A file name that is not valid UTF-8 no longer risks stopping the review.
 
 ## [0.20.0] - 2026-12-27
 
