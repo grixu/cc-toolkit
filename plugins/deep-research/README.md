@@ -2,7 +2,7 @@
 
 Deep Research answers a research question with a cited, checked report. It plans what the answer must cover, reads the web in parallel, checks every claim against the text it came from, closes the gaps it finds, and writes the report once. The result is one self-contained HTML page, published as a private Claude artifact or saved as a file.
 
-It is separate from Claude Code's built-in `/deep-research` and from this marketplace's `researcher` plugin.
+It is separate from Claude Code's built-in `/deep-research`.
 
 ## Install
 
