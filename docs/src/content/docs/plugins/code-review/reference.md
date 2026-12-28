@@ -13,7 +13,7 @@ sidebar:
 | Argument | What it does |
 |---|---|
 | `paths...` | Reviews these files or directories in full instead of the branch diff. |
-| `--base <branch>` | Measures the change against this branch. Without it: the upstream branch, `origin/main`, `origin/master`, `main`, then `master`. |
+| `--base <branch>` | Measures the change against this branch. Without it: the upstream branch, `origin/main`, `origin/master`, `main`, then `master`. On a branch cut from another open branch the review [asks](/plugins/code-review/start-cr/#review-one-layer-of-a-stack) whether to start there or at the trunk. |
 | `--spec <path>` | Adds the spec lens for a local spec file. A URL or a ticket ID is not accepted; the review asks for a local path. |
 | `--pr <number>` | Reviews a GitHub pull request's head against its base, using `gh`. Takes no paths and no `--base`. |
 | `--since-last` | When the branch was reviewed before, covers only what changed since then, without asking. |
@@ -34,9 +34,9 @@ The change and the spec decide which run; see [How it works](/plugins/code-revie
 |---|---|
 | `git` | The change is read from git. |
 | `python3` | The bundled `get_changes.py` script finds the changed files and resolves the base. |
-| `node` | Optional. Cuts the change into parts, measures how much of it each lens read, keeps the review history and reads the dismissed findings. Without it the `Tally` says `Lines: not measured`, every review covers everything and dismissed findings come back. |
+| `node` | Optional. Cuts the change into parts, measures how much of it each lens read, keeps the review history, reads the dismissed findings and recognises a stack of branches. Without it the `Tally` says `Lines: not measured`, every review covers everything and dismissed findings come back. |
 | `Agent` tool | Each lens runs as its own sub-agent. Without it, `start-cr` says so before doing anything. |
-| `gh` | Only for `--pr`, and to detect that the current branch is someone else's open pull request. |
+| `gh` | Only for `--pr`, to detect that the current branch is someone else's open pull request, and to find the pull requests of a stack. |
 
 Table 2. What the review needs
 

@@ -143,6 +143,16 @@ same entry with `"lens": "omp"` — only when that list is not empty, and never 
 `empty` change `ready`. On `status: empty`, write `scope.json` with empty lists and the `alternate` object
 the script returned, so the caller can read what you saw.
 
+**Record the stack** the branch belongs to, once `scope.json` is written and the status is `ready`:
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/stack_layers.mjs record --context <dir>
+```
+
+It adds `stack` to `scope.json`: the branches below and above this one that are not merged yet, and the files a layer
+above changes too, for `cr-merge`. It never changes what the review covers, which `--base` decided. A branch that stands
+alone gets none, and a command that fails leaves the review without one.
+
 **With `--since-last`**, once `scope.json` is written and the status is `ready`:
 
 ```bash

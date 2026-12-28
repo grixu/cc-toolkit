@@ -246,6 +246,17 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
 
   Earlier findings are not channel entries: they stay outside the Reconciliation sum, except that a
   `Not flagged` entry of theirs counts in `L`. A still-open one is graded, classed and tallied like any other.
+- **A later layer may already have changed the code.** `stack.later` in `scope.json` lists the reviewed files that a
+  branch built on this one changes too: the `path`, the `branches` that do, and the `head` commit of the last of them. For
+  every finding and comment verdict you keep in such a file, KEEP aside, read `git show <head>:<path>` and find the cited
+  code there. When `stack.notes` calls one of the layers above behind, read the version of each of the `branches`, since the last one may lack a
+  fix the others have:
+  - **The defect is gone** → the bullet stays, because this layer can merge first, and it ends `(fixed in <branch>)`.
+  - **The defect stands and its lines were rewritten**, or the file is not there any more → it ends `(rewritten in <branch>)`.
+  - **The cited lines are the same** → no mark.
+
+  `<branch>` is the lowest of the `branches` whose own version shows it, read at that branch's `head` in `stack.above`. The
+  mark goes after everything else in the bullet but `(from <date>)`. It changes the class of the fix, never the severity.
 - **Comment verdicts are not re-graded** and are **not** mapped to severities. The
   two vocabularies stay side by side; there is no severity↔verdict mapping
   anywhere in a review.
@@ -313,6 +324,11 @@ narrowed parameter list, a merged type and a new shared test module as Safe appl
 and a Safe import from a test helper came back as the next review's `dependency-direction`
 finding. Before offering a fix that adds an import, hold the new edge to the `module` rules as
 if the change had made it.
+
+**A layer above decides first.** A bullet that ends `(fixed in <branch>)` is `report-only`: the fix exists, and a second one
+here would conflict with it. One that ends `(rewritten in <branch>)` is `structural` at least, whatever its rule, and says in
+its option that the layer above will conflict with the fix. With nobody to ask, as in `cr-merge`, it is `report-only` too:
+a caller there applies structural fixes unattended.
 
 **Security is never a Safe fix.** However small the edit looks — a bound parameter, a
 removed literal — it changes behaviour at a boundary, so a `security` finding always
@@ -388,7 +404,7 @@ each when one is a real problem with no rule to land on; omit when empty>
 **Spec met:**
 - <spec path>:L<lines> — "<short quote>" → <path>:L<lines>
 
-**Tally:** N quality findings (H high · M medium · K nit) · C comments (X remove · Y rewrite · Z move · V add · W keep) · F files. Lenses: L of A (skipped: <lens> — <reason>; partial: <lens> — <K> of <M> files; search blocked: <lens> — <what>). Lines: <X> of <Y> changed lines read by every lens that owns them. Incremental: <X> of <Y> files new since <date>. Dismissed earlier: <n>. External review: <id>, … · skipped: <id> — <reason>; …. Spec: R of T requirements met. Change types: <backend> — <typed> of <of> source files typed. Skipped: <files + reason>.
+**Tally:** N quality findings (H high · M medium · K nit) · C comments (X remove · Y rewrite · Z move · V add · W keep) · F files. Lenses: L of A (skipped: <lens> — <reason>; partial: <lens> — <K> of <M> files; search blocked: <lens> — <what>). Lines: <X> of <Y> changed lines read by every lens that owns them. Incremental: <X> of <Y> files new since <date>. Stack: <this layer or range>. Dismissed earlier: <n>. External review: <id>, … · skipped: <id> — <reason>; …. Spec: R of T requirements met. Change types: <backend> — <typed> of <of> source files typed. Skipped: <files + reason>.
 ```
 
 A filled-in report reads like this:
@@ -484,7 +500,7 @@ Rules for filling it in:
   `Tally` counts the met lines as rendered. With a spec given and nothing met, the block is
   one `- none` bullet. When `incremental` left the `spec` Lens inactive, nothing was checked: omit the
   block, and the `Spec` clause of the `Tally` reads `Spec: not checked again, nothing new since <date>`.
-- **A finding from an earlier review ends `(from <YYYY-MM-DD>)`**, after everything else in its bullet.
+- **A finding from an earlier review ends `(from <YYYY-MM-DD>)`**, after everything else in its bullet, a layer mark included.
   The next review reads the date back from there.
 - **Resolved findings only.** The body lists confirmed findings; a refuted one goes in
   `Not flagged` as a Scanner false positive.
@@ -510,7 +526,10 @@ Rules for filling it in:
   every lens that owns them`, the coverage check's own `lines`, or `Lines: not measured — <reason>`
   when the change was not cut into parts or the check failed. When `scope.json` has `incremental`,
   add `Incremental: <new> of <total> files new since <since>` from it; `Lines` then counts the new
-  files alone. When a dismissal matched, add `Dismissed earlier: <n>`, the `dismissed:` entries in `Not flagged`, in a
+  files alone. When it has `stack`, add `Stack: layer <n> of <m>, on <the branch below>`, with uncommitted work alone
+  (`base` is `null`) `Stack: uncommitted work on layer <n> of <m>`, or, when `base` is not
+  `stack.current.base`, `Stack: <trunk> to layer <n> of <m>`; `n` counts from the bottom, and the bottom layer is `on <trunk>`.
+  Every entry of `stack.notes` follows, each after a `; `. When a dismissal matched, add `Dismissed earlier: <n>`, the `dismissed:` entries in `Not flagged`, in a
   collapsed report too; when `dismissals.mjs` failed, `Dismissed earlier: not read — <reason>`. The
   external reviews are in neither `L` nor `A`: when `lenses.active` holds a `codex` or an `omp`
   entry, add one `External review:` clause naming each delivered one, `codex` before `omp`, then

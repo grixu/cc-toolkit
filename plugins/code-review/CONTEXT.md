@@ -77,8 +77,12 @@ A Finding or Verdict the last review left open. It stays in the report, ending `
 _Avoid_: stale finding, carried-over finding
 
 **Dismissal**:
-A user's decision, with their reason, to leave a Finding as it is: one committed file in `.ai/code-review/dismissed/`, named `<file>-<rule>.md`, whose name is its id. Only the merge reads it, from the base commit, or from the checkout when this user recorded or renewed it on this branch. It never holds for `security`, `spec` or a rule named after a secret, and in `correctness`, `regressions`, `coherence` and `assumptions` only while the cited code is unchanged. A Finding left unselected in the apply menu is not a Dismissal.
+A user's decision, with their reason, to leave a Finding as it is: one committed file in `.ai/code-review/dismissed/`, named `<file>-<rule>.md`, whose name is its id. Only the merge reads it, from the base commit (in a stack, from where the stack leaves the trunk), or from the checkout when this user recorded or renewed it on this branch or on a Layer below. It never holds for `security`, `spec` or a rule named after a secret, and in `correctness`, `regressions`, `coherence` and `assumptions` only while the cited code is unchanged. A Finding left unselected in the apply menu is not a Dismissal.
 _Avoid_: suppression, ignore list, accepted risk
+
+**Layer**:
+One branch of a stack: what it adds to the branch it was cut from, up to its own head. `stack` in `scope.json` lists the Layers `below` and `above` the reviewed one, each with its `base` and `head` commit, and the `source` that named them (`gh-stack`, `pull-requests` or `ancestry`). A review covers one Layer, or everything from the trunk up to it. A branch that stands alone on its trunk has no `stack`.
+_Avoid_: parent branch (that is the Layer below), slice, stage
 
 **Change type**:
 What a decision model says a changed `source` file is, through the mod tool `change_types`: `frontend`, `backend` or `database` (area types, recorded and never excluding anything), or the narrowing types `tooling`, `migration` and `presentation-only`, which take the file away from the lenses whose rules cannot judge it (`references/review-setup.md`). It runs only when the user set a decision backend; an uncertain or failed answer gives no type and narrows nothing. Distinct from a file's kind, which the path decides.

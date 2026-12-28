@@ -14,7 +14,7 @@ sidebar:
 | Argument | Co robi |
 |---|---|
 | `paths...` | Przegląda te pliki albo katalogi w całości zamiast diffu brancha. |
-| `--base <branch>` | Mierzy zmianę względem tego brancha. Bez niego: branch upstream, `origin/main`, `origin/master`, `main`, potem `master`. |
+| `--base <branch>` | Mierzy zmianę względem tego brancha. Bez niego: branch upstream, `origin/main`, `origin/master`, `main`, potem `master`. Na branchu odciętym od innego otwartego brancha review [pyta](/pl/plugins/code-review/start-cr/#review-jednej-warstwy-stosu), czy zacząć od niego, czy od trunka. |
 | `--spec <path>` | Dołącza soczewkę spec dla lokalnego pliku specu. Adres URL ani identyfikator zgłoszenia nie przejdą; review poprosi o lokalną ścieżkę. |
 | `--pr <number>` | Przegląda head pull requesta z GitHuba względem jego bazy, przez `gh`. Nie przyjmuje ścieżek ani `--base`. |
 | `--since-last` | Gdy branch był już oceniany, obejmuje bez pytania tylko to, co zmieniło się od tamtej pory. |
@@ -35,9 +35,9 @@ O tym, które ruszają, decydują zmiana i spec; zobacz [Jak to działa](/pl/plu
 |---|---|
 | `git` | Zmiana jest czytana z gita. |
 | `python3` | Dołączony skrypt `get_changes.py` znajduje zmienione pliki i ustala bazę. |
-| `node` | Opcjonalnie. Dzieli zmianę na części, mierzy, ile z niej przeczytała każda soczewka, prowadzi historię review i czyta odrzucone uwagi. Bez niego `Tally` mówi `Lines: not measured`, każde review obejmuje całość, a odrzucone uwagi wracają. |
+| `node` | Opcjonalnie. Dzieli zmianę na części, mierzy, ile z niej przeczytała każda soczewka, prowadzi historię review, czyta odrzucone uwagi i rozpoznaje stos branchy. Bez niego `Tally` mówi `Lines: not measured`, każde review obejmuje całość, a odrzucone uwagi wracają. |
 | Narzędzie `Agent` | Każda soczewka działa jako osobny subagent. Bez niego `start-cr` mówi o tym, zanim cokolwiek zrobi. |
-| `gh` | Tylko dla `--pr` i do wykrycia, że bieżący branch to cudzy otwarty pull request. |
+| `gh` | Tylko dla `--pr`, do wykrycia, że bieżący branch to cudzy otwarty pull request, i do znalezienia pull requestów stosu. |
 
 Tabela 2. Czego potrzebuje review
 

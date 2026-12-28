@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   after a secret, cannot be dismissed, a
   `correctness`, `regressions`, `coherence` or `assumptions` one returns when its code changes, and a pull request
   cannot silence its own review. `/code-review:dismissals` lists, renews and deletes the entries.
+- On a branch cut from another branch that is not merged yet, `/code-review:start-cr` asks whether to review only this layer
+  or everything from the trunk. The layers come from `gh stack`, else from open pull requests, else from local branches.
+  A finding that a layer above already fixes is marked `(fixed in <branch>)` and left alone, and one whose lines a layer
+  above rewrites is never fixed without your own yes. The `Tally` names the layer, and says when it is behind its parent.
+  This needs `node`.
 
 ### Changed
 

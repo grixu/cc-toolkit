@@ -36,9 +36,9 @@ against a fixed rule.
 - `git`. The change under review is read from git.
 - `python3`. A bundled script finds the changed files and the base branch.
 - `node`, optional. Bundled scripts cut the change into parts, measure how much of it each lens read,
-  remember the last review of a branch, and read the findings you dismissed. Without it the review still
-  runs, its `Tally` says `Lines: not measured`, every review covers everything, and dismissed findings
-  come back.
+  remember the last review of a branch, read the findings you dismissed, and recognise a stack of
+  branches. Without it the review still runs, its `Tally` says `Lines: not measured`, every review covers
+  everything, and dismissed findings come back.
 - The `Agent` tool in your session. `/code-review:start-cr` runs its reviewers as sub-agents. Where
   that tool is missing, such as inside another agent or a workflow step, it says so first instead
   of passing off a single read as a full review.
@@ -64,6 +64,13 @@ committed, uncommitted and untracked files. When you have both committed and unc
 asks whether to review the uncommitted ones, the committed ones, or both. When it finds nothing but
 another base would show commits, as with a branch pushed to its own remote counterpart, it offers to
 run again against that base.
+
+On a branch cut from another branch that is not merged yet, it asks whether to review only this layer or everything
+from the trunk. It finds the layers through `gh stack`, else through open pull requests, else through local branches,
+and then it does not recommend an answer, because a branch you merged into yours looks like a layer too. A finding that a
+layer above already fixes ends `(fixed in <branch>)` and is not fixed again. One whose lines a layer above rewrites ends
+`(rewritten in <branch>)` and is applied only on your own yes. A layer whose parent was squash-merged is still
+reviewed together with its parent's commits until you take in the trunk.
 
 When it has reviewed the branch before, it asks whether to cover only the files that changed since then
 or everything; `--since-last` and `--all` answer in advance. A review of what changed keeps the last
@@ -217,6 +224,7 @@ Code's auto permission mode does not turn it on.
 | Safe fixes, and boy-scout extras of the same mechanical kind | applied | applied |
 | Structural fixes, every security and correctness fix included, and structural boy-scout extras | listed, not applied | applied one at a time, no question |
 | A verified problem that would get its own menu option | listed, not applied | applied |
+| Fixes on lines a layer above rewrites | listed, not applied | listed, not applied |
 | Report-only findings | listed, not applied | listed, not applied |
 
 The flags work for one run. To turn auto mode on for every run, or to fix the commit mode, set the
@@ -239,7 +247,7 @@ uncommitted changes is applied but not committed, so your unfinished work never 
 commit. The wrap-up names those files.
 
 Auto mode answers only the question of which fixes to apply. The review still asks about the scope,
-a spec it found, what to cover when it has reviewed the branch before, external reviews, a lens that
+how much of a stack to review, a spec it found, what to cover when it has reviewed the branch before, external reviews, a lens that
 failed, and pushing under `--pr`. As the
 reviewer of someone else's pull request it still edits nothing, and when you choose to review such a
 branch's local changes instead, the menu comes back. It learns whose branch it is from `gh`: when
@@ -252,9 +260,10 @@ After the fixes, one question offers to dismiss findings you left. Each dismissa
 one file in `.ai/code-review/dismissed/` (option `dismissals_dir`), committed like the fixes. A finding you only leave
 unselected is not dismissed. The question does not come up in an auto run or for someone else's pull request.
 
-- It counts at once in your own reviews of this branch, and in everyone's once it is merged into the base branch
-  and their branch contains that merge.
-  Entries are read from the base commit, so a pull request cannot silence its own review.
+- It counts at once in your own reviews of this branch and of the layers above it, and in everyone's once it is
+  merged into the base branch and their branch contains that merge. Entries are read from the base commit, so a pull
+  request cannot silence its own review. In a stack they are read from the trunk, because the layers below are not
+  merged either.
 - `security` and `spec` findings cannot be dismissed, nor one under a project rule named after a secret, a password
   or a token, because the entry would copy the line. A `correctness`, `regressions`, `coherence` or
   `assumptions` one comes back as soon as its code changes.
@@ -533,4 +542,4 @@ Limits under Codex:
 - `evals/`: a promptfoo eval suite, used for development. See `evals/README.md`.
 - `CONTEXT.md`: the plugin's glossary.
 - `docs/adr/`: the design decisions behind the lens split, the active lens set, the coherence
-  and assumptions lenses, the hookify lens, the numbered parts, the review history and dismissals.
+  and assumptions lenses, the hookify lens, the numbered parts, the review history, dismissals and stacks.

@@ -72,6 +72,8 @@ a mechanism this file does not map, keep its intent and name the substitute in y
     `tee -a`.
   - Under a `read-only` sandbox `apply_patch` is still offered but every call fails, so `Edit` and
     `Write` are unavailable in the body's terms.
+- **The stack** (`scripts/stack_layers.mjs`): with the network off its `gh` calls fail, and it falls back to local
+  branches by itself (`source` is `ancestry`). Never escalate for it.
 - **The review history** (`scripts/review_state.mjs`): `delta` and `narrow` only read it, and the sandbox
   refuses the write `save` makes under `~/.cache`. That is a failed save as the body defines it: never ask to
   escalate for it, and say in the wrap-up that `CODE_REVIEW_STATE_DIR` can point at a writable directory.

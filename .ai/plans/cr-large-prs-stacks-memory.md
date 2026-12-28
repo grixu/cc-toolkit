@@ -202,22 +202,27 @@ The rate is repeated in three market files on purpose: the rates diverge in Janu
 
 ## Unit 6: know the layer (item 2)
 
-- [ ] `get_changes.py` returns a `stack` object: layers below and above, their base commits, pull
+- [x] A `stack` object in `scope.json`: layers below and above, their base commits, pull
   request numbers, and the source of the answer. Sources in order: `gh stack view --json`; open pull
   requests chained by base and head branch; local branches between trunk and `HEAD`.
-- [ ] First check `gh stack view --json` on a stack with open pull requests. The probe had none, so pull
+  Changed: written by a new Node script, `stack_layers.mjs`, instead of `get_changes.py`, because new
+  scripts are Node and share the git and `scope.json` helpers.
+- [x] First check `gh stack view --json` on a stack with open pull requests. The probe had none, so pull
   request numbers in its output are unconfirmed; without them, take the numbers from `gh pr list`.
-- [ ] Local branches alone only justify the question, never a silent choice: a branch merged into this
+  Confirmed from the extension's source (`pr.number`), not on a live stack.
+- [x] Local branches alone only justify the question, never a silent choice: a branch merged into this
   one looks the same as a layer, and an amended parent disappears.
-- [ ] `/start-cr` without `--base` or `--pr` asks: **this layer** (recommended) or **everything from trunk
-  to here**, which is what it reviews today. The option for the full stack, with the layers above, arrives
+- [x] `/start-cr` without `--base` or `--pr` asks: **this layer** (recommended) or **everything from trunk
+  to here**, which is what it reviews today. Changed: no recommendation when only local branches name the layers. The option for the full stack, with the layers above, arrives
   with unit 7. `cr-prepare` records the stack and never asks.
-- [ ] For each file a later layer also changes, the merge reads it at the top of the stack. A finding
+- [x] For each file a later layer also changes, the merge reads it at the top of the stack. A finding
   already fixed there stays, as report-only with `fixed in <branch>`, because this layer can merge
   first. One whose lines are rewritten later is applied only with its own yes.
-- [ ] Fixup mode targets only commits of this layer. A line from a lower layer gets a normal commit.
-- [ ] Warn when a layer needs a rebase onto its parent (`needsRebase`).
-- [ ] Evals: three-layer fixture with a defect fixed above, a file rewritten above, and an amended parent.
+- [x] Fixup mode targets only commits of this layer. A line from a lower layer gets a normal commit.
+- [x] Warn when a layer needs a rebase onto its parent (`needsRebase`).
+  Changed: computed from the commits for every source, since only `gh stack` reports it.
+- [x] Added: dismissals are read from the trunk in a stack, since the layer below is not merged either.
+- [x] Evals: three-layer fixture with a defect fixed above, a file rewritten above, and an amended parent.
 
 ## Unit 7: `--stack`, one review of the whole stack (item 2)
 
