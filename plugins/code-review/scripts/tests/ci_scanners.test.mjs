@@ -9,6 +9,7 @@ import { createReview } from './review_fixture.mjs'
 
 const TESTS = dirname(fileURLToPath(import.meta.url))
 const WORKFLOW = '.github/workflows/security.yml'
+const NIGHTLY = '.github/workflows/nightly.yml'
 // Put together here, so that no push protection takes this file for a leak.
 const SECRET = ['xoxb', '0'.repeat(12), 'abcdefghijklmnopqrstuvwx'].join('-')
 const MERGE = 'a'.repeat(40)
@@ -126,6 +127,7 @@ test('a scan of the branch itself answers for its last commit, and not for the c
     { to: 'code-scanning/analyses?ref=refs%2Fheads%2Fmain', out: [analysisOf(commit)] },
     { to: `git/commits/${commit}`, out: { parents: [{ sha: OLDER }, { sha: headCommit() }] } },
     alerts([ALERT]),
+    { to: 'runs?head_sha', out: { workflow_runs: [] } },
   ]
 
   review.answerGh(scanned(headCommit()))
@@ -137,7 +139,12 @@ test('a scan of the branch itself answers for its last commit, and not for the c
 
 test('the pull request named for the review is the one asked about', () => {
   commitWorkflow('uses: zizmorcore/zizmor-action@v1')
-  review.answerGh([...analysis(MERGE), alerts([ALERT]), { to: 'pr view 12', out: { number: 12, headRefName: 'main', isCrossRepository: false } }])
+  review.answerGh([
+    ...analysis(MERGE),
+    alerts([ALERT]),
+    { to: 'pr view 12', out: { number: 12, headRefName: 'main', isCrossRepository: false } },
+    { to: 'runs?head_sha', out: { workflow_runs: [] } },
+  ])
 
   assert.equal(scan(WORKFLOW, {}, '--pr', '12').scanners[0].state, 'read')
   assert.equal(scan(WORKFLOW, { stack: { current: { pr: 12 } } }).scanners[0].state, 'read')
@@ -182,7 +189,7 @@ test('the run of another workflow is not the scanner\'s', () => {
 
 test('one unreadable report makes the readable one beside it no clean result', () => {
   commitWorkflow('uses: gitleaks/gitleaks-action@v2')
-  const files = { 'web.sarif': JSON.stringify({ runs: [{ tool: { driver: { name: 'gitleaks' } }, results: [] }] }), 'api.sarif': sarif('gitleaks').slice(0, -50) }
+  const files = { 'web.sarif': cleanSarif('gitleaks'), 'api.sarif': sarif('gitleaks').slice(0, -50) }
   answerWith([run(), ...artifact('gitleaks.sarif', '', { files })])
 
   assert.match(scan('src/config.ts').scanners[0].reason, /could not be read/)
@@ -211,7 +218,7 @@ for (const [score, severity] of [['9.0', 'critical'], ['7.0', 'high'], ['6.9', '
 
 test('an alert of an unknown shape is not read as a clean result', () => {
   commitWorkflow('uses: zizmorcore/zizmor-action@v1')
-  answerWith([...analysis(MERGE), alerts([{ tool: 'zizmor' }])])
+  answerWith([...analysis(MERGE), alerts([{ tool: 'zizmor' }]), run()])
 
   const [{ state, reason }] = scan(WORKFLOW, {}, '--pr', '12').scanners
 
@@ -269,6 +276,53 @@ test('a job of a scanner that did not finish outweighs its passed ones', () => {
   assert.equal(scan().scanners[0].conclusion, 'timed_out')
 })
 
+for (const conclusion of ['timed_out', 'failure']) {
+  test(`a clean report beside a scanner job that ended with ${conclusion} is not read as clean`, () => {
+    commitWorkflow('uses: gitleaks/gitleaks-action@v2')
+    answerWith([run('failure'), ...artifact('gitleaks.sarif', cleanSarif('gitleaks')), jobs([{ name: 'gitleaks (web)', conclusion: 'success' }, { name: 'gitleaks (api)', conclusion }])])
+
+    const [{ state, conclusion: shown }] = scan().scanners
+
+    assert.deepEqual([state, shown], ['job', conclusion])
+  })
+}
+
+test('the findings of a scanner that fails its job on a hit are listed', () => {
+  commitWorkflow('uses: gitleaks/gitleaks-action@v2')
+  answerWith([run('failure'), ...artifact('gitleaks.sarif', sarif('gitleaks')), jobs([{ name: 'gitleaks', conclusion: 'failure' }])])
+
+  assert.equal(scan('src/config.ts').scanners[0].findings.length, 1)
+})
+
+test('alerts uploaded while the scanner still runs are not read as complete', () => {
+  commitWorkflow('uses: zizmorcore/zizmor-action@v1')
+  answerWith([...analysis(MERGE), alerts([]), run(null, 'in_progress')])
+
+  assert.equal(scan(WORKFLOW, {}, '--pr', '12').scanners[0].reason, 'still running on this commit')
+})
+
+test('alerts beside a scanner job that did not finish are not read as complete', () => {
+  commitWorkflow('uses: zizmorcore/zizmor-action@v1')
+  answerWith([...analysis(MERGE), alerts([]), run('cancelled'), jobs([{ name: 'zizmor (web)', conclusion: 'success' }, { name: 'zizmor (api)', conclusion: 'cancelled' }])])
+
+  assert.equal(scan(WORKFLOW, {}, '--pr', '12').scanners[0].conclusion, 'cancelled')
+})
+
+for (const [list, reason] of [['artifacts', /list of artifacts could not be read/], ['jobs', /list of jobs could not be read/]]) {
+  test(`a clean report is not read as complete when the ${list} of a second workflow cannot be listed`, () => {
+    commitWorkflow('uses: gitleaks/gitleaks-action@v2')
+    review.commit({ [NIGHTLY]: 'uses: gitleaks/gitleaks-action@v2' })
+    const nightly = { ...workflowRun('success', 'completed', headCommit()), id: 8, path: NIGHTLY }
+    const both = { to: 'runs?head_sha', out: { workflow_runs: [workflowRun('success', 'completed', headCommit()), nightly] } }
+    answerWith([both, { to: `runs/8/${list}`, exit: 1, error: 'gh: Bad Gateway (HTTP 502)' }, ...artifact('gitleaks.sarif', cleanSarif('gitleaks'))])
+
+    const [result] = scan().scanners
+
+    assert.notEqual(result.state, 'read')
+    assert.match(result.reason, reason)
+  })
+}
+
 test('the failure of another job of the workflow is not the scanner\'s', () => {
   commitWorkflow('uses: google/osv-scanner-action@v2')
   answerWith([run('failure'), jobs([{ name: 'osv-scanner', conclusion: 'success' }, { name: 'tests', conclusion: 'failure' }])])
@@ -325,7 +379,13 @@ function commitWorkflow(text) {
 }
 
 function answerWith(answers) {
-  review.answerGh([...answers, { to: 'pr view', out: { number: 12, headRefName: 'main', isCrossRepository: false } }])
+  review.answerGh([
+    ...answers,
+    { to: 'pr view', out: { number: 12, headRefName: 'main', isCrossRepository: false } },
+    { to: 'runs?head_sha', out: { workflow_runs: [] } },
+    { to: '/artifacts', out: { artifacts: [] } },
+    { to: '/jobs', out: { jobs: [] } },
+  ])
 }
 
 function run(conclusion = 'success', status = 'completed') {
@@ -371,6 +431,10 @@ function alerts(list) {
 
 function sarif(tool) {
   return readFileSync(join(TESTS, 'sarif', `${tool}.sarif`), 'utf8')
+}
+
+function cleanSarif(tool) {
+  return JSON.stringify({ runs: [{ tool: { driver: { name: tool } }, results: [] }] })
 }
 
 function headCommit() {

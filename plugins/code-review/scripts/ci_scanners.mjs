@@ -16,6 +16,7 @@ const WORKFLOWS = '.github/workflows'
 const API = 'repos/{owner}/{repo}'
 const COMMIT = /^[0-9a-f]{40,64}$/
 const MERGE_REF = /^refs\/pull\/\d+\/merge$/
+const FINISHED = new Set(['success', 'failure', 'skipped'])
 const MAX_ARTIFACT_BYTES = 20_000_000
 const MAX_ARTIFACTS = 5
 // OSV-Scanner's own container mounts the checkout at `/src`.
@@ -92,22 +93,37 @@ function pullRequestOf(checkout, stack) {
 function resultOf(scanner, review) {
   if (review.hasUncommittedEdits) return skipped('the change has uncommitted edits, which CI has not seen')
 
-  const alerts = fromCodeScanning(scanner, review)
-  if (alerts.findings) return resultWithinChange('code scanning', alerts.findings, review)
-
   const runs = runsOfCommit(scanner, review)
-  if (runs.missing) return skipped(`${alerts.missing}; ${runs.missing}`)
-  if (runs.length === 0) return earlierResult(scanner, review)
-  if (runs.some(({ status }) => status !== 'completed')) return skipped('still running on this commit')
+  if (runs.some?.(({ status }) => status !== 'completed')) return skipped('still running on this commit')
 
-  const artifact = fromArtifacts(scanner, runs, review)
+  const jobs = runs.missing ? runs : jobsOf(scanner, runs, review)
+  const alerts = unlessPartial(fromCodeScanning(scanner, review), jobs)
+  if (alerts.findings) return resultWithinChange('code scanning', alerts.findings, review)
+  if (runs.missing) return skipped(joined(alerts.missing, runs.missing))
+  if (runs.length === 0) return earlierResult(scanner, review)
+
+  const artifact = unlessPartial(fromArtifacts(scanner, runs, review), jobs)
   if (artifact.findings) return resultWithinChange('artifact', artifact.findings, review)
 
-  return fromJobs(scanner, runs, `${alerts.missing}; ${artifact.missing}`, review)
+  return fromJobs(jobs, joined(alerts.missing, artifact.missing))
 }
 
 function skipped(reason) {
   return { state: 'skipped', reason }
+}
+
+function joined(...reasons) {
+  return [...new Set(reasons)].join('; ')
+}
+
+// Each job of a matrix uploads its own part, and the part that is missing may be the one with the findings.
+function unlessPartial(result, jobs) {
+  if (result.missing) return result
+  if (jobs.missing) return jobs
+  if (jobs.some(({ conclusion }) => !FINISHED.has(conclusion))) return { missing: 'a job of it did not finish' }
+
+  const hasFailedJob = jobs.some(({ conclusion }) => conclusion === 'failure')
+  return hasFailedJob && result.findings.length === 0 ? { missing: 'a job of it failed and left no finding' } : result
 }
 
 function resultWithinChange(source, found, review) {
@@ -211,11 +227,10 @@ function earlierResult(scanner, { checkout, branch, head }) {
 }
 
 function fromArtifacts({ pattern }, runs, { checkout }) {
-  const artifacts = runs.flatMap(({ id }) => {
-    const listed = listOf(ghJson(checkout, ['api', `${API}/actions/runs/${id}/artifacts?per_page=100`])?.artifacts)
-    return listed.filter(({ name, expired }) => !expired && (/sarif/i.test(name) || pattern.test(name))).map((artifact) => ({ ...artifact, run: id }))
-  })
+  const lists = runs.map(({ id }) => ghJson(checkout, ['api', `${API}/actions/runs/${id}/artifacts?per_page=100`])?.artifacts?.map((artifact) => ({ ...artifact, run: id })))
+  if (lists.includes(undefined)) return { missing: 'a list of artifacts could not be read' }
 
+  const artifacts = lists.flat().filter(({ name, expired }) => !expired && (/sarif/i.test(name) || pattern.test(name)))
   if (artifacts.length > MAX_ARTIFACTS || artifacts.some(({ size_in_bytes: size }) => size > MAX_ARTIFACT_BYTES)) return { missing: 'too many or too large SARIF artifacts' }
 
   const files = artifacts.map((artifact) => sarifTexts(artifact, checkout))
@@ -244,13 +259,19 @@ function sarifTexts({ run, name }, checkout) {
   }
 }
 
-function fromJobs({ pattern }, runs, whyUnread, { checkout }) {
-  const jobs = runs.flatMap(({ id }) => scannerJobs(pattern, listOf(ghJson(checkout, ['api', `${API}/actions/runs/${id}/jobs?per_page=100`])?.jobs)))
+function fromJobs(jobs, whyUnread) {
+  if (jobs.missing) return skipped(joined(whyUnread, jobs.missing))
+
   const conclusions = jobs.map(({ conclusion }) => conclusion).filter((conclusion) => conclusion && conclusion !== 'skipped')
   if (conclusions.length === 0) return skipped(`${whyUnread}; no finished job of it on this commit`)
 
   const conclusion = conclusions.find((outcome) => outcome !== 'success') ?? 'success'
   return { state: 'job', conclusion, reason: whyUnread }
+}
+
+function jobsOf({ pattern }, runs, { checkout }) {
+  const lists = runs.map(({ id }) => ghJson(checkout, ['api', `${API}/actions/runs/${id}/jobs?per_page=100`])?.jobs)
+  return lists.includes(undefined) ? { missing: 'a list of jobs could not be read' } : lists.flatMap((jobs) => scannerJobs(pattern, jobs))
 }
 
 // Whole jobs, since the step named after a scanner may be the one that installs it.

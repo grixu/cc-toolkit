@@ -17,8 +17,9 @@ not be there yet. CI also has longer to finish.
 the outcome of the job. Each result names its source and its commit. A result for an earlier commit is shown as stale and
 supports nothing. Neither does any result when the review covers uncommitted edits, because CI has not seen them.
 
-**A partial result is not a clean one.** When one analysis failed or is older, one report cannot be read, or one job did not
-finish, the script goes on to the next source instead of listing what it has.
+**A partial result is not a clean one.** When one analysis failed or is older, one report or one list of artifacts or jobs
+cannot be read, or one job did not finish, the script goes on to the next source instead of listing what it has. It does the
+same when a job failed and nothing was found, because that job may have broken before it uploaded its report.
 
 **No access is a line, never a failed review.** Reading alerts needs a permission many tokens lack. Whatever cannot be read
 becomes `skipped: <reason>`. The reason is written by the script and never copied from the answer.
