@@ -803,6 +803,6 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
   reported by both variants; one was a candidate in one of the reviews with parts. The one high documentation finding came only with parts, in both reviews.
 - Cost: code $36.5 and $36.6 → $39.8 and $37.1; documents $7.55 and $9.67 → $11.06 and $12.47 (112 parts, about 160 turns).
 - Caveats: k=2 and one LLM judge, so a drop of 6 valid code findings over two reviews is within the spread between two
-  baseline reviews and still not ruled out. The scripts changed after the runs (review fixes); they cut both changes into
-  byte-identical parts apart from the receipts, so the scans were not repeated.
+  baseline reviews and still not ruled out. The scripts changed after the runs (review fixes); the
+  document change still cuts into the same 112 parts, the code change into 27 instead of 29. The scans were not repeated.
 - Decision: keep. Coverage is what the parts are for; whether full reading finds more stays open and is measured again in unit 3.

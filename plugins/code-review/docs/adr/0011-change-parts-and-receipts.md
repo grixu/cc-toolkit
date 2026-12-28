@@ -21,8 +21,8 @@ reported `N of N`.
 
 **Bounded parts.** `scripts/change_parts.mjs` writes the change to `parts/001.diff` and so on. A part holds at
 most 24,000 bytes, line numbers included, and 1,500 lines, so one `Read` shows it whole
-in Claude Code. Codex reads a part in ranges, see below. Files read by the same lenses are packed together. A change that fits one
-part stays in one.
+in Claude Code. Codex reads a part in ranges, see below. Files read by the same lenses are packed together, and a
+group small enough for the room left joins the part before it. A change that fits one part stays in one.
 
 **Receipts.** Each part ends with a random code that the scanner copies into its output.
 `scripts/check_coverage.mjs` compares the codes with `parts.json` and counts the lines. Scanners are told

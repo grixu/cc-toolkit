@@ -82,6 +82,19 @@ test('files with the same lenses share parts, so a lens skips the parts it does 
   assert.equal(coherence.length, scope.parts)
 })
 
+test('a small group joins the part before it, so three small files with different lenses stay in two parts', () => {
+  commit({ 'src/a.ts': '', 'src/a.test.ts': '', 'docs/a.md': '' })
+  commit({ 'src/a.ts': numbered('a line of source', 600), 'src/a.test.ts': numbered('a test line', 300), 'docs/a.md': numbered('prose', 40) })
+
+  const { scope } = split({
+    security: ['src/a.ts', 'src/a.test.ts'],
+    readability: ['src/a.ts'],
+    coherence: ['src/a.ts', 'src/a.test.ts', 'docs/a.md'],
+  })
+
+  assert.equal(scope.parts, 2)
+})
+
 test('each renamed file shows only the lines that changed', () => {
   commit({ 'src/a-old.ts': numbered('same', 50), 'src/b.ts': 'old\n', 'src/c-old.ts': numbered('other', 50) })
   git('mv', 'src/a-old.ts', 'src/a-new.ts')

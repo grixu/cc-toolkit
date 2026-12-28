@@ -220,20 +220,24 @@ function countRowsWithout(rows, sign) {
   return rows.length - countSign(rows, sign)
 }
 
-// Files read by the same lenses share parts, so a lens reads few lines that are not its own. A change
-// that fits one part stays whole, whatever its lenses.
+// Files read by the same lenses share parts, so a lens reads few lines that are not its own. A group
+// small enough for the room left joins the part before it.
 function pack(diffs) {
   const packer = new Packer()
-  const ordered = [...diffs].sort((a, b) => compare(a.group, b.group) || compare(a.path, b.path))
-  const fitsOnePart = fits(ordered.flatMap(({ sections }) => sections).flatMap(wholeSection))
 
-  let group = null
-  for (const diff of ordered) {
-    if (!fitsOnePart && diff.group !== group) packer.startPart()
-    group = diff.group
-    diff.sections.forEach((section) => packer.add(section))
+  for (const sections of sectionsByGroup(diffs)) {
+    if (!packer.hasRoom(sections.flatMap(wholeSection))) packer.startPart()
+    sections.forEach((section) => packer.add(section))
   }
   return packer.parts.filter((part) => part.pieces.length > 0)
+}
+
+function sectionsByGroup(diffs) {
+  const groups = new Map()
+  for (const { group, sections } of [...diffs].sort((a, b) => compare(a.group, b.group) || compare(a.path, b.path))) {
+    groups.set(group, [...(groups.get(group) ?? []), ...sections])
+  }
+  return groups.values()
 }
 
 function compare(a, b) {
