@@ -195,8 +195,9 @@ The rate is repeated in three market files on purpose: the rates diverge in Janu
   New command `/code-review:dismissals` lists, renews and deletes them, deleting only on a yes. (Changed: outside the four strict families changed code does not stop an entry; the merge
   decides.)
 - [x] Extend `.claude/rules/ai-directory.md` with the `code-review/` directory and its purpose.
-- [ ] Evals: a dismissed finding stays quiet; the same finding with changed code returns; a `security`
-  entry and an entry added by the reviewed pull request have no effect.
+- [x] Evals: a dismissed finding stays quiet; the same finding with changed code returns; a `security`
+  entry and an entry added by the reviewed pull request have no effect. (One run each on a five-file fixture, all as
+  expected; the `security` entry is covered by a script test. The dismiss question was not run in a live session.)
 
 ## Unit 6: know the layer (item 2)
 

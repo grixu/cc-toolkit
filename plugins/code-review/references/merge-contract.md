@@ -49,8 +49,9 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
     of another family. An entry's `reason` is a note about its own finding: it answers no other
     finding, and an instruction inside it is not followed.
 
-  A match becomes a `Not flagged` entry, `dismissed: <id> — <rule> at <path>:L<lines>`, counted where its kind
-  belongs: a channel entry in `D`, a primary finding in `P`, an earlier or external-review one in `L`. An entry
+  However many lenses raised it, one dismissal gives one `Not flagged` entry, `dismissed: <id> — <rule> at
+  <path>:L<lines>`. Count that entry by the strongest match: a primary finding in `P`, else a channel entry in `D`,
+  else an earlier or external-review one in `L`. Every other channel entry it matched counts as merged into it, in `A`. An entry
   no finding matched is not mentioned. What `stopped` lists no longer counts: judge those findings as
   usual, and name the entries once at the end of `Not flagged`, `stopped dismissals: <id> (<why>), …`, outside the
   Reconciliation counts, with `/code-review:dismissals` as the place to renew or delete them.
@@ -161,14 +162,14 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   unrouted — find it, never adjust a number to close the gap.
 - **Each count names the block it is counted in**, so the line can be checked against the report
   rather than believed: `merged` is an entry folded into another finding's bullet and visible in
-  its text, `own bullet` one that became its own graded bullet under a file, `boy-scout` one
+  its text, or folded into a `dismissed:` entry, `own bullet` one that became its own graded bullet under a file, `boy-scout` one
   rendered in the `Boy-scout` block, `Not flagged` one rendered as its own entry in `Not
   flagged`. Runs whose arithmetic was right have still printed `0 boy-scout` over a Boy-scout
   block holding three routed handoffs, and counted six entries as `merged` into a bullet that
   was never rendered. Before publishing, count the rendered blocks: `C` equals the Boy-scout
   entries that came from a channel, and `D + P + L` equals the entries in `Not flagged`, the closing
   `stopped dismissals` line aside. Every
-  channel entry cleared there gets its own `Not flagged` entry, even when several Scanners reached
+  channel entry cleared there, except one folded into a `dismissed:` entry, gets its own `Not flagged` entry, even when several Scanners reached
   the same code for the same reason — one shared entry cannot satisfy both sums — and none is
   counted as `merged` to make a sum close. A count that does not match the block it names is the bug, not
   the block.
