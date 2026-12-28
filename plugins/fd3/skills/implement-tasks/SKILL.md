@@ -138,7 +138,7 @@ One batch, following `${CLAUDE_SKILL_DIR}/../../references/question-batching.md`
 
 - whether to review each branch. Review is the `code-review` plugin's headless lenses — one
   agent per lens `cr-prepare` makes active, nine to twelve (one agent for all of them on a change of
-  three judged files or fewer), after the branch's full CI gate passes —
+  at most three judged files and two parts), after the branch's full CI gate passes —
   then a correctness and security review of whatever the automatic fixes changed. It costs roughly
   half of the workflow's spend, mostly a fixed cost per branch, and a review bot on the
   pull request finds different things, not the same ones: `no` is a valid answer but a real trade. Offer three answers: `yes` — the fixer applies every fixable finding, security fixes
