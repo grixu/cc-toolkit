@@ -194,7 +194,8 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // The last round in a message, read the way the user answers it: the labels its closing
 // `Answer as:` line names, and for each numeric label the line that asks it. A question line
 // carries its label after markup (`**3.1 —`, `## 2.`, `- **3.1`) or with a `.`/`)` after it, so a
-// wrapped prose line that happens to start with a number is not one.
+// wrapped prose line that happens to start with a number is not one. A sub-question may also open a
+// list item bare (`- 3.1 Base delay`): the skill sets its number, not its markup.
 export function lastRound(output) {
   const lines = String(output || '').split('\n');
   let at = -1;
@@ -213,8 +214,9 @@ export function lastRound(output) {
   for (const label of labels.filter((x) => /^\d/.test(x))) {
     const marked = new RegExp(`^(?:\\s|&nbsp;|[-*+]\\s)*(?:#{1,4}\\s+|\\*\\*|Q)+${escapeRe(label)}(?![\\d]|\\.\\d)`);
     const punctuated = new RegExp(`^(?:\\s|&nbsp;|[-*+]\\s)*Q?${escapeRe(label)}[.)](?!\\d)`);
+    const listed = label.includes('.') ? new RegExp(`^\\s*[-*+]\\s+${escapeRe(label)}\\s+\\S`) : null;
     for (let i = at - 1; i >= 0; i -= 1) {
-      if (marked.test(lines[i]) || punctuated.test(lines[i])) {
+      if (marked.test(lines[i]) || punctuated.test(lines[i]) || listed?.test(lines[i])) {
         questionLine.set(label, i);
         break;
       }
