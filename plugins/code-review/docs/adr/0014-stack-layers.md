@@ -27,7 +27,8 @@ the range may hold old commits.
 
 **The pushed head of a layer wins over the local branch**, because that is what its pull request will merge. The report
 names a layer whose local branch differs. One that could not be fetched is not read, even when a local branch exists,
-since that branch may hold a fix nobody pushed.
+since that branch may hold a fix nobody pushed. The start of a layer is the exception: commits it shares with the local branch
+below are never its own, pushed or not.
 
 **The layers above correct the merge.** For a file a later layer changes too, the merge reads that later version. A
 defect gone there stays in the report as `(fixed in <branch>)`, report-only, since this layer can merge first. A fix on lines

@@ -280,6 +280,22 @@ test('a pull request reviewed on no branch is found by its number', () => {
   assert.equal(recorded({}, '--pr', '12').current.base, bottom)
 })
 
+for (const [change, rework] of [['added to', reworkBottom], ['amended on', amendBottom]]) {
+  test(`a commit ${change} the layer below and not pushed yet is not part of this layer`, () => {
+    threeLayers()
+    const pullRequests = chainOfTwo()
+    const pushed = tipOf('bottom')
+    rework()
+    git('rebase', '-q', '--onto', 'bottom', pushed, 'middle')
+    answerGh({ pullRequests })
+
+    const { current, notes } = recorded()
+
+    assert.equal(current.base, tipOf('bottom'))
+    assert.deepEqual(notes, ['bottom was read as pushed, and the local branch differs'])
+  })
+}
+
 test('a layer cut from an amended parent still starts at the old parent', () => {
   const { bottom } = threeLayers()
   amendBottom()
@@ -548,6 +564,11 @@ function chainOfThree() {
 
 function chainOfTwo() {
   return [pullRequest(11, 'bottom', 'main'), pullRequest(12, 'middle', 'bottom')]
+}
+
+function reworkBottom() {
+  git('checkout', '-q', 'bottom')
+  commit({ 'a.ts': 'const a = 2\n' })
 }
 
 function amendBottom() {

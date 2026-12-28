@@ -167,7 +167,7 @@ function placeLayers(layers, trunk, checkout, notes) {
 }
 
 function placeOn(parent, layer, checkout, notes) {
-  const isBehind = !isAncestor(checkout, parent.head, layer.head)
+  const isBehind = !isAncestor(checkout, parent.head, layer.head) && !hasNewerLocal(parent, layer, checkout)
   const { base, isCertain } = layerBase(parent, layer, checkout, isBehind)
 
   // Every branch falls behind the trunk, so only a parent inside the stack is worth a note.
@@ -179,12 +179,18 @@ function placeOn(parent, layer, checkout, notes) {
   return { branch: layer.branch, pr: layer.pr, base, head: layer.head }
 }
 
+// The user may have changed the branch below and moved this one onto it before pushing either.
+function hasNewerLocal(parent, layer, checkout) {
+  const local = commitOf(checkout, `refs/heads/${parent.branch}`)
+  return Boolean(local) && !isAncestor(checkout, local, parent.head) && isAncestor(checkout, local, layer.head)
+}
+
 function layerBase(parent, layer, checkout, isBehind) {
   const recorded = layer.base && isAncestor(checkout, layer.base, layer.head) ? commitOf(checkout, layer.base) : null
-  if (!isBehind) return { base: closestTo(layer.head, [parent.head, recorded], checkout), isCertain: true }
-
   const refs = [`refs/heads/${parent.branch}`, `refs/remotes/origin/${parent.branch}`].filter((ref) => commitOf(checkout, ref))
   const mergeBases = [parent.head, ...refs].map((ref) => tryGit(checkout, ['merge-base', ref, layer.head]))
+  if (!isBehind) return { base: closestTo(layer.head, [recorded, ...mergeBases], checkout), isCertain: true }
+
   // A parent that was amended is no longer an ancestor, but its reflog still knows the commit this layer was cut from.
   const forkPoints = refs.map((ref) => tryGit(checkout, ['merge-base', '--fork-point', ref, layer.head]))
   // Once the reflog forgets that commit, the fork point is where the parent itself began.

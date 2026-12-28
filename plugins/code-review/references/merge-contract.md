@@ -249,7 +249,8 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
 - **A later layer may already have changed the code.** `stack.later` in `scope.json` lists the reviewed files that a
   branch built on this one changes too: the `path`, the `branches` that do, and the `head` commit of the last of them. For
   every finding and comment verdict you keep in such a file, KEEP aside, read `git show <head>:<path>` and find the cited
-  code there:
+  code there. When `stack.notes` calls one of the layers above behind, read the version of each of the `branches`, since the last one may lack a
+  fix the others have:
   - **The defect is gone** → the bullet stays, because this layer can merge first, and it ends `(fixed in <branch>)`.
   - **The defect stands and its lines were rewritten**, or the file is not there any more → it ends `(rewritten in <branch>)`.
   - **The cited lines are the same** → no mark.
