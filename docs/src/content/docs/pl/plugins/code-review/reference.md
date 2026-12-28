@@ -36,9 +36,9 @@ O tym, które ruszają, decydują zmiana i spec; zobacz [Jak to działa](/pl/plu
 |---|---|
 | `git` | Zmiana jest czytana z gita. |
 | `python3` | Dołączony skrypt `get_changes.py` znajduje zmienione pliki i ustala bazę. |
-| `node` | Opcjonalnie. Dzieli zmianę na części, mierzy, ile z niej przeczytała każda soczewka, prowadzi historię review, czyta odrzucone uwagi i rozpoznaje stos branchy. Bez niego `Tally` mówi `Lines: not measured`, każde review obejmuje całość, a odrzucone uwagi wracają. |
+| `node` | Opcjonalnie. Dzieli zmianę na części, mierzy, ile z niej przeczytała każda soczewka, prowadzi historię review, czyta odrzucone uwagi, rozpoznaje stos branchy i czyta wyniki skanerów z CI. Bez niego `Tally` mówi `Lines: not measured`, każde review obejmuje całość, odrzucone uwagi wracają, a bloku `Static scanners` nie ma. |
 | Narzędzie `Agent` | Każda soczewka działa jako osobny subagent. Bez niego `start-cr` mówi o tym, zanim cokolwiek zrobi. |
-| `gh` | Tylko dla `--pr`, do wykrycia, że bieżący branch to cudzy otwarty pull request, i do znalezienia pull requestów stosu. |
+| `gh` | Tylko dla `--pr`, do wykrycia, że bieżący branch to cudzy otwarty pull request, do znalezienia pull requestów stosu i do odczytania wyników Gitleaks, zizmor albo OSV-Scanner, gdy uruchamiają je twoje workflowy. |
 
 Tabela 2. Czego potrzebuje review
 
@@ -92,7 +92,7 @@ Tabela 4. Dwa kształty uwag
 - **Wagi:** `high`, `medium`, `nit`. Uwaga z rodziny `security`, `correctness`, `regressions`, `spec`, `coherence` albo `assumptions` ma tylko `high` albo `medium`. Merge oczyszcza uwagę z `correctness`, `regressions`, `security`, `coherence` albo `assumptions` tylko na podstawie zacytowanej linii, która ją obala, albo twojego odrzucenia (poza `security`); nierozstrzygnięta zostaje jako punkt tylko do raportu, zakończony `(unconfirmed — …)`.
 - **Werdykty o komentarzach:** `KEEP` (komentarz zostaje), `REMOVE`, `REWRITE` (z dokładnym tekstem), `MOVE` (tam, gdzie żyje opisywane zachowanie, albo do nowego ADR, gdy komentarz zapisuje decyzję obowiązującą inny kod) i `ADD` (brakujący komentarz wyjaśniający decyzję).
 - **`(verify)`:** fakt, którego scanner nie może potwierdzić z tego, co czyta, np. zachowanie w czasie działania albo plik spoza review. Scannery czytają kod; soczewki correctness, regressions, security, performance i spec nigdy go nie uruchamiają.
-- **Bloki raportu:** `Conventions`, `Headline`, sekcja na każdy plik, `Not flagged`, `Boy-scout`, `Tally`, a nad nimi linia `Reconciliation`.
+- **Bloki raportu:** `Conventions`, `Headline`, sekcja na każdy plik, `Not flagged`, `Boy-scout`, `Static scanners`, gdy twoje CI uruchamia któryś ze skanerów, `Tally`, a nad nimi linia `Reconciliation`.
 
 ## Kroki bez interakcji
 
@@ -139,6 +139,7 @@ Pusta zmiana albo soczewka, która się nie zgłosiła, wraca jako status, nigdy
 | `<repo>-<hash>/<branch>.json`, historia review | `start-cr` albo `cr-merge` po `cr-prepare --since-last` | `$CODE_REVIEW_STATE_DIR`, a bez niej `code-review/` w `$XDG_CACHE_HOME` albo `~/.cache` |
 | `dismiss.json` z uwagami, które właśnie odrzucasz | `start-cr`, po twojej odpowiedzi | katalog kontekstu |
 | `dismissed.json` z odrzuconymi uwagami, które dotyczą tego review | `start-cr` albo `cr-merge`, gdy każda soczewka dostarczyła wynik | katalog kontekstu |
+| `ci-scanners.json` z tym, co skanery z CI znalazły dla tego commita, bez komunikatów i fragmentów kodu | `start-cr` albo `cr-merge`, gdy każda soczewka dostarczyła wynik | katalog kontekstu |
 | `<plik>-<reguła>.md`, jedna [odrzucona uwaga](/pl/plugins/code-review/start-cr/#odrzucenie-uwagi) | `start-cr`, gdy podasz powód zostawienia uwagi | `.ai/code-review/dismissed/` albo `dismissals_dir` w repozytorium |
 | plik szkicu review | `start-cr` w trybie reviewera | katalog roboczy sesji |
 | `<repo>.worktrees/cr-pr-<number>` | `start-cr --pr`, gdy checkout nie stoi na headzie | obok repozytorium |
@@ -170,6 +171,6 @@ Klucz Gemini musi mieć dostęp do `gemini-decision-2`.
 
 ## Ograniczenia
 
-- **To nie jest audyt bezpieczeństwa.** Soczewka security nie skanuje zależności, plików `.env`, lockfile'i ani przypięcia wersji akcji. Do tego uruchom `/security-review` z Claude Code.
+- **To nie jest audyt bezpieczeństwa.** Soczewka security nie skanuje zależności, plików `.env`, lockfile'i ani przypięcia wersji akcji. Do tego uruchom `/security-review` z Claude Code. Jeśli twoje CI uruchamia któryś ze skanerów, raport [podaje jego wyniki](/pl/plugins/code-review/how-it-works/#co-wykryły-skanery-z-twojego-ci).
 - **Reguły są pisane głównie pod JavaScript i TypeScript** oraz kod imperatywny i obiektowy. Reguła bez odpowiednika w danym języku zostaje odpuszczona, a nie naciągnięta.
 - **Soczewka assumptions czyta zainstalowane zależności.** W checkoucie bez nich korzysta z instalacji w głównym worktree, gdy lockfile przypina tę samą wersję. W przeciwnym razie sięga po typy, README albo changelog samej paczki, a gdy żadne z nich nie rozstrzyga sprawy, oznacza twierdzenie jako `(verify)`.

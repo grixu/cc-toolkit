@@ -77,7 +77,9 @@ boundary rather than an oversight. The same sentence
 carries a second boundary: a changed `.env*`, dependency manifest, or lockfile is also
 **not secret- or dependency-scanned** by the `security` lens, which reads source files
 only. Say that on the `Skipped` line and point the reader to `/security-review` for the
-dependency and configuration audit this review does not do.
+dependency and configuration audit this review does not do. Leave the dependencies out of that pointer only when `ci-scanners.json`
+has OSV-Scanner in `state` `read`: the project's CI has then scanned them for this commit, and the `Static scanners` block says what it found.
+A passed job, a `stale` result or no entry leaves the pointer whole.
 
 ## File kinds
 

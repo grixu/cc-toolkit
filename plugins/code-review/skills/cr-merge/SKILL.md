@@ -25,7 +25,7 @@ each lens file — with the `Read` tool, one call per file, and further calls wi
 first stops before the end. A `cat` chain through `Bash` is no
 substitute: under zsh a separator such as `echo =====` aborts the whole chain, and joined output
 past a size is truncated, so a lens file read that way loses its last entries. `Bash` is for `git` and the
-contract's coverage check, and the dismissals and the save in §2.
+contract's coverage check, and the dismissals, the CI scanners and the save in §2.
 
 ## 1. Check that every lens delivered
 
@@ -61,6 +61,15 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/dismissals.mjs match --context <dir> --dir '$
 
 It writes `<context>/dismissed.json` for the contract's **Dismissed findings** rule. When it fails or there is no
 `node`, nothing is dismissed: say why in the `Tally` and go on.
+
+Fetch what the project's CI scanners said about this commit, for the contract's **CI scanners** rule and the `Static scanners` block:
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/ci_scanners.mjs --context <dir>
+```
+
+When it fails or there is no `node`, leave the block out. Never open a scanner's own report, log or artifact: it may quote
+the secret it found.
 
 Write the rendered report, `Reconciliation` line first and never collapsed, to `<context>/cr-report.md` with the
 `Write` tool. It is the only file you write yourself. A write that fails leaves the merge standing:

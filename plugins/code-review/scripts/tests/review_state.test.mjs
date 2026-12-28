@@ -335,6 +335,13 @@ test('kept comments, boy-scout and cleared entries are not remembered as open fi
   assert.deepEqual(reviewed({ security: ['src/a.ts'] }, { report }), { saved: true, findings: 0, unparsed: [] })
 })
 
+test('a hit of a CI scanner is no open finding', () => {
+  commit({ 'src/a.ts': 'const a = 2\n' })
+  const report = '### src/a.ts\n\n**Static scanners:**\n- Gitleaks (artifact, 1a2b3c4d): `generic-api-key` · high · src/a.ts:L1\n'
+
+  assert.deepEqual(reviewed({ security: ['src/a.ts'] }, { report }), { saved: true, findings: 0, unparsed: [] })
+})
+
 test('a bullet the parser cannot read is reported, never dropped in silence', () => {
   commit({ 'src/a.ts': 'const a = 2\n' })
   const bullet = '- security: something is wrong at line 1'

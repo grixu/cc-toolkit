@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..')
+const PATH = process.env.PATH
 
 export function createReview() {
   const root = mkdtempSync(join(tmpdir(), 'code-review-'))
@@ -31,8 +32,27 @@ export function createReview() {
     writeScope: (lenses, overrides) => writeFileSync(join(context, 'scope.json'), JSON.stringify({ checkout, ...scopeOf(lenses), ...overrides })),
     writeLensOutput: (lens, receipts, judged = '1 of 1') =>
       writeFileSync(join(context, `${lens}.md`), `Lens: ${lens} · files judged: ${judged}\nReceipts: ${receipts.join(', ')}\n`),
-    remove: () => rmSync(root, { recursive: true, force: true }),
+    answerGh: (answers) => installGh(join(root, 'bin'), answers),
+    remove() {
+      process.env.PATH = PATH
+      rmSync(root, { recursive: true, force: true })
+    },
   }
+}
+
+function installGh(bin, answers) {
+  mkdirSync(bin, { recursive: true })
+  writeFileSync(join(bin, 'gh'), `#!${process.execPath}
+const { writeFileSync } = require('node:fs')
+const args = process.argv.slice(2)
+const { out = '', files = {}, exit = 0, error = '' } = ${JSON.stringify(answers)}.find(({ to }) => args.join(' ').includes(to)) ?? { exit: 1 }
+for (const [name, text] of Object.entries(files)) writeFileSync(args[args.indexOf('--dir') + 1] + '/' + name, text)
+console.error(error)
+process.stdout.write(typeof out === 'string' ? out : JSON.stringify(out))
+process.exitCode = exit
+`)
+  chmodSync(join(bin, 'gh'), 0o755)
+  process.env.PATH = bin + delimiter + PATH
 }
 
 function scopeOf(lenses) {

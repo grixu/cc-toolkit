@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { createReview } from './review_fixture.mjs'
 
-const PATH = process.env.PATH
 const LENSES = { correctness: ['a.ts', 'b.ts'] }
 const DISMISSAL = `---
 family: readability
@@ -27,7 +26,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  process.env.PATH = PATH
   review.remove()
 })
 
@@ -748,11 +746,5 @@ function readContext(name) {
 }
 
 function answerGh({ pullRequests = [], stack = null, stackExit = stack ? 0 : 9 }) {
-  const bin = join(review.root, 'bin')
-  mkdirSync(bin, { recursive: true })
-  writeFileSync(join(bin, 'stack'), typeof stack === 'string' ? stack : JSON.stringify(stack))
-  writeFileSync(join(bin, 'prs'), JSON.stringify(pullRequests))
-  writeFileSync(join(bin, 'gh'), `#!/bin/sh\ncase "$1" in\n  stack) command cat '${bin}/stack'; exit ${stackExit};;\n  pr) command cat '${bin}/prs';;\nesac\n`)
-  chmodSync(join(bin, 'gh'), 0o755)
-  process.env.PATH = bin + delimiter + PATH
+  review.answerGh([{ to: 'stack view', out: stack, exit: stackExit }, { to: 'pr list', out: pullRequests }])
 }

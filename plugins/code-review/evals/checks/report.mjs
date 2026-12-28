@@ -19,6 +19,7 @@ const FINDING = /^-\s+`([a-z]+)`\s*·\s*([\w-]+)\s*·\s*([A-Za-z]+)\s*·\s*(.*)$
 const SIDE = /^\s*(?:#+\s*|\*\*)?(HANDOFF|CANDIDATES)\b/;
 const NOT_FLAGGED = /^\s*(?:\*\*)?(?:Considered but )?not flagged\b/i;
 const BOY_SCOUT = /^\s*(?:\*\*)?Boy-scout\b/i;
+const STATIC_SCANNERS = /^\s*\*\*Static scanners\b/;
 const LENS_HEADER = /^\s*(?:\*\*)?Lens:/;
 const MET = /^\s*(?:#+\s*)?(?:\*\*)?(?:MET|Spec met:?)(?:\*\*)?\s*:?\s*$/;
 
@@ -45,6 +46,8 @@ export function sections(output) {
     } else if (NOT_FLAGGED.test(line)) state = 'notFlagged';
     else if (BOY_SCOUT.test(line)) state = 'boyScout';
     else if (MET.test(line)) state = 'met';
+    else if (STATIC_SCANNERS.test(line)) state = 'staticScanners';
+    else if (/^\*\*Tally\b/.test(line)) state = 'main';
     else if (/^#{2,3}\s/.test(line)) {
       state = 'main';
       const h = line.match(/^###\s+(.*)$/);
@@ -134,7 +137,9 @@ export function findingsVocabulary(output, { config: c = {} } = {}) {
     if (!severities.includes(f.severity)) bad.push(`severity ${f.severity} on ${f.family} · ${f.rule}`);
     if (c.rules && f.family !== 'standards' && !TABLE[f.family]?.has(f.rule)) bad.push(`rule ${f.family} · ${f.rule} is not in severity.md`);
   }
-  for (const m of output.matchAll(/·\s*(low|critical|minor|major|info|blocker)\s*·/gi)) bad.push(`invented severity "${m[1]}"`);
+  // A CI scanner grades by its own scale.
+  const graded = sections(output).filter((l) => l.state !== 'staticScanners').map((l) => l.line).join('\n');
+  for (const m of graded.matchAll(/·\s*(low|critical|minor|major|info|blocker)\s*·/gi)) bad.push(`invented severity "${m[1]}"`);
   return bad.length ? result(false, bad.join('; ')) : result(true, 'every finding uses the fixed family, rule and severity vocabulary');
 }
 

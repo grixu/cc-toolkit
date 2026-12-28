@@ -65,6 +65,7 @@ Reguły soczewek mają więc jedno źródło, a poprawka reguły trafia do obu �
 | `/security-review`, `/code-review` | Wbudowane komendy Claude Code nie istnieją w Codeksie i nigdy nie są proponowane. |
 | Historia review | Zapisuje się poza katalogiem roboczym, na co `workspace-write` nie pozwala, więc następne review znów obejmuje całość. Żeby ją zachować, ustaw `CODE_REVIEW_STATE_DIR` na katalog z prawem zapisu. |
 | Stos branchy | Bez sieci `gh` nie poda pull requestów, więc review zgaduje warstwy z lokalnych branchy. `--stack` potrzebuje worktree obok repozytorium, tak jak `--pr`, i nie był testowany w Codeksie. |
+| Skanery z CI | Bez sieci `gh` nie odczyta ich wyników, więc `Static scanners` wymienia każdy jako pominięty. |
 | Odrzucone uwagi | Review zapisuje ich pliki w checkoucie. Nie może odnotować ich w historii review, więc zaczynają działać dopiero po scaleniu do brancha bazowego. |
 | Tryb auto | Opcje pluginu nie istnieją w Codeksie, więc włączają go tylko `--auto` i `--fullAuto`, a przebieg auto robi jeden commit na rodzinę uwag. |
 | Decision backend | To opcja pluginu w Claude Code, więc w Codeksie żaden plik nie jest pomijany według typu zmiany, a każda poprawka strukturalna idzie do pytania osobno. |

@@ -35,9 +35,9 @@ The change and the spec decide which run; see [How it works](/plugins/code-revie
 |---|---|
 | `git` | The change is read from git. |
 | `python3` | The bundled `get_changes.py` script finds the changed files and resolves the base. |
-| `node` | Optional. Cuts the change into parts, measures how much of it each lens read, keeps the review history, reads the dismissed findings and recognises a stack of branches. Without it the `Tally` says `Lines: not measured`, every review covers everything and dismissed findings come back. |
+| `node` | Optional. Cuts the change into parts, measures how much of it each lens read, keeps the review history, reads the dismissed findings, recognises a stack of branches and reads the results of your CI scanners. Without it the `Tally` says `Lines: not measured`, every review covers everything, dismissed findings come back and `Static scanners` is missing. |
 | `Agent` tool | Each lens runs as its own sub-agent. Without it, `start-cr` says so before doing anything. |
-| `gh` | Only for `--pr`, to detect that the current branch is someone else's open pull request, and to find the pull requests of a stack. |
+| `gh` | Only for `--pr`, to detect that the current branch is someone else's open pull request, to find the pull requests of a stack, and to read the results of Gitleaks, zizmor or OSV-Scanner when your workflows run them. |
 
 Table 2. What the review needs
 
@@ -91,7 +91,7 @@ Table 4. The two finding shapes
 - **Severities:** `high`, `medium`, `nit`. A `security`, `correctness`, `regressions`, `spec`, `coherence` or `assumptions` finding is `high` or `medium` only. The merge clears one of `correctness`, `regressions`, `security`, `coherence` or `assumptions` only on a quoted line that refutes it, or by your dismissal outside `security`; an unsettled one stays as a report-only bullet ending `(unconfirmed — …)`.
 - **Comment verdicts:** `KEEP` (the comment stays), `REMOVE`, `REWRITE` (with the exact text), `MOVE` (to where the behavior it explains lives, or into a new ADR for a decision other code must follow) and `ADD` (a missing comment that explains a decision).
 - **`(verify)`:** a fact the scanner can't confirm from what it can read, such as runtime behavior or a file outside the review. The scanners read code; the correctness, regressions, security, performance and spec lenses never run it.
-- **Report blocks:** `Conventions`, `Headline`, one section per file, `Not flagged`, `Boy-scout`, `Tally`, with a `Reconciliation` line above them.
+- **Report blocks:** `Conventions`, `Headline`, one section per file, `Not flagged`, `Boy-scout`, `Static scanners` when your CI runs one, `Tally`, with a `Reconciliation` line above them.
 
 ## Headless steps
 
@@ -138,6 +138,7 @@ An empty change or a lens that didn't report comes back as a status, never as a 
 | `<repo>-<hash>/<branch>.json`, the review history | `start-cr`, or `cr-merge` after `cr-prepare --since-last` | `$CODE_REVIEW_STATE_DIR`, else `code-review/` in `$XDG_CACHE_HOME` or `~/.cache` |
 | `dismiss.json`, the findings you chose to dismiss | `start-cr`, after you answer | context directory |
 | `dismissed.json`, the dismissals that apply to this review | `start-cr` or `cr-merge`, once every lens delivered | context directory |
+| `ci-scanners.json`, what your CI scanners found for this commit, without messages or snippets | `start-cr` or `cr-merge`, once every lens delivered | context directory |
 | `<file>-<rule>.md`, one [dismissed finding](/plugins/code-review/start-cr/#dismiss-a-finding) | `start-cr`, when you give a reason to leave a finding | `.ai/code-review/dismissed/`, or `dismissals_dir`, in the repository |
 | draft review file | `start-cr` in reviewer mode | session scratch directory |
 | `<repo>.worktrees/cr-pr-<number>` | `start-cr --pr`, when the checkout isn't at the head | next to the repository |
@@ -169,6 +170,6 @@ A Gemini key needs access to `gemini-decision-2`.
 
 ## Limits
 
-- **It isn't a security audit.** The security lens doesn't scan dependencies, `.env` files, lockfiles or action pinning. Run Claude Code's `/security-review` for those.
+- **It isn't a security audit.** The security lens doesn't scan dependencies, `.env` files, lockfiles or action pinning. Run Claude Code's `/security-review` for those. If your CI runs a scanner, the report [lists its results](/plugins/code-review/how-it-works/#what-your-ci-scanners-said).
 - **The rules are written mostly for JavaScript and TypeScript**, and for imperative and object-oriented code. A rule with no counterpart in a language is cleared, not forced.
 - **The assumptions lens reads installed dependencies.** In a checkout without them, it uses the main worktree's install when the lockfile pins the same version. Otherwise it falls back to the package's own types, README or changelog, and marks the claim `(verify)` when none of them settles it.

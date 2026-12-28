@@ -179,6 +179,18 @@ Uwaga, której merge nie potrafi ani potwierdzić, ani obalić, zostaje w raporc
 Krok 5 jest publikowany jako jedna policzona linia nad raportem, na przykład `Reconciliation: 3 handoffs + 2 candidates → 2 merged · 1 own bullet · 0 boy-scout · 2 Not flagged; 0 primary dropped · 1 passed on`.
 Liczby muszą się zgadzać, więc zgubiony wpis widać od razu.
 
+## Co wykryły skanery z twojego CI
+
+Gdy workflow projektu na GitHubie uruchamia Gitleaks, zizmor albo OSV-Scanner, raport wymienia pod `Static scanners`, co znalazły w zmienionych plikach.
+Review samo żadnego z nich nie uruchamia. Pyta przez `gh` o alerty code scanning, potem o artefakt SARIF z przebiegu na sprawdzanym commicie, a na końcu o wynik joba.
+
+Ten blok służy do czytania: jego trafienia nie są uwagami i menu poprawek ich nie proponuje.
+Trafienie w ten sam kod co uwaga `security` potwierdza tę uwagę.
+Wynik starszego commita jest tak oznaczony, a skaner, którego wyników nie da się odczytać, widnieje jako pominięty, z powodem.
+Merge pobiera wyniki, gdy każda soczewka już dostarczyła swoje, więc żadna się nimi nie sugeruje.
+
+Wynik Gitleaks może cytować znaleziony sekret, dlatego zostają tylko reguła, waga, ścieżka i linia.
+
 ## Jedno menu poprawek
 
 Każda zachowana uwaga dostaje jedną klasę ryzyka poprawki: `safe`, `structural` albo `report-only`.
@@ -199,7 +211,7 @@ Przed pierwszą edycją raport i twój wybór trafiają do pliku w katalogu robo
 
 | Ścieżka | Co zawiera |
 |---|---|
-| katalog kontekstu, w katalogu roboczym sesji | `scope.json` (pliki, rodzaje, baza, zestaw soczewek), `conventions.md`, `standards.md`, zmianę w `parts/` z indeksem `parts.json` i jeden `<lens>.md` na scanner. Przy historii review także `digests.json` i `earlier.json`. Obowiązujące odrzucenia są w `dismissed.json`, a dodawane przez ciebie w `dismiss.json`. |
+| katalog kontekstu, w katalogu roboczym sesji | `scope.json` (pliki, rodzaje, baza, zestaw soczewek), `conventions.md`, `standards.md`, zmianę w `parts/` z indeksem `parts.json` i jeden `<lens>.md` na scanner. Przy historii review także `digests.json` i `earlier.json`. Obowiązujące odrzucenia są w `dismissed.json`, a dodawane przez ciebie w `dismiss.json`. Wyniki skanerów z CI są w `ci-scanners.json`. |
 | `cr-report.md`, w katalogu kontekstu | Złożony raport, twój wybór i znacznik przy każdej poprawce, gdy wchodzi. |
 | `<repo>.worktrees/cr-pr-<number>` | Przy `--pr`, gdy checkout nie stoi na headzie pull requesta. Usuń go przez `git worktree remove`. |
 | `<repo>.worktrees/cr-stack-<commit>` | Przy `--stack`, gdy checkout nie stoi na szczycie stosu albo ma niezacommitowane zmiany. Usuwa się go tak samo. |
