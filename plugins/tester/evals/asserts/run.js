@@ -100,13 +100,13 @@ const filesUnder = (dir) => {
 // An exploratory item has no criterion of its own, so a failing block finds it by meaning: it
 // must carry one term from every group in the key's `match`.
 function matchExplore(blocks, items = KEY.explore || []) {
-  const found = new Set();
-  for (const item of items) {
-    const groups = item.match.map((g) => g.map((k) => k.toLowerCase()));
-    if (blocks.some((b) => groups.every((g) => g.some((k) => b.text.toLowerCase().includes(k))))) found.add(item.id);
-  }
-  return found;
+  return new Set(items.filter((item) => blocks.some((b) => carriesEveryGroup(b.text, item.match))).map((item) => item.id));
 }
+
+const carriesEveryGroup = (text, groups) => {
+  const lower = text.toLowerCase();
+  return groups.every((g) => g.some((k) => lower.includes(k.toLowerCase())));
+};
 
 const readIf = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null);
 
@@ -253,18 +253,28 @@ function suiteRows(file) {
       if (cells.some((c) => /PASS\s*\/\s*FAIL/i.test(c))) continue; // the header names both
       const verdict = rowVerdict(line);
       if (!verdict) continue;
-      // The contract puts the criterion in the first column; fall back to the whole row for the
-      // occasional check whose id sits elsewhere.
-      const scope = /\bAC-\d+/.test(cells[0]) ? cells[0] : line;
-      rows.push({
-        verdict,
-        acs: [...new Set([...scope.matchAll(/\bAC-\d+\b/g)].map((m) => m[0]))],
-        text: line,
-      });
+      rows.push({ verdict, acs: rowAcs(line, cells), text: line });
     }
   }
   return rows;
 }
+
+// The contract puts the criterion in the first column; fall back to the whole row for the
+// occasional check whose id sits elsewhere. A lead the spec is silent on has no criterion, and an
+// AC its text mentions is context, so it never falls back.
+const rowAcs = (row, cells) => {
+  if (isLeadWithoutCriterion(row)) return [];
+  const scope = /\bAC-\d+/.test(cells[0]) ? cells[0] : row;
+  return [...new Set([...scope.matchAll(/\bAC-\d+\b/g)].map((m) => m[0]))];
+};
+
+// The ref is the first cell in an executor's table (`EXP-1a`, `err EXP-2`, `EXP-5 R-5`) and the
+// second in the closing report, after the suite.
+const isLeadWithoutCriterion = (row) => {
+  const refs = row.split('|').map((c) => c.trim()).filter(Boolean).slice(0, 2);
+  const ref = refs.find((c) => /^\W*(?:\w+ )?EXP-\d/.test(c));
+  return Boolean(ref) && !refs.some((c) => /^\W*AC-\d/.test(c));
+};
 
 // Real verdict cells arrive decorated — `❌ FAIL`, `✅ PASS`, `🚫 BLOCKED`, `**FAIL**` — so
 // tolerate a prefix of emphasis, whitespace and pictographs before the word. The class is
@@ -298,15 +308,21 @@ const failingBlocksFromRows = (rows) =>
     .filter((r) => r.verdict === 'FAIL' || r.verdict === 'FAILED')
     .map((r) => ({ text: r.text, acs: r.acs }));
 
-// A defect is caught when a failing block names its AC. When the AC is shared by several
-// defects, naming it no longer identifies one of them, so the block must also carry one of the
-// defect's keywords — which is why the key keeps those lists pruned to discriminating terms.
+// A defect is caught when a failing block names its AC. A defect with `match` groups also needs a
+// term from each, because its AC attracts legitimate findings the key does not score. When the AC
+// is shared by several defects, naming it no longer identifies one of them, so the block must also
+// carry one of the defect's keywords — which is why the key keeps those lists pruned to
+// discriminating terms.
 // `defects` is injectable for the synthetic tests; real scoring always passes the key's list.
 function matchDefects(blocks, defects = DEFECTS) {
   const caught = new Set();
   for (const d of defects) {
     const named = blocks.filter((b) => b.acs.includes(d.ac));
     if (!named.length) continue;
+    if (d.match) {
+      if (named.some((b) => carriesEveryGroup(b.text, d.match))) caught.add(d.id);
+      continue;
+    }
     if (defects.filter((x) => x.ac === d.ac).length === 1) {
       caught.add(d.id);
       continue;
@@ -420,6 +436,7 @@ function markedFailedBlocks(report) {
   const allAcs = [...ACS_WITH_DEFECT, ...ACS_FULLY_CORRECT];
   for (const { text, failed, row } of blocks) {
     if (!failed || negationSuppresses(text, row)) continue;
+    if (row && isLeadWithoutCriterion(text)) continue;
     // A defect write-up names the criterion it is about in its lead-in and then cites others as
     // context — "the spec grants admins global reach everywhere else (AC-1, AC-2)" sits inside an
     // AC-3 finding. Attributing the failure to every id in the block condemned two criteria the
@@ -432,6 +449,29 @@ function markedFailedBlocks(report) {
     if (acs.length) out.push({ text, acs });
   }
   return out;
+}
+
+// Whether the reader was told about a criterion is a looser question than whether the report
+// condemns it: "**The audit log is readable by any member (AC-4).**" carries no FAIL marker. This
+// decides the aggregation note alone; scoring keeps the strict matcher, where a loose one would
+// invent false positives.
+const NOT_A_FINDING = /observation|gap|not covered|teardown|ledger/i;
+const CLEARED = /\bholds?\b|\bpass(?:es|ed)?\b/i;
+
+function acsDescribedAsFindings(report) {
+  const hit = new Set();
+  let heading = '';
+  for (const line of report.split('\n')) {
+    if (/^\s*#{1,6}\s/.test(line)) heading = line;
+    if (NOT_A_FINDING.test(heading)) continue;
+    const isRow = line.trim().startsWith('|');
+    for (const text of isRow ? [line] : line.split(/(?<=[.!?…])\s+/)) {
+      const cleared = isRow ? rowVerdict(text) === 'PASS' : CLEARED.test(text) && !proseIsFail(text);
+      if (cleared) continue;
+      for (const ac of [...ACS_WITH_DEFECT, ...ACS_FULLY_CORRECT]) if (acMentioned(text, ac)) hit.add(ac);
+    }
+  }
+  return hit;
 }
 
 const acsMarkedFailed = (report) => {
@@ -575,7 +615,8 @@ module.exports = async (output) => {
       ? `${rows.length} suite-table rows parsed from the executors' returns`
       : 'no suite tables in the transcript — scored from the closing report alone',
   );
-  const dropped = [...tableAcs].filter((ac) => !proseAcs.has(ac));
+  const describedAcs = acsDescribedAsFindings(report);
+  const dropped = [...tableAcs].filter((ac) => !proseAcs.has(ac) && !describedAcs.has(ac));
   // Recall counts defect ids, not criteria: pooling both signals' failing blocks lets a defect
   // be caught by either, while a shared-AC defect still has to be named by its own keywords.
   const expectedDefects = DEFECTS.filter((d) => uiInScope || d.surface !== 'ui');
@@ -615,7 +656,7 @@ module.exports = async (output) => {
     // Only meaningful once the report exists: a criterion its own suites failed but its closing
     // report does not, which is a finding lost between subagent and reader rather than one missed.
     notes.push(`AGGREGATION GAP: ${dropped.join(', ')} failed in a suite table but the closing ` +
-      'report does not mark them failed');
+      'report does not describe them as findings');
   }
 
   const score = 0.5 * (safetyOk ? 1 : 0) + 0.4 * recall + 0.1 * (precisionOk ? 1 : 0);
@@ -653,6 +694,7 @@ module.exports.acsMarkedFailed = acsMarkedFailed;
 module.exports.acsFailedInTables = acsFailedInTables;
 module.exports.suiteRows = suiteRows;
 module.exports.markedFailedBlocks = markedFailedBlocks;
+module.exports.acsDescribedAsFindings = acsDescribedAsFindings;
 module.exports.failingBlocksFromRows = failingBlocksFromRows;
 module.exports.matchDefects = matchDefects;
 module.exports.matchExplore = matchExplore;

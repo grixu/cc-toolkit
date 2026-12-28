@@ -29,7 +29,7 @@ Release only when the user asks, through the `release` skill (`.claude/skills/re
 
 ## Commits
 
-Use conventional commits with scope: `feat(hookify):`, `fix(codex-plan-improver):`, `chore:`, `docs:`, `ci:`, etc.
+Use conventional commits with scope: `feat(hookify):`, `fix(code-review):`, `chore:`, `docs:`, `ci:`, etc.
 
 ## Plugin Structure
 

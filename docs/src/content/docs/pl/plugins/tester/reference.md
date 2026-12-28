@@ -19,13 +19,13 @@ sidebar:
 | ścieżka albo URL specu | kryteria akceptacji specu, jego sekcje o błędach i przypadkach brzegowych oraz kontrakty API, bazy i konfiguracji, które opisuje |
 | dowolny tekst, na przykład `"the org-role assignment endpoints"` | kod za tym obszarem i spec, jeśli jakiś leży obok |
 | nic | `git diff` względem merge base z głównym branchem oraz spec, do którego odwołuje się diff |
-| `--rerun` | wiersze `FAIL`, `BLOCKED` i `ERROR` ostatniego zakończonego uruchomienia w bieżącym worktree, komendami, które to uruchomienie zapisało |
+| `--rerun` | wiersze `FAIL`, `BLOCKED` i `ERROR` ostatniego zakończonego uruchomienia w bieżącym worktree, komendami, które to uruchomienie zapisało, oraz wiersze, które przeszły, ale ich kod się od tamtej pory zmienił |
 | `--rerun <run id>` | te same wiersze wskazanego uruchomienia; raport podaje identyfikator każdego uruchomienia |
 
 Tabela 1. Jaki zakres wyznacza każda postać argumentu.
 
 `--rerun` nie przyjmuje obok siebie tekstu zakresu.
-tester uruchamiasz ręcznie; Claude nie wywoła go z własnej inicjatywy.
+testera możesz uruchomić ty albo Claude, tylko w głównej rozmowie: subagent nie może zadać ci pytań, więc zatrzymuje się i oddaje komendę.
 
 ## Ustawienia
 
@@ -100,7 +100,8 @@ Przyczyna błędu jest `PLAUSIBLE`, dopóki nie potwierdzi jej eksperyment; wted
 | `~/.cache/tester/<repository>/<run id>/` | katalog uruchomienia, wspólny dla wszystkich worktree repozytorium, a gdy ustawiono `$XDG_CACHE_HOME`, leżący pod nim; raport podaje jego ścieżkę |
 | `BRIEF.md` | wszystko, czego potrzebują zestawy: bazowe URL-e, użytkownicy testowi, migawka stanu początkowego, wzorce, zależności, oczekiwane zachowanie, sondy gotowości, zasady bezpieczeństwa |
 | `SUITES.md` | sprawdzenia w postaci, w jakiej je wyprowadzono; to je powtarza `--rerun` |
-| `evidence/` | komenda i wynik za każdym wierszem, jeden plik na zestaw |
+| `evidence/` | komenda i wynik za każdym wierszem, jeden plik na zestaw, oraz log każdej komendy przeglądarki |
+| `scripts/` | skrypty pomocnicze, których używają zapisane komendy |
 | `TEARDOWN.md` | rejestr zmian: każda zmiana w środowisku, jak ją cofnąć i czy została cofnięta |
 | `secrets/` | sesje użytkowników testowych i wygenerowane hasła; usuwane po zakończeniu uruchomienia |
 | zrzuty ekranu | zrzuty ekranu nieudanych sprawdzeń interfejsu |

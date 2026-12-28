@@ -38,9 +38,11 @@ exactly it says what to send and what came back.
 
 ## Procedure
 
-1. **Sessions.** As in the brief: `curl -H "Cookie: $(cat <file>)"` for the API; for the UI,
-   export `AGENT_BROWSER_SESSION=explore` before any `agent-browser` command, and close only that
-   session at the end, never `agent-browser close --all`.
+1. **Sessions.** As in the brief: `curl -H "@<file>"` for the API, never reading the file into the
+   command line; for the UI, run every browser command as
+   `bash "$WORK/scripts/browser.sh" X <agent-browser arguments>`, which keeps your browser session
+   apart from every other suite and run and records each command in `$WORK/evidence/X.log`. Close
+   that session at the end with `browser.sh X close`, never `close --all`.
 2. **Each charter, at most 25 commands.** Try, observe, vary. Record for every behaviour worth a
    lead the exact command (with `$WORK` and secret files left as references, never their values),
    the status and the part of the body or page that matters.
@@ -60,6 +62,20 @@ lead, however odd it looks — read the brief's oracle before you write one up.
 - **Consent bounds you like any suite.** Mutations only on the surfaces the brief clears; under
   `none`, read-only requests and attempts you expect to be denied. No environment mutation: no
   restarts, no seeding, no `docker` commands.
+- **Bash calls stay short and plain.** One to three simple commands per call. A function, a loop or a
+  longer sequence goes into `$WORK/scripts/<check id>.sh`, written in bash with `Write`, and runs as
+  `bash "$WORK/scripts/<check id>.sh"`. Claude Code cannot check a command line its parser misreads,
+  such as one with zsh's `${(q)@}`, so it stops for the user's approval in every permission mode; it
+  does not parse a script file. Other files are written with `Write` too, not with a heredoc.
+- **A refused command is reported, not moved.** When a hook or a permission check refuses a command,
+  say so in the notes; never put the command into a script to get it through.
+- **Commands survive the shell.** It may be zsh with the user's aliases: quote every URL and every
+  argument holding `?`, `*`, `[` or `&`, because an unmatched glob aborts the whole command line;
+  write the command out instead of keeping it in a variable, which runs as one word. After
+  "no matches found" or "command not found", nothing on that line ran: repeat all of it.
+- **Helper files live in the run directory.** A script or generated input goes to `$WORK/scripts/`
+  and the evidence names it there, never under `/tmp` or a scratchpad. Paths in `rm` are written
+  out literally, with no variable or glob.
 - **Leave state as you found it.** A record you created under consent is deleted by its recorded
   id before you finish, and listed in the notes.
 - **No verdicts.** No `PASS` or `FAIL` anywhere in your output.
