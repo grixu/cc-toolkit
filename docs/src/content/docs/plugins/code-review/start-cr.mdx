@@ -62,6 +62,7 @@ When your branch was cut from another branch that isn't merged yet, the review a
 
 - **Only this layer** covers what your branch adds to the one below it.
 - **Everything from the trunk** covers the layers below too.
+- **The whole stack** also covers the layers above, as [`--stack`](#review-a-whole-stack) does. You get this answer only when there are layers above.
 
 The review finds the layers through `gh stack`, else through open pull requests.
 When neither knows your branch, it guesses from local branches and recommends no answer, because a branch you merged into yours looks like a layer too.
@@ -74,6 +75,24 @@ The layers above count as well. When one of them changes a file under review, th
 The report's `Tally` names the layer, for example `Stack: layer 2 of 3, on feat/login`, and says when it needs a merge or a rebase onto the branch below.
 
 When the branch below was squash-merged, your branch still carries its old commits, and the review covers them until you take in the trunk.
+
+### Review a whole stack
+
+To review every layer at once, from the trunk to the top of the stack, run the command on any of its branches:
+
+<Strip cmd="/code-review:start-cr --stack" />
+
+The lenses run once over the whole stack instead of once for each layer, and the report groups the findings by the layer that introduced the code.
+With `--pr <number>` you name a pull request of the stack instead of checking out one of its branches.
+
+Your checkout stays on its branch. Unless it is already at the top of the stack with nothing uncommitted, the review reads the top in a separate worktree.
+Three things work differently from a review of one branch:
+
+- **Fixes go only to the branch you have checked out.** Fixes for other layers are listed with their branch, lowest layer first, because each of them has to reach the layers above by a merge or a rebase. This holds in auto mode too.
+- **On someone else's stack** you get one draft for each of their pull requests, and one question decides whether to post them all.
+- **Some defects do not show.** When one layer adds a defect and a later one fixes it, the top is clean. Review the layer on its own if it will be merged first.
+
+Uncommitted changes are not covered, and findings can't be dismissed here; do that in a review of the layer.
 
 ### Review the branch again
 
@@ -227,7 +246,7 @@ When a fix removes a secret from the source, the secret itself stays valid. Rota
 A finding you leave comes back in the next review. To keep one quiet, answer the question that follows the fixes: name the finding and say why it is fine as it is.
 The review writes the decision to a file of its own in `.ai/code-review/dismissed/`, with your reason, and commits it unless you left the fixes uncommitted.
 
-- **Who it covers.** Your own reviews of this branch and of the layers above it at once, and everyone's after the file is merged into the base branch. In a stack that means the trunk: a dismissal merged only into the layer below does not count for others yet. A file that a pull request adds or edits has no effect on that pull request's review, so nobody can silence a review of their own change.
+- **Who it covers.** Your own reviews of this branch, of the layers above it and of the whole stack at once, and everyone's after the file is merged into the base branch. In a stack that means the trunk: a dismissal merged only into the layer below does not count for others yet. A file that a pull request adds or edits has no effect on that pull request's review, so nobody can silence a review of their own change.
 - **What can be dismissed.** Anything but `security` and `spec` findings and those under a project rule named after a secret, a password or a token. A `correctness`, `regressions`, `coherence` or `assumptions` finding stays dismissed only while the code it cites is unchanged.
 - **For how long.** 180 days. The review names an entry that no longer counts, and why.
 

@@ -9,7 +9,7 @@ sidebar:
 
 ## Argumenty start-cr
 
-`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--since-last | --all] [--auto | --fullAuto]`
+`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--stack] [--since-last | --all] [--auto | --fullAuto]`
 
 | Argument | Co robi |
 |---|---|
@@ -17,6 +17,7 @@ sidebar:
 | `--base <branch>` | Mierzy zmianę względem tego brancha. Bez niego: branch upstream, `origin/main`, `origin/master`, `main`, potem `master`. Na branchu odciętym od innego otwartego brancha review [pyta](/pl/plugins/code-review/start-cr/#review-jednej-warstwy-stosu), czy zacząć od niego, czy od trunka. |
 | `--spec <path>` | Dołącza soczewkę spec dla lokalnego pliku specu. Adres URL ani identyfikator zgłoszenia nie przejdą; review poprosi o lokalną ścieżkę. |
 | `--pr <number>` | Przegląda head pull requesta z GitHuba względem jego bazy, przez `gh`. Nie przyjmuje ścieżek ani `--base`. |
+| `--stack` | Przegląda [cały stos](/pl/plugins/code-review/start-cr/#review-całego-stosu), do którego należy branch, od trunka po szczyt. Nie przyjmuje ścieżek ani `--base`. |
 | `--since-last` | Gdy branch był już oceniany, obejmuje bez pytania tylko to, co zmieniło się od tamtej pory. |
 | `--all` | Obejmuje wszystko, bez pytania. |
 | `--auto` | Stosuje bezpieczne poprawki bez menu i wypisuje resztę. |
@@ -141,6 +142,7 @@ Pusta zmiana albo soczewka, która się nie zgłosiła, wraca jako status, nigdy
 | `<plik>-<reguła>.md`, jedna [odrzucona uwaga](/pl/plugins/code-review/start-cr/#odrzucenie-uwagi) | `start-cr`, gdy podasz powód zostawienia uwagi | `.ai/code-review/dismissed/` albo `dismissals_dir` w repozytorium |
 | plik szkicu review | `start-cr` w trybie reviewera | katalog roboczy sesji |
 | `<repo>.worktrees/cr-pr-<number>` | `start-cr --pr`, gdy checkout nie stoi na headzie | obok repozytorium |
+| `<repo>.worktrees/cr-stack-<commit>` | `start-cr --stack`, gdy checkout nie stoi na szczycie stosu albo ma niezacommitowane zmiany | obok repozytorium |
 
 Tabela 7. Pliki zapisywane przez review
 

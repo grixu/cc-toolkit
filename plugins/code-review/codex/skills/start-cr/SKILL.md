@@ -5,7 +5,7 @@ description: >-
   tests, correctness, regressions, security, coherence, assumptions, performance, spec, hookify) as parallel
   subagents over a change, merges them into one per-file report, and offers one apply menu.
   Reviews the current branch diff by default, or explicit paths, `--base <branch>`,
-  `--spec <path>`, or a GitHub pull request with `--pr <number>`; on someone else's pull request
+  `--spec <path>`, a whole stack of branches with `--stack`, or a GitHub pull request with `--pr <number>`; on someone else's pull request
   it drafts review comments instead of editing. `--auto` or `--fullAuto` applies the fixes without
   the menu. Edits nothing during the review.
 ---
@@ -25,7 +25,7 @@ as its Orchestrator under the host mapping.
    rules.
 4. Follow that body under the mapping. Its `$ARGUMENTS` is the text written after this skill's
    mention, verbatim: paths, `--base <branch>`, `--spec <path>`, `--pr <number>`,
-   `--since-last`, `--all`, `--auto`, `--fullAuto`. The body's `${user_config.…}` settings do not exist in Codex and stay
+   `--stack`, `--since-last`, `--all`, `--auto`, `--fullAuto`. The body's `${user_config.…}` settings do not exist in Codex and stay
    literal, so only the flags set the apply level.
 
 The notes below cover what the body needs from Codex beyond `host.md`.

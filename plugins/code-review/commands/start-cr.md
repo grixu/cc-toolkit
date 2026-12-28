@@ -16,8 +16,9 @@ description: >-
   With `--pr <number>` it reviews a GitHub pull request's head against its base; on
   someone else's pull request it drafts review comments instead of applying fixes. Without
   `--pr`, on a branch that is someone else's open pull request, it offers that reviewer mode.
+  With `--stack` it reviews a whole stack of branches at once and reports by layer.
 allowed-tools: Read, Bash, Grep, Glob, Agent, AskUserQuestion, Edit, Write, mcp__code-review__apply_decision, mcp__code-review__change_types, ToolSearch, mcp__collegium__collegium_run, mcp__collegium__collegium_status, mcp__collegium__collegium_result
-argument-hint: "[paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--since-last | --all] [--auto | --fullAuto]"
+argument-hint: "[paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--stack] [--since-last | --all] [--auto | --fullAuto]"
 ---
 
 # start-cr — one review, every active lens in parallel
@@ -76,6 +77,9 @@ Scanner's `<files>` is cut from this one list in Step 2b, and all of them get th
 
 - **`--since-last`** and **`--all`** answer Step 2b's question about an earlier review in advance. Take
   them out of the arguments; they name no target.
+- **`--stack`** → review the whole stack this branch belongs to, from the trunk to its top layer, as one change. Read
+  `${CLAUDE_PLUGIN_ROOT}/references/whole-stack.md` now: it replaces the rest of this step's scope resolution, and parts of Steps 2b, 4, 5, 6, 7 and
+  of reviewer mode.
 - **Arguments are file or directory paths** → review those targets in full.
   Expand directories to their source files. Skip the diff machinery below.
 - **`--base <branch>`** → pass it straight through to the script as
@@ -144,10 +148,11 @@ Scanner's `<files>` is cut from this one list in Step 2b, and all of them get th
   ```
 
   A `stack` that is `null`, an empty `below`, a `current.base` of `null` or a command that fails → carry on below
-  without a word. Otherwise count both ranges, with the script below at `--scope committed`: once with
+  without a word, except that at the bottom of a stack (`below` empty, `whole` not `null`) one line says that `--stack` reviews all of it. Otherwise count both ranges, with the script below at `--scope committed`: once with
   `--base <current.base>`, once with `--base <trunk_base>`. Then ask with **one** `AskUserQuestion`, each option with its
   file count: **Only this layer** — what this branch adds to the last branch in `below` — or **Everything from
-  `<trunk>` to here**, the layers below included. Put the `notes` in the question. Mark the first option
+  `<trunk>` to here**, the layers below included. When `above` is not empty, add **The whole stack, up to
+  `<whole.current.branch>`** with `whole.files`; on that answer carry on as under `--stack` above. Put the `notes` in the question. Mark the first option
   (Recommended) unless `source` is `ancestry`: git keeps no record of what a branch was cut from, so a branch merged
   into this one looks like a layer below it. Use the commit you counted the answer with as the `--base` for the rest of
   this step.
@@ -311,7 +316,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/stack_layers.mjs record --context <the contex
 ```
 
 It adds `stack` to `scope.json`, with the files a layer above changes too. Step 4 and Step 6 read it from there. A branch
-that stands alone gets none, and when the command fails the review runs without one.
+that stands alone gets none, and when the command fails the review runs without one. Under `--stack` run
+`record-whole` instead, and skip the earlier review below: `${CLAUDE_PLUGIN_ROOT}/references/whole-stack.md` says how.
 
 **Look for an earlier review of this branch**, now that the full lens set is on disk (add
 `--pr <number>` under `--pr`):
@@ -469,6 +475,9 @@ the `Lens:` header line, the findings or verdicts, and the three side-channels. 
 summarize or forward the contract yourself.
 
 ## Step 4 — Merge and re-grade
+
+Under `--stack`, open `${CLAUDE_PLUGIN_ROOT}/references/whole-stack.md` again now: from here on, its sections on layers, fixes and drafts replace what
+the steps below say.
 
 Read each active Lens's `<context>/<lens>.md` with the `Read` tool, one call per file, and merge
 the N outputs by the **Merge and re-grade** half of

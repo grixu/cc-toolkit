@@ -1,17 +1,17 @@
 // Finds the chain of branches the reviewed one belongs to, from the best source that can tell.
 import { execFileSync } from 'node:child_process'
-import { git } from './change_diffs.mjs'
+import { checkedOutBranch, git } from './change_diffs.mjs'
 
 const GH_TIMEOUT_MS = 20_000
 const PULL_REQUEST_LIMIT = 1_000
-const PULL_REQUEST_FIELDS = 'number,headRefName,baseRefName,headRefOid,isCrossRepository'
+const PULL_REQUEST_FIELDS = 'number,headRefName,baseRefName,headRefOid,headRepositoryOwner,isCrossRepository'
 const TRUNK_NAMES = ['main', 'master']
 
 // Every answer lists its layers from the bottom of the stack up, trunk and current branch left out.
 export function findChain(checkout, { pullRequest }) {
   const trunk = trunkName(checkout)
   const head = git(checkout, ['rev-parse', 'HEAD']).trim()
-  const branch = git(checkout, ['branch', '--show-current']).trim() || null
+  const branch = checkedOutBranch(checkout)
 
   // `gh stack` answers for the branch checked out, which a review of a pull request may not be.
   const fromExtension = branch && !pullRequest && chainFromExtension(checkout, branch)
@@ -90,8 +90,10 @@ function chainFromPullRequests(pullRequests, current) {
   }
 }
 
-function pullRequestLayer({ headRefName, number, headRefOid }) {
-  return { branch: headRefName, pr: number, head: headRefOid, base: null }
+function pullRequestLayer({ headRefName, number, headRefOid, headRepositoryOwner, isCrossRepository }) {
+  // Written the way GitHub shows it, which no local branch can be named: a fork's `main` is not ours.
+  const branch = isCrossRepository ? `${headRepositoryOwner?.login ?? 'fork'}:${headRefName}` : headRefName
+  return { branch, pr: number, head: headRefOid, base: null }
 }
 
 // Git keeps no record of what a branch was cut from: a branch merged into this one looks like a layer too.
@@ -138,8 +140,22 @@ function lineage(checkout, branches) {
   return chain
 }
 
-export function countCommits(checkout, range) {
-  return Number(git(checkout, ['rev-list', '--count', range]))
+// With one commit, up to the working tree.
+export function changedPaths(checkout, ...commits) {
+  return git(checkout, ['diff', '--no-relative', '--no-renames', '--name-only', '-z', ...commits]).split('\0').filter(Boolean)
+}
+
+export function countCommits(checkout, ...range) {
+  return Number(git(checkout, ['rev-list', '--count', ...range]))
+}
+
+export function refsOf(branch, checkout) {
+  return [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`].filter((ref) => commitOf(checkout, ref))
+}
+
+// Where a commit left a branch, known from the branch's reflog even when it was amended or rebased since.
+export function forkPoints(branch, commit, checkout) {
+  return refsOf(branch, checkout).map((ref) => tryGit(checkout, ['merge-base', '--fork-point', ref, commit])).filter(Boolean)
 }
 
 function trunkName(checkout) {

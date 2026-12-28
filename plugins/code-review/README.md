@@ -53,6 +53,7 @@ Plugin commands carry the plugin's name as a prefix:
 /code-review:start-cr --base develop           # measure the change against develop
 /code-review:start-cr --spec docs/feature.md   # also check the change against a local spec
 /code-review:start-cr --pr 42                   # review GitHub pull request #42 against its base
+/code-review:start-cr --stack                   # review a whole stack of branches at once
 /code-review:start-cr --since-last              # only what changed since the branch's last review
 /code-review:start-cr --auto                    # apply the safe fixes without asking
 /code-review:start-cr --fullAuto                # apply the structural and security fixes too
@@ -65,12 +66,17 @@ asks whether to review the uncommitted ones, the committed ones, or both. When i
 another base would show commits, as with a branch pushed to its own remote counterpart, it offers to
 run again against that base.
 
-On a branch cut from another branch that is not merged yet, it asks whether to review only this layer or everything
-from the trunk. It finds the layers through `gh stack`, else through open pull requests, else through local branches,
+On a branch cut from another branch that is not merged yet, it asks whether to review only this layer, everything
+from the trunk up to it, or the whole stack. It finds the layers through `gh stack`, else through open pull requests, else through local branches,
 and then it does not recommend an answer, because a branch you merged into yours looks like a layer too. A finding that a
 layer above already fixes ends `(fixed in <branch>)` and is not fixed again. One whose lines a layer above rewrites ends
 `(rewritten in <branch>)` and is applied only on your own yes. A layer whose parent was squash-merged is still
 reviewed together with its parent's commits until you take in the trunk.
+
+`--stack` reviews the whole stack at once, from the trunk to its top, with one set of reviewers, and groups the report by
+layer. Fixes go only to the branch you have checked out. Fixes for the other layers are listed with their branch, because a commit
+there means updating every layer above it. For someone else's pull requests it writes one draft for each, and posts them after one
+yes. A defect that one layer adds and a later one fixes does not show. Your uncommitted work is not covered.
 
 When it has reviewed the branch before, it asks whether to cover only the files that changed since then
 or everything; `--since-last` and `--all` answer in advance. A review of what changed keeps the last
@@ -490,7 +496,7 @@ new session.
 In Codex, a skill is mentioned with `$`:
 
 ```
-$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--since-last | --all] [--auto | --fullAuto]   # --pr needs network, see limits
+$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--stack] [--since-last | --all] [--auto | --fullAuto]   # --pr needs network, see limits
 ```
 
 `start-cr` and `$code-review:dismissals` run only when you mention them. The headless `$code-review:cr-prepare`, `cr-scan` and

@@ -376,7 +376,7 @@ correctness problem; headless, it classes as `structural`.
 ## Report — one per-file skeleton, two vocabularies side by side
 
 
-Group by **file**, not by Scanner. Under each file, list quality findings and
+Group by **file**, not by Scanner, and under `/start-cr --stack` by layer first, as `whole-stack.md` describes. Under each file, list quality findings and
 comment verdicts **together**. Render with **exactly this template**, in this
 order — keep the structure identical between runs:
 
@@ -528,7 +528,8 @@ Rules for filling it in:
   add `Incremental: <new> of <total> files new since <since>` from it; `Lines` then counts the new
   files alone. When it has `stack`, add `Stack: layer <n> of <m>, on <the branch below>`, with uncommitted work alone
   (`base` is `null`) `Stack: uncommitted work on layer <n> of <m>`, or, when `base` is not
-  `stack.current.base`, `Stack: <trunk> to layer <n> of <m>`; `n` counts from the bottom, and the bottom layer is `on <trunk>`.
+  `stack.current.base`, `Stack: <trunk> to layer <n> of <m>`; `n` counts from the bottom, and the bottom layer is `on <trunk>`. When `stack.whole` is
+  true, write `Stack: all <m> layers, <trunk> to <top branch>`.
   Every entry of `stack.notes` follows, each after a `; `. When a dismissal matched, add `Dismissed earlier: <n>`, the `dismissed:` entries in `Not flagged`, in a
   collapsed report too; when `dismissals.mjs` failed, `Dismissed earlier: not read — <reason>`. The
   external reviews are in neither `L` nor `A`: when `lenses.active` holds a `codex` or an `omp`

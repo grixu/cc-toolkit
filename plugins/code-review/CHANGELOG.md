@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A finding that a layer above already fixes is marked `(fixed in <branch>)` and left alone, and one whose lines a layer
   above rewrites is never fixed without your own yes. The `Tally` names the layer, and says when it is behind its parent.
   This needs `node`.
+- `/code-review:start-cr --stack` reviews a whole stack at once, from the trunk to its top layer, and groups the findings by
+  the layer that introduced them. It edits only the branch you have checked out and lists the fixes for the others. On someone
+  else's stack it drafts one review for each pull request and posts them after one yes.
 
 ### Changed
 

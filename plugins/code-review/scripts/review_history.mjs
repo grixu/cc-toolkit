@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { git, hash } from './change_diffs.mjs'
+import { checkedOutBranch, git, hash } from './change_diffs.mjs'
 import { readJson } from './review_context.mjs'
 
 const REPO_HASH_LENGTH = 8
@@ -11,7 +11,7 @@ export function storePath(checkout, pullRequest) {
   // An encoded branch name never holds a "#", so no branch can take a pull request's file.
   if (pullRequest) return storeNamed(checkout, `pr#${encodeURIComponent(pullRequest)}`)
 
-  const branch = git(checkout, ['branch', '--show-current']).trim()
+  const branch = checkedOutBranch(checkout)
   return branch ? branchStorePath(checkout, branch) : null
 }
 

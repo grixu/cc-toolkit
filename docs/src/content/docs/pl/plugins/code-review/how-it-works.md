@@ -202,6 +202,7 @@ Przed pierwszą edycją raport i twój wybór trafiają do pliku w katalogu robo
 | katalog kontekstu, w katalogu roboczym sesji | `scope.json` (pliki, rodzaje, baza, zestaw soczewek), `conventions.md`, `standards.md`, zmianę w `parts/` z indeksem `parts.json` i jeden `<lens>.md` na scanner. Przy historii review także `digests.json` i `earlier.json`. Obowiązujące odrzucenia są w `dismissed.json`, a dodawane przez ciebie w `dismiss.json`. |
 | `cr-report.md`, w katalogu kontekstu | Złożony raport, twój wybór i znacznik przy każdej poprawce, gdy wchodzi. |
 | `<repo>.worktrees/cr-pr-<number>` | Przy `--pr`, gdy checkout nie stoi na headzie pull requesta. Usuń go przez `git worktree remove`. |
+| `<repo>.worktrees/cr-stack-<commit>` | Przy `--stack`, gdy checkout nie stoi na szczycie stosu albo ma niezacommitowane zmiany. Usuwa się go tak samo. |
 | plik szkicu review | W trybie reviewera treść żądania do review na GitHubie, zostawiona, gdy wybierzesz brak publikacji. |
 | `~/.cache/code-review/<repo>-<hash>/<branch>.json` | Co ostatnie review brancha przeczytało i zostawiło otwarte: uwagi z ich tekstem, a zamiast kodu hashe. Plik nieużywany od 60 dni jest usuwany. |
 | `.ai/code-review/dismissed/<plik>-<reguła>.md` | Jedna odrzucona uwaga: jej reguła, pierwsza linia kodu, hash całości, twoje imię i nazwisko, powód i data, po której trzeba do niej wrócić. Plik jest przeznaczony do commita. |
