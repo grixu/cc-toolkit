@@ -515,6 +515,8 @@ Rules for filling it in:
   missing-requirement or wrong-implementation forbids the clean headline outright.
   Reserve the clean verdict for a tally that is genuinely nits-only-and-all-KEEP (or
   empty).
+- **`F files` counts the judged files**, the `files` of `scope.json`, whether or not a finding sits
+  in them. A file without a finding was reviewed too, and only this count says so.
 - **The `Tally` names the lenses.** `Lenses: L of A` always — `L` the Lenses that ran, `A`
   every Lens the lens set names, active or inactive — with each skipped Lens
   and its lens-set reason in the parenthesis (`skipped: performance — no executable
