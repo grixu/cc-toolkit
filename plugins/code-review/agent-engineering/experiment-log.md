@@ -788,3 +788,21 @@ Both against the existing `all` scans, blind, judged on both rule texts (`judge-
 - Caveats: the old and new runs differ in model, plugin version and harness, so the gain is not the model's alone. The counter
   matches literal lines, so a condensed read counts as unseen. k=2, two repositories.
 - Decision: hypothesis rejected; unit 2 builds the parts. The gap to close is removed lines and `N of N` over partial reads.
+
+## 2026-12-28 — Bounded diff parts with receipts (unit 2)
+
+- Change: `change_parts.mjs` cuts the change into parts of at most 24,000 bytes, `cr-scan` reads each part whole and
+  lists its receipt, `check_coverage.mjs` measures. ADR 0011.
+- Hypothesis: every lens receives at least 99% of its lines, no lens lists a receipt it never saw, and valid findings do not
+  drop below the baseline above.
+- Data: the two baseline changes, k=2, 22 `cr-scan` runs, same context directories with the parts added.
+- Result, reading: 22 of 22 scans received 100% of their lines by transcript (baseline 64–98% on the scans with a gap), no
+  invented receipt, `parts.json` never opened.
+- Result, findings: one blind judge merged all findings of the four reviews and checked them in the code. Valid findings per
+  review: code 36 and 42 → 36 and 36 of 47; documents 3 and 6 → 4 and 9 of 14. The four valid bugs in the code change were
+  reported by both variants; one was a candidate in one of the reviews with parts. The one high documentation finding came only with parts, in both reviews.
+- Cost: code $36.5 and $36.6 → $39.8 and $37.1; documents $7.55 and $9.67 → $11.06 and $12.47 (112 parts, about 160 turns).
+- Caveats: k=2 and one LLM judge, so a drop of 6 valid code findings over two reviews is within the spread between two
+  baseline reviews and still not ruled out. The scripts changed after the runs (review fixes); they cut both changes into
+  byte-identical parts apart from the receipts, so the scans were not repeated.
+- Decision: keep. Coverage is what the parts are for; whether full reading finds more stays open and is measured again in unit 3.

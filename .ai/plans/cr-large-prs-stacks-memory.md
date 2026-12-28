@@ -86,9 +86,11 @@ edits, and a split needs a baseline that fails for a reason the split fixes.
 - [x] `merge-contract.md` and `cr-merge`: the merge reads the same parts.
 - [x] Tests: `node --test` for packing, hunk splitting, renames, deletions, untracked files and
   over-long lines; add the step to `code-review-scripts.yml`.
-- [ ] Eval: rerun both unit 0 cases. **Pass:** every lens receives at least 99% of its lines, `coherence` on
+- [x] Eval: rerun both unit 0 cases. **Pass:** every lens receives at least 99% of its lines, `coherence` on
   the docs change included; no lens reports a code whose part its transcript never received; and
-  ground-truth hits do not drop below the baseline.
+  ground-truth hits do not drop below the baseline. Result: 22 of 22 scans at 100% and no invented receipt.
+  Hits are undecided: valid findings 78 → 72 on code and 9 → 13 on documents over two reviews each, too few
+  runs to tell a drop from noise.
 
 **Limit:** a receipt proves the end of a part reached the scanner, not that the model weighed it. A
 scanner could also grep for the codes, which is why the eval compares them with transcripts.
