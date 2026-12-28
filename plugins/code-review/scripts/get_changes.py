@@ -52,7 +52,8 @@ from typing import Optional
 
 
 def _run(cmd: list[str], check: bool = True) -> str:
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    # A path need not be valid UTF-8, and one such name must not stop the review.
+    res = subprocess.run(cmd, capture_output=True, text=True, errors="surrogateescape")
     if check and res.returncode != 0:
         raise SystemExit(f"command failed ({res.returncode}): {' '.join(cmd)}\n{res.stderr.strip()}")
     return res.stdout
@@ -66,6 +67,8 @@ def _ref_exists(ref: str) -> bool:
     return res.returncode == 0
 
 
+# Without this git prints a non-ASCII path quoted and escaped, which names no file.
+GIT_PLAIN_PATHS = ["git", "-c", "core.quotepath=off"]
 BASE_CANDIDATES = ["@{upstream}", "origin/main", "origin/master", "main", "master"]
 
 
@@ -123,7 +126,7 @@ def _is_binary(path: str, ref_args: list[str]) -> bool:
 
 
 def _list_files(ref_args: list[str]) -> list[dict]:
-    raw = _run(["git", "diff", "--name-status", *ref_args])
+    raw = _run([*GIT_PLAIN_PATHS, "diff", "--name-status", *ref_args])
     files: list[dict] = []
     for line in raw.splitlines():
         if not line.strip():
@@ -143,7 +146,7 @@ def _list_files(ref_args: list[str]) -> list[dict]:
 
 def _list_untracked() -> list[dict]:
     """Untracked, non-ignored files. Treated as additions (status 'A')."""
-    raw = _run(["git", "ls-files", "--others", "--exclude-standard"])
+    raw = _run([*GIT_PLAIN_PATHS, "ls-files", "--others", "--exclude-standard"])
     files: list[dict] = []
     for line in raw.splitlines():
         path = line.strip()

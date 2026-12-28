@@ -38,7 +38,7 @@ const LENS_OF_FAMILY = {
   patterns: 'objects-patterns',
 };
 const lensOf = (family) => LENS_OF_FAMILY[family] ?? family;
-// The workflow sends a diff of up to this many files to one scanner covering every lens.
+// The workflow sends a diff of up to this many files, cut into at most two parts, to one scanner covering every lens.
 const SINGLE_SCAN_MAX_FILES = 3;
 const MAX_FIX_ROUNDS = 3;
 

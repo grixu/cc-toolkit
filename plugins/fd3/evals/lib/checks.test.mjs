@@ -220,6 +220,13 @@ test('round shape: an option without its letter, a label nobody asks, a hole and
   assert.match(shape(`${round}\nShall I also look at the logs?`).join('\n'), /goes on past the round/);
 });
 
+test('round shape: a sub-question opening a list item without bold is asked, and still needs its options', () => {
+  const options = (indent) => `${indent}- **a) One** — **Recommended**.\n${indent}- **b) Two** — costs more.\n`;
+  const nested = `1. **Scope?**\n${options('   ')}\n2. **Schedule.**\n   - 2.1 Base delay\n${options('     ')}   - 2.2 Multiplier\n${options('     ')}\nAnswer as: 1, 2.1, 2.2`;
+  assert.deepEqual(shape(nested), []);
+  assert.match(shape(nested.replace(/2\.2 Multiplier\n[\s\S]*?\n\n/, '2.2 Multiplier\n\n')).join('\n'), /question 2\.2 offers 0 lettered/);
+});
+
 const verifiedRound = `Two findings before the questions:
 
 - The comment at \`infra/results.tf:13\` says reads only look back 30 days. The code says otherwise:

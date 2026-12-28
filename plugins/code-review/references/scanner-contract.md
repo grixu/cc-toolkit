@@ -20,7 +20,9 @@ Send each Scanner a brief in this shape, filling every slot:
   <rules_file>rules/<lens>.md</rules_file>
   <files><!-- this Lens's list from the lens set: the source subset for `performance`, the `test` and `source` files minus style sheets for `tests`, the resolved list minus `policy` files and style sheets for `objects & patterns`, the full resolved list for `security` and `assumptions`, the full resolved list plus every skipped file except real `.env*` files (templates such as `.env.example` stay) for `spec`, the full resolved list plus every skipped file except lockfiles, generated output and real `.env*` files, minus the active spec, for `coherence`, the same list with the active spec kept for `hookify`, the resolved list minus `policy` files for every other Lens; a deleted file only for `regressions`, `tests`, `coherence`, `security` and `spec` --></files>
   <diff_args><!-- from the scope resolution; "none" when the user named paths --></diff_args>
+  <parts><!-- the numbered parts of the diff that hold this Lens's files, when the change was cut into parts; read whole, one per read --></parts>
   <how_to_view>
+    a file some part carries → the parts
     diff_args "none" → read the file whole; every line is under review
     tracked → `git diff <diff_args> -- <path>`
     deleted (status `D`) → the same `git diff`; every line is removed and there is no file to Read
@@ -60,7 +62,9 @@ as a finding where a rule fits.
 Every Scanner's output opens with one header line, `Lens: <lens> · files judged: <N> of <M>`,
 where `M` is the length of its `<files>` and a file counts as judged once its change was read. A
 Scanner that judged none of its files says so there; the merge never reads a findings-free
-output without that line as a clean lens. A Scanner whose repo-wide search a hook or a
+output without that line as a clean lens. When the change came in parts, the next line is
+`Receipts:` with the code each part it read ends with; the merge measures coverage from it, not
+from `N`. A Scanner whose repo-wide search a hook or a
 permission refused, with `git grep` refused too, appends `· search blocked: <what>` to that
 line.
 

@@ -19,3 +19,13 @@ jobs:
       # The suite builds real git repositories and sets their identity itself, so no git config is needed here.
       - name: Run tests
         run: python -m pytest plugins/code-review/scripts/tests
+
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run tests
+        run: node --test 'plugins/code-review/scripts/tests/*.test.mjs'

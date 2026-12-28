@@ -35,6 +35,8 @@ against a fixed rule.
 
 - `git`. The change under review is read from git.
 - `python3`. A bundled script finds the changed files and the base branch.
+- `node`, optional. Two bundled scripts cut the change into parts and measure how much of it each lens
+  read. Without it the review still runs and its `Tally` says `Lines: not measured`.
 - The `Agent` tool in your session. `/code-review:start-cr` runs its reviewers as sub-agents. Where
   that tool is missing, such as inside another agent or a workflow step, it says so first instead
   of passing off a single read as a full review.
@@ -158,7 +160,7 @@ An example report:
 - docs/checkout-spec.md:L12 — "The receipt shows the order number and the date …" → src/checkout/receipt.ts:L12
 - docs/checkout-spec.md:L16 — "Prices are rounded to two decimals" → src/money/round.ts:L4 (already there)
 
-**Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 13 of 14 (skipped: hookify — no hookify rule files). Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
+**Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 13 of 14 (skipped: hookify — no hookify rule files). Lines: 214 of 214 changed lines read by every lens that owns them. Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
 ```
 
 A report may also carry a `Boy-scout` block, with optional fixes in code the change did not touch,
@@ -407,7 +409,7 @@ uses `cr-scan` too: it writes the same context directory itself and runs each le
 
 | Skill | Arguments | Writes |
 |---|---|---|
-| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--codex] [--omp]` | `scope.json`, `conventions.md`, `standards.md` |
+| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--codex] [--omp]` | `scope.json`, `conventions.md`, `standards.md`, and the change cut into `parts/` with its index `parts.json` |
 | `code-review:cr-scan` | `--lens <lens>[,<lens>…] --context <dir>`: one agent per active lens, or one agent judging a comma-separated list in turn; `--lens codex` and `--lens omp` each run an external review in an agent of its own, never inside a list, even though `cr-prepare` lists them on its `active:` line | `<lens>.md` per lens, `codex.md` and `omp.md` for the external reviews |
 | `code-review:cr-merge` | `--context <dir>` | `cr-report.md`, and returns each finding with its fix risk: `safe`, `structural` or `report-only`, plus the real problems no rule names and the files left to `/security-review` |
 
@@ -430,7 +432,7 @@ clean review.
 ## Codex
 
 The plugin also installs in the [OpenAI Codex CLI](https://github.com/openai/codex), tested on
-codex-cli 0.165.0. It needs the same `git` and `python3`. From your shell:
+codex-cli 0.165.0. It needs the same `git` and `python3`, plus the optional `node`. From your shell:
 
 ```
 codex plugin marketplace add grixu/cc-toolkit   # --ref <branch> installs from a branch

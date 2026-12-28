@@ -281,7 +281,17 @@ directory**, in exactly that shape:
   `codex` and an `omp` entry for each external review Step 2b decided runs.
 
 A review of named paths has no diff: write `diff_args` as `null` and `base` as `null`, and each
-file's `status` as `A`. Read nothing back; the Scanners and Step 4 do.
+file's `status` as `A`.
+
+Then cut the change into parts, so each Scanner gets it whole and Step 4 can measure what it read:
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/change_parts.mjs --context <the context directory>
+```
+
+It adds the part numbers and line counts to `scope.json`; never write them yourself. When it fails or
+there is no `node`, the review runs without parts, as the Scanners' skill describes: keep the reason for
+the Tally's `Lines:` clause. Read nothing back; the Scanners and Step 4 do.
 
 ## Step 3 — Dispatch N Scanners in parallel
 
@@ -373,14 +383,20 @@ notification carries its `cr-scan` closing block inside `<result>`, and its find
    is one: the merge waits for its notification, however long its run takes. Merging early loses
    findings.
 
-While the Scanners run, do work that doesn't depend on them — **pre-read the diff and the
-changed files** so you can re-grade and locate sites the moment findings land. While you
+While the Scanners run, do work that doesn't depend on them — **pre-read the diff, every file
+under `<context>/parts/` with one `Read` each (without parts, `git diff <diff_args> -- <path>` per
+file), and the changed files** so you can re-grade and locate sites the moment findings land. While you
 have them open, run the **file-growth check**, which costs the Scanners nothing: compare
 each changed file's line count before and after the change (`git diff --numstat
 <diff_args> -- <path>` gives the lines added and removed; `wc -l` on the working copy
 gives the head count). A file the change grows past **~1000 total lines** with no
 decomposition in the same change gets its **own bullet in `Not flagged`** — a real
 problem with no rule to land on, never compressed into the one-line list.
+
+**When `parts` in `scope.json` is above 6, or without parts the change is above 2,000 lines, skip that
+pre-read** and run the file-growth check alone. A diff that size takes the room the merge needs, and the compaction it causes drops the diff before the first finding lands.
+In Step 4, open what each finding cites instead: the lines around its site in the checkout, plus that
+file's part or its `git diff` when the finding is about what the change removed or altered.
 
 ### What a Scanner returns
 

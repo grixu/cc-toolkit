@@ -12,7 +12,7 @@ request, in the order given. Tick a step in the turn its change lands.
 | 119 real reviews of 2,000+ lines: cut outputs explain about 3% of the lines a scanner never received. Scanners skipped the rest themselves (grep, `head`, unopened files) and still wrote `N of N`. | Raising a limit fixes the small part. Unit 2 also checks what was read. |
 | Missed lines: 28.6% on Opus/Sonnet 5.5, 0.7% on 5.6. CLI version and repositories changed too, so the model is not proven to be the cause. | Regrouping scanners (unit 3) waits for a measurement on 5.6. |
 | Splitting the `tests` lens's file list in two: +41% cost, the same 5 ground-truth hits, more noise (experiment 4, ~98 files). | No split by default. Unit 3 tests a different cut. |
-| Inline limits: Bash ~30,000 characters, Read 25,000 tokens, one REPL output ~30,000 characters. | A part of the diff is at most 24,000 characters, so it fits all three with line numbers added. |
+| Inline limits: Bash ~30,000 characters, Read 25,000 tokens, one REPL output ~30,000 characters. | A part of the diff is at most 24,000 bytes, so it fits all three with line numbers added. |
 | A plain MCP server can raise its limit to 500,000 characters. The docs do not say a mod tool can, and Codex has no mods. | No custom read tool. A script and files work on both hosts. |
 | Probe: on layer B, `git blame` names a commit of layer A. After layer A is amended, git alone no longer sees A as a layer. | Unit 6 limits fixups to the layer and asks GitHub before git. |
 
@@ -56,8 +56,8 @@ edits, and a split needs a baseline that fails for a reason the split fixes.
 
 ## Unit 2: bounded reads with proof (item 1)
 
-- [ ] New `scripts/change_parts.mjs --context <dir>`, run by `/start-cr` Step 2b and `cr-prepare` after
-  `scope.json` is written. It writes `parts/001.diff` and so on, each at most 24,000 characters:
+- [x] New `scripts/change_parts.mjs --context <dir>`, run by `/start-cr` Step 2b and `cr-prepare` after
+  `scope.json` is written. It writes `parts/001.diff` and so on, each at most 24,000 bytes:
   - it covers every file some lens owns, including the docs and config that only `coherence`, `spec` and
     `hookify` read, with removed lines. Real `.env` files, lockfiles and generated output are never
     written to a part;
@@ -67,23 +67,30 @@ edits, and a split needs a baseline that fails for a reason the split fixes.
     corrected `@@` header;
   - untracked files and named paths are rendered as added lines, so every mode reads the same way;
   - a single line above the limit is cut, and the file is reported as partial.
-- [ ] `scope.json` gains `added` and `removed` per file, and a `parts` list (number, files, lines).
-- [ ] Each part ends with a random receipt code. The codes also sit in `receipts.json`, which scanners
+  - Changed: a change that fits one part stays one part whatever its lenses; lines over 1,800 characters
+    are wrapped, since `Read` cuts them; lockfiles read only by `spec` and binaries are listed in
+    `outside_parts`.
+- [x] `scope.json` gains `added` and `removed` per file, and a `parts` list (number, files, lines).
+  Changed: `scope.json` holds the part count and the part numbers per lens; files and lines sit in `parts.json`.
+- [x] Each part ends with a random receipt code. The codes also sit in `parts.json` (planned as `receipts.json`), which scanners
   are told not to open. A scanner lists the codes it saw in its output.
-- [ ] `cr-scan`: read every part that holds one of your files, one part per call, never through `grep`
+- [x] `cr-scan`: read every part that holds one of your files, one part per call, never through `grep`
   or `head`. Reading whole files for context stays as it is.
-- [ ] New `scripts/check_coverage.mjs`, run before the merge: compares codes and replaces the
+- [x] New `scripts/check_coverage.mjs`, run before the merge: compares codes and replaces the
   self-reported `N of M` with measured files and lines. A lens below 100% is sent back once for the
-  missing parts only; if it stays short, the `Tally` names it as partial.
-- [ ] `Tally` gains `Lines: X of Y changed lines read by every lens that owns them`.
-- [ ] fd3 `implement-run.js`: the one-scanner shortcut now needs at most 3 files **and** at most 2 parts.
+  missing parts only; if it stays short, the `Tally` names it as partial. Changed: the scanner runs the
+  check itself and closes its gap once, so `/start-cr`, fd3 and Codex need no second dispatch.
+- [x] `Tally` gains `Lines: X of Y changed lines read by every lens that owns them`.
+- [x] fd3 `implement-run.js`: the one-scanner shortcut now needs at most 3 files **and** at most 2 parts.
   `cr-prepare` returns the part count. Three files of 3,000 lines pass today.
-- [ ] `merge-contract.md` and `cr-merge`: the merge reads the same parts.
-- [ ] Tests: `node --test` for packing, hunk splitting, renames, deletions, untracked files and
+- [x] `merge-contract.md` and `cr-merge`: the merge reads the same parts.
+- [x] Tests: `node --test` for packing, hunk splitting, renames, deletions, untracked files and
   over-long lines; add the step to `code-review-scripts.yml`.
-- [ ] Eval: rerun both unit 0 cases. **Pass:** every lens receives at least 99% of its lines, `coherence` on
+- [x] Eval: rerun both unit 0 cases. **Pass:** every lens receives at least 99% of its lines, `coherence` on
   the docs change included; no lens reports a code whose part its transcript never received; and
-  ground-truth hits do not drop below the baseline.
+  ground-truth hits do not drop below the baseline. Result: 22 of 22 scans at 100% and no invented receipt.
+  Hits are undecided: valid findings 78 → 72 on code and 9 → 13 on documents over two reviews each, too few
+  runs to tell a drop from noise.
 
 **Limit:** a receipt proves the end of a part reached the scanner, not that the model weighed it. A
 scanner could also grep for the codes, which is why the eval compares them with transcripts.

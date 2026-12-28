@@ -13,7 +13,7 @@ Review uruchamia te same soczewki i te same reguły co w Claude Code, z ogranicz
 
 ## Instalacja
 
-Plugin przetestowano na codex-cli 0.165.0 i potrzebuje tych samych `git` i `python3` co w Claude Code.
+Plugin przetestowano na codex-cli 0.165.0 i potrzebuje tych samych `git` i `python3` co w Claude Code oraz opcjonalnie `node`.
 Z shella:
 
 ```sh

@@ -910,6 +910,7 @@ const PREP_RESULT = {
     invoked: { type: 'boolean', description: 'the code-review:cr-prepare skill was invoked through the Skill tool' },
     status: { enum: ['ready', 'empty', 'error'] },
     files: { type: 'number', description: 'judged files' },
+    parts: { type: 'number', description: 'parts the change was cut into; left out when the skill names none' },
     skipped: { type: 'number', description: 'skipped files' },
     active: { type: 'array', items: { type: 'string' }, description: 'active lenses, by name' },
     inactive: { type: 'array', items: { type: 'string' }, description: 'inactive lenses, each with its reason' },
@@ -1208,7 +1209,7 @@ const prepPrompt = (unit, base, dir, only) => {
     `\`--base ${base} --out ${dir} -C ${tree}${specPath ? ` --spec ${specPath}` : ''}${codexReview && !only ? ' --codex' : ''}${ompReview && !only ? ' --omp' : ''}\``,
     ...specFocusRule(taskFilesOf(unit)),
     ``,
-    `Return what its closing block says: status, judged and skipped file counts, active and inactive`,
+    `Return what its closing block says: status, judged and skipped file counts, the number of parts, active and inactive`,
     `lenses, the alternate or reason on empty, the reason on error — and invoked=true. When the Skill tool is not`,
     `available to you, return invoked=false, status "error" and zero files; never do the skill's work by hand.`,
     ...narrowRule(dir, only),
@@ -1235,6 +1236,10 @@ const scanAllPrompt = (lenses, dir) =>
 // Every scan agent pays a fixed start-up cost — the skill, the context, the diff — which on a change
 // this small outweighs each lens's own judging, so one agent runs every lens.
 const SINGLE_SCAN_MAX_FILES = 3
+// Three files can still be thousands of lines, too many for one reader to judge under every lens.
+const SINGLE_SCAN_MAX_PARTS = 2
+// A code-review release that does not cut the change reports no parts, and the file count decides alone.
+const fitsOneScanner = ({ files = 0, parts = 0 }) => files <= SINGLE_SCAN_MAX_FILES && parts <= SINGLE_SCAN_MAX_PARTS
 
 // The scanner agent carries the lens's narrowed tool set and loads no CLAUDE.md, so the conventions
 // note cr-prepare wrote is the only house style a lens judges by.
@@ -1250,13 +1255,13 @@ const EXTERNAL_LENSES = ['codex', 'omp']
 
 // Returns the lenses that did not report — a lens the single scanner left out of its list is one —
 // and those that judged only part of their files.
-const scanLenses = async (lenses, externals, dir, files, tag, pass) => {
+const scanLenses = async (lenses, externals, dir, prep, tag, pass) => {
   // One attempt only: a retry would restart an external run of up to an hour, and its failure is a skip.
   const externalScans = externals.map((ext) => () =>
     agent(STEP_GUARD + scanPrompt(ext, dir), { agentType: SCANNER, label: `cr:${tag}:${pass}:${ext}`, phase: 'Validate', schema: SCAN_RESULT }).catch(() => null),
   )
   let results
-  if (lenses.length > 1 && files <= SINGLE_SCAN_MAX_FILES) {
+  if (lenses.length > 1 && fitsOneScanner(prep)) {
     const scanAll = () =>
       tryTwice(scanAllPrompt(lenses, dir), { agentType: SCANNER, label: `cr:${tag}:${pass}:all`, phase: 'Validate', schema: SCAN_ALL_RESULT })
     const [r] = await parallel([scanAll, ...externalScans])
@@ -1348,7 +1353,7 @@ const runReview = async (unit, base, pass, tag, only) => {
   if (lenses.length === 0 || (!(prep.files > 0) && !specOnly)) {
     return { dir, dead: `cr-prepare reported ready with ${prep.files > 0 ? 'no active lens' : 'no judged file'}` }
   }
-  const scan = await scanLenses(lenses, EXTERNAL_LENSES.filter((l) => selected.includes(l)), dir, prep.files || 0, tag, pass)
+  const scan = await scanLenses(lenses, EXTERNAL_LENSES.filter((l) => selected.includes(l)), dir, prep, tag, pass)
   if (scan.dead.length > 0) return { dir, dead: `lens ${scan.dead.join(', ')} did not report` }
   const merged = await tryTwice(crMergePrompt(dir, unit), { label: `cr-merge:${tag}:${pass}`, phase: 'Validate', schema: CR_MERGE_RESULT })
   if (!merged || !merged.invoked || merged.status !== 'merged') {

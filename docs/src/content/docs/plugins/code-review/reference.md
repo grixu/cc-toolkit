@@ -30,6 +30,7 @@ The change and the spec decide which run; see [How it works](/plugins/code-revie
 |---|---|
 | `git` | The change is read from git. |
 | `python3` | The bundled `get_changes.py` script finds the changed files and resolves the base. |
+| `node` | Optional. Cuts the change into parts and measures how much of it each lens read. Without it the `Tally` says `Lines: not measured`. |
 | `Agent` tool | Each lens runs as its own sub-agent. Without it, `start-cr` says so before doing anything. |
 | `gh` | Only for `--pr`, and to detect that the current branch is someone else's open pull request. |
 
@@ -96,7 +97,7 @@ They are hidden from the `/` menu and not meant to be run by hand.
 
 | Skill | Arguments | Writes |
 |---|---|---|
-| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]]` | `scope.json`, `conventions.md`, `standards.md` |
+| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]]` | `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` |
 | `code-review:cr-scan` | `--lens <lens>[,<lens>…] --context <dir>` | `<lens>.md` per lens |
 | `code-review:cr-merge` | `--context <dir>` | `cr-report.md` |
 
@@ -106,7 +107,7 @@ Table 5. The headless steps
 - **Asks nothing, edits nothing.** Each skill writes only into the context directory and returns a closing block with a status.
 - **Lens names** are the rules files' basenames: `comments`, `readability`, `naming-module`, `objects-patterns`, `simplicity-types`, `tests`, `correctness`, `regressions`, `security`, `coherence`, `assumptions`, `performance`, `spec`, `hookify`.
 - **`--spec-focus "DB-1,D3"`** names, by element code or decision ID, the part of the spec the change implements. It needs `--spec`. The spec and correctness lenses judge the change against those elements first.
-- **A lens list** (`--lens comments,security`) runs the lenses one after another in one agent. It pays the start-up reading once, but later lenses read with the earlier ones in context, and their agreement doesn't count as convergence. Coherence, assumptions, tests and regressions run as their own agents on a large change. `/fd3:implement` uses one agent for all lenses on a change of three judged files or fewer.
+- **A lens list** (`--lens comments,security`) runs the lenses one after another in one agent. It pays the start-up reading once, but later lenses read with the earlier ones in context, and their agreement doesn't count as convergence. Coherence, assumptions, tests and regressions run as their own agents on a large change. `/fd3:implement` uses one agent for all lenses on a change of at most three judged files and two parts.
 
 | Skill | Statuses |
 |---|---|
@@ -123,7 +124,7 @@ An empty change or a lens that didn't report comes back as a status, never as a 
 
 | File | Written by | Where |
 |---|---|---|
-| `scope.json`, `conventions.md`, `standards.md` | `start-cr` or `cr-prepare` | context directory |
+| `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` | `start-cr` or `cr-prepare` | context directory |
 | `<lens>.md` | each scanner, through `cr-scan` | context directory |
 | `cr-report.md` | `cr-merge` | context directory |
 | report and selection file | `start-cr`, before the apply phase | session scratch directory |

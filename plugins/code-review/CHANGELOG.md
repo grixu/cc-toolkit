@@ -12,11 +12,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `.html`, `.svelte` and `.astro` files are now judged by every lens, and style sheets (`.css`, `.scss`, `.sass`,
   `.less`) by every lens except tests, objects & patterns and performance. Generated HTML and
   everything a report tool wrote, such as a committed `coverage/` directory, is skipped.
+- The change is cut into numbered parts that each fit one read, so a scanner no longer gets a diff whose middle the
+  harness cut out. Each part ends with a receipt code the scanner copies into its output, and a scanner that missed a
+  part reads it before it finishes.
+- The report's `Tally` says how many changed lines every lens that owns them has read, measured from the receipts. A lens
+  that missed lines is named as partial. This needs `node`; without it the review runs as before and says `not measured`.
 
 ### Changed
 
+- A renamed file is reviewed as the lines that changed. Before, a scanner saw the whole file as added.
+- On a large change, one cut into more than 6 parts (about 2,000 lines), the merge no longer reads the whole diff before the
+  findings arrive. It opens what each finding cites. On two real pull requests of 4,202 and 6,695 lines that reading filled the context and forced a compaction. Merged
+  again without it, both kept every bug finding and cost 19% and 36% less (one run each).
+- `F files` in the `Tally` is always the number of judged files. Before, some reports counted only the files with a finding.
 - A changed file of a type the plugin does not know is always skipped with the reason `unlisted type` and named in the
   report. Before, each review decided for itself. `.sql` and `.prisma` files are now on the skip list by name.
+
+### Fixed
+
+- A changed file with a non-ASCII name is reviewed. Before, git's escaped form of the path named no file.
+- A file name that is not valid UTF-8 no longer risks stopping the review.
 
 ## [0.20.0] - 2026-12-27
 

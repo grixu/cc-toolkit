@@ -52,6 +52,18 @@ _Avoid_: style guide, conventions file (a conventions file — `CLAUDE.md`, `AGE
 The checkout's own `.claude/hookify.*.local.md` and `.claude/hookify.*.rule.md`, the rules the hookify plugin's hooks enforce on every edit. Like a Standards file they **generate** Findings — `hookify` Findings, from each enabled `file` or `all` rule replayed over the diff — and their presence is what activates the hookify Lens. `~/.claude/` rules are personal and never count.
 _Avoid_: hookify config, hooks (the hooks are the plugin's runtime; the files are the rules)
 
+**Change part**:
+One numbered file under the context directory's `parts/`, a slice of the change small enough for one read. `scripts/change_parts.mjs` cuts them; each active Lens lists the numbers it reads in `scope.json`. A file no part carries (a real env file, a binary, a lockfile only `spec` reads) is under `outside_parts` with its reason.
+_Avoid_: chunk, batch, slice
+
+**Receipt**:
+The random code on a Change part's last line. A Scanner copies it into the `Receipts:` line of its output, and `scripts/check_coverage.mjs` compares it with `parts.json`. It proves that the end of the part reached the Scanner, never that the Scanner weighed every line.
+_Avoid_: checksum, token
+
+**Coverage**:
+How many changed lines a Lens received, out of those in its own files, measured from Receipts. A line too long to show whole counts as received, and its file is listed as `cut`; a file under `outside_parts` is in neither number. The Tally's `Lines:` clause counts the lines read by every Lens that owns them. Without `node` it reads `not measured`, and a Scanner's own `files judged` is a claim, not Coverage.
+_Avoid_: test coverage
+
 **Change type**:
 What a decision model says a changed `source` file is, through the mod tool `change_types`: `frontend`, `backend` or `database` (area types, recorded and never excluding anything), or the narrowing types `tooling`, `migration` and `presentation-only`, which take the file away from the lenses whose rules cannot judge it (`references/review-setup.md`). It runs only when the user set a decision backend; an uncertain or failed answer gives no type and narrows nothing. Distinct from a file's kind, which the path decides.
 _Avoid_: file kind (that is `source | test | iac | policy`), category, area

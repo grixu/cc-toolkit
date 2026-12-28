@@ -32,10 +32,14 @@ a mechanism this file does not map, keep its intent and name the substitute in y
   - "One `Read` per file" means each file is read whole, once, before you rely on it.
   - If the output says it was truncated, read the missing range again.
   - An `L<lines>` citation is the file's own line number as shown by `nl -ba`.
+  - A change part (`<context>/parts/NNN.diff`) is read the same way, in ranges. A long output loses its
+    middle and keeps its last line, so a receipt on screen does not prove you have the whole part: copy
+    it only when no range came back truncated. Take line numbers for citations from the part's `@@`
+    headers, not from `nl`.
 - **`Grep`**: `rg -n <pattern> <path>`. **`Glob`**: `rg --files -g '<glob>' <dir>`.
   - `rg` skips gitignored paths. Add `--no-ignore --hidden` when the body searches inside one,
     such as `node_modules/`.
-- **`Bash`**: the shell tool. When the body limits `Bash` to `git` and the scope script, that limit
+- **`Bash`**: the shell tool. When the body limits `Bash` to `git` and the plugin's scripts, that limit
   still holds. The only exceptions are the read and search commands above.
 - **Commits under the sandbox**: Codex's `workspace-write` sandbox keeps `.git` read-only and
   blocks the commit-signing agent's socket.
