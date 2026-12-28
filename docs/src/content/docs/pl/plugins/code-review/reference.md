@@ -24,6 +24,8 @@ sidebar:
 
 Tabela 1. Argumenty `/code-review:start-cr`
 
+`/code-review:dismissals [id...]` wymienia [odrzucone uwagi](/pl/plugins/code-review/start-cr/#odrzucenie-uwagi), wszystkie albo podane, i pyta, które odnowić lub usunąć.
+
 Nie ma argumentu do wyboru soczewek.
 O tym, które ruszają, decydują zmiana i spec; zobacz [Jak to działa](/pl/plugins/code-review/how-it-works/#soczewki).
 
@@ -33,7 +35,7 @@ O tym, które ruszają, decydują zmiana i spec; zobacz [Jak to działa](/pl/plu
 |---|---|
 | `git` | Zmiana jest czytana z gita. |
 | `python3` | Dołączony skrypt `get_changes.py` znajduje zmienione pliki i ustala bazę. |
-| `node` | Opcjonalnie. Dzieli zmianę na części, mierzy, ile z niej przeczytała każda soczewka, i prowadzi historię review. Bez niego `Tally` mówi `Lines: not measured`, a każde review obejmuje całość. |
+| `node` | Opcjonalnie. Dzieli zmianę na części, mierzy, ile z niej przeczytała każda soczewka, prowadzi historię review i czyta odrzucone uwagi. Bez niego `Tally` mówi `Lines: not measured`, każde review obejmuje całość, a odrzucone uwagi wracają. |
 | Narzędzie `Agent` | Każda soczewka działa jako osobny subagent. Bez niego `start-cr` mówi o tym, zanim cokolwiek zrobi. |
 | `gh` | Tylko dla `--pr` i do wykrycia, że bieżący branch to cudzy otwarty pull request. |
 
@@ -86,7 +88,7 @@ Dla każdej innej soczewki taka reguła tylko usuwa uwagi.
 Tabela 4. Dwa kształty uwag
 
 - **Rodziny:** `readability`, `tests`, `naming`, `module`, `objects`, `patterns`, `simplicity`, `correctness`, `regressions`, `security`, `coherence`, `assumptions`, `performance`, `spec` i definiowana przez repozytorium `standards`.
-- **Wagi:** `high`, `medium`, `nit`. Uwaga z rodziny `security`, `correctness`, `regressions`, `spec`, `coherence` albo `assumptions` ma tylko `high` albo `medium`. Merge oczyszcza uwagę z `correctness`, `regressions`, `security`, `coherence` albo `assumptions` tylko na podstawie zacytowanej linii, która ją obala; nierozstrzygnięta zostaje jako punkt tylko do raportu, zakończony `(unconfirmed — …)`.
+- **Wagi:** `high`, `medium`, `nit`. Uwaga z rodziny `security`, `correctness`, `regressions`, `spec`, `coherence` albo `assumptions` ma tylko `high` albo `medium`. Merge oczyszcza uwagę z `correctness`, `regressions`, `security`, `coherence` albo `assumptions` tylko na podstawie zacytowanej linii, która ją obala, albo twojego odrzucenia (poza `security`); nierozstrzygnięta zostaje jako punkt tylko do raportu, zakończony `(unconfirmed — …)`.
 - **Werdykty o komentarzach:** `KEEP` (komentarz zostaje), `REMOVE`, `REWRITE` (z dokładnym tekstem), `MOVE` (tam, gdzie żyje opisywane zachowanie, albo do nowego ADR, gdy komentarz zapisuje decyzję obowiązującą inny kod) i `ADD` (brakujący komentarz wyjaśniający decyzję).
 - **`(verify)`:** fakt, którego scanner nie może potwierdzić z tego, co czyta, np. zachowanie w czasie działania albo plik spoza review. Scannery czytają kod; soczewki correctness, regressions, security, performance i spec nigdy go nie uruchamiają.
 - **Bloki raportu:** `Conventions`, `Headline`, sekcja na każdy plik, `Not flagged`, `Boy-scout`, `Tally`, a nad nimi linia `Reconciliation`.
@@ -134,6 +136,9 @@ Pusta zmiana albo soczewka, która się nie zgłosiła, wraca jako status, nigdy
 | `cr-report.md` | `start-cr` albo `cr-merge` | katalog kontekstu |
 | twój wybór, pod raportem w `cr-report.md` | `start-cr`, przed stosowaniem poprawek | katalog kontekstu |
 | `<repo>-<hash>/<branch>.json`, historia review | `start-cr` albo `cr-merge` po `cr-prepare --since-last` | `$CODE_REVIEW_STATE_DIR`, a bez niej `code-review/` w `$XDG_CACHE_HOME` albo `~/.cache` |
+| `dismiss.json` z uwagami, które właśnie odrzucasz | `start-cr`, po twojej odpowiedzi | katalog kontekstu |
+| `dismissed.json` z odrzuconymi uwagami, które dotyczą tego review | `start-cr` albo `cr-merge`, gdy każda soczewka dostarczyła wynik | katalog kontekstu |
+| `<plik>-<reguła>.md`, jedna [odrzucona uwaga](/pl/plugins/code-review/start-cr/#odrzucenie-uwagi) | `start-cr`, gdy podasz powód zostawienia uwagi | `.ai/code-review/dismissed/` albo `dismissals_dir` w repozytorium |
 | plik szkicu review | `start-cr` w trybie reviewera | katalog roboczy sesji |
 | `<repo>.worktrees/cr-pr-<number>` | `start-cr --pr`, gdy checkout nie stoi na headzie | obok repozytorium |
 
@@ -148,6 +153,7 @@ Narzędzia `change_types` i `apply_decision` rejestrują się na starcie sesji, 
 |---|---|---|
 | `auto_apply` | `off` | Które poprawki `start-cr` [stosuje bez menu](/pl/plugins/code-review/start-cr/#poprawki-bez-menu): `off` pyta, `standard` działa jak `--auto`, `full` jak `--fullAuto`. |
 | `commit_mode` | `ask` | Jak commitować zastosowane poprawki, z trybem auto i bez niego: `family` (jeden commit na rodzinę uwag), `fixup`, `one` albo `none`, czyli bez commita. `ask` pyta w menu, a w przebiegu auto oznacza `family`. `fixup` zmienia się w `family` na branchu bez własnych commitów. |
+| `dismissals_dir` | `.ai/code-review/dismissed` | Gdzie trzymać odrzucone uwagi, jako ścieżka wewnątrz repozytorium. Gdy ścieżka wychodzi poza nie, obowiązuje domyślna. |
 | `decision_backend` | `off` | Model, który [nadaje typy zmienionym plikom źródłowym](/pl/plugins/code-review/how-it-works/#jak-typy-zmian-je-zawężają), żeby soczewki pomijały to, czego ich reguły nie ocenią, i odpowiada na [pytania o poprawki strukturalne](/pl/plugins/code-review/start-cr/#model-odpowiada-na-pytania-o-poprawki). `off` uruchamia każdą soczewkę na każdym pliku, pyta o każdą poprawkę i niczego nie wysyła. `typesafe` używa TypeSafe Jev, `gemini` używa Gemini Decision. `auto` używa Jev, gdy ustawiony jest `TYPESAFE_API_KEY`, a w przeciwnym razie Gemini, bo Jev wypadł lepiej w ewaluacjach obu decyzji. |
 | `typesafe_endpoint` | `https://api.typesafe.ai` | Bazowy URL API TypeSafe. |
 | `collegium_run` | `ask` | Dodaje obok soczewek recenzję OpenAI Codex przez plugin [collegium](https://github.com/grixu/cc-toolkit/tree/main/plugins/collegium): `always`, `never` albo `ask` raz na review. Wysyła zmianę do OpenAI. |

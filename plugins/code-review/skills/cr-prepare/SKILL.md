@@ -70,11 +70,12 @@ inactive, with that reason — and a change that leaves every lens inactive has 
 either: return `status: empty` with `files: 0 judged` and each skip reason in `skipped`, never
 `ready`. Lenses that "pass" over zero files read downstream as a clean review of a change nobody
 looked at. A change whose every file is skipped is not always that change: `coherence` judges
-every skipped file but lockfiles, generated output and real `.env*` files, and an active `spec` maps the spec against
-all of them but the real `.env*` files. An all-skipped change that leaves `coherence` a file — a document, a changeset,
+every skipped file but dismissals, lockfiles, generated output and real `.env*` files, and an active `spec` maps the
+spec against all of them but the dismissals and the real `.env*` files. An all-skipped change that leaves `coherence` a file — a document, a changeset,
 config data — is `ready`, with `coherence` (plus `spec` and `hookify` when they count) the only active lenses and
 every other lens inactive. One of lockfiles and generated files alone is `ready` only with a
-usable `--spec`, `spec` then the only active lens; without one it is `empty`.
+usable `--spec`, `spec` then the only active lens; without one it is `empty`. One of dismissals alone is always
+`empty`.
 
 `--spec` counts only when it names a readable local file. Anything else — a URL, a ticket id, a
 path that does not open — leaves the `spec` Lens inactive with that reason; never substitute a file
@@ -119,6 +120,9 @@ Write each file with the `Write` tool:
 }
 ```
 
+The dismissals directory, which `scope.md` keeps from every lens, is `${user_config.dismissals_dir}`;
+`.ai/code-review/dismissed` when that reads as a literal `${user_config.…}` text or is empty.
+
 `types` is the list the `change_types` tool returned for that file, left out for a file it did
 not type. `change_types` holds the tool's `backend` and `model`, `typed` the files that got at
 least one type and `of` the files sent; it is `{ "unavailable": "<reason>" }` when the tool failed,
@@ -128,8 +132,8 @@ list when the `hookify` lens is active, and `null` when it is inactive. `files` 
 `files` is its own list — the `source` subset for `performance`, the `test` and `source` files
 minus style sheets for `tests`, the judged list minus its `policy` files and style sheets for
 `objects-patterns`, the whole judged list for
-`security` and `assumptions`, the whole judged list plus every skipped path but real `.env*` files (every one but `.env.example`, `.env.sample`, `.env.template` and `.env.dist`) for `spec`, the whole judged list plus
-every skipped path but lockfiles, generated output and real `.env*` files, minus the spec, for `coherence`, the
+`security` and `assumptions`, the whole judged list plus every skipped path but dismissals and real `.env*` files (every one but `.env.example`, `.env.sample`, `.env.template` and `.env.dist`) for `spec`, the whole judged list plus
+every skipped path but dismissals, lockfiles, generated output and real `.env*` files, minus the spec, for `coherence`, the
 same list with the spec kept for `hookify`, and the
 judged list minus its `policy` files for every other lens — and a deleted file (status `D`) only
 in the lists `review-setup.md` names for it. With `--codex`, append

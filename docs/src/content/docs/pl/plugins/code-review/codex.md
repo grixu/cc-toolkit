@@ -36,7 +36,7 @@ $code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--since-last | 
 Argumenty znaczą to samo co w [`/code-review:start-cr`](/pl/plugins/code-review/reference/#argumenty-start-cr).
 `--pr` potrzebuje dostępu do sieci; zobacz [Ograniczenia](#ograniczenia).
 
-`start-cr` uruchamia się tylko wtedy, gdy go wywołasz; Codex nie odpala go sam na podstawie prośby.
+`start-cr` i `$code-review:dismissals`, który zarządza odrzuconymi uwagami, uruchamiają się tylko wtedy, gdy je wywołasz; Codex nie odpala ich sam na podstawie prośby.
 [Kroki bez interakcji](/pl/plugins/code-review/reference/#kroki-bez-interakcji) `$code-review:cr-prepare`, `cr-scan` i `cr-merge` też działają tylko po wywołaniu, dla workflowów, które nimi sterują.
 
 ## Jak to działa
@@ -64,6 +64,7 @@ Reguły soczewek mają więc jedno źródło, a poprawka reguły trafia do obu �
 | Narzędzia scannera | Codex nie ma listy narzędzi per agent, więc scanner dostaje pełny zestaw narzędzi Codeksa. To, że niczego nie edytuje, zależy wyłącznie od jego promptu. |
 | `/security-review`, `/code-review` | Wbudowane komendy Claude Code nie istnieją w Codeksie i nigdy nie są proponowane. |
 | Historia review | Zapisuje się poza katalogiem roboczym, na co `workspace-write` nie pozwala, więc następne review znów obejmuje całość. Żeby ją zachować, ustaw `CODE_REVIEW_STATE_DIR` na katalog z prawem zapisu. |
+| Odrzucone uwagi | Review zapisuje ich pliki w checkoucie. Nie może odnotować ich w historii review, więc zaczynają działać dopiero po scaleniu do brancha bazowego. |
 | Tryb auto | Opcje pluginu nie istnieją w Codeksie, więc włączają go tylko `--auto` i `--fullAuto`, a przebieg auto robi jeden commit na rodzinę uwag. |
 | Decision backend | To opcja pluginu w Claude Code, więc w Codeksie żaden plik nie jest pomijany według typu zmiany, a każda poprawka strukturalna idzie do pytania osobno. |
 

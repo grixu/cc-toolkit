@@ -33,12 +33,13 @@ To pojedyncze przejście w poszukiwaniu bugów; ten plugin ocenia każdą uwagę
 | Część | Kto uruchamia | Co robi |
 |---|---|---|
 | [`/code-review:start-cr`](/pl/plugins/code-review/start-cr/) | ty | Przegląda branch, wskazane ścieżki albo pull request, potem pokazuje menu poprawek. |
+| `/code-review:dismissals` | ty | Wymienia uwagi [odrzucone](/pl/plugins/code-review/start-cr/#odrzucenie-uwagi), odnawia je albo usuwa. |
 | agent `scanner` | `start-cr` i workflowy | Ocenia zmianę według reguł jednej soczewki i zapisuje jej uwagi do pliku. |
 | `cr-prepare`, `cr-scan`, `cr-merge` | workflowy, np. `/fd3:implement` | To samo review rozbite na kroki bez interakcji, które o nic nie pytają i niczego nie edytują. |
 
 Tabela 1. Części pluginu code-review
 
-Ręcznie uruchamiasz tylko `start-cr`.
+Ręcznie uruchamiasz `start-cr`, a `dismissals` wtedy, gdy chcesz uporządkować odrzucone uwagi.
 Skille bez interakcji są ukryte w menu `/`; ich argumenty dla autorów workflowów opisuje [dokumentacja referencyjna](/pl/plugins/code-review/reference/#kroki-bez-interakcji).
 
 ## Wymagania

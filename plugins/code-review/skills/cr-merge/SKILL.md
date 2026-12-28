@@ -25,7 +25,7 @@ each lens file — with the `Read` tool, one call per file, and further calls wi
 first stops before the end. A `cat` chain through `Bash` is no
 substitute: under zsh a separator such as `echo =====` aborts the whole chain, and joined output
 past a size is truncated, so a lens file read that way loses its last entries. `Bash` is for `git` and the
-contract's coverage check and the save in §2.
+contract's coverage check, and the dismissals and the save in §2.
 
 ## 1. Check that every lens delivered
 
@@ -52,6 +52,15 @@ runs here too. When `parts` in `scope.json` is above 6, or without parts the cha
 lines, this replaces the pre-read: open the lines each finding cites in the checkout, and that file's part or diff
 when the finding is about what the change removed or altered. Its `Conventions` line comes from `conventions.md`, the `Tally`'s lens count and
 skipped reasons and `Change types` clause from `scope.json`, and its `External review` clause from `codex.md` and `omp.md`.
+
+Before you merge, fetch what the project dismissed:
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/dismissals.mjs match --context <dir> --dir '${user_config.dismissals_dir}'
+```
+
+It writes `<context>/dismissed.json` for the contract's **Dismissed findings** rule. When it fails or there is no
+`node`, nothing is dismissed: say why in the `Tally` and go on.
 
 Write the rendered report, `Reconciliation` line first and never collapsed, to `<context>/cr-report.md` with the
 `Write` tool. It is the only file you write yourself. A write that fails leaves the merge standing:

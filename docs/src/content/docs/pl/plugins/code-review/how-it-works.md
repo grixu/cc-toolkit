@@ -106,8 +106,8 @@ JSON, lockfile'e, pliki wygenerowane albo zminifikowane, Markdown, `.txt`, `.sql
 Plik typu, którego review nie zna, też jest pomijany, z powodem `unlisted type`.
 Dwie soczewki i tak je czytają:
 
-- **coherence** czyta każdy pominięty plik oprócz lockfile'i, wygenerowanego kodu i prawdziwych plików `.env`, bo README, migracja albo plik compose to jedna ze stron niezgodności, których szuka.
-- **spec** zestawia spec z każdym zmienionym plikiem, także pominiętym, bo linia specu często opisuje właśnie workflow albo manifest.
+- **coherence** czyta każdy pominięty plik oprócz [odrzuceń](/pl/plugins/code-review/start-cr/#odrzucenie-uwagi), lockfile'i, wygenerowanego kodu i prawdziwych plików `.env`, bo README, migracja albo plik compose to jedna ze stron niezgodności, których szuka.
+- **spec** zestawia spec z każdym zmienionym plikiem oprócz odrzuceń, także pominiętym, bo linia specu często opisuje właśnie workflow albo manifest.
 
 Prawdziwy plik `.env` nigdy nie jest czytany.
 Obie soczewki szukają w nim tylko nazw kluczy, nigdy wartości.
@@ -164,17 +164,19 @@ Scannery oceniają kod; orkiestrator decyduje, co zostaje.
 Scala pliki soczewek przez te kontrole:
 
 1. **Czy każda soczewka dostarczyła wynik.** Brak pliku soczewki, plik bez nagłówka `Lens:` albo plik, który przedstawia się jako lista częściowa, oznacza soczewkę, która się nie zgłosiła. Review uruchamia ją ponownie i nigdy nie scala z pominięciem luki.
-2. **Duplikaty.** Gdy dwie uwagi wskazują ten sam kod, z dowolnych soczewek, każda jest najpierw ponownie oceniona, a zostaje ta, której reguła daje najwyższą wagę.
-3. **Zbieżność.** Uwaga, do której kilka soczewek doszło niezależnie, prowadzi swój plik. Zbieżność podnosi pewność i kolejność, nigdy wagę.
-4. **Każdy handoff i kandydat dostaje miejsce.** Staje się ocenioną uwagą, łączy się z inną albo trafia do `Not flagged` z powodem.
-5. **Każdy znacznik `(verify)` zostaje rozstrzygnięty** przez przeczytanie kodu. Obalona uwaga wypada z adnotacją.
-6. **Każda waga jest oceniana ponownie** według jednej głównej tabeli 79 reguł. Ocena scannera to pierwsze podejście; trafia dalej wiersz z tabeli.
-7. **Ocena poprawki, nie tylko uwagi.** Poprawka, która zmieniłaby to, co widzą wywołujący, przeczyłaby innej poprawce albo stworzyłaby kolejną uwagę, trafia do przechodzenia strukturalnego albo zostaje tylko do raportu.
+2. **Odłożenie odrzuconych.** Uwaga, która pasuje do [odrzuconej](/pl/plugins/code-review/start-cr/#odrzucenie-uwagi), trafia do `Not flagged`. Listę odrzuconych czyta tylko ten krok.
+3. **Duplikaty.** Gdy dwie uwagi wskazują ten sam kod, z dowolnych soczewek, każda jest najpierw ponownie oceniona, a zostaje ta, której reguła daje najwyższą wagę.
+4. **Zbieżność.** Uwaga, do której kilka soczewek doszło niezależnie, prowadzi swój plik. Zbieżność podnosi pewność i kolejność, nigdy wagę.
+5. **Każdy handoff i kandydat dostaje miejsce.** Staje się ocenioną uwagą, łączy się z inną albo trafia do `Not flagged` z powodem.
+6. **Każdy znacznik `(verify)` zostaje rozstrzygnięty** przez przeczytanie kodu. Obalona uwaga wypada z adnotacją.
+7. **Każda waga jest oceniana ponownie** według jednej głównej tabeli 79 reguł. Ocena scannera to pierwsze podejście; trafia dalej wiersz z tabeli.
+8. **Ocena poprawki, nie tylko uwagi.** Poprawka, która zmieniłaby to, co widzą wywołujący, przeczyłaby innej poprawce albo stworzyłaby kolejną uwagę, trafia do przechodzenia strukturalnego albo zostaje tylko do raportu.
 
 W `correctness`, `regressions`, `security`, `coherence` i `assumptions` uwaga jest oczyszczana tylko na podstawie zacytowanej linii, która ją obala, nigdy przez „pasuje do istniejącego wzorca”.
+Oczyszcza ją też twoje odrzucenie, ale nie w `security`.
 Uwaga, której merge nie potrafi ani potwierdzić, ani obalić, zostaje w raporcie jako punkt tylko do raportu, oznaczony `(unconfirmed — …)`.
 
-Krok 4 jest publikowany jako jedna policzona linia nad raportem, na przykład `Reconciliation: 3 handoffs + 2 candidates → 2 merged · 1 own bullet · 0 boy-scout · 2 Not flagged; 0 primary dropped · 1 passed on`.
+Krok 5 jest publikowany jako jedna policzona linia nad raportem, na przykład `Reconciliation: 3 handoffs + 2 candidates → 2 merged · 1 own bullet · 0 boy-scout · 2 Not flagged; 0 primary dropped · 1 passed on`.
 Liczby muszą się zgadzać, więc zgubiony wpis widać od razu.
 
 ## Jedno menu poprawek
@@ -197,11 +199,12 @@ Przed pierwszą edycją raport i twój wybór trafiają do pliku w katalogu robo
 
 | Ścieżka | Co zawiera |
 |---|---|
-| katalog kontekstu, w katalogu roboczym sesji | `scope.json` (pliki, rodzaje, baza, zestaw soczewek), `conventions.md`, `standards.md`, zmianę w `parts/` z indeksem `parts.json` i jeden `<lens>.md` na scanner. Przy historii review także `digests.json` i `earlier.json`. |
+| katalog kontekstu, w katalogu roboczym sesji | `scope.json` (pliki, rodzaje, baza, zestaw soczewek), `conventions.md`, `standards.md`, zmianę w `parts/` z indeksem `parts.json` i jeden `<lens>.md` na scanner. Przy historii review także `digests.json` i `earlier.json`. Obowiązujące odrzucenia są w `dismissed.json`, a dodawane przez ciebie w `dismiss.json`. |
 | `cr-report.md`, w katalogu kontekstu | Złożony raport, twój wybór i znacznik przy każdej poprawce, gdy wchodzi. |
 | `<repo>.worktrees/cr-pr-<number>` | Przy `--pr`, gdy checkout nie stoi na headzie pull requesta. Usuń go przez `git worktree remove`. |
 | plik szkicu review | W trybie reviewera treść żądania do review na GitHubie, zostawiona, gdy wybierzesz brak publikacji. |
 | `~/.cache/code-review/<repo>-<hash>/<branch>.json` | Co ostatnie review brancha przeczytało i zostawiło otwarte: uwagi z ich tekstem, a zamiast kodu hashe. Plik nieużywany od 60 dni jest usuwany. |
+| `.ai/code-review/dismissed/<plik>-<reguła>.md` | Jedna odrzucona uwaga: jej reguła, pierwsza linia kodu, hash całości, twoje imię i nazwisko, powód i data, po której trzeba do niej wrócić. Plik jest przeznaczony do commita. |
 
 Tabela 3. Co zostawia po sobie review
 

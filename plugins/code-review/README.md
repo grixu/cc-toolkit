@@ -35,9 +35,10 @@ against a fixed rule.
 
 - `git`. The change under review is read from git.
 - `python3`. A bundled script finds the changed files and the base branch.
-- `node`, optional. Bundled scripts cut the change into parts, measure how much of it each lens read, and
-  remember the last review of a branch. Without it the review still runs, its `Tally` says
-  `Lines: not measured`, and every review covers everything.
+- `node`, optional. Bundled scripts cut the change into parts, measure how much of it each lens read,
+  remember the last review of a branch, and read the findings you dismissed. Without it the review still
+  runs, its `Tally` says `Lines: not measured`, every review covers everything, and dismissed findings
+  come back.
 - The `Agent` tool in your session. `/code-review:start-cr` runs its reviewers as sub-agents. Where
   that tool is missing, such as inside another agent or a workflow step, it says so first instead
   of passing off a single read as a full review.
@@ -71,6 +72,9 @@ makes nothing new, because the review compares each file's change. It covers eve
 project's conventions, the spec or the review's own rules changed. The history is one file per branch under
 `~/.cache/code-review/`: findings with their text, and hashes instead of the code. A file unused for 60 days
 is deleted.
+
+When you leave a finding on purpose, name it and give the reason after the fixes, and later reviews keep it
+quiet; see [Dismiss a finding](#dismiss-a-finding).
 
 With `--pr <number>` it reviews a GitHub pull request's head against the PR's base, using `gh`.
 When your checkout is not at the PR's head, it reviews and applies fixes in a detached worktree
@@ -221,6 +225,7 @@ plugin options (`/plugin` → code-review → configure):
 | Option | Values | Default |
 |---|---|---|
 | **Apply fixes without asking** (`auto_apply`) | `off`, `standard` (as `--auto`), `full` (as `--fullAuto`) | `off` |
+| **Dismissed findings directory** (`dismissals_dir`) | a path inside the repository | `.ai/code-review/dismissed` |
 | **Default commit mode** (`commit_mode`) | `ask`, `family` (one commit per finding family), `fixup`, `one`, `none` (leave uncommitted) | `ask` |
 
 A flag beats the saved level, so `--auto` lowers a saved `full` for that run. With both flags, full
@@ -240,6 +245,24 @@ reviewer of someone else's pull request it still edits nothing, and when you cho
 branch's local changes instead, the menu comes back. It learns whose branch it is from `gh`: when
 that check fails, the review says so and applies fixes as on your own branch. The build and tests run once, after the commits of the family
 and fixup modes are made: when they fail, the review reports it and reverts nothing.
+
+## Dismiss a finding
+
+After the fixes, one question offers to dismiss findings you left. Each dismissal needs your reason and becomes
+one file in `.ai/code-review/dismissed/` (option `dismissals_dir`), committed like the fixes. A finding you only leave
+unselected is not dismissed. The question does not come up in an auto run or for someone else's pull request.
+
+- It counts at once in your own reviews of this branch, and in everyone's once it is merged into the base branch
+  and their branch contains that merge.
+  Entries are read from the base commit, so a pull request cannot silence its own review.
+- `security` and `spec` findings cannot be dismissed, nor one under a project rule named after a secret, a password
+  or a token, because the entry would copy the line. A `correctness`, `regressions`, `coherence` or
+  `assumptions` one comes back as soon as its code changes.
+- It lasts 180 days, or until its file or rule is gone (a rule of your own project is not checked). The report names an entry that stopped counting.
+- Scanners never see the dismissals. The merge moves a match to `Not flagged` with the entry's id, and the `Tally`
+  says `Dismissed earlier: <n>`.
+
+`/code-review:dismissals` lists them, renews the expired ones and deletes those you pick.
 
 ## Customize with your project's rules
 
@@ -387,10 +410,10 @@ Skipped, and listed on the report's `Skipped` line: JSON, lockfiles, generated o
 (committed coverage and test reports included), Markdown and other docs, `.txt`, `.sql` and `.prisma` files, other static
 config (`.yaml`, `.toml`, `.ini`, `.env`), and license headers. A file type on neither list is
 skipped too, with the reason `unlisted type`. Two lenses read them anyway, three in a project with hookify rules. Coherence judges every skipped file except
-lockfiles, generated output and real `.env` files, because a README, a migration or a compose file
+dismissals, lockfiles, generated output and real `.env` files, because a README, a migration or a compose file
 is one side of the disagreements it looks for; a real `.env` it only Greps for key names, never
 reading a value. The spec lens, with a spec given, maps the spec against every changed
-file, skipped and policy files included, because a workflow or a manifest is often what a spec
+file but dismissals, skipped and policy files included, because a workflow or a manifest is often what a spec
 line describes; a real `.env` it too only Greps for key names. The hookify lens, when it runs,
 checks the same files coherence reads against your hookify rules, since a rule can target any
 path.
@@ -461,7 +484,7 @@ In Codex, a skill is mentioned with `$`:
 $code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--since-last | --all] [--auto | --fullAuto]   # --pr needs network, see limits
 ```
 
-`start-cr` runs only when you mention it. The headless `$code-review:cr-prepare`, `cr-scan` and
+`start-cr` and `$code-review:dismissals` run only when you mention them. The headless `$code-review:cr-prepare`, `cr-scan` and
 `cr-merge` are mention-only too, for workflows that drive them.
 
 Codex reads the same `.claude-plugin/marketplace.json`, and this plugin's
@@ -510,4 +533,4 @@ Limits under Codex:
 - `evals/`: a promptfoo eval suite, used for development. See `evals/README.md`.
 - `CONTEXT.md`: the plugin's glossary.
 - `docs/adr/`: the design decisions behind the lens split, the active lens set, the coherence
-  and assumptions lenses, and the hookify lens.
+  and assumptions lenses, the hookify lens, the numbered parts, the review history and dismissals.

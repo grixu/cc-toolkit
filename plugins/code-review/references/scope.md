@@ -39,12 +39,18 @@ scripts included, but not a source folder that only shares the name; and an `.ht
 settings, `.env` — YAML named as infrastructure-as-code or a policy file excepted), and
 license/SPDX headers.
 
+**Dismissals** are skipped further than the rest: the `.md` files under `.ai/code-review/dismissed/`, or under the
+directory the `dismissals_dir` option names. No lens gets one, `spec`, `coherence` and `hookify`
+included, since a Scanner that reads why a finding was let go stops looking for it. Only the merge
+reads them, through `scripts/dismissals.mjs`. Name them in the `Skipped` clause as
+`dismissals (read by the merge alone)`.
+
 **A file on neither list** — an extension, or a file name without one, that *In scope* and *Skip* do
 not mention — is skipped with the reason `unlisted type`, and the `Skipped` clause names the
 extension (`src/kernel.zig (unlisted type .zig)`). Never judge it because it looks like code, and
 never leave it out unnamed: the reason tells the reader this file had no review.
 
-Note every skipped file in one line, so coverage stays honest. Skipped is not unread:
+Note every skipped file in one line, so coverage stays honest. Skipped is not unread, dismissals aside:
 the `coherence` and `spec` lenses read skipped files for what they claim about the code,
 the `hookify` lens checks them against the project's hookify rules, and none of the three
 grades craft in them.
@@ -101,12 +107,12 @@ These consumers depend on this list:
   no skipped file: lockfiles, the installed dependency tree, `.nvmrc`, `engines`, a
   Dockerfile's base image and replica counts are evidence it reads, never files it judges;
 - the **`spec` lens** receives the whole change — every judged file, `policy` files
-  included, plus every file *Skip* leaves out but real env files (defined below): conformance
+  included, plus every file *Skip* leaves out but dismissals and real env files (defined below): conformance
   is not line-graded craft, and a skipped workflow, manifest or doc is often exactly what a
   spec line describes. A real env file in the change is never Read; the lens may only Grep it
   for key names;
 - the **`coherence` lens** receives the whole change too — every judged file, `policy`
-  files included, plus every skipped file except lockfiles, generated output (a
+  files included, plus every skipped file except dismissals, lockfiles, generated output (a
   generator's `.d.ts`, `*_pb.*`, anything under `dist/`, `build/`, `node_modules/`, minified
   files, snapshots, the report output and generated `.html` *Skip* describes) and real
   env files — every `.env*` but the templates `.env.example`, `.env.sample`, `.env.template`

@@ -1,20 +1,18 @@
 // Remembers what the last review of a branch read and found, so the next one can judge only what is new.
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { existsSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { digestChange, git, hash } from './change_diffs.mjs'
+import { citedHashes, codeLines, findSite } from './code_lines.mjs'
 import { filesReadWhole } from './coverage.mjs'
-import { parseReport } from './report_findings.mjs'
+import { isSecretRule, parseReport } from './report_findings.mjs'
 import { commandArgument, contextArgument, fail, isExternalReview, optionalArgument, readJson, writeJson } from './review_context.mjs'
+import { currentPath, dateOf, readCurrent, readEarlier, storePath, writeState } from './review_history.mjs'
 
 const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ROOT_RULES = ['CODING_STANDARDS.md', 'CODING_STANDARDS.local.md', 'CONTRIBUTING.md', 'CLAUDE.md', 'AGENTS.md', '.cursor/rules', '.claude/rules']
 const NESTED_RULES = ['CLAUDE.md', 'AGENTS.md', '.claude/rules/*.md'].map((name) => `:(glob)**/${name}`)
 const MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000
-const REPO_HASH_LENGTH = 8
-// A project's own hookify rule may catch secrets under any name.
-const SECRET_RULE = /secret|credential|password|token|api[-_ ]?key/i
 
 const commands = { delta, narrow, save }
 const run = commands[commandArgument()] ?? fail('usage: review_state.mjs delta|narrow|save --context <dir> [--pr <number>]')
@@ -96,30 +94,12 @@ function save(context) {
     rules: current.rules,
     reads: { ...readsStillValid(earlier, current), ...readsOf(context, current, earlier) },
     findings: findings.map((finding) => anchor(finding, scope.checkout)),
+    dismissals: earlier?.dismissals ?? {},
   }
   writeState(current.store, state)
   dropOldStates(dirname(current.store))
 
   return { saved: true, findings: findings.length, unparsed }
-}
-
-function storePath(checkout, pullRequest) {
-  const branch = git(checkout, ['branch', '--show-current']).trim()
-  if (!pullRequest && !branch) return null
-
-  // Worktrees of one repository share its common directory, and so its history.
-  const commonDir = realpathSync(git(checkout, ['rev-parse', '--path-format=absolute', '--git-common-dir']).trim())
-  const repository = basename(commonDir) === '.git' ? basename(dirname(commonDir)) : basename(commonDir)
-  const directory = `${repository}-${hash(commonDir).slice(0, REPO_HASH_LENGTH)}`
-
-  // An encoded branch name never holds a "#", so no branch can take a pull request's file.
-  const name = pullRequest ? `pr#${encodeURIComponent(pullRequest)}` : encodeURIComponent(branch)
-  return join(stateRoot(), directory, `${name}.json`)
-}
-
-function stateRoot() {
-  if (process.env.CODE_REVIEW_STATE_DIR) return process.env.CODE_REVIEW_STATE_DIR
-  return join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'code-review')
 }
 
 function fingerprint(scope, store) {
@@ -162,25 +142,6 @@ function contentHash(path) {
   try {
     // A pull request may commit a link to a device, which would be read without end.
     return statSync(path).isFile() ? hash(readFileSync(path)) : null
-  } catch {
-    return null
-  }
-}
-
-function currentPath(context) {
-  return join(context, 'digests.json')
-}
-
-function readCurrent(context) {
-  const path = currentPath(context)
-  return existsSync(path) ? readJson(path) : null
-}
-
-// A damaged history costs one full review, never the review itself.
-function readEarlier(store) {
-  try {
-    const state = JSON.parse(readFileSync(store, 'utf8'))
-    return state.reads && Array.isArray(state.findings) ? state : null
   } catch {
     return null
   }
@@ -229,13 +190,10 @@ function readsOf(context, current, earlier) {
 
 // A secret's finding text may quote it, and a hash of its line can be guessed, so neither is stored.
 function anchor({ lines, ...finding }, checkout) {
-  if (SECRET_RULE.test(finding.rule)) return { ...finding, text: null, sites: [] }
+  if (isSecretRule(finding.rule)) return { ...finding, text: null, sites: [] }
 
   const code = codeLines(checkout, finding.path)
-  const sites = lines.map(([first, last]) => {
-    const cited = code.filter(({ number }) => number >= first && number <= last)
-    return { first, last, hashes: cited.map((line) => line.hash) }
-  })
+  const sites = lines.map(([first, last]) => ({ first, last, hashes: citedHashes(code, [first, last]) }))
   return { ...finding, sites }
 }
 
@@ -250,35 +208,6 @@ function relocate({ sites, ...finding }, checkout) {
   return found.every(Boolean) ? { ...finding, site: 'unchanged', lines: found } : { ...finding, site: 'changed', lines: was }
 }
 
-// The same lines may occur more than once; the copy nearest to the old place is the likely one.
-function findSite({ first, hashes }, code) {
-  const starts = code
-    .map((_, i) => i)
-    .filter((i) => hashes.every((lineHash, offset) => code[i + offset]?.hash === lineHash))
-    .sort((a, b) => Math.abs(code[a].number - first) - Math.abs(code[b].number - first))
-  if (starts.length === 0) return null
-
-  return [code[starts[0]].number, code[starts[0] + hashes.length - 1].number]
-}
-
-function codeLines(checkout, path) {
-  const file = join(checkout, path)
-  if (!existsSync(file) || !statSync(file).isFile()) return []
-
-  return readFileSync(file, 'utf8')
-    .split('\n')
-    .map((line, i) => ({ number: i + 1, code: line.replace(/\s+/g, '') }))
-    .filter(({ code }) => code !== '')
-    .map(({ number, code }) => ({ number, hash: hash(code) }))
-}
-
-function writeState(store, state) {
-  mkdirSync(dirname(store), { recursive: true, mode: 0o700 })
-  const draft = `${store}.${process.pid}.tmp`
-  writeFileSync(draft, JSON.stringify(state), { mode: 0o600 })
-  renameSync(draft, store)
-}
-
 function dropOldStates(directory) {
   const oldest = Date.now() - MAX_AGE_MS
   for (const name of readdirSync(directory)) {
@@ -287,8 +216,4 @@ function dropOldStates(directory) {
     const stats = statSync(file, { throwIfNoEntry: false })
     if (stats && stats.mtimeMs < oldest) rmSync(file, { force: true })
   }
-}
-
-function dateOf(timestamp) {
-  return timestamp.slice(0, 10)
 }

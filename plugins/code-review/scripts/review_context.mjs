@@ -21,6 +21,10 @@ export function commandArgument() {
   return parsed().positionals[0]
 }
 
+export function commandOperands() {
+  return parsed().positionals.slice(1)
+}
+
 export function isExternalReview(lens) {
   return EXTERNAL_REVIEWS.includes(lens)
 }
@@ -66,7 +70,8 @@ function fillLines(items, indent) {
 
 function parsed() {
   try {
-    const options = { context: { type: 'string' }, lens: { type: 'string' }, pr: { type: 'string' } }
+    const names = ['context', 'lens', 'pr', 'dir', 'checkout']
+    const options = Object.fromEntries(names.map((name) => [name, { type: 'string' }]))
     return parseArgs({ options, allowPositionals: true })
   } catch (error) {
     fail(error.message)

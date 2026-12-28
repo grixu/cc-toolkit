@@ -75,6 +75,10 @@ a mechanism this file does not map, keep its intent and name the substitute in y
 - **The review history** (`scripts/review_state.mjs`): `delta` and `narrow` only read it, and the sandbox
   refuses the write `save` makes under `~/.cache`. That is a failed save as the body defines it: never ask to
   escalate for it, and say in the wrap-up that `CODE_REVIEW_STATE_DIR` can point at a writable directory.
+- **Dismissals** (`scripts/dismissals.mjs`): pass the `--dir '${user_config.dismissals_dir}'` argument exactly as
+  the body writes it, single quotes included; the script reads that literal text as the default directory. The
+  files land in the checkout, which the sandbox allows. Remembering them for this branch is a write
+  under `~/.cache`, which it refuses: `remembered` is then `false`, so report it as the body says and never ask to escalate.
 - **Session scratchpad**: Codex has none. Use `mktemp -d`, the body's own fallback, and name the
   path in the wrap-up.
 - **A plan approved in this conversation**: a `<proposed_plan>` from Plan mode that the user went

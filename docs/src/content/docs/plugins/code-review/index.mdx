@@ -33,12 +33,13 @@ It is a single bug-hunting pass; this plugin grades every finding against a writ
 | Part | Who runs it | What it does |
 |---|---|---|
 | [`/code-review:start-cr`](/plugins/code-review/start-cr/) | you | Reviews a branch, a set of paths or a pull request, then offers the apply menu. |
+| `/code-review:dismissals` | you | Lists the findings you [dismissed](/plugins/code-review/start-cr/#dismiss-a-finding), and renews or deletes them. |
 | `scanner` agent | `start-cr` and workflows | Judges the change against one lens's rules and writes that lens's findings to a file. |
 | `cr-prepare`, `cr-scan`, `cr-merge` | workflows such as `/fd3:implement` | The same review split into headless steps that ask nothing and edit nothing. |
 
 Table 1. The parts of code-review
 
-You only run `start-cr`.
+You run `start-cr`, and `dismissals` when you want to look after what was dismissed.
 The headless skills are hidden from the `/` menu; the [reference](/plugins/code-review/reference/#headless-steps) lists their arguments for workflow authors.
 
 ## Requirements

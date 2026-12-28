@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A second review of a branch can cover only what changed since the last one. `/code-review:start-cr` asks, or takes
   `--since-last` or `--all`. Findings the last review left open stay in the report until the code shows them fixed,
   and a rebase makes nothing new. `cr-prepare` takes `--since-last` too.
+- A finding you leave on purpose can be dismissed: after the fixes, `/code-review:start-cr` asks for the finding and your
+  reason, and writes one file per decision to `.ai/code-review/dismissed/` (option `dismissals_dir`). Later reviews list it
+  under `Not flagged` and count it as `Dismissed earlier`. `security` and `spec` findings, and those of a project rule named
+  after a secret, cannot be dismissed, a
+  `correctness`, `regressions`, `coherence` or `assumptions` one returns when its code changes, and a pull request
+  cannot silence its own review. `/code-review:dismissals` lists, renews and deletes the entries.
 
 ### Changed
 

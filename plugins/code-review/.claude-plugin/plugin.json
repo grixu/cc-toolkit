@@ -43,6 +43,12 @@
       ],
       "default": "ask"
     },
+    "dismissals_dir": {
+      "type": "string",
+      "title": "Dismissed findings directory",
+      "description": "Where findings you dismiss are kept, one committed file each, as a path inside the repository. A path outside it falls back to the default.",
+      "default": ".ai/code-review/dismissed"
+    },
     "decision_backend": {
       "type": "string",
       "title": "Decision backend",
