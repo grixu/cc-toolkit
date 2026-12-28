@@ -47,7 +47,8 @@ alone; a forked one would carry this whole conversation into every lens.
 Run the pool in this order:
 
 1. Spawn lenses in `scope.json`'s order, back to back, until the pool `host.md` sizes is full.
-2. Do the body's pre-reading: the diff, the changed files and the file-growth check.
+2. Do the body's pre-reading: the diff, the changed files and the file-growth check, or on a large
+   change the check alone, as the body says.
 3. Call `wait_agent` with `timeout_ms: 600000`. For each child that finished, keep its final
    message as that lens's `<result>`, free its slot, and spawn the next lens still waiting.
 4. Repeat step 3 until every active lens has delivered or failed closed by the body's rules.

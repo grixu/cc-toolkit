@@ -48,7 +48,9 @@ the **Report** half's skeleton. Pre-read the change the way `/start-cr` does whi
 run — every file under `<context>/parts/`, one `Read` each, or without parts
 `git -C <checkout> diff <diff_args> -- <path>` per file in `scope.json` — so `(verify)`
 resolution and the fix checks read the code, not the lens's account of it; the file-growth check
-runs here too. Its `Conventions` line comes from `conventions.md`, the `Tally`'s lens count and
+runs here too. Above 2,000 changed lines over the judged files, `/start-cr`'s rule for a large change
+replaces the pre-read: open the lines each finding cites in the checkout, and that file's part or diff
+when the finding is about what the change removed or altered. Its `Conventions` line comes from `conventions.md`, the `Tally`'s lens count and
 skipped reasons and `Change types` clause from `scope.json`, and its `External review` clause from `codex.md` and `omp.md`.
 
 Write the rendered report, `Reconciliation` line first, to `<context>/cr-report.md` with the
