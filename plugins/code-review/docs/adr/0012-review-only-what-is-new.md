@@ -22,18 +22,21 @@ decide: the same defect may be filed under another rule, and an unchanged line c
 **Changed rules start over.** The rules digest covers the plugin's rule texts, the project's convention and standards
 files at every level, the hookify rules and the spec. The conventions note is left out, because a model words it
 differently each time. A git-ignored `CLAUDE.md` or `AGENTS.md` below the root is not seen: git does not list it, and
-listing ignored files would read every installed package.
+listing ignored files would read every installed package. A rules directory linked from outside the checkout is not
+read either, because a pull request could link the whole disk.
 
 **A moved base does not.** We planned to start over when the base branch changed. A change of base that touches a
 file's change already alters its digest, so a second check would mostly re-review files that are the same. The question
-names both bases when their names differ. What stays open: when the base moves and no digest changes, no lens starts,
+names both bases when the names of the base branches differ; the base commit moves with every rebase, so it is not
+compared. What stays open: when the base moves and no digest changes, no lens starts,
 although the new base may break an unchanged file. The docs tell the user to choose everything then.
 
 **One file, not twenty runs.** We planned to keep the last 20 reports of a branch. Each save carries forward what still
 counts, so nothing would read the older ones. A file unused for 60 days is deleted.
 
 **What is on disk.** The store sits under `~/.cache`, readable by its owner only. It holds the findings' text, which
-may quote a line, and hashes in place of the code. A `secret-in-source` finding keeps neither.
+may quote a line, and hashes in place of the code. A `secret-in-source` finding, or one
+of a hookify rule named after a secret, keeps neither.
 
 **Saved before the fixes.** A file the apply phase then edits has a new digest, so the next run reviews the fix.
 

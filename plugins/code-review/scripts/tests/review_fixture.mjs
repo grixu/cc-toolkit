@@ -38,7 +38,8 @@ export function createReview() {
 function scopeOf(lenses) {
   const paths = [...new Set(Object.values(lenses).flat())]
   return {
-    base: 'main',
+    base: 'e8f623b',
+    base_ref: 'main',
     diff_args: ['main...HEAD'],
     files: paths.map((path) => ({ path, status: 'M', kind: 'source' })),
     skipped: [],
