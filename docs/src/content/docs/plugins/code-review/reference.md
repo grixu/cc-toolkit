@@ -128,6 +128,7 @@ An empty change or a lens that didn't report comes back as a status, never as a 
 | File | Written by | Where |
 |---|---|---|
 | `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` | `start-cr` or `cr-prepare` | context directory |
+| `digests.json`, and `earlier.json` with the last review's open findings | `start-cr`, or `cr-prepare --since-last` | context directory |
 | `<lens>.md` | each scanner, through `cr-scan` | context directory |
 | `cr-report.md` | `start-cr` or `cr-merge` | context directory |
 | your selection, under the report in `cr-report.md` | `start-cr`, before the apply phase | context directory |

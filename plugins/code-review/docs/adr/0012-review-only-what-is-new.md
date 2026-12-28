@@ -11,16 +11,18 @@ digests. A file is new for a lens when its digest differs or that lens did not r
 lens's `files`, the rest into `context_files`, which it reads as evidence and does not judge again. A lens with
 nothing new does not run.
 
-**Digests, not commits.** The digest is a hash of the file's diff without line numbers and blob ids. It survives a
+**Digests, not commits.** The digest is a hash of the file's diff without line numbers and text blob ids. It survives a
 rebase, a force-push, and committing work that was reviewed uncommitted. A stored commit id would survive none of these.
 
-**Open findings do not depend on a lens finding them again.** They wait in `earlier.json`, and the merge closes one
-only after reading its site. The script finds the cited lines by hash and gives their current numbers, but does not
+**Open findings do not depend on a lens finding them again.** They wait in `earlier.json`, after a full review too,
+and the merge closes one only after reading its site. The report then holds every finding still open, so saving it
+replaces the old list. The script finds the cited lines by hash and gives their current numbers, but does not
 decide: the same defect may be filed under another rule, and an unchanged line can be fixed by its caller.
 
 **Changed rules start over.** The rules digest covers the plugin's rule texts, the project's convention and standards
 files at every level, the hookify rules and the spec. The conventions note is left out, because a model words it
-differently each time.
+differently each time. A git-ignored `CLAUDE.md` or `AGENTS.md` below the root is not seen: git does not list it, and
+listing ignored files would read every installed package.
 
 **A moved base does not.** We planned to start over when the base branch changed. A change of base that touches a
 file's change already alters its digest, so a second check would mostly re-review files that are the same. The question
@@ -35,7 +37,7 @@ may quote a line, and hashes in place of the code. A `secret-in-source` finding 
 
 **Saved before the fixes.** A file the apply phase then edits has a new digest, so the next run reviews the fix.
 
-fd3 does not pass `--since-last`: it reviews each branch once, as a gate.
+fd3 does not pass `--since-last`: its second pass on a branch already gets the commit its fixes start from as the base.
 
 ## Considered
 

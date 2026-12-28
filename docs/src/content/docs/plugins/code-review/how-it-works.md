@@ -197,7 +197,7 @@ Before the first edit, the report and your selection go to a file in the session
 
 | Path | What it holds |
 |---|---|
-| context directory, in the session's scratch directory | `scope.json` (files, kinds, base, lens set), `conventions.md`, `standards.md`, the change in `parts/` with its index `parts.json`, and one `<lens>.md` per scanner. |
+| context directory, in the session's scratch directory | `scope.json` (files, kinds, base, lens set), `conventions.md`, `standards.md`, the change in `parts/` with its index `parts.json`, and one `<lens>.md` per scanner. With a review history also `digests.json` and `earlier.json`. |
 | `cr-report.md`, in the context directory | The rendered report, your selection and a mark on each fix as it lands. |
 | `<repo>.worktrees/cr-pr-<number>` | With `--pr`, when your checkout isn't at the pull request's head. Remove it with `git worktree remove`. |
 | draft review file | In reviewer mode, the request body for the GitHub review, kept when you choose not to post it. |

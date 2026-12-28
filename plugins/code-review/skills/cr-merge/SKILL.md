@@ -52,11 +52,11 @@ runs here too. Its `Conventions` line comes from `conventions.md`, the `Tally`'s
 skipped reasons and `Change types` clause from `scope.json`, and its `External review` clause from `codex.md` and `omp.md`.
 
 Write the rendered report, `Reconciliation` line first, to `<context>/cr-report.md` with the
-`Write` tool. That and nothing else is what you write. A write that fails leaves the merge standing:
+`Write` tool. It is the only file you write yourself. A write that fails leaves the merge standing:
 return `status: merged` with every finding and `report: none (<the reason the write failed>)`.
 
 When `<context>` holds `earlier.json`, the contract's **Earlier findings** rule joins the last review's
-open findings in; with no lens active they are the whole report. When `<context>` holds `history.json`, save the review for the next one, once the report is written:
+open findings in; with no lens active they are the whole report. When `<context>` holds `digests.json`, save the review for the next one, once the report is written:
 
 ```bash
 node ${CLAUDE_PLUGIN_ROOT}/scripts/review_state.mjs save --context <dir>

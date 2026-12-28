@@ -129,6 +129,7 @@ Pusta zmiana albo soczewka, która się nie zgłosiła, wraca jako status, nigdy
 | Plik | Kto zapisuje | Gdzie |
 |---|---|---|
 | `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` | `start-cr` albo `cr-prepare` | katalog kontekstu |
+| `digests.json` oraz `earlier.json` z otwartymi uwagami ostatniego review | `start-cr` albo `cr-prepare --since-last` | katalog kontekstu |
 | `<lens>.md` | każdy scanner, przez `cr-scan` | katalog kontekstu |
 | `cr-report.md` | `start-cr` albo `cr-merge` | katalog kontekstu |
 | twój wybór, pod raportem w `cr-report.md` | `start-cr`, przed stosowaniem poprawek | katalog kontekstu |

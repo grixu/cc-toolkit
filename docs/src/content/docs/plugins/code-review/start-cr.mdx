@@ -62,7 +62,7 @@ After new commits or fixes, run the same command.
 When the review has seen the branch before, it asks whether to cover only what changed since then (recommended) or everything:
 
 - **Only what changed** runs the lenses on the files whose change is new and uses the files they already read as context. Findings the last review left open stay in the report, marked `(from <date>)`, until the code shows them fixed. When nothing is new, no lens runs and you get the open findings.
-- **Everything** starts over.
+- **Everything** runs every lens on the whole change. Open findings stay in the report here too.
 
 To answer in advance, pass `--since-last` or `--all`:
 

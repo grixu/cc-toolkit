@@ -149,8 +149,10 @@ already carries that.
   runs may file one defect under different rules.
 - [x] `Tally` gains `Incremental: 6 of 41 files new since <date>`.
 - [x] Clean-up on every `save`: drop branches unused for 60 days. (Changed: no 20 runs, see above.)
-- [ ] Evals: (a) second run after one commit, with a planted defect in the new file and one in an
+- [x] Evals: (a) second run after one commit, with a planted defect in the new file and one in an
   unchanged caller; (b) the same after a rebase; (c) no change: lists open findings, starts no scanner.
+  (One run each on a five-file fixture: a and b found both defects and kept the earlier findings, c
+  started no scanner and cost $0.60 against about $4 for a review.)
 
 ## Unit 5: findings rejected on purpose (item 5)
 

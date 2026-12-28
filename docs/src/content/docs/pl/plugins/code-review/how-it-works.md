@@ -197,7 +197,7 @@ Przed pierwszą edycją raport i twój wybór trafiają do pliku w katalogu robo
 
 | Ścieżka | Co zawiera |
 |---|---|
-| katalog kontekstu, w katalogu roboczym sesji | `scope.json` (pliki, rodzaje, baza, zestaw soczewek), `conventions.md`, `standards.md`, zmianę w `parts/` z indeksem `parts.json` i jeden `<lens>.md` na scanner. |
+| katalog kontekstu, w katalogu roboczym sesji | `scope.json` (pliki, rodzaje, baza, zestaw soczewek), `conventions.md`, `standards.md`, zmianę w `parts/` z indeksem `parts.json` i jeden `<lens>.md` na scanner. Przy historii review także `digests.json` i `earlier.json`. |
 | `cr-report.md`, w katalogu kontekstu | Złożony raport, twój wybór i znacznik przy każdej poprawce, gdy wchodzi. |
 | `<repo>.worktrees/cr-pr-<number>` | Przy `--pr`, gdy checkout nie stoi na headzie pull requesta. Usuń go przez `git worktree remove`. |
 | plik szkicu review | W trybie reviewera treść żądania do review na GitHubie, zostawiona, gdy wybierzesz brak publikacji. |

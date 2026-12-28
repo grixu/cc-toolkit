@@ -145,9 +145,9 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/review_state.mjs delta --context <dir>
 node ${CLAUDE_PLUGIN_ROOT}/scripts/review_state.mjs narrow --context <dir>
 ```
 
-`narrow` keeps in each lens's `files` what is new for it, moves the rest to `context_files`, turns a
-lens with nothing new inactive, and writes the last review's open findings to `earlier.json`. It
-changes nothing when there is no earlier review or the rules changed since; put its `reason` on the
+`delta` writes the last review's open findings to `earlier.json`. `narrow` keeps in each lens's
+`files` what is new for it, moves the rest to `context_files`, and turns a lens with nothing new
+inactive. It changes nothing when there is no earlier review or the rules changed since; put its `reason` on the
 `incremental:` line below. When it leaves no lens active, the status stays `ready`: the caller runs no
 scan, and `cr-merge` reports the findings still open.
 

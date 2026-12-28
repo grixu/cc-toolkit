@@ -294,7 +294,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/review_state.mjs delta --context <the context
 
 It compares each file's change with the one the last review read. `"history": "first"` or `"none"`,
 or a command that fails, means a full review. Say why in one line only under `--since-last`. With
-`"history": "earlier"`:
+`"history": "earlier"` it also writes the last review's open findings to `<context>/earlier.json`,
+which Step 4 reads whether you narrow or not:
 
 - `rules_changed` true → review everything, and say in one line that the review's rules, the
   project's conventions or the spec changed since the last review on `at`.
@@ -313,8 +314,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/review_state.mjs narrow --context <the contex
 
 Each active Lens keeps the files that are new for it in `files` and gets the rest as
 `context_files`; a Lens with nothing new turns inactive with that reason, and **N** is the count that
-stays active. The last review's open findings land in `<context>/earlier.json` for Step 4. With no
-Lens left active, tell the user nothing is new, skip Step 3 and render Step 4's report from
+stays active. With no Lens left active, tell the user nothing is new, skip Step 3 and render Step 4's report from
 `earlier.json` alone.
 
 Then cut the change into parts, so each Scanner gets it whole and Step 4 can measure what it read:
@@ -457,7 +457,7 @@ existence: calibration may still clear it, but never soften it.
 Render the review with **exactly** the skeleton in the **Report** half of
 `${CLAUDE_PLUGIN_ROOT}/references/merge-contract.md`, and by every rule for filling it in that
 follows the skeleton there — same structure between runs, nothing added. Write the same text to
-`<context>/cr-report.md`; when the directory holds `history.json`, also save the review for the next
+`<context>/cr-report.md`; when the directory holds `digests.json`, also save the review for the next
 one:
 
 ```bash

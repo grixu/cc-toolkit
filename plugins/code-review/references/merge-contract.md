@@ -207,14 +207,15 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   change named in its option, or to report-only with one line on why. Say which in the report's
   bullet rather than silently dropping the finding.
 - **Earlier findings stay open until the code shows them fixed.** An `earlier.json` in the context
-  directory means the lenses judged only the files that changed since the last review. It lists
-  what that review left open: each finding's `path`, `family`, `rule`, `grade`, `text`, the date it
+  directory lists what the last review of this branch left open: each finding's `path`, `family`, `rule`, `grade`, `text`, the date it
   is `from`, and its `site`. `unchanged` means the cited code still stands, at the `lines` given;
   `changed` means it was edited or removed, and the `lines` are the old ones; `unknown` means there
   is nothing to compare. For each one, read the site and give it one home:
   - **Fixed** — the code there, or a change elsewhere that removes the cause, resolves it → a `Not
     flagged` entry, `fixed since <from>: <rule> at <path>`. An `unchanged` site can be fixed too: a
     caller may now pass the right value.
+  - **Allowed now** — a convention or rule that changed since then permits it → a `Not flagged` entry
+    naming that rule.
   - **Raised again** — a lens reports the same defect, even under another rule → keep the lens's
     bullet, ending `(from <from>)`.
   - **Still open** — everything else, a site you cannot settle included → a bullet under its file with
@@ -222,7 +223,7 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
     history never stores: word the bullet anew from the code.
 
   Earlier findings are not channel entries: they stay outside the Reconciliation sum, except that a
-  fixed one's entry counts in `L`. A still-open one is graded, classed and tallied like any other.
+  `Not flagged` entry of theirs counts in `L`. A still-open one is graded, classed and tallied like any other.
 - **Comment verdicts are not re-graded** and are **not** mapped to severities. The
   two vocabularies stay side by side; there is no severity↔verdict mapping
   anywhere in a review.
