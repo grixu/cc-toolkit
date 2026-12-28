@@ -6,7 +6,7 @@ A branch cut from another open branch was reviewed from the trunk, so every revi
 two again. Fixes in the lower ones then made the upper ones conflict.
 
 **Decision.** `scripts/stack_layers.mjs` finds the branches below and above the reviewed one and records them as `stack` in
-`scope.json`. `/start-cr` asks whether to review this layer or everything from the trunk. `cr-prepare` records the stack and
+`scope.json`. `/start-cr` asks whether to review this layer, everything from the trunk up to it, or the whole stack. `cr-prepare` records the stack and
 keeps the base its caller gave.
 
 **Three sources, best first.**
@@ -37,13 +37,14 @@ as report-only. A layer cut before this one's latest change to a file never saw 
 
 **Dismissals come from the trunk.** ADR 0013 reads them from the commit the change is compared with. In a stack that commit
 belongs to the layer below, which nobody has merged either, so a stack could silence its own review. Entries therefore come
-from where the stack leaves the trunk. Those this user recorded on a layer below still count on their machine. Two cases keep
+from where the stack leaves the trunk. Those this user recorded on a layer below still count on their machine, and in a review of the whole stack those from any layer. Two cases keep
 the base commit: layers guessed from local branches, where a shared `develop` looks like a layer, and a lowest pull request
 built on a branch without one, whose head lies inside the reviewed change.
 
 **Fixup commits stay in the layer.** A line that a lower layer introduced gets a normal commit.
 
-**`--stack` reviews every layer as one change.** One set of Scanners reads the trunk to the top, in a detached worktree.
+**`--stack` reviews every layer as one change.** One set of Scanners reads the trunk to the top, in a detached worktree
+unless the user's checkout is already there and clean.
 `git blame` at the top names the commit behind each cited line, and the layer that holds the commit gets the finding. Lines
 that no layer wrote are left to the merge, which reads what each layer did to the file. Only the checked-out layer is
 edited: a commit in any other would leave the layers above it behind. There is no history, because the next review of one layer compares with

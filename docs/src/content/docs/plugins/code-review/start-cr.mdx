@@ -85,7 +85,7 @@ To review every layer at once, from the trunk to the top of the stack, run the c
 The lenses run once over the whole stack instead of once for each layer, and the report groups the findings by the layer that introduced the code.
 With `--pr <number>` you name a pull request of the stack instead of checking out one of its branches.
 
-The review reads the top of the stack in a separate worktree, so your checkout stays on its branch.
+Your checkout stays on its branch. Unless it is already at the top of the stack with nothing uncommitted, the review reads the top in a separate worktree.
 Three things work differently from a review of one branch:
 
 - **Fixes go only to the branch you have checked out.** Fixes for other layers are listed with their branch, lowest layer first, because each of them has to reach the layers above by a merge or a rebase. This holds in auto mode too.
@@ -246,7 +246,7 @@ When a fix removes a secret from the source, the secret itself stays valid. Rota
 A finding you leave comes back in the next review. To keep one quiet, answer the question that follows the fixes: name the finding and say why it is fine as it is.
 The review writes the decision to a file of its own in `.ai/code-review/dismissed/`, with your reason, and commits it unless you left the fixes uncommitted.
 
-- **Who it covers.** Your own reviews of this branch and of the layers above it at once, and everyone's after the file is merged into the base branch. In a stack that means the trunk: a dismissal merged only into the layer below does not count for others yet. A file that a pull request adds or edits has no effect on that pull request's review, so nobody can silence a review of their own change.
+- **Who it covers.** Your own reviews of this branch, of the layers above it and of the whole stack at once, and everyone's after the file is merged into the base branch. In a stack that means the trunk: a dismissal merged only into the layer below does not count for others yet. A file that a pull request adds or edits has no effect on that pull request's review, so nobody can silence a review of their own change.
 - **What can be dismissed.** Anything but `security` and `spec` findings and those under a project rule named after a secret, a password or a token. A `correctness`, `regressions`, `coherence` or `assumptions` finding stays dismissed only while the code it cites is unchanged.
 - **For how long.** 180 days. The review names an entry that no longer counts, and why.
 

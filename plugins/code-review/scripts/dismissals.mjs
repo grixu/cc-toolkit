@@ -1,7 +1,7 @@
 // Keeps the findings a user left on purpose, one committed file each, and hands the merge those that still count.
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join, normalize, sep } from 'node:path'
-import { git } from './change_diffs.mjs'
+import { checkoutArgument, git } from './change_diffs.mjs'
 import { citedHashes, codeLines } from './code_lines.mjs'
 import { parseEntry, refusal, renderEntry, renewEntry, settle } from './dismissal_entries.mjs'
 import { lineRanges } from './report_findings.mjs'
@@ -228,10 +228,6 @@ function isGitIgnored(checkout, path) {
   } catch {
     return false
   }
-}
-
-function checkoutArgument() {
-  return git(optionalArgument('checkout') ?? '.', ['rev-parse', '--show-toplevel']).trim()
 }
 
 function entryFile(checkout, id) {

@@ -66,8 +66,8 @@ asks whether to review the uncommitted ones, the committed ones, or both. When i
 another base would show commits, as with a branch pushed to its own remote counterpart, it offers to
 run again against that base.
 
-On a branch cut from another branch that is not merged yet, it asks whether to review only this layer or everything
-from the trunk. It finds the layers through `gh stack`, else through open pull requests, else through local branches,
+On a branch cut from another branch that is not merged yet, it asks whether to review only this layer, everything
+from the trunk up to it, or the whole stack. It finds the layers through `gh stack`, else through open pull requests, else through local branches,
 and then it does not recommend an answer, because a branch you merged into yours looks like a layer too. A finding that a
 layer above already fixes ends `(fixed in <branch>)` and is not fixed again. One whose lines a layer above rewrites ends
 `(rewritten in <branch>)` and is applied only on your own yes. A layer whose parent was squash-merged is still

@@ -1,9 +1,9 @@
 // Says which layer of a stack of branches a review covers, and what the layers above it change.
 import { join } from 'node:path'
-import { git } from './change_diffs.mjs'
+import { checkedOutBranch, checkoutArgument, git } from './change_diffs.mjs'
 import { assignSites } from './layer_owners.mjs'
 import { commandArgument, contextArgument, fail, optionalArgument, readJson, writeJson } from './review_context.mjs'
-import { changedPaths, commitOf, countCommits, findChain, isAncestor, trunkRef, tryGit } from './stack_sources.mjs'
+import { changedPaths, commitOf, countCommits, findChain, forkPoints, isAncestor, refsOf, trunkRef, tryGit } from './stack_sources.mjs'
 
 const FETCH_TIMEOUT_MS = 60_000
 
@@ -60,39 +60,39 @@ function assign() {
   if (!stack?.whole) fail('scope.json records no whole stack')
 
   const sites = readJson(join(context, 'sites.json'))
-  return { sites: assignSites(sites, { checkout, trunk: stack.trunk, layers: [...stack.below, stack.current] }) }
-}
-
-function checkoutArgument() {
-  return git(optionalArgument('checkout') ?? '.', ['rev-parse', '--show-toplevel']).trim()
+  return { sites: assignSites(sites, { checkout, trunkBase: stack.trunk_base, layers: [...stack.below, stack.current] }) }
 }
 
 // The same stack as its topmost layer sees it, which is the shape every reader of `stack` knows.
 function wholeStack({ source, trunk, below, current, above, notes }, checkout) {
+  // The commits of a layer nobody could read would be taken for those of the layer above it.
+  if (below.some(({ head }) => !head)) return null
+
   const firstUnread = above.findIndex(({ head }) => !head)
   const readAbove = firstUnread < 0 ? above : above.slice(0, firstUnread)
-  const layers = [...below.filter(({ head }) => head), current, ...readAbove]
+  const layers = [...below, current, ...readAbove]
   if (layers.length < 2) return null
 
   const top = layers.at(-1)
-  const userBranch = git(checkout, ['branch', '--show-current']).trim()
+  const userBranch = checkedOutBranch(checkout)
+  const fullTrunk = trunkRef(checkout, trunk.replace(/^origin\//, ''))
   return {
     source,
     trunk,
-    trunk_base: tryGit(checkout, ['merge-base', top.head, trunk]),
+    trunk_base: tryGit(checkout, ['merge-base', top.head, fullTrunk]),
     whole: true,
     checked_out: layers.find(({ branch }) => branch === userBranch)?.branch ?? null,
     below: layers.slice(0, -1),
     current: top,
     above: [],
-    notes: [...notes, ...missingFrom(top, layers, checkout), 'a defect that one layer adds and a later one fixes does not show here'],
+    notes: [...notes, ...missingFrom(top, layers, fullTrunk, checkout), 'a defect that one layer adds and a later one fixes does not show here'],
   }
 }
 
 // What the top never took in from a layer is not in the code under review.
-function missingFrom(top, layers, checkout) {
+function missingFrom(top, layers, trunk, checkout) {
   return layers.flatMap(({ branch, head }) => {
-    const missing = countCommits(checkout, `${top.head}..${head}`)
+    const missing = countCommits(checkout, head, `^${top.head}`, `^${trunk}`)
     return missing > 0 ? [`${missing} commit${missing > 1 ? 's' : ''} of ${branch} not in ${top.branch}, so not reviewed`] : []
   })
 }
@@ -102,7 +102,7 @@ function baseName({ base, base_ref: given }, { below, current, trunk, trunk_base
   return base === current.base && below.length > 0 ? below.at(-1).branch : given
 }
 
-// Null for a branch that stands alone on its trunk.
+// Null for a branch that stands alone on its trunk, or whose start on the trunk cannot be found.
 function readStack(checkout, pullRequest) {
   const chain = findChain(checkout, { pullRequest })
   if (!chain || chain.below.length + chain.above.length + chain.notes.length === 0) return null
@@ -129,10 +129,10 @@ function readStack(checkout, pullRequest) {
   }
 }
 
-// A pull request may be asked about from any checkout. On no branch, the checkout is the worktree made for it.
-function isCheckedOut({ branch }, checkout) {
-  const userBranch = git(checkout, ['branch', '--show-current']).trim()
-  return !userBranch || userBranch === branch
+// A pull request may be asked about from any checkout, one on no branch included.
+function isCheckedOut({ branch, head }, checkout) {
+  const userBranch = checkedOutBranch(checkout)
+  return userBranch ? userBranch === branch : commitOf(checkout, 'HEAD') === head
 }
 
 // The pushed head wins over a local branch, since that is what its pull request will merge.
@@ -187,18 +187,17 @@ function hasNewerLocal(parent, layer, checkout) {
 
 function layerBase(parent, layer, checkout, isBehind) {
   const recorded = layer.base && isAncestor(checkout, layer.base, layer.head) ? commitOf(checkout, layer.base) : null
-  const refs = [`refs/heads/${parent.branch}`, `refs/remotes/origin/${parent.branch}`].filter((ref) => commitOf(checkout, ref))
-  const mergeBases = [parent.head, ...refs].map((ref) => tryGit(checkout, ['merge-base', ref, layer.head]))
+  const mergeBases = [parent.head, ...refsOf(parent.branch, checkout)].map((ref) => tryGit(checkout, ['merge-base', ref, layer.head]))
   if (!isBehind) return { base: closestTo(layer.head, [recorded, ...mergeBases], checkout), isCertain: true }
 
   // A parent that was amended is no longer an ancestor, but its reflog still knows the commit this layer was cut from.
-  const forkPoints = refs.map((ref) => tryGit(checkout, ['merge-base', '--fork-point', ref, layer.head]))
+  const cutFrom = forkPoints(parent.branch, layer.head, checkout)
   // Once the reflog forgets that commit, the fork point is where the parent itself began.
-  const isInsideParent = (commit) => commit && !(parent.base && isAncestor(checkout, commit, parent.base))
+  const isInsideParent = (commit) => !(parent.base && isAncestor(checkout, commit, parent.base))
 
   return {
-    base: closestTo(layer.head, [recorded, ...mergeBases, ...forkPoints], checkout),
-    isCertain: Boolean(recorded) || forkPoints.some(isInsideParent),
+    base: closestTo(layer.head, [recorded, ...mergeBases, ...cutFrom], checkout),
+    isCertain: Boolean(recorded) || cutFrom.some(isInsideParent),
   }
 }
 

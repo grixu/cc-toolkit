@@ -1,6 +1,6 @@
 // Finds the chain of branches the reviewed one belongs to, from the best source that can tell.
 import { execFileSync } from 'node:child_process'
-import { git } from './change_diffs.mjs'
+import { checkedOutBranch, git } from './change_diffs.mjs'
 
 const GH_TIMEOUT_MS = 20_000
 const PULL_REQUEST_LIMIT = 1_000
@@ -11,7 +11,7 @@ const TRUNK_NAMES = ['main', 'master']
 export function findChain(checkout, { pullRequest }) {
   const trunk = trunkName(checkout)
   const head = git(checkout, ['rev-parse', 'HEAD']).trim()
-  const branch = git(checkout, ['branch', '--show-current']).trim() || null
+  const branch = checkedOutBranch(checkout)
 
   // `gh stack` answers for the branch checked out, which a review of a pull request may not be.
   const fromExtension = branch && !pullRequest && chainFromExtension(checkout, branch)
@@ -145,8 +145,17 @@ export function changedPaths(checkout, ...commits) {
   return git(checkout, ['diff', '--no-relative', '--no-renames', '--name-only', '-z', ...commits]).split('\0').filter(Boolean)
 }
 
-export function countCommits(checkout, range) {
-  return Number(git(checkout, ['rev-list', '--count', range]))
+export function countCommits(checkout, ...range) {
+  return Number(git(checkout, ['rev-list', '--count', ...range]))
+}
+
+export function refsOf(branch, checkout) {
+  return [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`].filter((ref) => commitOf(checkout, ref))
+}
+
+// Where a commit left a branch, known from the branch's reflog even when it was amended or rebased since.
+export function forkPoints(branch, commit, checkout) {
+  return refsOf(branch, checkout).map((ref) => tryGit(checkout, ['merge-base', '--fork-point', ref, commit])).filter(Boolean)
 }
 
 function trunkName(checkout) {

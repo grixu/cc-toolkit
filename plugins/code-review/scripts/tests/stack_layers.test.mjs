@@ -406,7 +406,7 @@ test('the whole stack is read from its top, wherever in it the user stands', () 
 
     assert.deepEqual([whole.checked_out, whole.trunk_base, whole.files], [branch, tipOf('main'), 3])
     assert.deepEqual([...whole.below, whole.current].map(({ head }) => head), [bottom, middle, top])
-    assert.deepEqual(whole.above, [])
+    assert.deepEqual([whole.above, whole.notes], [[], ['a defect that one layer adds and a later one fixes does not show here']])
   }
 })
 
@@ -448,6 +448,42 @@ test('the whole stack ends below a layer that cannot be fetched', () => {
   assert.match(whole.notes[0], /elsewhere could not be fetched/)
 })
 
+test('a stack with a layer below that cannot be fetched is not read as a whole', () => {
+  threeLayers()
+  const unread = { ...pullRequest(11, 'elsewhere', 'main'), headRefOid: 'f'.repeat(40) }
+  answerGh({ pullRequests: [unread, pullRequest(12, 'middle', 'elsewhere'), pullRequest(13, 'top', 'middle')] })
+
+  assert.equal(shownWhole(), null)
+})
+
+test('a pull request asked about from an unrelated commit is read at its own head', () => {
+  const { top } = threeLayers()
+  git('checkout', '-q', '--detach', 'main')
+  answerGh({ pullRequests: chainOfThree() })
+
+  assert.equal(shownWhole('--pr', '13').current.head, top)
+})
+
+test('a tag named like the trunk does not move where the stack starts', () => {
+  git('tag', 'main')
+  commit({ 'base.ts': 'const base = 1\n' })
+  threeLayers()
+  answerGh({ pullRequests: chainOfThree() })
+
+  assert.equal(shownWhole().trunk_base, tipOf('main'))
+})
+
+test('commits a layer took from the trunk are not named as missing from the top', () => {
+  threeLayers()
+  git('checkout', '-q', 'main')
+  commit({ 'base.ts': 'const base = 1\n' })
+  git('checkout', '-q', 'bottom')
+  git('merge', '-q', '--no-edit', 'main')
+  answerGh({ pullRequests: chainOfThree() })
+
+  assert.ok(shownWhole().notes.includes('1 commit of bottom not in top, so not reviewed'))
+})
+
 test('a layer above one that cannot be fetched is not reviewed either', () => {
   threeLayers()
   const unread = { ...pullRequest(12, 'elsewhere', 'bottom'), headRefOid: 'f'.repeat(40) }
@@ -473,11 +509,12 @@ test('each place goes to the layer that introduced its lines, with the lines as 
   commit({ 'a.ts': 'minus\nzero\none\n  two\n' })
   answerGh({ pullRequests: chainOfThree() })
 
-  const [introduced, indented, mixed] = assigned(['L3', 'L4', 'L1-3'])
+  const [introduced, indented, mixed, adjacent] = assigned(['L3', 'L4', 'L1-3', 'L3-4'])
 
   assert.deepEqual(introduced.layers, [{ number: 1, branch: 'bottom', pr: 11, lines: 'L3', lines_at_head: 'L1' }])
   assert.deepEqual(indented.layers.map(({ branch }) => branch), ['bottom'])
   assert.deepEqual(mixed.layers.map(({ branch, lines, lines_at_head: atHead }) => [branch, lines, atHead]), [['bottom', 'L3', 'L1'], ['middle', 'L2', 'L1'], ['top', 'L1', 'L1']])
+  assert.deepEqual([adjacent.layers[0].lines, adjacent.layers[0].lines_at_head], ['L3-4', 'L1-2'])
 })
 
 test('a place in a file the layer had under another name has no lines there', () => {
@@ -512,6 +549,34 @@ test('the old commits of an amended layer still belong to it', () => {
   assert.deepEqual(branchesOf(assigned(['L1'])[0].layers), ['bottom'])
 })
 
+test('the old commits of a layer amended two levels down still belong to it', () => {
+  const { bottom } = threeLayers()
+  amendBottom()
+  git('rebase', '-q', '--onto', 'bottom', bottom, 'middle')
+  answerGh({ pullRequests: chainOfThree() })
+
+  assert.deepEqual(branchesOf(assigned(['L1'])[0].layers), ['bottom'])
+})
+
+test('the base `gh stack` recorded gives old commits to the amended layer once the reflog forgot them', () => {
+  const { bottom, middle } = threeLayers()
+  amendBottom()
+  git('reflog', 'expire', '--expire=now', '--all')
+  const layer = (name, base) => ({ name, head: tipOf(name), base, isMerged: false })
+  answerGh({ stack: { trunk: 'main', currentBranch: 'middle', branches: [layer('bottom', tipOf('main')), layer('middle', bottom), layer('top', middle)] } })
+
+  assert.deepEqual(branchesOf(assigned(['L1'])[0].layers), ['bottom'])
+})
+
+test('a layer merged into the trunk during the review keeps its places', () => {
+  threeLayers()
+  answerGh({ pullRequests: chainOfThree() })
+  recordedWhole()
+  git('branch', '-f', 'main', 'bottom')
+
+  assert.deepEqual(branchesOf(assignedAsRecorded(['L1'])[0].layers), ['bottom'])
+})
+
 test('a place no layer introduced names the layers that change its file', () => {
   commit({ 'a.ts': 'one\ntwo\nthree\n' })
   git('checkout', '-qb', 'bottom')
@@ -529,6 +594,32 @@ test('a review whose checkout is not the top of the stack records nothing', () =
   writeScope({})
 
   assert.throws(() => review.run('stack_layers.mjs', 'record-whole', '--checkout', review.checkout), /the top of the stack moved/)
+  assert.equal(scope().stack, undefined)
+})
+
+test('the record names the branch the user stands on, though the review reads the top elsewhere', () => {
+  threeLayers()
+  answerGh({ pullRequests: chainOfThree() })
+
+  recordedWhole()
+
+  assert.deepEqual([scope().stack.checked_out, scope().stack.current.branch], ['middle', 'top'])
+})
+
+test('places are not assigned in a review of one layer', () => {
+  threeLayers()
+  answerGh({ pullRequests: chainOfThree() })
+  recorded()
+
+  assert.throws(() => review.run('stack_layers.mjs', 'assign'), /records no whole stack/)
+})
+
+test('a file git cannot blame stops the assignment instead of leaving it without a layer', () => {
+  threeLayers()
+  answerGh({ pullRequests: chainOfThree() })
+  git('config', 'blame.ignoreRevsFile', 'missing-file')
+
+  assert.throws(() => assigned(['L1']), /missing-file/)
 })
 
 test('a dismissal this user recorded on the top layer counts for the whole stack', () => {
@@ -604,14 +695,18 @@ function shownWhole(...args) {
 }
 
 function recordedWhole() {
-  git('checkout', '-q', '--detach', shownWhole().current.head)
-  writeScope({ base: tipOf('main') })
+  const topCheckout = join(review.root, 'top')
+  git('worktree', 'add', '-q', '--detach', topCheckout, shownWhole().current.head)
+  writeScope({ checkout: topCheckout, base: tipOf('main') })
   review.run('stack_layers.mjs', 'record-whole', '--checkout', review.checkout)
 }
 
-// Where each of these places in a.ts comes from.
 function assigned(lines) {
   recordedWhole()
+  return assignedAsRecorded(lines)
+}
+
+function assignedAsRecorded(lines) {
   writeFileSync(join(review.context, 'sites.json'), JSON.stringify(lines.map((cited, index) => ({ id: index + 1, path: 'a.ts', lines: cited }))))
   return JSON.parse(review.run('stack_layers.mjs', 'assign')).sites
 }

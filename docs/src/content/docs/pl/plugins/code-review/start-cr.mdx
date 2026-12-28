@@ -85,7 +85,7 @@ Gdy branch poniżej scalono przez squash, twój nadal niesie jego stare commity 
 Soczewki czytają cały stos raz, a nie osobno dla każdej warstwy, a raport grupuje uwagi według warstwy, która wprowadziła dany kod.
 Z `--pr <number>` wskazujesz pull request ze stosu i nie musisz przełączać się na żaden z jego branchy.
 
-Review czyta szczyt stosu w osobnym worktree, więc twój checkout zostaje na swoim branchu.
+Twój checkout zostaje na swoim branchu. Jeśli nie stoi już na szczycie stosu bez niezacommitowanych zmian, review czyta szczyt w osobnym worktree.
 Trzy rzeczy działają inaczej niż w review jednego brancha:
 
 - **Poprawki trafiają tylko na branch, na którym stoisz.** Poprawki dla innych warstw są wypisane razem z branchem, od najniższej warstwy, bo każda z nich musi dotrzeć do warstw powyżej przez merge albo rebase. Tak samo jest w trybie auto.
@@ -246,7 +246,7 @@ Gdy poprawka usuwa sekret ze źródeł, sam sekret nadal jest ważny. Jego rotac
 Uwaga, którą zostawisz, wraca w następnym review. Żeby ucichła, odpowiedz na pytanie po poprawkach: wskaż uwagę i napisz, dlaczego kod jest w porządku.
 Review zapisuje decyzję w osobnym pliku w `.ai/code-review/dismissed/`, razem z twoim powodem, i commituje go, chyba że poprawki mają zostać bez commita.
 
-- **Kogo obejmuje.** Od razu twoje własne review tego brancha i warstw nad nim, a po scaleniu pliku do brancha bazowego review wszystkich. W stosie chodzi o trunk: odrzucenie scalone tylko do warstwy niżej jeszcze nie działa u innych. Plik dodany albo zmieniony w pull requeście nie działa na review tego pull requestu, więc nikt nie uciszy review własnej zmiany.
+- **Kogo obejmuje.** Od razu twoje własne review tego brancha, warstw nad nim i całego stosu, a po scaleniu pliku do brancha bazowego review wszystkich. W stosie chodzi o trunk: odrzucenie scalone tylko do warstwy niżej jeszcze nie działa u innych. Plik dodany albo zmieniony w pull requeście nie działa na review tego pull requestu, więc nikt nie uciszy review własnej zmiany.
 - **Co można odrzucić.** Wszystko poza uwagami `security` i `spec` oraz uwagami z reguł projektu, które mają w nazwie sekret, hasło albo token (`secret`, `password`, `token`). Uwaga `correctness`, `regressions`, `coherence` albo `assumptions` jest odrzucona tylko tak długo, jak długo wskazany w niej kod się nie zmieni.
 - **Na jak długo.** Na 180 dni. Gdy wpis przestaje działać, review go wymienia i podaje powód.
 

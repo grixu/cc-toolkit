@@ -235,6 +235,7 @@ The rate is repeated in three market files on purpose: the rates diverge in Janu
 - [x] In reviewer mode, write one draft per pull request and post only after one yes.
 - [x] Say in the report that a defect added in one layer and fixed in a later one is invisible here.
 - [x] Evals: each planted defect lands under the right layer; no edit reaches another layer's branch.
+  The fixture and its results are in the git-ignored `evals/local/`, like those of the other units.
 
 ## Unit 8: results of CI scanners (item 6)
 

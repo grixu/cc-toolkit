@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { constants, lstatSync, readFileSync, readlinkSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
-import { isExternalReview } from './review_context.mjs'
+import { isExternalReview, optionalArgument } from './review_context.mjs'
 
 // Read silently cuts a line longer than 2,000 characters.
 const MAX_LINE_CHARS = 1_800
@@ -133,6 +133,15 @@ export function git(checkout, args, { literalPaths = true, encoding = 'utf8', qu
     maxBuffer: 1 << 30,
     stdio: quiet ? ['ignore', 'pipe', 'ignore'] : undefined,
   })
+}
+
+// Null on a detached HEAD.
+export function checkedOutBranch(checkout) {
+  return git(checkout, ['branch', '--show-current']).trim() || null
+}
+
+export function checkoutArgument() {
+  return git(optionalArgument('checkout') ?? '.', ['rev-parse', '--show-toplevel']).trim()
 }
 
 function addedFileDiff(checkout, path, encoding) {

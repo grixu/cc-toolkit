@@ -16,7 +16,8 @@ git fetch origin
 node ${CLAUDE_PLUGIN_ROOT}/scripts/stack_layers.mjs show --checkout <the user's checkout>
 ```
 
-- **`whole` is `null`, or the command fails** → say that no stack was found, and carry on without `--stack`.
+- **`whole` is `null`, or the command fails** → say that no stack was found, or give the reason from `stack.notes` or the error
+  when there is one, and carry on without `--stack`.
 - **`source` is `ancestry`** → carry on, and say that the layers are guessed from local branches.
 - **`whole.notes`** names what the review will not see, such as commits the top never took in. Tell the user before the
   Scanners start.
@@ -59,6 +60,8 @@ Then write `<context>/sites.json`, one entry for each bullet that goes under a f
 node ${CLAUDE_PLUGIN_ROOT}/scripts/stack_layers.mjs assign --context <the context directory>
 ```
 
+When the command fails, say why in the report, and judge the layer of each finding from the diffs of the layers as under **None** below.
+
 Each answer lists under `layers` who introduced the cited lines: `lines` as in the report, and `lines_at_head` as that
 layer's own head has them.
 
@@ -96,6 +99,8 @@ worktree, and never move another branch. With `checked_out` `null` there is noth
   the report, the fix goes back to the user.
 - Every `git` command and the build and tests run in the user's checkout. `<base>` in fixup mode is the `base` of the checked-out
   layer.
+- Offer no push, under `--pr` either: the commits are on the user's branch, not in the worktree. Say in the wrap-up that they
+  are local.
 - Skip the question about dismissals. A finding is dismissed in a review of its own layer.
 
 The wrap-up lists the fixes for other layers under one heading for each branch, lowest first, with site and fix. Say that a fix in a

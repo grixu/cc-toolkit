@@ -77,7 +77,7 @@ A Finding or Verdict the last review left open. It stays in the report, ending `
 _Avoid_: stale finding, carried-over finding
 
 **Dismissal**:
-A user's decision, with their reason, to leave a Finding as it is: one committed file in `.ai/code-review/dismissed/`, named `<file>-<rule>.md`, whose name is its id. Only the merge reads it, from the base commit (in a stack, from where the stack leaves the trunk), or from the checkout when this user recorded or renewed it on this branch or on a Layer below. It never holds for `security`, `spec` or a rule named after a secret, and in `correctness`, `regressions`, `coherence` and `assumptions` only while the cited code is unchanged. A Finding left unselected in the apply menu is not a Dismissal.
+A user's decision, with their reason, to leave a Finding as it is: one committed file in `.ai/code-review/dismissed/`, named `<file>-<rule>.md`, whose name is its id. Only the merge reads it, from the base commit (in a stack, from where the stack leaves the trunk), or from the checkout when this user recorded or renewed it on this branch or on a Layer below, with `--stack` on any Layer. It never holds for `security`, `spec` or a rule named after a secret, and in `correctness`, `regressions`, `coherence` and `assumptions` only while the cited code is unchanged. A Finding left unselected in the apply menu is not a Dismissal.
 _Avoid_: suppression, ignore list, accepted risk
 
 **Layer**:
