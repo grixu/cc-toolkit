@@ -338,7 +338,7 @@ export const register: Register = (on, options) => {
 
   /** What one prompt's steps reach the engine through, with the prompt and each skill's plugin bound in. */
   type Io = {
-    ask: (questions: Record<string, unknown>) => Promise<string | null>
+    ask: <T>(questions: Record<string, unknown>, read: (answer: string) => T | null) => Promise<T | null>
     fileOf: (skill: Skill) => Promise<SkillFile | null>
     classify: (text: string, labels: string[]) => Promise<string | undefined>
   }
@@ -349,8 +349,8 @@ export const register: Register = (on, options) => {
   // Request 1: rank everything, and ask whether the prompt wants a skill at all.
   const rankCatalog = async (prompt: string, skills: Skill[], io: Io): Promise<Wide | null> => {
     if (active && ranksCatalog(active, skills.length)) {
-      const answer = await io.ask(wideQuestions(active, skills))
-      return answer ? readWide(answer, active) : null
+      const provider = active
+      return io.ask(wideQuestions(provider, skills), (answer) => readWide(answer, provider))
     }
     // No backend, or more skills than it takes: the engine's own small-model
     // classifier answers the same question, with the descriptions folded into
@@ -380,8 +380,8 @@ export const register: Register = (on, options) => {
     result.allBarred = candidates.length === 0 && result.barred.length > 0
     if (candidates.length === 0) return result
     result.attempted = true
-    const answer = await io.ask(rerankQuestions(active, candidates))
-    if (answer) result.rerank = readRerank(answer, candidates.length === 1 ? candidates[0]!.name : undefined)
+    const sole = candidates.length === 1 ? candidates[0]!.name : undefined
+    result.rerank = await io.ask(rerankQuestions(active, candidates), (answer) => readRerank(answer, sole))
     return result
   }
 
@@ -435,12 +435,17 @@ export const register: Register = (on, options) => {
     let isAsked = false
     let failure: Failure | null = null
     const io: Io = {
-      ask: async (questions) => {
+      ask: async (questions, read) => {
         if (!active) return null
         isAsked = true
         const reply = await postDecision($, { provider: active, url, apiKey, modelId, timeoutMs }, e.text, questions)
-        failure = reply.failure
-        return reply.answer
+        if (reply.failure) {
+          failure = reply.failure
+          return null
+        }
+        const answer = read(reply.answer)
+        failure = answer ? null : failed(active, 'unreadable answer').failure
+        return answer
       },
       fileOf: async (skill) => {
         const cached = files.get(skill.name)
@@ -480,6 +485,7 @@ export const register: Register = (on, options) => {
     $.ui.status(
       describeStatus({
         provider: active,
+        candidates: skills.length,
         keylessBackend,
         outage,
         skills: catalog(commands.filter((command) => command.source !== 'mcp'), new Set(), new Set([SETUP_COMMAND])),

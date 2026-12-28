@@ -916,6 +916,8 @@ export function savedTokens(hidden: readonly Skill[], contextWindow: number): nu
 
 export interface StatusFacts {
   provider: Provider | null
+  /** How many skills this prompt's pick was made from. */
+  candidates: number
   /** The backend the user forced although it has no key. */
   keylessBackend: string | null
   outage: Failure | null
@@ -929,13 +931,21 @@ export interface StatusFacts {
 export function describeStatus(facts: StatusFacts): string {
   if (facts.outage) return `not working: ${facts.outage.source} ${facts.outage.cause}`
 
-  const missingKey = facts.keylessBackend ? `, no ${facts.keylessBackend} key` : ''
-  const state = facts.provider ? 'on' : `on (built-in classifier${missingKey})`
+  const state = describePicker(facts)
   const loaded = `${facts.skills.length} skills`
   if (!facts.isListingHidden) return `${state} · ${loaded}, none hidden`
 
   const hidden = facts.skills.filter((skill) => !facts.alwaysListed.has(skill.name))
   return `${state} · ${loaded}, ${hidden.length} hidden · ~${compactCount(savedTokens(hidden, facts.contextWindow))} tokens saved`
+}
+
+/** Who picks the skill, with the reason when it is not the configured decision model. */
+function describePicker({ provider, keylessBackend, candidates }: StatusFacts): string {
+  if (!provider) return `on (built-in classifier${keylessBackend ? `, no ${keylessBackend} key` : ''})`
+  if (candidates === 0 || ranksCatalog(provider, candidates)) return 'on'
+
+  const { minChoice, maxChoice } = BACKENDS[provider]
+  return `on (built-in classifier, ${provider} takes ${minChoice} to ${maxChoice} skills)`
 }
 
 function compactCount(count: number): string {

@@ -434,6 +434,7 @@ test('the suggestion block uses the cookbook\'s words, and says "nothing" only w
 test('the status caps the savings at what Claude Code would have listed', () => {
   const facts = {
     provider: 'typesafe' as const,
+    candidates: 100,
     keylessBackend: null,
     outage: null,
     skills: Array.from({ length: 100 }, (_, i) => ({ name: `skill-${i}`, description: 'x'.repeat(5000) })),
@@ -445,6 +446,7 @@ test('the status caps the savings at what Claude Code would have listed', () => 
   expect(describeStatus(facts)).toBe('on · 100 skills, 99 hidden · ~2.0k tokens saved')
   expect(describeStatus({ ...facts, isListingHidden: false })).toBe('on · 100 skills, none hidden')
   expect(describeStatus({ ...facts, provider: null, keylessBackend: 'gemini' })).toContain('on (built-in classifier, no gemini key) ·')
+  expect(describeStatus({ ...facts, provider: 'gemini', candidates: 256 })).toContain('on (built-in classifier, gemini takes 2 to 255 skills) ·')
 })
 
 test("the injection block carries the skill's body with its frontmatter off and its paths filled in", () => {

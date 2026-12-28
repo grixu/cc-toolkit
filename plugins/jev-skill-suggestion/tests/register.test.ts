@@ -6,7 +6,8 @@ const COMMANDS = [
   { name: 'help', description: 'Show help', source: 'builtin' },
 ]
 
-const OK = { ok: true, status: 200, text: JSON.stringify({ answers: {} }) }
+const OK = { ok: true, status: 200, text: JSON.stringify({ answers: { which: { choice: 'none' } } }) }
+const UNREADABLE = { ok: true, status: 200, text: JSON.stringify({ answers: {} }) }
 const UNAUTHORIZED = { ok: false, status: 401, text: 'bad key' }
 
 function session(on, env: Record<string, string>) {
@@ -62,6 +63,16 @@ test('a rejected key is logged once, however many prompts it fails', async ($, o
 
   expect(seen.logs).toEqual([OUTAGE])
   expect(seen.statuses.at(-1)).toBe('not working: typesafe 401')
+})
+
+test('an answer without a decision counts as an outage', async ($, on) => {
+  const seen = session(on, { TYPESAFE_API_KEY: 'k' })
+  seen.reply = UNREADABLE
+
+  await ask($)
+
+  expect(seen.logs).toEqual(['typesafe requests fail (unreadable answer); no skills are suggested.'])
+  expect(seen.statuses).toEqual(['not working: typesafe unreadable answer'])
 })
 
 test('an outage after a recovery is logged again', async ($, on) => {

@@ -151,9 +151,9 @@ One line under the prompt, updated on every prompt you type:
 | Line | Meaning |
 |---|---|
 | `on · 58 skills, 57 hidden · ~2.0k tokens saved` | The decision model answers. |
-| `on (built-in classifier) · …` | No key is set, so Claude Code's small model picks the skill. When `decision_backend` names a backend without a key, the line says which key is missing. |
+| `on (built-in classifier) · …` | No key is set, so Claude Code's small model picks the skill. When `decision_backend` names a backend without a key, the line says which key is missing. With Gemini it also appears for a single skill or more than 255, as `gemini takes 2 to 255 skills`. |
 | `on · 58 skills, none hidden` | `hideListing` is off. |
-| `not working: typesafe 401` | The requests fail, and no skill is suggested until they work again. |
+| `not working: typesafe 401` | The requests fail or return an answer without a decision (`unreadable answer`), and no skill is suggested until they work again. |
 
 The savings are an estimate: the names and descriptions of the hidden skills at four characters a token, capped at 1% of the context window (2k tokens of 200k, 10k of 1M), the most Claude Code gives the listing by default. Skills with `disable-model-invocation` are counted too, although Claude Code never lists them.
 
