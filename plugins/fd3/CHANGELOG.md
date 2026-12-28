@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-28
+
 ### Changed
 
 - One agent runs every review lens only on a change of at most three files that code-review also cut into at most two

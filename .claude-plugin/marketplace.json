@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "cc-toolkit",
-  "version": "1.53.0",
+  "version": "1.53.1",
   "owner": {
     "name": "Mateusz Gostański",
     "email": "mg@grixu.dev"
@@ -89,7 +89,7 @@
       "name": "fd3",
       "source": "./plugins/fd3",
       "description": "Turns a rough idea into working code: settles the design with you, writes and checks a spec, and splits it into tasks. Then implements the tasks in parallel git worktrees and validates the result.",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "author": {
         "name": "Mateusz Gostański",
         "email": "mg@grixu.dev"
