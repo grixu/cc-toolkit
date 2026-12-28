@@ -35,8 +35,9 @@ against a fixed rule.
 
 - `git`. The change under review is read from git.
 - `python3`. A bundled script finds the changed files and the base branch.
-- `node`, optional. Two bundled scripts cut the change into parts and measure how much of it each lens
-  read. Without it the review still runs and its `Tally` says `Lines: not measured`.
+- `node`, optional. Bundled scripts cut the change into parts, measure how much of it each lens read, and
+  remember the last review of a branch. Without it the review still runs, its `Tally` says
+  `Lines: not measured`, and every review covers everything.
 - The `Agent` tool in your session. `/code-review:start-cr` runs its reviewers as sub-agents. Where
   that tool is missing, such as inside another agent or a workflow step, it says so first instead
   of passing off a single read as a full review.
@@ -51,6 +52,7 @@ Plugin commands carry the plugin's name as a prefix:
 /code-review:start-cr --base develop           # measure the change against develop
 /code-review:start-cr --spec docs/feature.md   # also check the change against a local spec
 /code-review:start-cr --pr 42                   # review GitHub pull request #42 against its base
+/code-review:start-cr --since-last              # only what changed since the branch's last review
 /code-review:start-cr --auto                    # apply the safe fixes without asking
 /code-review:start-cr --fullAuto                # apply the structural and security fixes too
 ```
@@ -61,6 +63,14 @@ committed, uncommitted and untracked files. When you have both committed and unc
 asks whether to review the uncommitted ones, the committed ones, or both. When it finds nothing but
 another base would show commits, as with a branch pushed to its own remote counterpart, it offers to
 run again against that base.
+
+When it has reviewed the branch before, it asks whether to cover only the files that changed since then
+or everything; `--since-last` and `--all` answer in advance. A review of what changed keeps the last
+one's open findings in the report, marked `(from <date>)`, until the code shows them fixed. A rebase
+makes nothing new, because the review compares each file's change. It covers everything again when the
+project's conventions, the spec or the review's own rules changed. The history is one file per branch under
+`~/.cache/code-review/`: findings with their text, and hashes instead of the code. A file unused for 60 days
+is deleted.
 
 With `--pr <number>` it reviews a GitHub pull request's head against the PR's base, using `gh`.
 When your checkout is not at the PR's head, it reviews and applies fixes in a detached worktree
@@ -409,7 +419,7 @@ uses `cr-scan` too: it writes the same context directory itself and runs each le
 
 | Skill | Arguments | Writes |
 |---|---|---|
-| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--codex] [--omp]` | `scope.json`, `conventions.md`, `standards.md`, and the change cut into `parts/` with its index `parts.json` |
+| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--codex] [--omp] [--since-last]` | `scope.json`, `conventions.md`, `standards.md`, and the change cut into `parts/` with its index `parts.json` |
 | `code-review:cr-scan` | `--lens <lens>[,<lens>…] --context <dir>`: one agent per active lens, or one agent judging a comma-separated list in turn; `--lens codex` and `--lens omp` each run an external review in an agent of its own, never inside a list, even though `cr-prepare` lists them on its `active:` line | `<lens>.md` per lens, `codex.md` and `omp.md` for the external reviews |
 | `code-review:cr-merge` | `--context <dir>` | `cr-report.md`, and returns each finding with its fix risk: `safe`, `structural` or `report-only`, plus the real problems no rule names and the files left to `/security-review` |
 
@@ -447,7 +457,7 @@ new session.
 In Codex, a skill is mentioned with `$`:
 
 ```
-$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--auto | --fullAuto]   # --pr needs network, see limits
+$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--since-last | --all] [--auto | --fullAuto]   # --pr needs network, see limits
 ```
 
 `start-cr` runs only when you mention it. The headless `$code-review:cr-prepare`, `cr-scan` and

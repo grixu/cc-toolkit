@@ -9,7 +9,7 @@ sidebar:
 
 ## Argumenty start-cr
 
-`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--auto | --fullAuto]`
+`/code-review:start-cr [paths...] [--base <branch>] [--spec <path>] [--pr <number>] [--since-last | --all] [--auto | --fullAuto]`
 
 | Argument | Co robi |
 |---|---|
@@ -17,6 +17,8 @@ sidebar:
 | `--base <branch>` | Mierzy zmianę względem tego brancha. Bez niego: branch upstream, `origin/main`, `origin/master`, `main`, potem `master`. |
 | `--spec <path>` | Dołącza soczewkę spec dla lokalnego pliku specu. Adres URL ani identyfikator zgłoszenia nie przejdą; review poprosi o lokalną ścieżkę. |
 | `--pr <number>` | Przegląda head pull requesta z GitHuba względem jego bazy, przez `gh`. Nie przyjmuje ścieżek ani `--base`. |
+| `--since-last` | Gdy branch był już oceniany, obejmuje bez pytania tylko to, co zmieniło się od tamtej pory. |
+| `--all` | Obejmuje wszystko, bez pytania. |
 | `--auto` | Stosuje bezpieczne poprawki bez menu i wypisuje resztę. |
 | `--fullAuto` | Stosuje także poprawki strukturalne, security i correctness. Wygrywa, gdy podasz obie flagi. |
 
@@ -31,7 +33,7 @@ O tym, które ruszają, decydują zmiana i spec; zobacz [Jak to działa](/pl/plu
 |---|---|
 | `git` | Zmiana jest czytana z gita. |
 | `python3` | Dołączony skrypt `get_changes.py` znajduje zmienione pliki i ustala bazę. |
-| `node` | Opcjonalnie. Dzieli zmianę na części i mierzy, ile z niej przeczytała każda soczewka. Bez niego `Tally` mówi `Lines: not measured`. |
+| `node` | Opcjonalnie. Dzieli zmianę na części, mierzy, ile z niej przeczytała każda soczewka, i prowadzi historię review. Bez niego `Tally` mówi `Lines: not measured`, a każde review obejmuje całość. |
 | Narzędzie `Agent` | Każda soczewka działa jako osobny subagent. Bez niego `start-cr` mówi o tym, zanim cokolwiek zrobi. |
 | `gh` | Tylko dla `--pr` i do wykrycia, że bieżący branch to cudzy otwarty pull request. |
 
@@ -98,7 +100,7 @@ Są ukryte w menu `/` i nie są do ręcznego uruchamiania.
 
 | Skill | Argumenty | Zapisuje |
 |---|---|---|
-| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]]` | `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` |
+| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--since-last]` | `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` |
 | `code-review:cr-scan` | `--lens <lens>[,<lens>…] --context <dir>` | `<lens>.md` na każdą soczewkę |
 | `code-review:cr-merge` | `--context <dir>` | `cr-report.md` |
 
@@ -108,6 +110,7 @@ Tabela 5. Kroki bez interakcji
 - **O nic nie pytają, niczego nie edytują.** Każdy skill pisze tylko do katalogu kontekstu i zwraca blok zamykający ze statusem.
 - **Nazwy soczewek** to nazwy plików reguł bez rozszerzenia: `comments`, `readability`, `naming-module`, `objects-patterns`, `simplicity-types`, `tests`, `correctness`, `regressions`, `security`, `coherence`, `assumptions`, `performance`, `spec`, `hookify`.
 - **`--spec-focus "DB-1,D3"`** wskazuje kodami elementów albo identyfikatorami decyzji część specu, którą implementuje zmiana. Wymaga `--spec`. Soczewki spec i correctness oceniają zmianę najpierw względem tych elementów.
+- **`--since-last`** ogranicza review do plików zmienionych od ostatniego review brancha i zapisuje historię dla następnego. Bez tej flagi skille nie czytają ani nie zapisują historii. `/fd3:implement` jej nie podaje.
 - **Lista soczewek** (`--lens comments,security`) uruchamia soczewki jedna po drugiej w jednym agencie. Początkowe czytanie płaci się raz, ale późniejsze soczewki czytają z wcześniejszymi w kontekście, a ich zgodność nie liczy się jako zbieżność. Przy dużej zmianie coherence, assumptions, tests i regressions działają jako osobne agenty. `/fd3:implement` używa jednego agenta na wszystkie soczewki, gdy zmiana ma najwyżej trzy oceniane pliki i najwyżej dwie części.
 
 | Skill | Statusy |
@@ -127,8 +130,9 @@ Pusta zmiana albo soczewka, która się nie zgłosiła, wraca jako status, nigdy
 |---|---|---|
 | `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` | `start-cr` albo `cr-prepare` | katalog kontekstu |
 | `<lens>.md` | każdy scanner, przez `cr-scan` | katalog kontekstu |
-| `cr-report.md` | `cr-merge` | katalog kontekstu |
-| plik raportu i wyboru | `start-cr`, przed stosowaniem poprawek | katalog roboczy sesji |
+| `cr-report.md` | `start-cr` albo `cr-merge` | katalog kontekstu |
+| twój wybór, pod raportem w `cr-report.md` | `start-cr`, przed stosowaniem poprawek | katalog kontekstu |
+| `<repo>-<hash>/<branch>.json`, historia review | `start-cr` albo `cr-merge` po `cr-prepare --since-last` | `$CODE_REVIEW_STATE_DIR`, a bez niej `code-review/` w `$XDG_CACHE_HOME` albo `~/.cache` |
 | plik szkicu review | `start-cr` w trybie reviewera | katalog roboczy sesji |
 | `<repo>.worktrees/cr-pr-<number>` | `start-cr --pr`, gdy checkout nie stoi na headzie | obok repozytorium |
 

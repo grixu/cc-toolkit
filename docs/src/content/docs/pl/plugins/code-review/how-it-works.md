@@ -137,6 +137,15 @@ Scanner, który pominął część, wraca, żeby ją przeczytać. Jeśli nadal c
 Kod pokazuje, że koniec części dotarł do scannera, a nie to, jak uważnie przeczytał linie.
 Skrypty wymagają `node`. Bez niego scannery czytają diff plik po pliku, a `Tally` mówi `not measured`.
 
+### Skąd wie, co jest nowe
+
+Po każdym raporcie review zapisuje dla brancha jeden mały plik: hash zmiany w każdym pliku, soczewki, które ją przeczytały, i uwagi nadal otwarte.
+Następne review liczy hashe od nowa. Plik jest nowy dla soczewki, gdy jego hash jest inny albo gdy ta soczewka ostatnio nie przeczytała go do końca.
+
+Hash pomija numery linii i identyfikatory commitów, więc rebase niczego nie zmienia, tak samo jak zacommitowanie pracy, którą review widziało przed commitem.
+Wszystkie worktree repozytorium mają wspólną historię. Pull request oceniany przez `--pr` ma własną.
+Bez `node` historia nie powstaje i każde review obejmuje całość.
+
 ## Konwencje wyciszają, standardy tworzą uwagi
 
 Zanim ruszy jakakolwiek soczewka, review czyta reguły twojego projektu.
@@ -189,9 +198,10 @@ Przed pierwszą edycją raport i twój wybór trafiają do pliku w katalogu robo
 | Ścieżka | Co zawiera |
 |---|---|
 | katalog kontekstu, w katalogu roboczym sesji | `scope.json` (pliki, rodzaje, baza, zestaw soczewek), `conventions.md`, `standards.md`, zmianę w `parts/` z indeksem `parts.json` i jeden `<lens>.md` na scanner. |
-| plik raportu, w katalogu roboczym sesji | Złożony raport, twój wybór i znacznik przy każdej poprawce, gdy wchodzi. |
+| `cr-report.md`, w katalogu kontekstu | Złożony raport, twój wybór i znacznik przy każdej poprawce, gdy wchodzi. |
 | `<repo>.worktrees/cr-pr-<number>` | Przy `--pr`, gdy checkout nie stoi na headzie pull requesta. Usuń go przez `git worktree remove`. |
 | plik szkicu review | W trybie reviewera treść żądania do review na GitHubie, zostawiona, gdy wybierzesz brak publikacji. |
+| `~/.cache/code-review/<repo>-<hash>/<branch>.json` | Co ostatnie review brancha przeczytało i zostawiło otwarte: uwagi z ich tekstem, a zamiast kodu hashe. Plik nieużywany od 60 dni jest usuwany. |
 
 Tabela 3. Co zostawia po sobie review
 

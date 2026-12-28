@@ -6,7 +6,7 @@ description: >-
   lens set, and writes all of it to a context directory that cr-scan and cr-merge read. Asks
   nothing and edits nothing in the checkout. Not for interactive use: a person reviews with
   /start-cr.
-argument-hint: "--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--codex] [--omp]"
+argument-hint: "--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]] [--codex] [--omp] [--since-last]"
 user-invocable: false
 allowed-tools: Read, Bash, Grep, Glob, Write, ToolSearch, mcp__code-review__change_types
 ---
@@ -29,6 +29,9 @@ you ask, so every decision below is taken from the input or reported back, never
   Collegium (`${CLAUDE_PLUGIN_ROOT}/references/external-review.md`): `--codex` the OpenAI Codex
   review, `--omp` the omp review. You check neither the settings nor the tools.
 
+- `--since-last` — optional. Limit the review to the files that changed since the last review of this
+  branch, and keep a history for the next one. Without it no history is read or written.
+
 A missing `--base` or `--out`, a `-C` that is not a git checkout, a `--spec-focus` without
 `--spec`, or a `--spec-focus` that holds no code ends the run with `status: error` and the reason.
 Guess nothing.
@@ -36,7 +39,7 @@ Guess nothing.
 Read every file this skill names — `scope.md`, `review-setup.md`, each convention and standards
 file — with the `Read` tool, one call per file. A `cat` chain through `Bash` is no substitute:
 under zsh a separator such as `echo =====` aborts the whole chain, and joined output past a size
-is truncated. `Bash` is for `git` and the two bundled scripts.
+is truncated. `Bash` is for `git` and the bundled scripts.
 
 ## 1. Resolve the scope
 
@@ -135,6 +138,19 @@ same entry with `"lens": "omp"` — only when that list is not empty, and never 
 `empty` change `ready`. On `status: empty`, write `scope.json` with empty lists and the `alternate` object
 the script returned, so the caller can read what you saw.
 
+**With `--since-last`**, once `scope.json` is written and the status is `ready`:
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/review_state.mjs delta --context <dir>
+node ${CLAUDE_PLUGIN_ROOT}/scripts/review_state.mjs narrow --context <dir>
+```
+
+`narrow` keeps in each lens's `files` what is new for it, moves the rest to `context_files`, turns a
+lens with nothing new inactive, and writes the last review's open findings to `earlier.json`. It
+changes nothing when there is no earlier review or the rules changed since; put its `reason` on the
+`incremental:` line below. When it leaves no lens active, the status stays `ready`: the caller runs no
+scan, and `cr-merge` reports the findings still open.
+
 **Cut the change into parts** as the last write, when the status is `ready`:
 
 ```bash
@@ -157,7 +173,11 @@ files: <N> judged · <S> skipped
 active: <lens, lens, …>
 inactive: <lens — reason; …>
 parts: <P> · changed lines: <L> — or: none (<reason>)
+incremental: <new> of <total> files new since <date> · <F> earlier findings open — or: none (<reason>)
 ```
+
+The `incremental:` line appears only with `--since-last`. With nothing new, `active:` reads
+`none (nothing new since <date>)`.
 
 On `empty`, add `alternate: <ref> — <count> files` when the script returned one, or
 `reason: every file skipped` when the count was above zero; on `error`, `reason: <what stopped you>`.

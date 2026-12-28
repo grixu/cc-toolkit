@@ -122,30 +122,33 @@ already carries that.
 
 ## Unit 4: review only what is new (item 4)
 
-- [ ] New `scripts/review_state.mjs` (`open`, `save`, `delta`, `prune`). Store:
+- [x] New `scripts/review_state.mjs` (`save`, `delta`, `narrow`). Store:
   `~/.cache/code-review/<repo>-<hash>/<branch>/`, under `$XDG_CACHE_HOME` when set, overridden by
   `CODE_REVIEW_STATE_DIR`. It keys the repository like `tester`, so worktrees share it; `--pr` uses
-  `pr-<number>`. Directory mode 0700.
-- [ ] Each run saves its scope, report, findings with status, measured coverage, and one hash per file
+  `pr#<number>`. Directory mode 0700. (Changed: one file per branch, and no `open` or `prune`:
+  nothing reads an older run.)
+- [x] Each run saves its scope, report, findings with status, measured coverage, and one hash per file
   of that file's diff without line numbers. The hash survives a rebase or force-push and covers
-  uncommitted work, where a commit id would not.
-- [ ] `/start-cr` with an earlier run asks once: **only what changed since <date>** (recommended) or
+  uncommitted work, where a commit id would not. (Changed: the report's text is not stored, only its
+  open findings.)
+- [x] `/start-cr` with an earlier run asks once: **only what changed since <date>** (recommended) or
   **everything**. `--since-last` and `--all` answer it in advance (not `--full`, too close to
   `--fullAuto`, which applies structural fixes). `cr-prepare` takes `--since-last`
   and never asks; fd3 does not pass it.
-- [ ] A file is new when its hash differs or a lens that owns it did not read it fully last time.
+- [x] A file is new when its hash differs or a lens that owns it did not read it fully last time.
   Everything is reviewed again when the plugin's rules, the conventions, the standards, the spec or
-  the base branch changed.
-- [ ] Lenses receive the new files as `files` and the rest as `context_files`: evidence to read, not
+  the base branch changed. (Changed: a new base alone does not start over; a file it affects has a new
+  hash, and the question names both bases.)
+- [x] Lenses receive the new files as `files` and the rest as `context_files`: evidence to read, not
   code to grade. `regressions` and `coherence` still search the whole repository, so a new commit that
   breaks an already reviewed file is caught.
-- [ ] The merge gives each earlier open finding a status: still open, fixed, or dismissed. Still-open
+- [x] The merge gives each earlier open finding a status: still open, fixed, or dismissed (dismissed comes with unit 5). Still-open
   ones stay in the report under their file, marked `(from <date>)`.
-- [ ] Finding identity, shared with unit 5: path, family, rule and the whitespace-normalised code at
+- [x] Finding identity, shared with unit 5: path, family, rule and the whitespace-normalised code at
   the site, never line numbers. The script proposes matches and the merge decides, because two
   runs may file one defect under different rules.
-- [ ] `Tally` gains `Incremental: 6 of 41 files new since <date>`.
-- [ ] Clean-up on every `save`: keep the newest 20 runs per branch, drop branches unused for 60 days.
+- [x] `Tally` gains `Incremental: 6 of 41 files new since <date>`.
+- [x] Clean-up on every `save`: drop branches unused for 60 days. (Changed: no 20 runs, see above.)
 - [ ] Evals: (a) second run after one commit, with a planted defect in the new file and one in an
   unchanged caller; (b) the same after a rebase; (c) no change: lists open findings, starts no scanner.
 

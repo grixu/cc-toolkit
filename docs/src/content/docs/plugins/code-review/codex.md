@@ -30,7 +30,7 @@ After an edit, run `codex plugin add code-review@cc-toolkit` again, which refres
 In Codex, a skill is mentioned with `$`, not `/`:
 
 ```
-$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--auto | --fullAuto]
+$code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--since-last | --all] [--auto | --fullAuto]
 ```
 
 The arguments mean what they mean for [`/code-review:start-cr`](/plugins/code-review/reference/#arguments-of-start-cr).
@@ -63,6 +63,7 @@ So the lens rules have one source, and a fix to a rule reaches both hosts.
 | `--pr` | It needs network for `gh` and `git fetch`, a writable `.git`, and a writable directory beside the repository for the pull request's worktree. `workspace-write` gives none of them, and this path is untested under Codex. |
 | Scanner tools | Codex has no per-agent tool list, so a Scanner gets Codex's full toolset. That it edits nothing rests on its prompt alone. |
 | `/security-review`, `/code-review` | Claude Code's built-in commands don't exist in Codex and are never offered. |
+| Review history | It is saved outside the workspace, which `workspace-write` refuses, so the next review covers everything again. Set `CODE_REVIEW_STATE_DIR` to a writable directory to keep it. |
 | Auto mode | The plugin options don't exist in Codex, so only `--auto` and `--fullAuto` turn it on, and an auto run commits per finding family. |
 | Decision backend | It is a Claude Code plugin option, so under Codex no file is skipped by change type and every structural fix in the walk is asked one at a time. |
 

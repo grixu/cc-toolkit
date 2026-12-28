@@ -56,6 +56,25 @@ Mierzy je względem pierwszej istniejącej bazy: brancha upstream, `origin/main`
 Jeśli bieżący branch to cudzy otwarty pull request, review najpierw pyta, czy przejrzeć go jako reviewer, czy przejrzeć lokalne zmiany.
 Zobacz [Review cudzego pull requesta](#review-cudzego-pull-requesta).
 
+### Ponowne review brancha
+
+Po nowych commitach albo poprawkach uruchom to samo polecenie.
+Gdy review widziało już ten branch, pyta, czy objąć tylko to, co zmieniło się od tamtej pory (zalecane), czy wszystko:
+
+- **Tylko to, co się zmieniło** uruchamia soczewki na plikach, których zmiana jest nowa, a pliki już przeczytane daje im za kontekst. Uwagi, które ostatnie review zostawiło otwarte, są w raporcie z dopiskiem `(from <data>)`, dopóki kod nie pokaże, że je naprawiono. Gdy nic nie jest nowe, żadna soczewka nie rusza i dostajesz same otwarte uwagi.
+- **Wszystko** zaczyna od początku.
+
+Żeby odpowiedzieć z góry, podaj `--since-last` albo `--all`:
+
+<Strip cmd="/code-review:start-cr --since-last" />
+
+Rebase ani force-push nie robią z pliku nowego: review porównuje zmianę w każdym pliku, a nie commity.
+Gdy od ostatniego review zmieniły się konwencje projektu, spec albo reguły samego review, znów ocenia ono całość i o tym mówi.
+
+:::caution
+Przesunięcie brancha bazowego nie robi z twoich plików nowych. Jeśli baza zmieniła się tak, że może je zepsuć, wybierz wszystko.
+:::
+
 ## Review wybranych plików
 
 Podaj ścieżki plików albo katalogów, żeby przejrzeć je w całości, a nie jako diff:
@@ -209,7 +228,7 @@ Podsumowanie wymienia poprawki wprowadzone bez pytania i te zostawione tobie.
 Bez ustawionego domyślnego trybu commitów przebieg auto robi jeden commit na rodzinę uwag.
 
 Tryb auto rozstrzyga tylko, które poprawki zastosować.
-Review nadal pyta o zakres, znaleziony spec, zewnętrzne recenzje, soczewkę, która zawiodła, i wypchnięcie na pull request.
+Review nadal pyta o zakres, o to, co objąć, gdy widziało już ten branch, znaleziony spec, zewnętrzne recenzje, soczewkę, która zawiodła, i wypchnięcie na pull request.
 Jako reviewer cudzego pull requesta nadal niczego nie edytuje, a gdy zamiast tego wybierzesz przejrzenie lokalnych zmian takiego brancha, wraca menu.
 Czyj to branch, review sprawdza przez `gh`; gdy to się nie uda, mówi o tym i wprowadza poprawki jak na twoim branchu.
 

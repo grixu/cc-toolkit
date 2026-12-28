@@ -25,7 +25,7 @@ each lens file — with the `Read` tool, one call per file, and further calls wi
 first stops before the end. A `cat` chain through `Bash` is no
 substitute: under zsh a separator such as `echo =====` aborts the whole chain, and joined output
 past a size is truncated, so a lens file read that way loses its last entries. `Bash` is for `git` and the
-contract's coverage check.
+contract's coverage check and the save in §2.
 
 ## 1. Check that every lens delivered
 
@@ -54,6 +54,16 @@ skipped reasons and `Change types` clause from `scope.json`, and its `External r
 Write the rendered report, `Reconciliation` line first, to `<context>/cr-report.md` with the
 `Write` tool. That and nothing else is what you write. A write that fails leaves the merge standing:
 return `status: merged` with every finding and `report: none (<the reason the write failed>)`.
+
+When `<context>` holds `earlier.json`, the contract's **Earlier findings** rule joins the last review's
+open findings in; with no lens active they are the whole report. When `<context>` holds `history.json`, save the review for the next one, once the report is written:
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/review_state.mjs save --context <dir>
+```
+
+Bullets it prints under `unparsed` are not in the skeleton's shape: write the report again with them
+corrected and save again. A save that fails changes nothing in the result.
 
 ## 3. Return
 

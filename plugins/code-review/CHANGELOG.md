@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   part reads it before it finishes.
 - The report's `Tally` says how many changed lines every lens that owns them has read, measured from the receipts. A lens
   that missed lines is named as partial. This needs `node`; without it the review runs as before and says `not measured`.
+- A second review of a branch can cover only what changed since the last one. `/code-review:start-cr` asks, or takes
+  `--since-last` or `--all`. Findings the last review left open stay in the report until the code shows them fixed,
+  and a rebase makes nothing new. `cr-prepare` takes `--since-last` too.
 
 ### Changed
 
