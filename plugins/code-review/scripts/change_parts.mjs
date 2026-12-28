@@ -46,8 +46,7 @@ function main() {
 function collectDiffs(scope) {
   const owners = lensesByFile(scope)
   const judged = new Map(scope.files.map((file) => [file.path, file]))
-  const oldPaths = scope.diff_args ? renamedFrom(scope) : new Map()
-  const untracked = scope.diff_args ? untrackedPaths(scope.checkout) : new Set()
+  const diffTextOf = diffReader(scope)
   const diffs = []
   const outside = []
 
@@ -58,10 +57,7 @@ function collectDiffs(scope) {
       continue
     }
 
-    const recorded = scope.diff_args ? gitDiff(scope, path, oldPaths.get(path)) : ''
-    const isWhollyAdded = !scope.diff_args || (recorded === '' && untracked.has(path))
-    const text = isWhollyAdded ? addedFileDiff(scope.checkout, path) : recorded
-    const sections = sectionsOf(path, parseSections(text))
+    const sections = sectionsOf(path, parseSections(diffTextOf(path)))
 
     if (sections.length === 0) outside.push({ path, reason: 'no readable change' })
     else if (sections.some(isBinary)) outside.push({ path, reason: 'binary' })
@@ -91,16 +87,30 @@ function isRealEnvFile(path) {
   return name.startsWith('.env') && !ENV_TEMPLATES.has(name)
 }
 
-// A diff limited to the new path alone shows a renamed file as wholly added.
-function renamedFrom(scope) {
+// Git lists a deleted file that is still on disk as changed and as untracked; the change is the deletion.
+function diffReader(scope) {
+  if (!scope.diff_args) return (path) => addedFileDiff(scope.checkout, path)
+
+  const oldPaths = changedPaths(scope)
+  const untracked = untrackedPaths(scope.checkout)
+  return (path) => {
+    if (oldPaths.has(path)) return gitDiff(scope, path, oldPaths.get(path))
+    return untracked.has(path) ? addedFileDiff(scope.checkout, path) : ''
+  }
+}
+
+// Each changed path with the one it was renamed from, without which a renamed file reads as wholly
+// added. Asking git for a path outside this list prints the files under a directory of that name.
+function changedPaths(scope) {
   const fields = git(scope.checkout, ['diff', '--no-relative', '--name-status', '-z', '-M', ...scope.diff_args]).split('\0')
-  const renames = new Map()
+  const oldPaths = new Map()
   for (let i = 0; i + 1 < fields.length; ) {
     const moved = /^[RC]/.test(fields[i])
-    if (moved) renames.set(fields[i + 2], fields[i + 1])
+    if (moved) oldPaths.set(fields[i + 2], fields[i + 1])
+    else oldPaths.set(fields[i + 1], null)
     i += moved ? 3 : 2
   }
-  return renames
+  return oldPaths
 }
 
 function untrackedPaths(checkout) {
