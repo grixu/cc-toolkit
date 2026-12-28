@@ -1,5 +1,5 @@
 // Finds cited code again by the content of its lines, so an answer survives moved line numbers.
-import { existsSync, lstatSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { hash } from './change_diffs.mjs'
 
@@ -46,8 +46,11 @@ function digestLines(lineHashes) {
 
 export function codeLines(checkout, path) {
   const file = join(checkout, path)
-  // A pull request may commit a link, and its target is no part of the change.
-  if (!existsSync(file) || !lstatSync(file).isFile()) return []
+  if (!existsSync(file) || !statSync(file).isFile()) return []
+
+  // A pull request may commit a link, to the file or to a directory above it, and its target is no part of the change.
+  const isLinked = realpathSync(file) !== join(realpathSync(checkout), path)
+  if (isLinked) return []
 
   return readFileSync(file, 'utf8')
     .split('\n')

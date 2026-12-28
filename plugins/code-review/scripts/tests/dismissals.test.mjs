@@ -162,14 +162,18 @@ test('recording a rule about secrets writes no copy of the line', () => {
   assert.equal(refused.length, 1)
 })
 
-test('recording refuses a linked file, whose content is no part of the change', () => {
-  writeFileSync(join(review.root, 'outside.ts'), 'const elsewhere = 1\n')
-  symlinkSync(join(review.root, 'outside.ts'), join(checkout, 'src/linked.ts'))
+for (const [linked, target, link] of [['file', 'outside/a.ts', 'src/linked.ts'], ['directory', 'outside', 'src/linked']]) {
+  test(`recording refuses code behind a linked ${linked}, which is no part of the change`, () => {
+    mkdirSync(join(review.root, 'outside'))
+    writeFileSync(join(review.root, 'outside/a.ts'), 'const elsewhere = 1\n')
+    symlinkSync(join(review.root, target), join(checkout, link))
 
-  const { refused } = record([dismissal({ path: 'src/linked.ts', lines: 'L1' })])
+    const path = linked === 'file' ? link : `${link}/a.ts`
+    const { refused } = record([dismissal({ path, lines: 'L1' })])
 
-  assert.deepEqual(refused.map(({ why }) => why), ['its lines hold no code to recognise it by'])
-})
+    assert.deepEqual(refused.map(({ why }) => why), ['its lines hold no code to recognise it by'])
+  })
+}
 
 test('no command follows a dismissals directory that a branch linked out of the checkout', () => {
   const outside = join(review.root, 'outside')

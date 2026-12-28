@@ -252,7 +252,8 @@ After the fixes, one question offers to dismiss findings you left. Each dismissa
 one file in `.ai/code-review/dismissed/` (option `dismissals_dir`), committed like the fixes. A finding you only leave
 unselected is not dismissed. The question does not come up in an auto run or for someone else's pull request.
 
-- It counts at once in your own reviews of this branch, and in everyone's once it is merged into the base branch.
+- It counts at once in your own reviews of this branch, and in everyone's once it is merged into the base branch
+  and their branch contains that merge.
   Entries are read from the base commit, so a pull request cannot silence its own review.
 - `security` and `spec` findings cannot be dismissed, nor one under a project rule named after a secret, a password
   or a token, because the entry would copy the line. A `correctness`, `regressions`, `coherence` or
