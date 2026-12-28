@@ -275,14 +275,14 @@ directory**, in exactly that shape:
 
 - `conventions.md` — the Step 2 note; `standards.md` — the standards slot, or `none`;
 - `scope.json` — `checkout` the absolute path of the checkout under review (the PR worktree with
-  `--pr`), `base` and `diff_args` from the script, `files` with each judged file's `status`, `kind` and
+  `--pr`), `base`, `base_ref` and `diff_args` from the script, `files` with each judged file's `status`, `kind` and
   `untracked` (plus `types` for each file the tool typed), `skipped` with its reasons, `spec` the absolute spec path or `null`, `spec_focus`
   `null`, `hookify` the rule files the lens set recorded or `null`, `change_types` as `cr-prepare`
   describes it, and `lenses` with every Lens once — active with its own `files`, inactive with its
   reason — named by its rules file's basename (`naming-module`, `objects-patterns`, …), plus a
   `codex` and an `omp` entry for each external review Step 2b decided runs.
 
-A review of named paths has no diff: write `diff_args` as `null` and `base` as `null`, and each
+A review of named paths has no diff: write `diff_args`, `base` and `base_ref` as `null`, and each
 file's `status` as `A`.
 
 **Look for an earlier review of this branch**, now that the full lens set is on disk (add
@@ -457,7 +457,7 @@ existence: calibration may still clear it, but never soften it.
 Render the review with **exactly** the skeleton in the **Report** half of
 `${CLAUDE_PLUGIN_ROOT}/references/merge-contract.md`, and by every rule for filling it in that
 follows the skeleton there — same structure between runs, nothing added. Write the same text to
-`<context>/cr-report.md`; when the directory holds `digests.json`, also save the review for the next
+`<context>/cr-report.md`, in full even when the one you show collapses; when the directory holds `digests.json`, also save the review for the next
 one:
 
 ```bash

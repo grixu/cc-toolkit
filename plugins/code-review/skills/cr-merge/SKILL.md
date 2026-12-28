@@ -51,7 +51,7 @@ resolution and the fix checks read the code, not the lens's account of it; the f
 runs here too. Its `Conventions` line comes from `conventions.md`, the `Tally`'s lens count and
 skipped reasons and `Change types` clause from `scope.json`, and its `External review` clause from `codex.md` and `omp.md`.
 
-Write the rendered report, `Reconciliation` line first, to `<context>/cr-report.md` with the
+Write the rendered report, `Reconciliation` line first and never collapsed, to `<context>/cr-report.md` with the
 `Write` tool. It is the only file you write yourself. A write that fails leaves the merge standing:
 return `status: merged` with every finding and `report: none (<the reason the write failed>)`.
 
