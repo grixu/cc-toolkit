@@ -1,6 +1,6 @@
 // Remembers what the last review of a branch read and found, so the next one can judge only what is new.
-import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { existsSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
+import { basename, dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { digestChange, git, hash } from './change_diffs.mjs'
 import { citedHashes, codeLines, findSite } from './code_lines.mjs'
@@ -13,6 +13,8 @@ const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ROOT_RULES = ['CODING_STANDARDS.md', 'CODING_STANDARDS.local.md', 'CONTRIBUTING.md', 'CLAUDE.md', 'AGENTS.md', '.cursor/rules', '.claude/rules']
 const NESTED_RULES = ['CLAUDE.md', 'AGENTS.md', '.claude/rules/*.md'].map((name) => `:(glob)**/${name}`)
 const MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000
+// A project's own hookify rule may catch secrets under any name.
+const SECRET_RULE = /secret|credential|password|token|api[-_ ]?key/i
 
 const commands = { delta, narrow, save }
 const run = commands[commandArgument()] ?? fail('usage: review_state.mjs delta|narrow|save --context <dir> [--pr <number>]')
@@ -38,12 +40,17 @@ function delta(context) {
   return {
     history: 'earlier',
     at: earlier.at,
-    base_changed: earlier.base === scope.base ? null : { from: earlier.base, to: scope.base },
+    base_changed: baseChange(earlier.base_ref, scope.base_ref),
     rules_changed: earlier.rules !== current.rules,
     new_files: newForAnyLens(scope, current, earlier).size,
     total_files: Object.keys(current.digests).length,
     open_findings: findings.length,
   }
+}
+
+// The base commit moves with every rebase, so only the names tell one base from another.
+function baseChange(from, to) {
+  return from && to && from !== to ? { from, to } : null
 }
 
 function narrow(context) {
@@ -85,7 +92,7 @@ function save(context) {
 
   const state = {
     at,
-    base: scope.base,
+    base_ref: scope.base_ref ?? null,
     rules: current.rules,
     reads: { ...readsStillValid(earlier, current), ...readsOf(context, current, earlier) },
     findings: findings.map((finding) => anchor(finding, scope.checkout)),
@@ -119,11 +126,18 @@ function nestedRulePaths(checkout) {
   return git(checkout, listing, { literalPaths: false }).split('\0').filter(Boolean)
 }
 
-function filesUnder(root, name) {
+// A pull request may commit directory links that loop or lead out of the checkout, so each directory is
+// walked once and only inside the root.
+function filesUnder(root, name, walked = new Set()) {
   const path = join(root, name)
   if (!existsSync(path)) return []
-  if (statSync(path).isFile()) return [{ name, path }]
-  return readdirSync(path).flatMap((entry) => filesUnder(root, `${name}/${entry}`))
+  if (!statSync(path).isDirectory()) return [{ name, path }]
+
+  const directory = realpathSync(path)
+  if (walked.has(directory) || !directory.startsWith(realpathSync(root) + sep)) return []
+
+  walked.add(directory)
+  return readdirSync(path).flatMap((entry) => filesUnder(root, `${name}/${entry}`, walked))
 }
 
 function contentHash(path) {
@@ -178,7 +192,7 @@ function readsOf(context, current, earlier) {
 
 // A secret's finding text may quote it, and a hash of its line can be guessed, so neither is stored.
 function anchor({ lines, ...finding }, checkout) {
-  if (finding.rule === 'secret-in-source') return { ...finding, text: null, sites: [] }
+  if (SECRET_RULE.test(finding.rule)) return { ...finding, text: null, sites: [] }
 
   const code = codeLines(checkout, finding.path)
   const sites = lines.map(([first, last]) => ({ first, last, hashes: citedHashes(code, [first, last]) }))

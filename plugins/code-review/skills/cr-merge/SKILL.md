@@ -60,7 +60,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/dismissals.mjs match --context <dir> --dir '$
 It writes `<context>/dismissed.json` for the contract's **Dismissed findings** rule. When it fails or there is no
 `node`, nothing is dismissed: say why in the `Tally` and go on.
 
-Write the rendered report, `Reconciliation` line first, to `<context>/cr-report.md` with the
+Write the rendered report, `Reconciliation` line first and never collapsed, to `<context>/cr-report.md` with the
 `Write` tool. It is the only file you write yourself. A write that fails leaves the merge standing:
 return `status: merged` with every finding and `report: none (<the reason the write failed>)`.
 

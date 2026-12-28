@@ -480,7 +480,8 @@ Rules for filling it in:
   surviving `spec` finding quotes, and when the merge refutes a `spec` finding because code
   already meets the line, the requirement becomes a met line with that code's ref. `R` in the
   `Tally` counts the met lines as rendered. With a spec given and nothing met, the block is
-  one `- none` bullet.
+  one `- none` bullet. When `incremental` left the `spec` Lens inactive, nothing was checked: omit the
+  block, and the `Spec` clause of the `Tally` reads `Spec: not checked again, nothing new since <date>`.
 - **A finding from an earlier review ends `(from <YYYY-MM-DD>)`**, after everything else in its bullet.
   The next review reads the date back from there.
 - **Resolved findings only.** The body lists confirmed findings; a refuted one goes in
@@ -517,9 +518,10 @@ Rules for filling it in:
   `Change types: <backend> — <typed> of <of> source files typed`, or `Change types: unavailable —
   <reason>`; the Lenses it emptied are already in the `skipped:` parenthesis with their reasons.
 
-Collapse the whole report to the title line plus a one-sentence verdict, the
+Collapse the report you show to the title line plus a one-sentence verdict, the
 `Spec met` block when a spec was given, and the tally **only when the change reads cleanly** — the quality tally is empty or
-nits-only and every comment is KEEP, and no `spec` · missing-requirement or
-wrong-implementation stands. Match the report to what you found: neither pad
+nits-only and every comment is KEEP, no finding is kept from an earlier review, and no `spec` · missing-requirement or
+wrong-implementation stands. `<context>/cr-report.md` never collapses: it holds every bullet, nits
+included, because the next review reads the open findings from it. Match the report to what you found: neither pad
 a clean one to look thorough, nor collapse one carrying a medium-or-higher finding, a
 spec gap, or a REMOVE/REWRITE/MOVE/ADD to look clean.

@@ -203,9 +203,19 @@ test('a base with another name is reported and starts nothing over', () => {
   commit({ 'src/a.ts': 'const a = 2\n' })
   reviewed({ security: ['src/a.ts'] })
 
-  assert.equal(deltaOf({ security: ['src/a.ts'] }).base_changed, null)
-  const delta = deltaOf({ security: ['src/a.ts'] }, { base: 'develop' })
+  assert.equal(deltaOf({ security: ['src/a.ts'] }, { base: 'dd04c2e' }).base_changed, null)
+  const delta = deltaOf({ security: ['src/a.ts'] }, { base_ref: 'develop' })
   assert.deepEqual([delta.base_changed, delta.new_files], [{ from: 'main', to: 'develop' }, 0])
+})
+
+test('rule directories linked into a loop or out of the checkout do not stop the review', () => {
+  const rules = join(checkout, '.claude/rules')
+  commit({ 'src/a.ts': 'const a = 2\n', '.claude/rules/style.md': 'no any\n' })
+  for (const [name, target] of [['one', '.'], ['two', '.'], ['disk', '/']]) symlinkSync(target, join(rules, name))
+  reviewed({ security: ['src/a.ts'] })
+  write({ '.claude/rules/style.md': 'any is fine\n' })
+
+  assert.equal(deltaOf({ security: ['src/a.ts'] }).rules_changed, true)
 })
 
 test('an edit made while the user decides what to cover is new', () => {
@@ -323,12 +333,13 @@ test('a bullet the parser cannot read is reported, never dropped in silence', ()
 
 test('the history keeps no text of a secret and only its owner can read it', () => {
   commit({ 'src/a.ts': 'const key = "hunter2"\n' })
-  const report = '### src/a.ts\n- `security` · secret-in-source · high · L1 — "hunter2" is committed → rotate it\n'
+  const bullets = ['`security` · secret-in-source', '`security` · `secret-in-source`', '`hookify` · no-hardcoded-api-keys']
+  const report = `### src/a.ts\n${bullets.map((rule) => `- ${rule} · high · L1 — "hunter2" is committed → rotate it\n`).join('')}`
   reviewed({ security: ['src/a.ts'] }, { report })
 
   const [file] = stateFiles()
   assert.ok(!readFileSync(file, 'utf8').includes('hunter2'))
-  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).findings[0].sites, [])
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).findings.map(({ sites }) => sites), [[], [], []])
   assert.equal(secondReview({ security: ['src/a.ts'] }).earlier.findings[0].site, 'unknown')
   assert.equal(statSync(file).mode & 0o777, 0o600)
   assert.equal(statSync(join(file, '..')).mode & 0o777, 0o700)

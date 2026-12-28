@@ -104,6 +104,7 @@ Write each file with the `Write` tool:
 {
   "checkout": "<absolute path>",
   "base": "<the base the script resolved>",
+  "base_ref": "<from the script>",
   "diff_args": ["<from the script>"],
   "files": [{ "path": "src/a.ts", "status": "M", "kind": "source", "untracked": false, "types": ["backend"] }],
   "skipped": [{ "path": "pnpm-lock.yaml", "reason": "lockfile" }],
