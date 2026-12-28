@@ -6,7 +6,7 @@ import { citedHashes, codeLines } from './code_lines.mjs'
 import { parseEntry, refusal, renderEntry, renewEntry, settle } from './dismissal_entries.mjs'
 import { lineRanges } from './report_findings.mjs'
 import { commandArgument, commandOperands, contextArgument, fail, optionalArgument, readJson, writeJson } from './review_context.mjs'
-import { dateOf, readCurrent, readEarlier, storePath, writeState } from './review_history.mjs'
+import { branchStorePath, dateOf, readCurrent, readEarlier, storePath, writeState } from './review_history.mjs'
 
 const DEFAULT_DIR = '.ai/code-review/dismissed'
 // An agent copies ids into a shell command, so a file whose name holds anything else is no entry.
@@ -122,18 +122,24 @@ function cites(output, path) {
   return new RegExp(`(?<![\\w./-])${literal}(?![\\w-]|\\.\\w)`).test(output)
 }
 
-// Entries come from the commit the change is compared with, so a change cannot silence its own review.
-// The exception is an entry this user recorded or renewed on this branch, until somebody edits it.
-function trustedEntries({ checkout, base }, store) {
+// Entries come from the commit the change is compared with, so a change cannot silence its own review. In a
+// stack that is the trunk: the layers below are not merged either. The exception is an entry this user recorded
+// or renewed on this branch or on a layer below, until somebody edits it.
+function trustedEntries({ checkout, base, stack }, store) {
   const local = localEntries(checkout)
-  const remembered = (store && readEarlier(store)?.dismissals) || {}
+  const remembered = rememberedDigests([...(stack?.below ?? []).map(({ branch }) => branchStorePath(checkout, branch)), store])
+  const reference = base ? (stack?.trunk_base ?? base) : 'HEAD'
   const own = local.filter(({ id, digest }) => digest && remembered[id] === digest)
 
   // An entry deleted in the checkout stops counting at once: that can only bring a finding back.
   const present = new Set(local.map(({ id }) => id))
   const ownIds = new Set(own.map(({ id }) => id))
-  const fromBase = committedEntries(checkout, base ?? 'HEAD').filter(({ id }) => present.has(id) && !ownIds.has(id))
+  const fromBase = committedEntries(checkout, reference).filter(({ id }) => present.has(id) && !ownIds.has(id))
   return [...own, ...fromBase]
+}
+
+function rememberedDigests(stores) {
+  return Object.assign({}, ...stores.map((store) => store && readEarlier(store)?.dismissals))
 }
 
 function committedEntries(checkout, commit) {

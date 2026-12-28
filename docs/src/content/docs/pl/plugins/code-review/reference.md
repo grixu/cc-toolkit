@@ -35,9 +35,9 @@ O tym, które ruszają, decydują zmiana i spec; zobacz [Jak to działa](/pl/plu
 |---|---|
 | `git` | Zmiana jest czytana z gita. |
 | `python3` | Dołączony skrypt `get_changes.py` znajduje zmienione pliki i ustala bazę. |
-| `node` | Opcjonalnie. Dzieli zmianę na części, mierzy, ile z niej przeczytała każda soczewka, prowadzi historię review i czyta odrzucone uwagi. Bez niego `Tally` mówi `Lines: not measured`, każde review obejmuje całość, a odrzucone uwagi wracają. |
+| `node` | Opcjonalnie. Dzieli zmianę na części, mierzy, ile z niej przeczytała każda soczewka, prowadzi historię review, czyta odrzucone uwagi i rozpoznaje stos branchy. Bez niego `Tally` mówi `Lines: not measured`, każde review obejmuje całość, a odrzucone uwagi wracają. |
 | Narzędzie `Agent` | Każda soczewka działa jako osobny subagent. Bez niego `start-cr` mówi o tym, zanim cokolwiek zrobi. |
-| `gh` | Tylko dla `--pr` i do wykrycia, że bieżący branch to cudzy otwarty pull request. |
+| `gh` | Tylko dla `--pr`, do wykrycia, że bieżący branch to cudzy otwarty pull request, i do znalezienia pull requestów stosu. |
 
 Tabela 2. Czego potrzebuje review
 

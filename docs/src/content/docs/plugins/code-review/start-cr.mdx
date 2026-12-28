@@ -56,6 +56,25 @@ To measure against another branch, pass `--base`:
 If the current branch is someone else's open pull request, the review first asks whether to review it as its reviewer or to review the local changes.
 See [Review someone else's pull request](#review-someone-elses-pull-request).
 
+### Review one layer of a stack
+
+When your branch was cut from another branch that isn't merged yet, the review asks how much to cover:
+
+- **Only this layer** covers what your branch adds to the one below it.
+- **Everything from the trunk** covers the layers below too.
+
+The review finds the layers through `gh stack`, else through open pull requests.
+When neither knows your branch, it guesses from local branches and recommends no answer, because a branch you merged into yours looks like a layer too.
+
+The layers above count as well. When one of them changes a file under review, the report compares each finding with that later version:
+
+- **`(fixed in <branch>)`:** the layer above already fixes it. The finding stays in the report, because your layer can merge first, and nothing is applied.
+- **`(rewritten in <branch>)`:** the layer above changes the same lines, so a fix here would conflict with it. It is applied only when you say yes to it, and never in auto mode.
+
+The report's `Tally` names the layer, for example `Stack: layer 2 of 3, on feat/login`, and says when it needs a merge or a rebase onto the branch below.
+
+When the branch below was squash-merged, your branch still carries its old commits, and the review covers them until you take in the trunk.
+
 ### Review the branch again
 
 After new commits or fixes, run the same command.
@@ -236,6 +255,7 @@ Pass `--fullAuto` to also apply the fixes the walk would ask about:
 | Safe fixes, and boy-scout extras of the same mechanical kind | Applied | Applied |
 | Structural fixes, every security and correctness fix included, and structural boy-scout extras | Listed | Applied one at a time |
 | A verified problem that would get its own menu option | Listed | Applied |
+| Fixes on lines a layer above rewrites | Listed | Listed |
 | Report-only findings | Listed | Listed |
 
 Table 2. What each auto level applies

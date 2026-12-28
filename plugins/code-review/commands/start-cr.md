@@ -64,7 +64,7 @@ not listed here, reads as `off` for the apply level and `ask` for the commit mod
 
 When the level is `standard` or `full`, say so in one line before Step 1, naming the flag or the
 setting it came from. The level answers one question only, which fixes to apply. Every other question
-in this command is still asked: the scope, the spec offer, someone else's pull request, the external
+in this command is still asked: how much of a stack to review, the scope, the spec offer, someone else's pull request, the external
 reviews, the decision backend for change types, what to cover when the branch was reviewed before, a lens that did not deliver, and the push under
 `--pr`. Reviewer mode edits nothing at any level.
 
@@ -136,6 +136,22 @@ Scanner's `<files>` is cut from this one list in Step 2b, and all of them get th
   `--pr <number>` above (a `--base` the user passed gives way to the PR's base); on the second,
   set the apply level to `off` and carry on below. Never enter reviewer mode without that answer.
 
+  Next, unless the user passed `--base`, find out whether the branch is one layer of a stack, cut from another branch
+  that is not merged yet:
+
+  ```bash
+  node ${CLAUDE_PLUGIN_ROOT}/scripts/stack_layers.mjs show
+  ```
+
+  A `stack` that is `null`, an empty `below`, a `current.base` of `null` or a command that fails → carry on below
+  without a word. Otherwise count both ranges, with the script below at `--scope committed`: once with
+  `--base <current.base>`, once with `--base <trunk_base>`. Then ask with **one** `AskUserQuestion`, each option with its
+  file count: **Only this layer** — what this branch adds to the last branch in `below` — or **Everything from
+  `<trunk>` to here**, the layers below included. Put the `notes` in the question. Mark the first option
+  (Recommended) unless `source` is `ancestry`: git keeps no record of what a branch was cut from, so a branch merged
+  into this one looks like a layer below it. Use the commit you counted the answer with as the `--base` for the rest of
+  this step.
+
   Then review the current branch diff. Detect what exists with
   the bundled script, which resolves the base defensively (`@{upstream}`, then
   `origin/main`, `origin/master`, `main`, `master`) and covers committed,
@@ -146,7 +162,7 @@ Scanner's `<files>` is cut from this one list in Step 2b, and all of them get th
   python3 ${CLAUDE_PLUGIN_ROOT}/scripts/get_changes.py --scope committed
   ```
 
-  (append `--base <branch>` to both when the user passed one.) Read the `count` of
+  (append `--base <branch>` to both when the user passed one, or `--base <commit>` from the stack question.) Read the `count` of
   each:
 
   - both zero → before concluding, look for an `alternate` object in the `committed`
@@ -287,6 +303,15 @@ directory**, in exactly that shape:
 
 A review of named paths has no diff: write `diff_args`, `base` and `base_ref` as `null`, and each
 file's `status` as `A`.
+
+**Record the stack** the branch belongs to (add `--pr <number>` under `--pr`):
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/stack_layers.mjs record --context <the context directory>
+```
+
+It adds `stack` to `scope.json`, with the files a layer above changes too. Step 4 and Step 6 read it from there. A branch
+that stands alone gets none, and when the command fails the review runs without one.
 
 **Look for an earlier review of this branch**, now that the full lens set is on disk (add
 `--pr <number>` under `--pr`):
@@ -503,6 +528,7 @@ on to the apply phase in the same turn without asking:
 | The structural walk: every `security` fix and every boy-scout fix that joins the walk included | leave | apply |
 | A verified problem the menu would give its own option: one no rule names, or a `spec` · wrong-implementation with a one-edit fix | leave | apply |
 | A fix that failed a check under *Judge the fix*, even when the merge routed it to the walk. The change of behaviour the finding itself asks for, as in a `correctness` or `security` fix, is not a failure; a side effect it does not ask for is | leave | leave |
+| A fix marked `(rewritten in <branch>)`: it would conflict with the layer above | leave | leave |
 | Report-only | leave | leave |
 
 Everything below the menu and the commit question binds an auto run too, with the level standing in
@@ -572,7 +598,8 @@ goes instead of rebuilding history afterwards:
 - **Fixup into the commit that introduced the line** — offered only when the branch has its
   own commits above the base (`git rev-list --count <base>..HEAD` above zero): each fix
   becomes a `git commit --fixup=<sha>` of the branch commit `git blame` names for the line
-  it edits;
+  it edits. When `scope.json` has `stack`, `<base>` is `stack.current.base` here and in Step 7: only this layer's own
+  commits can be folded into;
 - **One commit** — every applied fix together, at the end;
 - **Leave uncommitted** — the edits stay in the working tree for the user.
 
@@ -659,7 +686,7 @@ hunk afterwards is the work this ordering avoids. The safe batch follows the sam
 its editors (or your inline edits) take one family at a time, and families whose edits share
 no file may run together. In fixup mode, commit each fix as it
 lands, blaming the line before the edit; a fix on a line no branch commit introduced (base
-code, a boy-scout fix) gets a commit of its own. A fix that has to touch a file another
+code, a layer below, a boy-scout fix) gets a commit of its own. A fix that has to touch a file another
 family's commit is still pending on waits until that commit is made.
 
 **Walk the structural fixes yourself, one at a time — never fan these out.** They
@@ -686,7 +713,8 @@ you would ask: the model's thresholds were measured on report bullets. Then:
 - **No tool, or a result that opens "Apply decision unavailable"** — walk every fix, and say why in
   one line.
 
-Never call it for the safe batch, which needs no question, in an auto run, which walks nothing with
+Never call it for the safe batch, which needs no question, for a fix marked `(rewritten in <branch>)`, which always gets
+its own, in an auto run, which walks nothing with
 the user, nor in reviewer mode, which applies nothing. The wrap-up lists the fixes applied on the model's decision under their own heading, with
 the backend that decided them, so the user can review or revert them.
 

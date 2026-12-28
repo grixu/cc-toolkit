@@ -8,16 +8,23 @@ import { readJson } from './review_context.mjs'
 const REPO_HASH_LENGTH = 8
 
 export function storePath(checkout, pullRequest) {
-  const branch = git(checkout, ['branch', '--show-current']).trim()
-  if (!pullRequest && !branch) return null
+  // An encoded branch name never holds a "#", so no branch can take a pull request's file.
+  if (pullRequest) return storeNamed(checkout, `pr#${encodeURIComponent(pullRequest)}`)
 
+  const branch = git(checkout, ['branch', '--show-current']).trim()
+  return branch ? branchStorePath(checkout, branch) : null
+}
+
+export function branchStorePath(checkout, branch) {
+  return storeNamed(checkout, encodeURIComponent(branch))
+}
+
+function storeNamed(checkout, name) {
   // Worktrees of one repository share its common directory, and so its history.
   const commonDir = realpathSync(git(checkout, ['rev-parse', '--path-format=absolute', '--git-common-dir']).trim())
   const repository = basename(commonDir) === '.git' ? basename(dirname(commonDir)) : basename(commonDir)
   const directory = `${repository}-${hash(commonDir).slice(0, REPO_HASH_LENGTH)}`
 
-  // An encoded branch name never holds a "#", so no branch can take a pull request's file.
-  const name = pullRequest ? `pr#${encodeURIComponent(pullRequest)}` : encodeURIComponent(branch)
   return join(stateRoot(), directory, `${name}.json`)
 }
 

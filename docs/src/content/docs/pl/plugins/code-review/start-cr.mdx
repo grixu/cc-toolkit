@@ -56,6 +56,25 @@ Mierzy je względem pierwszej istniejącej bazy: brancha upstream, `origin/main`
 Jeśli bieżący branch to cudzy otwarty pull request, review najpierw pyta, czy przejrzeć go jako reviewer, czy przejrzeć lokalne zmiany.
 Zobacz [Review cudzego pull requesta](#review-cudzego-pull-requesta).
 
+### Review jednej warstwy stosu
+
+Gdy twój branch powstał z innego brancha, który nie jest jeszcze scalony, review pyta, ile ma objąć:
+
+- **Tylko ta warstwa** obejmuje to, co twój branch dodaje do brancha pod nim.
+- **Wszystko od trunka** obejmuje też warstwy poniżej.
+
+Review znajduje warstwy przez `gh stack`, a bez niego przez otwarte pull requesty.
+Gdy żadne z nich nie zna twojego brancha, zgaduje z lokalnych branchy i nie poleca żadnej odpowiedzi, bo branch, który do siebie scaliłeś, wygląda tak samo jak warstwa.
+
+Liczą się też warstwy powyżej. Gdy któraś zmienia oceniany plik, raport porównuje każdą uwagę z tą późniejszą wersją:
+
+- **`(fixed in <branch>)`:** warstwa powyżej już to naprawia. Uwaga zostaje w raporcie, bo twoja warstwa może zostać scalona pierwsza, ale nic nie jest poprawiane.
+- **`(rewritten in <branch>)`:** warstwa powyżej zmienia te same linie, więc poprawka tutaj wywołałaby z nią konflikt. Trafia do kodu tylko po twojej osobnej zgodzie, a w trybie auto nigdy.
+
+`Tally` w raporcie podaje warstwę, na przykład `Stack: layer 2 of 3, on feat/login`, i mówi, kiedy wymaga ona merge'a albo rebase'u na branch poniżej.
+
+Gdy branch poniżej scalono przez squash, twój nadal niesie jego stare commity i review je obejmuje, dopóki nie dociągniesz trunka.
+
 ### Ponowne review brancha
 
 Po nowych commitach albo poprawkach uruchom to samo polecenie.
@@ -236,6 +255,7 @@ Podaj `--fullAuto`, żeby weszły także te, o które review pytałoby po kolei:
 | Safe fixes oraz równie mechaniczne boy-scout extras | Zastosowane | Zastosowane |
 | Poprawki strukturalne, w tym każda security i correctness, oraz strukturalne boy-scout extras | Wypisane | Zastosowane po jednej |
 | Zweryfikowany problem, który dostałby własną opcję w menu | Wypisane | Zastosowane |
+| Poprawki w liniach, które przepisuje wyższa warstwa | Wypisane | Wypisane |
 | Uwagi tylko do raportu | Wypisane | Wypisane |
 
 Tabela 2. Co stosuje każdy poziom trybu auto

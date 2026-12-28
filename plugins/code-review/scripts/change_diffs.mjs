@@ -124,10 +124,15 @@ function gitDiff(scope, path, oldPath, encoding) {
   return git(scope.checkout, ['diff', '--no-relative', ...readable, ...scope.diff_args, '--', ...paths], { encoding })
 }
 
-export function git(checkout, args, { literalPaths = true, encoding = 'utf8' } = {}) {
+export function git(checkout, args, { literalPaths = true, encoding = 'utf8', quiet = false, timeout } = {}) {
   const pathspecs = literalPaths ? ['--literal-pathspecs'] : []
   const plainPrefixes = ['-c', 'core.quotepath=off', '-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false']
-  return execFileSync('git', [...pathspecs, '-C', checkout, ...plainPrefixes, ...args], { encoding, maxBuffer: 1 << 30 })
+  return execFileSync('git', [...pathspecs, '-C', checkout, ...plainPrefixes, ...args], {
+    encoding,
+    timeout,
+    maxBuffer: 1 << 30,
+    stdio: quiet ? ['ignore', 'pipe', 'ignore'] : undefined,
+  })
 }
 
 function addedFileDiff(checkout, path, encoding) {

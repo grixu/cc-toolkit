@@ -34,9 +34,9 @@ The change and the spec decide which run; see [How it works](/plugins/code-revie
 |---|---|
 | `git` | The change is read from git. |
 | `python3` | The bundled `get_changes.py` script finds the changed files and resolves the base. |
-| `node` | Optional. Cuts the change into parts, measures how much of it each lens read, keeps the review history and reads the dismissed findings. Without it the `Tally` says `Lines: not measured`, every review covers everything and dismissed findings come back. |
+| `node` | Optional. Cuts the change into parts, measures how much of it each lens read, keeps the review history, reads the dismissed findings and recognises a stack of branches. Without it the `Tally` says `Lines: not measured`, every review covers everything and dismissed findings come back. |
 | `Agent` tool | Each lens runs as its own sub-agent. Without it, `start-cr` says so before doing anything. |
-| `gh` | Only for `--pr`, and to detect that the current branch is someone else's open pull request. |
+| `gh` | Only for `--pr`, to detect that the current branch is someone else's open pull request, and to find the pull requests of a stack. |
 
 Table 2. What the review needs
 

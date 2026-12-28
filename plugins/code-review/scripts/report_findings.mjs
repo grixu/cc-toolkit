@@ -2,6 +2,8 @@
 const FILE_HEADING = /^### `?(.+?)`?$/
 const FINDING = /^- `([^`]+)` · (.+?) · (high|medium|nit|KEEP|REMOVE|REWRITE|MOVE|ADD) · (.+?) — (.+)$/
 const EARLIER_MARK = / \(from (\d{4}-\d{2}-\d{2})\)$/
+// The merge judges anew, each time, what the layers above did to the cited lines.
+const LAYER_MARK = / \((?:fixed|rewritten) in \S+\)$/
 const WRAPPED_LINE = /\n[ \t]+(?=\S)/g
 // A project's own hookify rule may catch secrets under any name.
 const SECRET_RULE = /secret|credential|password|token|api[-_ ]?key/i
@@ -28,7 +30,7 @@ export function parseReport(report, today) {
 
 function parseFinding(line, path, today) {
   const from = line.match(EARLIER_MARK)?.[1] ?? today
-  const bullet = line.replace(EARLIER_MARK, '').match(FINDING)
+  const bullet = line.replace(EARLIER_MARK, '').replace(LAYER_MARK, '').match(FINDING)
   if (!bullet) return null
 
   const [, family, rule, grade, location, text] = bullet
