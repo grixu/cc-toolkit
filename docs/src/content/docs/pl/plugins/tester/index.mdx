@@ -15,7 +15,7 @@ tester robi to sprawdzenie w twoim lokalnym albo stagingowym środowisku.
 Ustala, co przetestować, uruchamia każde sprawdzenie jako prawdziwą komendę i raportuje, co przeszło, a co nie, z zapisanym wynikiem za każdym werdyktem.
 
 Nie zapisuje planu testów, który trzeba utrzymywać.
-Każde uruchomienie odkrywa środowisko od zera, zostawia raport i trzyma swoje sprawdzenia poza twoim repozytorium, żeby po poprawce dało się powtórzyć dokładnie te, które się nie udały.
+Każde uruchomienie odkrywa środowisko od zera, zostawia raport i trzyma swoje sprawdzenia poza twoim repozytorium, żeby po poprawce dało się powtórzyć te, które się nie udały, i zobaczyć, czy poprawka nie zepsuła czegoś innego.
 
 ## Gdzie działa
 
@@ -33,7 +33,7 @@ tester zgłasza problemy; nie poprawia twojego kodu.
 
 ## Czego potrzebujesz
 
-- Lokalnego albo stagingowego środowiska. tester zatrzymuje się, gdy bazowy URL wygląda na produkcję.
+- Lokalnego albo stagingowego środowiska. tester zatrzymuje się, gdy na produkcję wygląda bazowy URL albo baza, bucket czy prefiks klucza w konfiguracji aplikacji.
 - `curl` i `git`.
 - [agent-browser](https://github.com/vercel-labs/agent-browser) do sprawdzeń interfejsu i logowania użytkowników testowych. Bez niego sprawdzenia interfejsu dostają `BLOCKED` z podanym powodem.
 - Dockera do sprawdzeń awarii, które wstrzymują kontener zależności albo stawiają przed nią proxy WireMock.
@@ -42,7 +42,7 @@ tester zgłasza problemy; nie poprawia twojego kodu.
 
 ## Uruchom go
 
-tester uruchamiasz ręcznie; Claude nie wywoła go z własnej inicjatywy.
+Uruchom go samodzielnie albo pozwól to zrobić Claude'owi, na przykład gdy reguła projektu każe przetestować zmianę przed wydaniem. W obu przypadkach tester pyta, zanim cokolwiek zmieni.
 Podaj spec, nazwany obszar aplikacji albo nic, a sprawdzi to, co zmieniło się względem głównego brancha:
 
 <Strip cmd="/tester:run" />
@@ -52,7 +52,7 @@ Strona [`/tester:run`](/pl/plugins/tester/run/) prowadzi przez uruchomienie krok
 ## Co dostajesz
 
 Raport w rozmowie: tabelę wyników dla każdego zestawu, każdy `FAIL` powiązany z kryterium akceptacji i sklasyfikowany, błędy spoza specu, które znalazł i odtworzył zestaw eksploracyjny, zachowania, których nie dało się sprawdzić, oraz rejestr wszystkich zmian w twoim środowisku razem z tym, jak je cofnięto.
-Po poprawce `/tester:run --rerun` powtarza sprawdzenia, które się nie udały.
+Po poprawce `/tester:run --rerun` powtarza sprawdzenia, które się nie udały, i te, których dotknęła poprawka.
 
 ## Następne kroki
 
