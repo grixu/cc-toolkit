@@ -35,9 +35,10 @@ against a fixed rule.
 
 - `git`. The change under review is read from git.
 - `python3`. A bundled script finds the changed files and the base branch.
-- `node`, optional. Bundled scripts cut the change into parts, measure how much of it each lens read, and
-  remember the last review of a branch. Without it the review still runs, its `Tally` says
-  `Lines: not measured`, and every review covers everything.
+- `node`, optional. Bundled scripts cut the change into parts, measure how much of it each lens read,
+  remember the last review of a branch, and read the findings you dismissed. Without it the review still
+  runs, its `Tally` says `Lines: not measured`, every review covers everything, and dismissed findings
+  come back.
 - The `Agent` tool in your session. `/code-review:start-cr` runs its reviewers as sub-agents. Where
   that tool is missing, such as inside another agent or a workflow step, it says so first instead
   of passing off a single read as a full review.
@@ -253,9 +254,10 @@ unselected is not dismissed. The question does not come up in an auto run or for
 
 - It counts at once in your own reviews of this branch, and in everyone's once it is merged into the base branch.
   Entries are read from the base commit, so a pull request cannot silence its own review.
-- `security` and `spec` findings cannot be dismissed. A `correctness`, `regressions`, `coherence` or
+- `security` and `spec` findings cannot be dismissed, nor one under a project rule named after a secret, a password
+  or a token, because the entry would copy the line. A `correctness`, `regressions`, `coherence` or
   `assumptions` one comes back as soon as its code changes.
-- It lasts 180 days, or until its file or rule is gone. The report names an entry that stopped counting.
+- It lasts 180 days, or until its file or rule is gone (a rule of your own project is not checked). The report names an entry that stopped counting.
 - Scanners never see the dismissals. The merge moves a match to `Not flagged` with the entry's id, and the `Tally`
   says `Dismissed earlier: <n>`.
 
@@ -407,10 +409,10 @@ Skipped, and listed on the report's `Skipped` line: JSON, lockfiles, generated o
 (committed coverage and test reports included), Markdown and other docs, `.txt`, `.sql` and `.prisma` files, other static
 config (`.yaml`, `.toml`, `.ini`, `.env`), and license headers. A file type on neither list is
 skipped too, with the reason `unlisted type`. Two lenses read them anyway, three in a project with hookify rules. Coherence judges every skipped file except
-lockfiles, generated output and real `.env` files, because a README, a migration or a compose file
+dismissals, lockfiles, generated output and real `.env` files, because a README, a migration or a compose file
 is one side of the disagreements it looks for; a real `.env` it only Greps for key names, never
 reading a value. The spec lens, with a spec given, maps the spec against every changed
-file, skipped and policy files included, because a workflow or a manifest is often what a spec
+file but dismissals, skipped and policy files included, because a workflow or a manifest is often what a spec
 line describes; a real `.env` it too only Greps for key names. The hookify lens, when it runs,
 checks the same files coherence reads against your hookify rules, since a rule can target any
 path.
@@ -481,7 +483,7 @@ In Codex, a skill is mentioned with `$`:
 $code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--since-last | --all] [--auto | --fullAuto]   # --pr needs network, see limits
 ```
 
-`start-cr` runs only when you mention it. The headless `$code-review:cr-prepare`, `cr-scan` and
+`start-cr` and `$code-review:dismissals` run only when you mention them. The headless `$code-review:cr-prepare`, `cr-scan` and
 `cr-merge` are mention-only too, for workflows that drive them.
 
 Codex reads the same `.claude-plugin/marketplace.json`, and this plugin's
@@ -530,4 +532,4 @@ Limits under Codex:
 - `evals/`: a promptfoo eval suite, used for development. See `evals/README.md`.
 - `CONTEXT.md`: the plugin's glossary.
 - `docs/adr/`: the design decisions behind the lens split, the active lens set, the coherence
-  and assumptions lenses, and the hookify lens.
+  and assumptions lenses, the hookify lens, the numbered parts, the review history and dismissals.

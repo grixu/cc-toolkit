@@ -32,8 +32,8 @@ One multi-select `AskUserQuestion`, with only the options that apply:
 - **Delete the ones that stopped counting** — name them by id;
 - **Leave everything as it is**.
 
-The user may name other ids under "Other". An entry whose code changed cannot be renewed: its finding comes back in
-the next review and can be dismissed again there.
+The user may name other ids under "Other". A `correctness`, `regressions`, `coherence` or `assumptions` entry whose
+code changed cannot be renewed: its finding comes back in the next review and can be dismissed again there.
 
 ## 3. Act on the answer
 
@@ -42,6 +42,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/dismissals.mjs renew <id> … --dir '${user_c
 node ${CLAUDE_PLUGIN_ROOT}/scripts/dismissals.mjs delete <id> … --dir '${user_config.dismissals_dir}'
 ```
 
-Delete only ids the user picked in this run. Name every id `renew` refused, with its `why`. Close with the files that
-changed: they are not committed, and other people's reviews see the change once it is merged into the base branch. A
-deleted dismissal's finding comes back when its file next changes, or in a review of everything (`--all`).
+In the worktree of a `--pr <number>` review add `--pr <number>` to `renew`, so the next review of that pull request
+knows the renewal. Delete only ids the user picked in this run. Name every id `renew` refused, with its `why`. Close with the files that
+changed: they are not committed, and other people's reviews see the change once it is merged into the base branch. With
+`remembered` false a renewal counts in this user's reviews only after that merge too: say so. A deleted dismissal's finding comes back when its file next changes, or in a review of everything (`--all`).

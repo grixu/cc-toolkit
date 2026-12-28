@@ -65,7 +65,7 @@ How many changed lines a Lens received, out of those in its own files, measured 
 _Avoid_: test coverage
 
 **Review history**:
-What the last review of a branch left for the next one, one file per branch outside the repository: each file's change digest, the Lenses that read it whole, and the open Findings with hashes of the lines they cite. `scripts/review_state.mjs` writes it after the report; a review of named paths keeps none.
+What the last review of a branch left for the next one, one file per branch outside the repository: each file's change digest, the Lenses that read it whole, the open Findings with hashes of the lines they cite, and a hash of each Dismissal this user recorded or renewed on the branch. `scripts/review_state.mjs` writes it after the report and `scripts/dismissals.mjs` adds the Dismissals; a review of named paths keeps none.
 _Avoid_: cache, baseline
 
 **New file**:
@@ -77,7 +77,7 @@ A Finding or Verdict the last review left open. It stays in the report, ending `
 _Avoid_: stale finding, carried-over finding
 
 **Dismissal**:
-A user's decision, with their reason, to leave a Finding as it is: one committed file in `.ai/code-review/dismissed/`, named `<file>-<rule>.md`, whose name is its id. Only the merge reads it, from the base commit, or from the checkout when this user recorded it on this branch. It never holds for `security` and `spec`, and in `correctness`, `regressions`, `coherence` and `assumptions` only while the cited code is unchanged. A Finding left unselected in the apply menu is not a Dismissal.
+A user's decision, with their reason, to leave a Finding as it is: one committed file in `.ai/code-review/dismissed/`, named `<file>-<rule>.md`, whose name is its id. Only the merge reads it, from the base commit, or from the checkout when this user recorded or renewed it on this branch. It never holds for `security`, `spec` or a rule named after a secret, and in `correctness`, `regressions`, `coherence` and `assumptions` only while the cited code is unchanged. A Finding left unselected in the apply menu is not a Dismissal.
 _Avoid_: suppression, ignore list, accepted risk
 
 **Change type**:
@@ -100,7 +100,7 @@ _Avoid_: headless (a headless caller drives `cr-prepare`, `cr-scan` and `cr-merg
 - Every **Scanner** reads the **Standards file** pair and raises `standards` **Findings** only inside its own Lens's subject
 - Only the **hookify** Lens reads the **Hookify rule files**; a rule's `action` sets the severity (`block` high, otherwise medium)
 - No **Lens** has a standalone skill; a single-lens run is `cr-scan` with one `--lens`
-- **coherence** also reads the skipped files (documents, config data, migrations), never lockfiles, generated output or real `.env*` files (templates such as `.env.example` stay; a real one is Grepped for key names only); **assumptions** reads the installed dependency source and lockfile as evidence, never as files it judges
+- **coherence** also reads the skipped files (documents, config data, migrations), never Dismissals, lockfiles, generated output or real `.env*` files (templates such as `.env.example` stay; a real one is Grepped for key names only); **assumptions** reads the installed dependency source and lockfile as evidence, never as files it judges
 - An accepted ADR, `CONTEXT.md` or a decision document in the diff generates `coherence` · invariant-breach **Findings**; `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md` and `.claude/rules` never generate a graded **Finding**; a behavioural invariant a `CLAUDE.md` or `AGENTS.md` states about the code beside it, broken by the diff, becomes a `coherence` **Candidate** the merge decides
 - A **Scanner** returns **Findings**/**Verdicts** only; the **Orchestrator** merges, dedups, and re-grades severity centrally
 - A **Scanner** detects; the **Orchestrator** filters. Uncertainty travels as a **Candidate** rather than being dropped at detection, so the filter decides it with the whole review in view

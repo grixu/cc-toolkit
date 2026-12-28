@@ -36,7 +36,7 @@ $code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--since-last | 
 The arguments mean what they mean for [`/code-review:start-cr`](/plugins/code-review/reference/#arguments-of-start-cr).
 `--pr` needs network access; see [Limits](#limits).
 
-`start-cr` runs only when you mention it; Codex never starts it on its own from a request.
+`start-cr` and `$code-review:dismissals`, which looks after dismissed findings, run only when you mention them; Codex never starts them on its own from a request.
 The [headless steps](/plugins/code-review/reference/#headless-steps) `$code-review:cr-prepare`, `cr-scan` and `cr-merge` are mention-only too, for workflows that drive them.
 
 ## How it works

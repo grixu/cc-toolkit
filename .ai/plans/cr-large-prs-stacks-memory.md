@@ -187,7 +187,8 @@ The rate is repeated in three market files on purpose: the rates diverge in Janu
   when the merge judges it the same point.
 - [x] **Who can silence what.** Entries are read from the base commit, so a pull request cannot silence
   its own review. The one exception: an entry the user recorded through `/start-cr` on this branch,
-  remembered in the unit 4 store, works in that user's local runs.
+  remembered in the unit 4 store, works in that user's local runs. (Changed: an entry renewed through
+  `/code-review:dismissals` counts the same way.)
 - [x] **Index.** New `scripts/dismissals.mjs` builds it on each run and hands the merge only the entries
   for files in scope. (Changed: also for a file outside the change that a lens cites.) It is not committed: a shared index file would conflict between branches.
 - [x] **Clean-up.** An entry stops working when its file or anchored code is gone, its rule no longer

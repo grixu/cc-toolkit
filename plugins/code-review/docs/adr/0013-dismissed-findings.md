@@ -22,13 +22,16 @@ finding back.
 checked by the script, so no model can be talked out of them. Whether two findings make the same point is a judgment.
 
 - `security` and `spec` are never dismissed.
+- Neither is a finding under a rule named after a secret, a password or a token, whatever its family: the entry would
+  copy the line into a second committed file.
 - `correctness`, `regressions`, `coherence` and `assumptions` hold only while the cited lines are unchanged. The
   same line can be right in one function and wrong in its next version.
 - Every other family also holds when the code moved on and the finding makes the same point.
 - For `standards` and `hookify` the script cannot check that the rule still exists, because the project owns the rules.
 
 **The code is a hash, not a copy.** An entry holds the first cited line to show a reader, and per cited range the
-number of its lines and a hash of them without whitespace. Line numbers only pick the nearest of several equal places.
+number of its lines, a hash of them without whitespace, and which of how many equal copies it was. When the number of
+copies changes, the entry counts as changed: a guess at the nearest copy could silence a finding nobody dismissed.
 
 **The file name is the id.** We planned an `id` field too. Two sources of one name can disagree.
 
@@ -37,7 +40,8 @@ the side-channels, so a dismissed primary finding counts in `P` and an earlier o
 
 **What stays open.** When an entry expires on a file that did not change, a review of only what is new does not judge
 that file, so the finding does not return by itself. The report names the expired entry whenever its file is in the
-change, and a review of everything judges it again.
+change, and a review of everything judges it again. An entry that is not on the base yet is forgotten with the branch's
+review history, which is deleted after 60 days without a review. Then the finding returns.
 
 ## Considered
 

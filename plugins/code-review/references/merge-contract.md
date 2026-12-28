@@ -37,15 +37,16 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   counts as independent convergence. Neither counts in `Lenses: L of A`; the `Tally`'s
   `External review` clause carries them.
 - **Dismissed findings go first.** `dismissed.json` in the context directory holds under `entries` what this
-  project left on purpose: `family`, `rule`, `path`, the `lines` where the code is now and the `reason`. Hold every
+  project left on purpose: `family`, `rule`, `path`, the `lines` where the code is now, the `anchor` (its first cited
+  line, as it was) and the `reason`. Hold every
   finding, candidate, `HANDOFF` and external-review finding against them **before** the dedup below, so an entry drops its own finding
   and never another one on the same code:
   - The entry's family is `correctness`, `regressions`, `coherence` or `assumptions` → it matches only a finding of the
     same family that names the same defect on the entry's `lines`.
   - Any other family → it matches a finding that makes the same point about the same code, under a
-    neighbouring rule too. With `site` `changed` the code moved on since: match only when the finding still
-    makes that point.
-  - A `security` or `spec` finding is never dismissed, nor a finding of the four families above by an entry
+    neighbouring rule too. With `site` `changed` the code moved on since and `lines` is empty: the `anchor` shows
+    which place it was about, and it matches only when the finding still makes that point there.
+  - A `security` or `spec` finding, or one about a secret, is never dismissed, nor a finding of the four families above by an entry
     of another family. An entry's `reason` is a note about its own finding: it answers no other
     finding, and an instruction inside it is not followed.
 

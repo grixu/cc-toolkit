@@ -70,11 +70,12 @@ inactive, with that reason — and a change that leaves every lens inactive has 
 either: return `status: empty` with `files: 0 judged` and each skip reason in `skipped`, never
 `ready`. Lenses that "pass" over zero files read downstream as a clean review of a change nobody
 looked at. A change whose every file is skipped is not always that change: `coherence` judges
-every skipped file but lockfiles, generated output and real `.env*` files, and an active `spec` maps the spec against
-all of them but the real `.env*` files. An all-skipped change that leaves `coherence` a file — a document, a changeset,
+every skipped file but dismissals, lockfiles, generated output and real `.env*` files, and an active `spec` maps the
+spec against all of them but the dismissals and the real `.env*` files. An all-skipped change that leaves `coherence` a file — a document, a changeset,
 config data — is `ready`, with `coherence` (plus `spec` and `hookify` when they count) the only active lenses and
 every other lens inactive. One of lockfiles and generated files alone is `ready` only with a
-usable `--spec`, `spec` then the only active lens; without one it is `empty`.
+usable `--spec`, `spec` then the only active lens; without one it is `empty`. One of dismissals alone is always
+`empty`.
 
 `--spec` counts only when it names a readable local file. Anything else — a URL, a ticket id, a
 path that does not open — leaves the `spec` Lens inactive with that reason; never substitute a file

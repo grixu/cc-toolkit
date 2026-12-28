@@ -36,7 +36,7 @@ $code-review:start-cr [--base <ref>] [--pr <n>] [--spec <path>] [--since-last | 
 Argumenty znaczą to samo co w [`/code-review:start-cr`](/pl/plugins/code-review/reference/#argumenty-start-cr).
 `--pr` potrzebuje dostępu do sieci; zobacz [Ograniczenia](#ograniczenia).
 
-`start-cr` uruchamia się tylko wtedy, gdy go wywołasz; Codex nie odpala go sam na podstawie prośby.
+`start-cr` i `$code-review:dismissals`, który zarządza odrzuconymi uwagami, uruchamiają się tylko wtedy, gdy je wywołasz; Codex nie odpala ich sam na podstawie prośby.
 [Kroki bez interakcji](/pl/plugins/code-review/reference/#kroki-bez-interakcji) `$code-review:cr-prepare`, `cr-scan` i `cr-merge` też działają tylko po wywołaniu, dla workflowów, które nimi sterują.
 
 ## Jak to działa

@@ -157,12 +157,12 @@ Scanner's `<files>` is cut from this one list in Step 2b, and all of them get th
     `--base <alternate.ref>` — do not report "nothing to review" over it. With no
     `alternate`, tell the user there is nothing to review and **stop**;
   - exactly one non-zero → use that scope automatically;
-  - both non-zero, but every file on one side is a lockfile or generated output — the skipped
-    files `${CLAUDE_PLUGIN_ROOT}/references/scope.md` keeps from `coherence` too → use the other
+  - both non-zero, but every file on one side is a lockfile, generated output or a dismissal — the
+    skipped files `${CLAUDE_PLUGIN_ROOT}/references/scope.md` keeps from `coherence` too → use the other
     side without asking: a question whose one answer grades nothing only holds the review up. Say
     which side you review in one line, and name the other side's files once in the report, in the
     `Tally`'s `Skipped:` clause (`pnpm-lock.yaml (uncommitted, skipped kinds)`), and in the
-    context directory's `skipped`. This does not hold when a spec is active — `--spec` resolved
+    context directory's `skipped`. Unless that side holds dismissals alone, this does not hold when a spec is active — `--spec` resolved
     to a readable file, or that side holds a document the spec offer below would make: the `spec`
     Lens reviews lockfiles and generated output too, so every answer grades something. Ask as below. A side of
     other skipped files (Markdown, JSON, YAML, plain text) is never picked away: `coherence`
@@ -718,7 +718,7 @@ review findings". A hook that rejects a commit is reported with its output, neve
 with `--no-verify`.
 
 **Then offer to dismiss what was left**, when a finding was left that can be: one with a rule of its own and lines
-in a file, outside `security` and `spec`. Skip this in an auto run. A finding the user did not pick is only
+in a file, outside `security`, `spec` and rules about secrets. Skip this in an auto run. A finding the user did not pick is only
 left, never dismissed, until they name it here. Ask **one** `AskUserQuestion`: its text lists those findings,
 numbered, as `path:L<lines> — rule` (above ten, the ten graded highest, and the number of the others),
 and says that a dismissed one stays out of later reviews for 180 days. Two options: **Keep them all open

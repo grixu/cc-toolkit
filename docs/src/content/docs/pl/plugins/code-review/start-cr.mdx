@@ -203,13 +203,13 @@ Podsumowanie wymienia zrobione commity i każdą zatwierdzoną poprawkę, któr�
 Gdy poprawka usuwa sekret ze źródeł, sam sekret nadal jest ważny. Jego rotacja to twój krok; review tego nie zrobi.
 :::
 
-### Odrzucenie uwagi na stałe
+### Odrzucenie uwagi
 
 Uwaga, którą zostawisz, wraca w następnym review. Żeby ucichła, odpowiedz na pytanie po poprawkach: wskaż uwagę i napisz, dlaczego kod jest w porządku.
 Review zapisuje decyzję w osobnym pliku w `.ai/code-review/dismissed/`, razem z twoim powodem, i commituje go, chyba że poprawki mają zostać bez commita.
 
 - **Kogo obejmuje.** Od razu twoje własne review tego brancha, a po scaleniu pliku do brancha bazowego review wszystkich. Plik dodany albo zmieniony w pull requeście nie działa na review tego pull requestu, więc nikt nie uciszy review własnej zmiany.
-- **Co można odrzucić.** Wszystko poza uwagami `security` i `spec`. Uwaga `correctness`, `regressions`, `coherence` albo `assumptions` jest odrzucona tylko tak długo, jak długo wskazany w niej kod się nie zmieni.
+- **Co można odrzucić.** Wszystko poza uwagami `security` i `spec` oraz uwagami z reguł projektu, które mają w nazwie sekret, hasło albo token (`secret`, `password`, `token`). Uwaga `correctness`, `regressions`, `coherence` albo `assumptions` jest odrzucona tylko tak długo, jak długo wskazany w niej kod się nie zmieni.
 - **Na jak długo.** Na 180 dni. Gdy wpis przestaje działać, review go wymienia i podaje powód.
 
 Odrzucona uwaga nie znika. Przechodzi do `Not flagged` z nazwą swojego pliku, a `Tally` liczy ją jako `Dismissed earlier`. Soczewki nigdy nie widzą tej listy, więc nadal szukają tego samego problemu w innych miejscach.

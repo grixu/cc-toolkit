@@ -47,7 +47,7 @@ Every rule below carries its **Flag** conditions, a **Suggested fix**, and a
   the files the scope resolution skipped included, since a workflow, a manifest or a doc
   is often what a requirement describes: map requirements against all of them, but grade
   no craft in a skipped file. Real env files (every `.env*` but `.env.example`,
-  `.env.sample`, `.env.template`, `.env.dist`) are not in it. You never go looking for a spec yourself and never
+  `.env.sample`, `.env.template`, `.env.dist`) and dismissals are not in it. You never go looking for a spec yourself and never
   treat another document as "the spec": an empty `<spec>` slot is one line saying so,
   never a guess.
 - **A spec focus narrows what you enumerate.** When the `<spec>` slot carries focus codes
