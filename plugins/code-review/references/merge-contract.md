@@ -17,7 +17,11 @@ Every path in this file is relative to the directory it sits in, the plugin's `r
   anything: it is a lens that did not deliver, however clean its findings list looks. One that
   reads `files judged: <K> of <M>` with `K` below `M` delivered in part: merge it, and name the
   lens with its `K of M` in the `Tally`'s lens clause, so a lens that skipped files never reads
-  as one that judged them all. A header that ends `· search blocked: <what>` delivered too, but
+  as one that judged them all. When `scope.json` has `parts`, the header is the lens's word and the
+  receipts are the measurement: run
+  `node ../scripts/check_coverage.mjs --context <dir>` once and take the numbers from it. A lens
+  with `missing_parts` or `cut` files is partial, whatever its header says, and is named with its
+  lines read. When the command fails, or there are no `parts`, use the headers. A header that ends `· search blocked: <what>` delivered too, but
   its repo-wide sweep did not run: name the lens and what it could not search in the same
   clause, so a review that never looked beyond the diff does not read as one that found the
   repo clean.
@@ -344,7 +348,7 @@ each when one is a real problem with no rule to land on; omit when empty>
 **Spec met:**
 - <spec path>:L<lines> — "<short quote>" → <path>:L<lines>
 
-**Tally:** N quality findings (H high · M medium · K nit) · C comments (X remove · Y rewrite · Z move · V add · W keep) · F files. Lenses: L of A (skipped: <lens> — <reason>; partial: <lens> — <K> of <M> files; search blocked: <lens> — <what>). External review: <id>, … · skipped: <id> — <reason>; …. Spec: R of T requirements met. Change types: <backend> — <typed> of <of> source files typed. Skipped: <files + reason>.
+**Tally:** N quality findings (H high · M medium · K nit) · C comments (X remove · Y rewrite · Z move · V add · W keep) · F files. Lenses: L of A (skipped: <lens> — <reason>; partial: <lens> — <K> of <M> files; search blocked: <lens> — <what>). Lines: <X> of <Y> changed lines read by every lens that owns them. External review: <id>, … · skipped: <id> — <reason>; …. Spec: R of T requirements met. Change types: <backend> — <typed> of <of> source files typed. Skipped: <files + reason>.
 ```
 
 A filled-in report reads like this:
@@ -378,7 +382,7 @@ Reconciliation: 4 handoffs + 2 candidates → 3 merged · 1 own bullet · 0 boy-
 - docs/checkout-spec.md:L12 — "The receipt shows the order number and the date …" → src/checkout/receipt.ts:L12
 - docs/checkout-spec.md:L16 — "Prices are rounded to two decimals" → src/money/round.ts:L4 (already there)
 
-**Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 13 of 14 (skipped: hookify — no hookify rule files). Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
+**Tally:** 5 quality findings (3 high · 1 medium · 1 nit) · 8 comments (1 remove · 0 rewrite · 0 move · 1 add · 6 keep) · 3 files. Lenses: 13 of 14 (skipped: hookify — no hookify rule files). Lines: 214 of 214 changed lines read by every lens that owns them. Spec: 4 of 5 requirements met. Skipped: pnpm-lock.yaml (lockfile).
 </example>
 
 **The skeleton is the whole report.** It has no other sections: no `### Findings`
@@ -456,7 +460,10 @@ Rules for filling it in:
   every Lens the lens set names, active or inactive — with each skipped Lens
   and its lens-set reason in the parenthesis (`skipped: performance — no executable
   code; spec — no spec named`), and each lens that judged only part of its files after them
-  (`partial: security — 3 of 5 files`); drop the parenthesis when every Lens ran in full. The
+  (`partial: security — 3 of 5 files`, or measured, `partial: security — 812 of 1,140 lines`); drop
+  the parenthesis when every Lens ran in full. After it comes `Lines: X of Y changed lines read by
+  every lens that owns them`, the coverage check's own `lines`, or `Lines: not measured — <reason>`
+  when the change was not cut into parts or the check failed. The
   external reviews are in neither `L` nor `A`: when `lenses.active` holds a `codex` or an `omp`
   entry, add one `External review:` clause naming each delivered one, `codex` before `omp`, then
   `skipped:` once (after a ` · ` when one was delivered), followed by one `<id> — <reason>` item

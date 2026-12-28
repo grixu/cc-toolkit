@@ -13,7 +13,7 @@ The review runs the same lenses and the same rules as in Claude Code, with the l
 
 ## Install
 
-The plugin was tested on codex-cli 0.165.0, and needs the same `git` and `python3` as in Claude Code.
+The plugin was tested on codex-cli 0.165.0, and needs the same `git` and `python3` as in Claude Code, plus the optional `node`.
 From your shell:
 
 ```sh

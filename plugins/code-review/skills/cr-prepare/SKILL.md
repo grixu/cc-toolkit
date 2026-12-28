@@ -36,7 +36,7 @@ Guess nothing.
 Read every file this skill names — `scope.md`, `review-setup.md`, each convention and standards
 file — with the `Read` tool, one call per file. A `cat` chain through `Bash` is no substitute:
 under zsh a separator such as `echo =====` aborts the whole chain, and joined output past a size
-is truncated. `Bash` is for `git` and the scope script.
+is truncated. `Bash` is for `git` and the two bundled scripts.
 
 ## 1. Resolve the scope
 
@@ -135,6 +135,16 @@ same entry with `"lens": "omp"` — only when that list is not empty, and never 
 `empty` change `ready`. On `status: empty`, write `scope.json` with empty lists and the `alternate` object
 the script returned, so the caller can read what you saw.
 
+**Cut the change into parts** as the last write, when the status is `ready`:
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/change_parts.mjs --context <dir>
+```
+
+It writes `parts/` and `parts.json`, and adds the part numbers and line counts to `scope.json`; change
+neither by hand. A failure, or no `node`, leaves `scope.json` as you wrote it and the review runs
+without parts: say why on the `parts:` line below.
+
 ## 4. Return
 
 End this skill with this block and nothing after it. The block closes this skill, not the turn: when the prompt that invoked it names further steps, carry them out after it.
@@ -146,6 +156,7 @@ base: <resolved base> · diff_args: <…>
 files: <N> judged · <S> skipped
 active: <lens, lens, …>
 inactive: <lens — reason; …>
+parts: <P> · changed lines: <L> — or: none (<reason>)
 ```
 
 On `empty`, add `alternate: <ref> — <count> files` when the script returned one, or

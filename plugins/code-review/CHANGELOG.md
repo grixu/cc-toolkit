@@ -11,9 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `.html`, `.svelte` and `.astro` files are now judged by every lens, and style sheets (`.css`, `.scss`, `.sass`,
   `.less`) by every lens except tests, objects & patterns and performance. Generated HTML is skipped.
+- The change is cut into numbered parts that each fit one read, so a scanner no longer gets a diff whose middle the
+  harness cut out. Each part ends with a receipt code the scanner copies into its output, and a scanner that missed a
+  part reads it before it finishes.
+- The report's `Tally` says how many changed lines every lens that owns them has read, measured from the receipts. A lens
+  that missed lines is named as partial. This needs `node`; without it the review runs as before and says `not measured`.
 
 ### Changed
 
+- A renamed file is reviewed as the lines that changed. Before, a scanner saw the whole file as added.
 - A changed file of a type the plugin does not know is always skipped with the reason `unlisted type` and named in the
   report. Before, each review decided for itself. `.sql` and `.prisma` files are now on the skip list by name.
 

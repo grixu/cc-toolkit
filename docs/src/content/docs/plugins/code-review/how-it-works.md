@@ -125,6 +125,18 @@ The scanner invokes the `cr-scan` skill, reads its lens's rules file, judges the
 Separate scanners are the point.
 Each reads the change on its own, so when several land on the same code, that agreement means something.
 
+### How it reads a large change
+
+A tool call returns only so much text, and a long diff can lose its middle without a word.
+So the review first cuts the change into numbered parts of at most 24,000 characters, and each lens reads every part that holds one of its files.
+
+Each part ends with a random receipt code, which the scanner copies into its output.
+A script compares the codes before the merge, and the report's `Tally` gives the result: `Lines: 3,410 of 3,410 changed lines read by every lens that owns them`.
+A scanner that missed a part goes back to read it. If it still falls short, the `Tally` names that lens as partial.
+
+A receipt shows that the end of a part reached the scanner, not how closely it read the lines.
+The scripts need `node`. Without it, scanners read the diff file by file and the `Tally` says `not measured`.
+
 ## Conventions suppress, standards generate
 
 Before any lens runs, the review reads your project's own rules.
@@ -176,7 +188,7 @@ Before the first edit, the report and your selection go to a file in the session
 
 | Path | What it holds |
 |---|---|
-| context directory, in the session's scratch directory | `scope.json` (files, kinds, base, lens set), `conventions.md`, `standards.md`, and one `<lens>.md` per scanner. |
+| context directory, in the session's scratch directory | `scope.json` (files, kinds, base, lens set), `conventions.md`, `standards.md`, the change in `parts/` with its index `parts.json`, and one `<lens>.md` per scanner. |
 | report file, in the session's scratch directory | The rendered report, your selection and a mark on each fix as it lands. |
 | `<repo>.worktrees/cr-pr-<number>` | With `--pr`, when your checkout isn't at the pull request's head. Remove it with `git worktree remove`. |
 | draft review file | In reviewer mode, the request body for the GitHub review, kept when you choose not to post it. |

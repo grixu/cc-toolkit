@@ -222,6 +222,12 @@ test('four judged files keep one scan agent per lens', async () => {
   assert.deepEqual(r.callsMatching(/^cr:.*:review:/).map((c) => c.label), ['cr:app:feat-x:review:simplicity', 'cr:app:feat-x:review:security'])
 })
 
+test('three judged files too large for one reader keep one scan agent per lens', async () => {
+  const large = { ...prepReady(['simplicity', 'security'], 3), parts: 3 }
+  const r = await run(implementArgs(), [['cr-prep:app:feat-x:review', large]])
+  assert.deepEqual(r.callsMatching(/^cr:.*:review:/).map((c) => c.label), ['cr:app:feat-x:review:simplicity', 'cr:app:feat-x:review:security'])
+})
+
 test('every scan runs as the code-review scanner agent, prepare and merge do not', async () => {
   const wide = await run(implementArgs(), [])
   const list = await run(implementArgs(), [['cr-prep:app:feat-x:review', prepReady(['simplicity', 'security'], 2)]])

@@ -56,7 +56,7 @@ edits, and a split needs a baseline that fails for a reason the split fixes.
 
 ## Unit 2: bounded reads with proof (item 1)
 
-- [ ] New `scripts/change_parts.mjs --context <dir>`, run by `/start-cr` Step 2b and `cr-prepare` after
+- [x] New `scripts/change_parts.mjs --context <dir>`, run by `/start-cr` Step 2b and `cr-prepare` after
   `scope.json` is written. It writes `parts/001.diff` and so on, each at most 24,000 characters:
   - it covers every file some lens owns, including the docs and config that only `coherence`, `spec` and
     `hookify` read, with removed lines. Real `.env` files, lockfiles and generated output are never
@@ -67,19 +67,24 @@ edits, and a split needs a baseline that fails for a reason the split fixes.
     corrected `@@` header;
   - untracked files and named paths are rendered as added lines, so every mode reads the same way;
   - a single line above the limit is cut, and the file is reported as partial.
-- [ ] `scope.json` gains `added` and `removed` per file, and a `parts` list (number, files, lines).
-- [ ] Each part ends with a random receipt code. The codes also sit in `receipts.json`, which scanners
+  - Changed: a change that fits one part stays one part whatever its lenses; lines over 1,800 characters
+    are wrapped, since `Read` cuts them; lockfiles read only by `spec` and binaries are listed in
+    `outside_parts`.
+- [x] `scope.json` gains `added` and `removed` per file, and a `parts` list (number, files, lines).
+  Changed: `scope.json` holds the part count and the part numbers per lens; files and lines sit in `parts.json`.
+- [x] Each part ends with a random receipt code. The codes also sit in `parts.json` (planned as `receipts.json`), which scanners
   are told not to open. A scanner lists the codes it saw in its output.
-- [ ] `cr-scan`: read every part that holds one of your files, one part per call, never through `grep`
+- [x] `cr-scan`: read every part that holds one of your files, one part per call, never through `grep`
   or `head`. Reading whole files for context stays as it is.
-- [ ] New `scripts/check_coverage.mjs`, run before the merge: compares codes and replaces the
+- [x] New `scripts/check_coverage.mjs`, run before the merge: compares codes and replaces the
   self-reported `N of M` with measured files and lines. A lens below 100% is sent back once for the
-  missing parts only; if it stays short, the `Tally` names it as partial.
-- [ ] `Tally` gains `Lines: X of Y changed lines read by every lens that owns them`.
-- [ ] fd3 `implement-run.js`: the one-scanner shortcut now needs at most 3 files **and** at most 2 parts.
+  missing parts only; if it stays short, the `Tally` names it as partial. Changed: the scanner runs the
+  check itself and closes its gap once, so `/start-cr`, fd3 and Codex need no second dispatch.
+- [x] `Tally` gains `Lines: X of Y changed lines read by every lens that owns them`.
+- [x] fd3 `implement-run.js`: the one-scanner shortcut now needs at most 3 files **and** at most 2 parts.
   `cr-prepare` returns the part count. Three files of 3,000 lines pass today.
-- [ ] `merge-contract.md` and `cr-merge`: the merge reads the same parts.
-- [ ] Tests: `node --test` for packing, hunk splitting, renames, deletions, untracked files and
+- [x] `merge-contract.md` and `cr-merge`: the merge reads the same parts.
+- [x] Tests: `node --test` for packing, hunk splitting, renames, deletions, untracked files and
   over-long lines; add the step to `code-review-scripts.yml`.
 - [ ] Eval: rerun both unit 0 cases. **Pass:** every lens receives at least 99% of its lines, `coherence` on
   the docs change included; no lens reports a code whose part its transcript never received; and

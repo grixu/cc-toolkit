@@ -31,6 +31,7 @@ O tym, które ruszają, decydują zmiana i spec; zobacz [Jak to działa](/pl/plu
 |---|---|
 | `git` | Zmiana jest czytana z gita. |
 | `python3` | Dołączony skrypt `get_changes.py` znajduje zmienione pliki i ustala bazę. |
+| `node` | Opcjonalnie. Dzieli zmianę na części i mierzy, ile z niej przeczytała każda soczewka. Bez niego `Tally` mówi `Lines: not measured`. |
 | Narzędzie `Agent` | Każda soczewka działa jako osobny subagent. Bez niego `start-cr` mówi o tym, zanim cokolwiek zrobi. |
 | `gh` | Tylko dla `--pr` i do wykrycia, że bieżący branch to cudzy otwarty pull request. |
 
@@ -97,7 +98,7 @@ Są ukryte w menu `/` i nie są do ręcznego uruchamiania.
 
 | Skill | Argumenty | Zapisuje |
 |---|---|---|
-| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]]` | `scope.json`, `conventions.md`, `standards.md` |
+| `code-review:cr-prepare` | `--base <ref> --out <dir> [-C <checkout>] [--spec <path> [--spec-focus <codes>]]` | `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` |
 | `code-review:cr-scan` | `--lens <lens>[,<lens>…] --context <dir>` | `<lens>.md` na każdą soczewkę |
 | `code-review:cr-merge` | `--context <dir>` | `cr-report.md` |
 
@@ -124,7 +125,7 @@ Pusta zmiana albo soczewka, która się nie zgłosiła, wraca jako status, nigdy
 
 | Plik | Kto zapisuje | Gdzie |
 |---|---|---|
-| `scope.json`, `conventions.md`, `standards.md` | `start-cr` albo `cr-prepare` | katalog kontekstu |
+| `scope.json`, `conventions.md`, `standards.md`, `parts/`, `parts.json` | `start-cr` albo `cr-prepare` | katalog kontekstu |
 | `<lens>.md` | każdy scanner, przez `cr-scan` | katalog kontekstu |
 | `cr-report.md` | `cr-merge` | katalog kontekstu |
 | plik raportu i wyboru | `start-cr`, przed stosowaniem poprawek | katalog roboczy sesji |

@@ -125,6 +125,18 @@ Scanner wywołuje skill `cr-scan`, czyta plik reguł swojej soczewki, ocenia zmi
 Osobne scannery to sedno.
 Każdy czyta zmianę niezależnie, więc gdy kilka trafia w ten sam kod, ta zgodność coś znaczy.
 
+### Jak czyta dużą zmianę
+
+Jedno wywołanie narzędzia zwraca ograniczoną ilość tekstu, a długi diff może po cichu stracić środek.
+Dlatego review najpierw dzieli zmianę na numerowane części po najwyżej 24 000 znaków, a każda soczewka czyta wszystkie części, w których są jej pliki.
+
+Każda część kończy się losowym kodem potwierdzenia, który scanner przepisuje do swojego wyniku.
+Przed scaleniem skrypt porównuje kody, a `Tally` raportu podaje wynik: `Lines: 3,410 of 3,410 changed lines read by every lens that owns them`.
+Scanner, który pominął część, wraca, żeby ją przeczytać. Jeśli nadal czegoś brakuje, `Tally` oznacza tę soczewkę jako niepełną.
+
+Kod pokazuje, że koniec części dotarł do scannera, a nie to, jak uważnie przeczytał linie.
+Skrypty wymagają `node`. Bez niego scannery czytają diff plik po pliku, a `Tally` mówi `not measured`.
+
 ## Konwencje wyciszają, standardy tworzą uwagi
 
 Zanim ruszy jakakolwiek soczewka, review czyta reguły twojego projektu.
@@ -176,7 +188,7 @@ Przed pierwszą edycją raport i twój wybór trafiają do pliku w katalogu robo
 
 | Ścieżka | Co zawiera |
 |---|---|
-| katalog kontekstu, w katalogu roboczym sesji | `scope.json` (pliki, rodzaje, baza, zestaw soczewek), `conventions.md`, `standards.md` i jeden `<lens>.md` na scanner. |
+| katalog kontekstu, w katalogu roboczym sesji | `scope.json` (pliki, rodzaje, baza, zestaw soczewek), `conventions.md`, `standards.md`, zmianę w `parts/` z indeksem `parts.json` i jeden `<lens>.md` na scanner. |
 | plik raportu, w katalogu roboczym sesji | Złożony raport, twój wybór i znacznik przy każdej poprawce, gdy wchodzi. |
 | `<repo>.worktrees/cr-pr-<number>` | Przy `--pr`, gdy checkout nie stoi na headzie pull requesta. Usuń go przez `git worktree remove`. |
 | plik szkicu review | W trybie reviewera treść żądania do review na GitHubie, zostawiona, gdy wybierzesz brak publikacji. |

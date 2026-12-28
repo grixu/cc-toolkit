@@ -23,7 +23,8 @@ the reason. Those two are the only `error` cases: nothing after them changes `st
 Read every file this skill names — the contract, `severity.md`, `scope.json`, `conventions.md`,
 each lens file — with the `Read` tool, one call per file. A `cat` chain through `Bash` is no
 substitute: under zsh a separator such as `echo =====` aborts the whole chain, and joined output
-past a size is truncated, so a lens file read that way loses its last entries. `Bash` is for `git`.
+past a size is truncated, so a lens file read that way loses its last entries. `Bash` is for `git` and the
+contract's coverage check.
 
 ## 1. Check that every lens delivered
 
@@ -43,7 +44,8 @@ the contract's external-review clause says.
 Read `${CLAUDE_PLUGIN_ROOT}/references/merge-contract.md` completely and follow it: the **Merge and
 re-grade** half over the lens files, then **Fix risk** to give every kept finding its class, then
 the **Report** half's skeleton. Pre-read the change the way `/start-cr` does while its Scanners
-run — `git -C <checkout> diff <diff_args> -- <path>` per file in `scope.json` — so `(verify)`
+run — every file under `<context>/parts/`, one `Read` each, or without parts
+`git -C <checkout> diff <diff_args> -- <path>` per file in `scope.json` — so `(verify)`
 resolution and the fix checks read the code, not the lens's account of it; the file-growth check
 runs here too. Its `Conventions` line comes from `conventions.md`, the `Tally`'s lens count and
 skipped reasons and `Change types` clause from `scope.json`, and its `External review` clause from `codex.md` and `omp.md`.
@@ -60,7 +62,7 @@ included, in the report's order:
 ```
 status: merged | incomplete | error
 report: <context>/cr-report.md | none (<reason>)
-lenses: <L> of <A> (skipped: <lens — reason; …>; partial: <lens — K of M files; …>)
+lenses: <L> of <A> (skipped: <lens — reason; …>; partial: <lens — K of M files, or lines; …>)
 findings:
 - <severity> · <family> · <rule> · <path>:L<lines> · <safe | structural | report-only> — <the fix, as a clause>
 - comments · R<n> · <VERDICT> · <path>:L<line> · <safe | structural | report-only> — <the fix>
