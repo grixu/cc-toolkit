@@ -62,7 +62,7 @@ code are both doc-drift. When the stale side is read at runtime, it is `contract
   TOML, JSON (`package.json` too), env templates (`.env.example`, `.env.sample`,
   `.env.template`, `.env.dist`), `.sql` migrations, Dockerfiles, compose, Helm, workflows,
   tests. Lockfiles, generated clients, `dist/`, `build/`, `node_modules/`, `*_pb.*`, generated
-  `.d.ts`, minified files, snapshots and real env files (every other `.env*`) are not in it; a
+  `.d.ts`, generated HTML, minified files, snapshots and real env files (every other `.env*`) are not in it; a
   committed generated client or schema is still Grepped as the other side of a
   `contract-drift` whenever the change touches what feeds it. On a change of
   documents alone the code side lives in the repo: Read it there. You grade no craft in

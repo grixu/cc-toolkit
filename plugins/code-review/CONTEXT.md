@@ -14,7 +14,7 @@ One parallel review subagent running exactly one Lens — the `code-review:scann
 _Avoid_: role, reviewer, worker
 
 **Lens**:
-One of the fourteen rule clusters: comments (`R1`–`R14`), readability, naming & module, objects & patterns, simplicity & types, tests, correctness, regressions, security, coherence, assumptions, performance, spec, hookify. Nine sit beyond the craft five: tests (on when test or source files are in scope), correctness, security, coherence and assumptions (always on), regressions (on unless every file was added), and three gated ones — performance (executable source files in scope), spec (a spec file named — `--spec <path>`, or the one the diff carries, accepted by the user), hookify (hookify rule files in the checkout's `.claude/`). Comments is a Lens like any other, not a special case. No Lens has a standalone skill: every one runs through a Scanner.
+One of the fourteen rule clusters: comments (`R1`–`R14`), readability, naming & module, objects & patterns, simplicity & types, tests, correctness, regressions, security, coherence, assumptions, performance, spec, hookify. Nine sit beyond the craft five: tests (on when test or source files other than style sheets are in scope), correctness, security, coherence and assumptions (always on), regressions (on unless every file was added), and three gated ones — performance (executable source files in scope), spec (a spec file named — `--spec <path>`, or the one the diff carries, accepted by the user), hookify (hookify rule files in the checkout's `.claude/`). Comments is a Lens like any other, not a special case. No Lens has a standalone skill: every one runs through a Scanner.
 _Avoid_: theme, dimension
 
 **Rules file**:

@@ -122,7 +122,8 @@ and `null` when the session has no such tool or the change has no
 `source` file left once deleted ones are removed. `spec_focus` is `null` when no focus was given or `spec` is `null`. `hookify` is the gate's file
 list when the `hookify` lens is active, and `null` when it is inactive. `files` holds the judged files only. Every lens appears once, active or inactive; an active lens's
 `files` is its own list — the `source` subset for `performance`, the `test` and `source` files
-for `tests`, the whole judged list for
+minus style sheets for `tests`, the judged list minus its `policy` files and style sheets for
+`objects-patterns`, the whole judged list for
 `security` and `assumptions`, the whole judged list plus every skipped path but real `.env*` files (every one but `.env.example`, `.env.sample`, `.env.template` and `.env.dist`) for `spec`, the whole judged list plus
 every skipped path but lockfiles, generated output and real `.env*` files, minus the spec, for `coherence`, the
 same list with the spec kept for `hookify`, and the

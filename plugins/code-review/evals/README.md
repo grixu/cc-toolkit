@@ -23,7 +23,7 @@ evals/
   eval-data.json           # pins the R2 tarball holding cases/, scope-mix/ and comment-track/; push rewrites it
   cases/                   # (from R2) inputs, kept out of fixtures/ (test kind in scope.md); cases/spec-conformance/ and cases/standards/ are multi-file
   scope-mix/               # (from R2) eval-19 input, kept out of fixtures/ so its paths classify by kind
-  scope-types/             # eval-67 input, synthetic and committed: one file per newly listed type and one unknown type
+  scope-types/             # eval-67 input, synthetic and committed: a sample of the newly listed types (HTML, Svelte, CSS, SQL, a coverage page) and one unknown type
   comment-track/           # (from R2) evals 0–4 inputs, kept out of fixtures/ so R11's test-file bar does not apply
   prompts/headless.txt     # cr-prepare → cr-scan × N → cr-merge, in that order — headless track
   prompts/headless-prepare.txt # cr-prepare alone — eval-22

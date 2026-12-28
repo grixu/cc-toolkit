@@ -5,7 +5,7 @@ description: >-
   correctness, regressions, security, coherence, assumptions, performance, spec, hookify) in parallel over a change and merges them
   into one per-file report. Lenses are gated by the input, never by the user:
   correctness, security, coherence and assumptions are always on, regressions unless the change only
-  adds files, tests unless the change has no test or source file,
+  adds files, tests unless the change has no test or source file besides style sheets,
   performance only when executable source files are in scope,
   spec only when a spec file is named — by `--spec <path>`, or by the user accepting
   the one the diff itself carries — and hookify only when the project keeps hookify rule
@@ -31,8 +31,8 @@ and only for what the user picks, or what the apply level below picks for them.
 This command is **explicit invocation only**; it is never auto-triggered. There
 is no lens selection — which Lenses run is decided by the input in Step 2b, never by
 user choice: the five craft Lenses, `tests`, `correctness`, `regressions`, `security`, `coherence`
-and `assumptions` always run (`objects & patterns` except over infrastructure code alone, `tests`
-except when the change has no test or source file, `regressions` except when it only adds files), `performance` runs
+and `assumptions` always run (`objects & patterns` except over infrastructure code and style sheets alone, `tests`
+except when the change has no test or source file besides style sheets, `regressions` except when it only adds files), `performance` runs
 when executable source is in scope, `spec` when a spec file is named, `hookify` when the
 checkout carries hookify rule files. The two **external reviews**, `codex` and `omp`, are not
 Lenses: each rides the lens-file channel, gated by its own setting (`collegium_run`, `omp_run`) and

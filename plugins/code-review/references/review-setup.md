@@ -109,7 +109,7 @@ files (every `.env*` but `.env.example`, `.env.sample`, `.env.template` and `.en
 real one in the change `spec` and `coherence` may only Grep for key names, never Read); `coherence`
 gets the full resolved list plus every skipped file except lockfiles, generated output (a
 generator's `.d.ts`, `*_pb.*`, anything under `dist/`, `build/`, `node_modules/`, minified files,
-snapshots) and real env
+snapshots, the generated HTML `scope.md` skips) and real env
 files, and minus the active spec,
 which is `spec`'s alone; `hookify` gets the same list as `coherence` with the active spec kept,
 since a rule may target any file the change wrote; every other Lens gets the resolved list minus its

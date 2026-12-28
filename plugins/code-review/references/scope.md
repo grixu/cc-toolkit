@@ -107,7 +107,7 @@ These consumers depend on this list:
 - the **`coherence` lens** receives the whole change too — every judged file, `policy`
   files included, plus every skipped file except lockfiles, generated output (a
   generator's `.d.ts`, `*_pb.*`, anything under `dist/`, `build/`, `node_modules/`, minified
-  files, snapshots) and real
+  files, snapshots, the generated HTML *Skip* describes) and real
   env files — every `.env*` but the templates `.env.example`, `.env.sample`, `.env.template`
   and `.env.dist` — and minus the active spec: a doc, a changeset, a migration or a compose
   file is one side of the seam it judges. A real env file in the change is never Read; the lens
@@ -168,9 +168,9 @@ counterpart, clear it in one line instead of inventing findings to fit it.
 
 A family that *does* have a counterpart stays in play — `naming`, `comments`,
 `readability`, and duplication (`over-complex`) apply almost everywhere. Clear a family
-or a rule on language grounds only, never a whole lens — the one exception is `objects
-& patterns` over a list of `iac` files alone, which the lens set makes inactive because
-both its families are N/A there. The Step 2 conventions note
+or a rule on language grounds only, never a whole lens — the exceptions are the ones the lens set makes itself: `objects &
+patterns` never receives a style sheet and is inactive over `iac` files alone, and `tests` and
+`performance` never receive a style sheet, because their families are N/A there. The Step 2 conventions note
 names an N/A rule the same way it names an N/A family, so the owning Scanner clears it
 in one line.
 

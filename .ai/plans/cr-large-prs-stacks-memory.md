@@ -50,7 +50,7 @@ edits, and a split needs a baseline that fails for a reason the split fixes.
   1,135 saved scopes: `.sql` skipped 506 times and judged 8, `.prisma` skipped 283 of 283; both are now on
   the skip list by name.
 - [x] Update `review-setup.md` (lens lists), `rules/performance.md`, `start-cr.md` and `CONTEXT.md`.
-  `scanner-contract.md` and `cr-prepare` needed no change: they take the lists from `scope.md`.
+  `scanner-contract.md` and `cr-prepare` spell the lists out too, so they changed with them.
 - [x] Eval: new eval-67 (`evals/scope-types/`, synthetic and committed) instead of extending eval-19, whose
   fixtures sit in the private R2 archive. eval-19 and eval-67 pass 3 of 3 on Opus 5.6.
 

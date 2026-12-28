@@ -47,9 +47,9 @@ There are fourteen: nine run on any change of code, four depend on the input, an
 | comments | always | Comments that narrate the code, cite tickets or other files, contradict or outlive the code, excuse a shortcut, hold a decision that belongs in an ADR, or are missing where a decision needs explaining. |
 | readability | always | Nesting a guard clause would flatten, unnamed magic values, functions doing several jobs, helpers out of reading order. |
 | naming & module | always | Names that hide intent, queries that change state, imports pointing the wrong way, helpers that duplicate one the repository already has. |
-| objects & patterns | always, except on infrastructure code alone | Half-built objects, exposed internal collections, methods on the wrong object, repeated type switches. |
+| objects & patterns | always, except on infrastructure code or style sheets alone | Half-built objects, exposed internal collections, methods on the wrong object, repeated type switches. |
 | simplicity & types | always | Duplication that collapses into one shape, code longer than its idea, needless casts, dead code. |
-| tests | test or source files in the change | Tests that shouldn't exist or that the change made obsolete, tests that mirror the implementation or duplicate another, scenario names that narrate calls, tests that don't check what their name claims or would pass with the new decision reverted, and a security or contract guarantee, rollback path or spec criterion no test reaches. |
+| tests | test or source files in the change, style sheets aside | Tests that shouldn't exist or that the change made obsolete, tests that mirror the implementation or duplicate another, scenario names that narrate calls, tests that don't check what their name claims or would pass with the new decision reverted, and a security or contract guarantee, rollback path or spec criterion no test reaches. |
 | correctness | always | Conditions that pick the wrong branch, unhandled cases, off-by-one bounds, swallowed errors, races, broken call contracts, computations that return the wrong value. |
 | regressions | the change modifies or deletes a file, not only adds new ones | Behavior the removed lines held that the new code drops (a guard, an error status, an accepted input, a side effect, a default), and unchanged callers of a modified function, component or route that now break, read one hop out. |
 | security | always | Secrets in source, injection, missing access checks, unvalidated input, insecure settings, widened access, in code, policies and CI workflows. |
@@ -63,7 +63,7 @@ Table 1. The fourteen lenses and when each runs
 
 ### How the input gates them
 
-- **tests** runs when the change has a test or source file. It reads both kinds, since a source change can leave an old test pointless or a new guarantee untested.
+- **tests** runs when the change has a test or source file other than a style sheet. It reads both kinds, since a source change can leave an old test pointless or a new guarantee untested.
 - **regressions** runs when the change modifies or deletes a file. It is off when every judged file was added, because a new file has no removed lines and no existing callers.
 - **performance** runs when the change has executable source. Tests, test helpers, infrastructure code, style sheets, `.sh` files and `*.config.*` modules don't count.
 - **spec** runs when `--spec` names a readable local file, or when you accept the spec the review found in the change.
