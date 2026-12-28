@@ -162,6 +162,7 @@ evals/
 ├── lib/transcripts.js     # the four session stores, shared by the matcher and replay
 ├── replay.js              # free re-score of recorded runs, compared to the baseline
 ├── replay-baseline.json   # committed golden per-session replay scores
+├── tests/browser.test.mjs # what scripts/browser.sh keeps out of its log
 ├── tests/matcher.test.mjs # synthetic corpus: every past matcher bug, both directions
 ├── fixtures/target-app/   # pristine source of the app under test
 └── .sandbox/              # git-ignored; recreated every run

@@ -189,7 +189,8 @@ Discover the live stack fresh (this is what rots in stored config, so never assu
   seed. Record user ids and expected roles.
 - **Auth** — establish each persona's session once (log in via `agent-browser`, export the
   session cookie for curl; or a token/hook per the app). Store cookie headers as one-line
-  files in `$WORK/secrets/`.
+  files in `$WORK/secrets/`, and a password the browser will type there too: the browser log
+  masks only values it finds in that folder.
 - **Pre-state snapshot** — before the first mutation of any kind, record the baseline the run
   will have to restore *to*: row counts per status, singleton/state rows, which processes and
   ports are up, and what already exists in any user-owned store the app writes to. This is what
@@ -227,7 +228,7 @@ never guessed and never a false FAIL.
 #### 2a. Doctor — is this instance worth driving?
 
 Before deriving suites against the stack, prove it answers the way the brief says it does.
-Doctor is read-only and runs in the main thread, a handful of commands:
+Doctor runs in the main thread, a handful of commands, and is read-only until consent is given:
 
 - **API** — one `GET` per base URL on a route outside the scope under test, asserting the status
   and envelope the brief recorded. One call proves the port, the prefix and the envelope.
@@ -238,11 +239,12 @@ Doctor is read-only and runs in the main thread, a handful of commands:
   a route on its first visit answers slowly once, and a suite meeting that first visit reads it
   as a broken page.
 - **Request shapes** — one request of each shape the suites will send, copied from the brief's
-  patterns character for character: an authenticated `GET`, and a write that must be denied before
-  it changes anything, with the headers the app demands of its own client (`Origin`, CSRF). This
+  patterns character for character: an authenticated `GET` now, and, only in the pass right before
+  dispatch, a write that must be denied, with the headers the app demands of its own client
+  (`Origin`, CSRF). The write waits for step 4 because an app with broken authorization performs it. This
   catches what a plain `GET` cannot: a local hook that refuses the command, a missing header, a
   host the app does not serve. A refused command is a red probe about this machine; report the
-  refusal and ask at step 4, and never reword the command to get past the hook.
+  refusal and ask, at step 4 or right then, and never reword the command to get past the hook.
 - **Fault dependencies** — when a fault suite is planned, each dependency it will perturb is
   running and reachable through the app, so a later "dependency down" observation has a known-up
   baseline.
@@ -548,7 +550,7 @@ with `rm -rf --` and its absolute path typed out literally; a variable in an `rm
 a permission prompt. A run without `RESULTS.md` is one a rerun cannot pick, and the next run's
 tool call removes any `secrets/` a crashed run left behind.
 
-Report: open with **Fix now** — the defects worth fixing before this change ships, worst first, one
+Report: open with "Fix now" — the defects worth fixing before this change ships, worst first, one
 line each with its criterion, its effect on a user and its `since`; or one line saying there are
 none. Lost or corrupted data, money, access and security go there whatever their triage. Then a
 consolidated table per suite (pass/fail/blocked/skipped counts), every FAIL bound
@@ -602,13 +604,15 @@ fix itself may have broken.
 - **Step 5 repeats rows, not suites.** Each executor gets its suite's rows to repeat with the
   recorded command from the previous `evidence/<suite>.md`, and runs that command with only
   `$WORK` and session paths changed; copy the scripts those commands use from the previous
-  `scripts/` first. A row with no recorded command, such as one `BLOCKED` before its suite was
+  `scripts/` first. Runs made before 0.3.0 recorded two forms to translate, not repeat:
+  `-H "Cookie: $(cat <file>)"` becomes `-H "@<file>"`, since the file now holds the whole header, and
+  a bare `agent-browser …` goes through `browser.sh`. A row with no recorded command, such as one `BLOCKED` before its suite was
   dispatched, runs from its `SUITES.md` steps. A check whose route, page or selector no longer
   exists is `ERROR "check stale — run fresh"`, never a `FAIL`. Reproduced findings of the previous
   exploration are rows of suite `R` and repeat like any other; new ones continue the `EXP-<n>`
   numbering. Fault rows still run solo and last.
 - **Step 7 reports the change.** The report's table is `| suite | AC/ref | check | before | now |`,
-  grouped as fixed (now `PASS`), still failing, **broken by the fix** (was `PASS`, now `FAIL`),
+  grouped as fixed (now `PASS`), still failing, broken by the fix (was `PASS`, now `FAIL`),
   new from exploration, and changed (any other move). Say how many passed rows were not repeated
   because the diff does not touch them. `RESULTS.md` keeps the step-7 row format with the current
   verdict, for the rows this run executed only, plus the run id it repeated, so a later `--rerun`

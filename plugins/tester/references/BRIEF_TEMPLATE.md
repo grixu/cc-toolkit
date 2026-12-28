@@ -51,8 +51,8 @@ UI-login only — read into a shell var, never echoed into a table, note, or fil
 | API | `<curl … <base>/<route outside the scope>>` | <200, envelope as above> | gen-1 |
 | session <persona> | `<curl -H "@<header file>" <base>/<current-user route>>` | <returns id …> | gen-1 |
 | request shape: read | `<the curl pattern below, verbatim, on a safe GET>` | <200> | gen-1 |
-| request shape: write | `<the curl pattern below, verbatim, on a write that must be denied>` | <403/401; nothing changed> | gen-1 |
-| UI <route> | `<agent-browser is visible <landmark> --json>` | <true; route warmed> | gen-1 |
+| request shape: write (only right before dispatch) | `<the curl pattern below, verbatim, on a write that must be denied>` | <403/401; nothing changed> | gen-1 |
+| UI <route> | `<bash "$WORK/scripts/browser.sh" main is visible <landmark> --json>` | <true; route warmed> | gen-1 |
 | dependency <name> | `<docker inspect … ; probe through the app>` | <running, reachable> | gen-1 |
 
 A suite runs only on green probes. A red probe is `BLOCKED "doctor: <probe>"` for the suites

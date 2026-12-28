@@ -11,10 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Claude can start `/tester:run` in the main conversation, for example when a project rule asks for it; the consent question stays. In a subagent, which cannot ask, the run stops and hands back the command. The question also lists expectations that neither the spec nor the user stated.
 - `--rerun` now tests the fix: beside the open rows it repeats passed rows whose code changed since the earlier run's commit, explores around the change, and reports what the fix broke. The `runs` tool returns that commit as `previous.head`.
-- Doctor sends one request of each shape the suites use, a read and a write that must be denied, so a local hook or a missing header shows up before dispatch.
+- Doctor sends one request of each shape the suites use, so a local hook or a missing header shows up before dispatch: a read during discovery and, only after the consent question, a write that must be denied.
 - The production gate also reads the names of databases, buckets, queues and key prefixes in the app's configuration, before a backend is started.
 - The report opens with what to fix now, and every `FAIL` says whether it is new, already on the base branch or unknown.
-- `scripts/browser.sh` runs every browser command: it isolates each suite's session and logs the command with its output, leaving out session secrets. Executors no longer write that wrapper themselves.
+- `scripts/browser.sh` runs every browser command: it isolates each suite's session and logs the command with its output. Values kept in `secrets/` are masked, and commands that read or set cookies, storage or credentials are logged without arguments or output. Executors no longer write that wrapper themselves.
 - `scripts/` in the run directory keeps the helper scripts that recorded commands use.
 
 ### Changed
