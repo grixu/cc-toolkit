@@ -1,0 +1,9 @@
+title = "eval cases"
+
+[extend]
+useDefault = true
+
+# Claude Code writes the API's beta header names into every transcript, and the generic key rule takes them for keys.
+[[allowlists]]
+description = "dated API beta header names"
+regexes = ['''^[a-z0-9-]+-20\d{2}-\d{2}-\d{2}$''']
