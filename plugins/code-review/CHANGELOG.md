@@ -44,8 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A renamed file is reviewed as the lines that changed. Before, a scanner saw the whole file as added.
 - On a large change, one cut into more than 6 parts (about 2,000 lines), the merge no longer reads the whole diff before the
-  findings arrive. It opens what each finding cites. On two real pull requests of 4,202 and 6,695 lines that reading filled the context and forced a compaction. Merged
-  again without it, both kept every bug finding and cost 19% and 36% less (one run each).
+  findings arrive. It opens what each finding cites. On two real pull requests of 4,202 and 6,695 lines that reading filled
+  the context and forced a compaction. With only the merge repeated without it, both kept every bug finding and cost 19%
+  and 36% less (one run each). A second full review of the larger one needed no compaction and cost $25.19 instead of
+  $30.10. Its scanners raised a different set of findings, so that run compares cost, not quality.
 - `F files` in the `Tally` is always the number of judged files. Before, some reports counted only the files with a finding.
 - A changed file of a type the plugin does not know is always skipped with the reason `unlisted type` and named in the
   report. Before, each review decided for itself. `.sql` and `.prisma` files are now on the skip list by name.
