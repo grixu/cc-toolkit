@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Claude can start `/tester:run` in the main conversation, for example when a project rule asks for it; the consent question stays. In a subagent, which cannot ask, the run stops and hands back the command. The question also lists expectations that neither the spec nor the user stated.
+- `--rerun` now tests the fix: beside the open rows it repeats passed rows whose code changed since the earlier run's commit, explores around the change, and reports what the fix broke. The `runs` tool returns that commit as `previous.head`.
+- Doctor sends one request of each shape the suites use, so a local hook or a missing header shows up before dispatch: a read during discovery and, only after the consent question, a write that must be denied.
+- The production gate also reads the names of databases, buckets, queues and key prefixes in the app's configuration, before a backend is started.
+- The report opens with what to fix now, and every `FAIL` says whether it is new, already on the base branch or unknown.
+- `scripts/browser.sh` runs every browser command: it isolates each suite's session and logs the command with its output. Values kept in `secrets/` are masked, and commands that read or set cookies, storage or credentials are logged without arguments or output. Executors no longer write that wrapper themselves.
+- `scripts/` in the run directory keeps the helper scripts that recorded commands use.
+
+### Changed
+
+- Sessions are sent with `curl -H "@<file>"`, so a cookie value never enters a command line.
+- A check found to be wrong is corrected, marked and run once more in the same run; a rerun no longer repeats it as recorded.
+- Expected statuses and limits name their source, the spec or the code; without one the check is marked `(spec silent)`.
+- Browser session names carry the run's time, so two runs on one machine do not share a browser.
+
+### Fixed
+
+- Runs no longer stop for approval in bypass mode. Every such prompt found in past runs came from a command line with zsh-only syntax, usually a hand-written logging function, which Claude Code cannot check. Executors now keep Bash calls to a few plain commands and put longer sequences in script files.
+- An exploratory finding the spec is silent on no longer appears under an acceptance criterion. Its row keeps a bare `EXP-<n>` ref; a criterion is named only when the spec decides the case.
+- Run files no longer land in an `undefined/` directory in the user's checkout: the command says that the `runs` tool answers with JSON text and stops on a path that is not absolute.
+- A subagent that starts the stack ends once it is up, so it cannot mistake the run's own shutdown for a crash.
+- Dropped two false statements: that a batch of subagents stays in the foreground, and that executors have the main thread's MCP tools.
+
 ## [0.2.0] - 2026-11-17
 
 ### Added
