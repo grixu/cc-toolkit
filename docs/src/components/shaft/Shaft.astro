@@ -1,0 +1,86 @@
+---
+import PluginSkills from '../PluginSkills.astro'
+import Strip from '../Strip.astro'
+import ShaftImage from './ShaftImage.astro'
+import { href, langOf } from '../../lib/i18n'
+import { installPlugin, lineStyle, pluginByName, pluginPath, stageTitles } from '../../lib/lifecycle'
+import { core } from './order'
+import './shaft.css'
+
+const lang = langOf(Astro.url.pathname)
+---
+
+<div class="shaft">
+  <div class="shaft-track" data-shaft>
+    <div class="shaft-view">
+      <ShaftImage floor="hero" class="shaft-poster" priority />
+      <canvas aria-hidden="true"></canvas>
+    </div>
+
+    <section class="shaft-stop" data-floor="hero">
+      <ShaftImage floor="hero" class="shaft-still" priority />
+      <div class="shaft-pin"><div class="shaft-copy"><slot /></div></div>
+    </section>
+
+    {core.map((name) => pluginByName[name]).map((plugin) => (
+      <section class="shaft-stop" data-floor={plugin.name} style={lineStyle(plugin.name)}>
+        <ShaftImage floor={plugin.name} class="shaft-still" />
+        <div class="shaft-pin">
+          <div class="shaft-copy">
+            <p class="label">{stageTitles(plugin.name, lang)}</p>
+            <h2 class="shaft-name"><a href={href(pluginPath(plugin.name), lang)}>{plugin.name}</a></h2>
+            <p class="shaft-promise">{plugin.promise[lang]}</p>
+            <p class="shaft-desc">{plugin.desc[lang]}</p>
+            <PluginSkills plugin={plugin.name} class="pcard-skills" />
+            <Strip cmd={installPlugin(plugin.name)} />
+          </div>
+        </div>
+      </section>
+    ))}
+  </div>
+</div>
+
+<script>
+  import { downloadFigure } from './figure/download'
+  import { LIVE } from './media'
+
+  const track = document.querySelector<HTMLElement>('[data-shaft]')!
+  const canBeLive = matchMedia(LIVE)
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
+
+  const showStills = () => {
+    track.dataset.still = ''
+  }
+  /** Nothing below may delay the image the reader sees first. */
+  const stillPainted = async () => {
+    const still = [...track.querySelectorAll('img')].find((image) => image.getClientRects().length > 0)
+    await still?.decode().catch(() => {})
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve))
+      // A hidden tab draws no frames
+      setTimeout(resolve, 100)
+    })
+  }
+  const boot = async () => {
+    if (!canBeLive.matches) {
+      canBeLive.addEventListener('change', boot, { once: true })
+      return
+    }
+    try {
+      const painted = stillPainted()
+      const figureFile = painted.then(downloadFigure)
+      // Awaited much later, once the set is built; a failed download must not count as unhandled until then
+      figureFile.catch(() => {})
+
+      const { start } = await import('./start')
+      await painted
+      await start(track, figureFile)
+    } catch (error) {
+      console.error('The 3D scene could not start', error)
+      showStills()
+    }
+  }
+
+  if (connection?.saveData) showStills()
+  else boot()
+</script>
